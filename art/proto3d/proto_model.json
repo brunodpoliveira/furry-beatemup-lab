@@ -1,0 +1,17 @@
+{
+  "id": "ea88c14b-2054-42cd-a254-fb84ed6f57af",
+  "status": "success",
+  "pipeline": {
+    "texture": {
+      "url": "https://rfab-media.s3.us-east-1.amazonaws.com/models/textured/ea88c14b-2054-42cd-a254-fb84ed6f57af_model_1798302395813_9eff8a2f.glb",
+      "status": "success",
+      "taskId": "5fd4ff0e-67e3-49a0-b92f-720448bc2a04",
+      "detailed": true,
+      "guidance": "image",
+      "progress": 100
+    }
+  },
+  "files": [
+    "art/proto3d/proto.glb"
+  ]
+}

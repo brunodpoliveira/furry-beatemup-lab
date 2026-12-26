@@ -1,0 +1,17 @@
+{
+  "id": "39f094e0-e695-43ae-913c-47a53b491aad",
+  "status": "success",
+  "pipeline": {
+    "texture": {
+      "url": "https://rfab-media.s3.us-east-1.amazonaws.com/models/textured/39f094e0-e695-43ae-913c-47a53b491aad_model_1798303418580_fa61c98c.glb",
+      "status": "success",
+      "taskId": "c95ef7a7-7107-4599-9cd0-e658792fdb0b",
+      "detailed": true,
+      "guidance": "image",
+      "progress": 100
+    }
+  },
+  "files": [
+    "art/proto2/proto2.glb"
+  ]
+}

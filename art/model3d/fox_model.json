@@ -1,0 +1,30 @@
+{
+  "id": "e68e5eae-afe4-4769-a2e1-7eee57828822",
+  "status": "success",
+  "pipeline": {
+    "rig": {
+      "url": "https://rfab-media.s3.us-east-1.amazonaws.com/models/rigged/e68e5eae-afe4-4769-a2e1-7eee57828822_model_1798300619122_4c55a10b.glb",
+      "spec": "mixamo",
+      "phase": "rig",
+      "status": "success",
+      "version": "v1.0-20240301",
+      "progress": 100,
+      "outFormat": "glb",
+      "rigTaskId": "f7034840-4519-48b4-bbbe-676085841cbf",
+      "billedTokens": 25000,
+      "prerigTaskId": "e57b68c4-cd00-4177-84c4-be7060114916"
+    },
+    "texture": {
+      "url": "https://rfab-media.s3.us-east-1.amazonaws.com/models/textured/e68e5eae-afe4-4769-a2e1-7eee57828822_model_1798300557596_9bddf2a1.glb",
+      "status": "success",
+      "taskId": "ff601785-bd5d-465f-99cc-7f86efbb5684",
+      "detailed": true,
+      "guidance": "image",
+      "progress": 100
+    },
+    "animations": {}
+  },
+  "files": [
+    "art/model3d/fox.glb"
+  ]
+}

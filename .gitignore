@@ -1,0 +1,3 @@
+node_modules/
+# Request logs of the RFab CLI: they hold signed file links and old absolute paths
+art/*.jsonl

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Art method test</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 12px; background: #f6f7f8; color: #1c2126; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { font-weight: 600; margin-bottom: 4px; }
+  canvas { background: #e9eef2; border: 1px solid #b8c2c9; display: block; }
+  .bar { margin: 10px 0; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  #info { font-family: ui-monospace, monospace; font-size: 12px; white-space: pre; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div class="bar">
+  <label>Move <select id="move"></select></label>
+  <label>Body <select id="body"></select></label>
+  <label>3D art <select id="mode3"><option value="mannequin">placeholder</option><option value="model">AI model</option></select></label>
+  <label>Head <select id="head"><option value="fox">fox</option><option value="proto">protogen</option></select></label>
+  <label>Tail <select id="tail"><option value="fox">fox</option><option value="proto">protogen</option></select></label>
+  <label>Body fur <select id="fur"><option value="fox">orange</option><option value="grey">grey</option></select></label>
+  <label>2D art <select id="mode2"><option value="placeholder">placeholder, 5 angles</option><option value="placeholder3">placeholder, 3 angles</option><option value="ai">AI parts</option></select></label>
+  <label><input type="checkbox" id="play" checked> Play</label>
+  <label>Frame <input type="range" id="frame" min="0" max="60" value="0" style="width:260px"></label>
+  <span id="fnum"></span>
+</div>
+<div class="row">
+  <figure><figcaption>3D model, toon shader</figcaption><canvas id="c3" width="480" height="480"></canvas></figure>
+  <figure><figcaption>2D cutout parts, same motion</figcaption><canvas id="c2" width="480" height="480"></canvas></figure>
+</div>
+<div id="info"></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
