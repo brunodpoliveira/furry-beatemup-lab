@@ -37,3 +37,10 @@ The training room shows what a player needs to learn a combo: the inputs, the fr
 - The dummy mode `guard-all` is key 3.
 
 ## Open questions
+
+## Runner report (2026-12-27T18:42:03.862Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-154140-verify-360700 (23.3 s))
+- Run folder: runs/task-0203-shell-displays/20261227-153224
+- Time: 9.7 min. Tokens: 2.96 M.
