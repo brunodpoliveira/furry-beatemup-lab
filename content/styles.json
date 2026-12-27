@@ -1,3 +1,17 @@
 [
-  { "id": "brawler", "name": "Brawler", "moves": [] }
+  {
+    "id": "brawler",
+    "name": "Brawler",
+    "moves": [
+      "jab", "shin-kick", "cross", "side-kick", "hook", "roundhouse",
+      "air-jab", "air-knee", "air-elbow", "air-kick", "hammer-fist", "drop-kick",
+      "sky-upper", "tail-sweep",
+      "fox-fire-l", "fox-fire-m", "fox-fire-h",
+      "rising-fang-l", "rising-fang-m", "rising-fang-h",
+      "dash-kicks-l", "dash-kicks-m", "dash-kicks-h",
+      "crescent-tail-l", "crescent-tail-m", "crescent-tail-h",
+      "scruff-toss",
+      "nine-tail-flare-l", "nine-tail-flare-m", "nine-tail-flare-h"
+    ]
+  }
 ]
