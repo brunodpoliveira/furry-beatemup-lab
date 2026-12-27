@@ -21,10 +21,16 @@ export interface ShellOptions {
   readonly greybox: boolean;
   /** `shake=N`: the size of the shakes and of the camera move toward a hit, in percent. Default: 100. 0: none. */
   readonly shake: number;
+  /** `sound=0`: the sound is off at the start. The V key turns it on. */
+  readonly sound: boolean;
+  /** `volume=N`: the volume of the sound in percent, from 0 to 100. Default: 70. */
+  readonly volume: number;
 }
 
 /** The largest value of the option `shake`. */
 export const MAX_SHAKE_PERCENT = 200;
+/** The largest value of the option `volume`. */
+export const MAX_VOLUME_PERCENT = 100;
 
 const int = (v: string | null): number | null => (v !== null && /^\d{1,9}$/.test(v) ? Number(v) : null);
 
@@ -39,6 +45,8 @@ export function parseShellOptions(search: string): ShellOptions {
     bot: q.get('bot') === '1',
     greybox: q.get('greybox') === '1',
     shake: Math.min(int(q.get('shake')) ?? 100, MAX_SHAKE_PERCENT),
+    sound: q.get('sound') !== '0',
+    volume: Math.min(int(q.get('volume')) ?? 70, MAX_VOLUME_PERCENT),
   };
 }
 
@@ -57,6 +65,8 @@ export interface ShellHook {
   statuses: FighterStatus[];
   /** The work time of each frame in ms (input, steps and drawing), the last FRAME_SAMPLES frames. */
   frameMs: number[];
+  /** The number of sound cues that the page played. 0 before the first key press: the browser blocks the sound until then. */
+  sounds: number;
   /** Content problems or errors that the page shows. Empty when all is well. */
   errors: string[];
 }

@@ -251,15 +251,21 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
 
 // --- the page ---------------------------------------------------------------------------------------------------
 
+export interface SoundStatus {
+  readonly on: boolean;
+  /** The number of cues that the page played. */
+  readonly played: number;
+}
+
 export interface Hud {
   /** Takes the events of one tick, and the state after it. */
   note(events: readonly GameEvent[], state: GameState): void;
-  draw(state: GameState, boxes: boolean, paused: boolean): void;
+  draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus): void;
 }
 
-const KEY_LINES = [
+const keyLines = (soundOn: boolean): string => [
   'move W A S D   punch U I O   kick J K L   jump Space   guard + lock Left Shift',
-  'B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1',
+  `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
 ].join('\n');
 
 /** The inner width of the frame bar in px. A long move gets thin cells. */
@@ -378,7 +384,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
   const cellBox = add(frameBox, 'cells');
   const cells: HTMLElement[] = [];
 
-  add(root, 'panel keys', KEY_LINES);
+  const keyBox = add(root, 'panel keys');
 
   let memory = EMPTY_MEMORY;
 
@@ -401,7 +407,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     });
   }
 
-  function draw(state: GameState, boxes: boolean, paused: boolean): void {
+  function draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus): void {
     if (!on) return;
     const model = hudModel(state, memory, ctx);
     if (!model) return;
@@ -434,7 +440,8 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     setText(acceptedName, accepted?.name ?? '-');
     setText(acceptedInput, accepted?.input ?? '');
 
-    setText(clock, `tick ${state.tick}${paused ? '  PAUSED' : ''}${boxes ? '  boxes on' : ''}${state.freeze > 0 ? '  FREEZE' : ''}`);
+    setText(clock, `tick ${state.tick}${paused ? '  PAUSED' : ''}${boxes ? `  boxes on  sounds ${sound.played}` : ''}${state.freeze > 0 ? '  FREEZE' : ''}`);
+    setText(keyBox, keyLines(sound.on));
     drawFrames(model.frames);
   }
 

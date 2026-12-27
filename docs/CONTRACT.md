@@ -138,6 +138,8 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 | `content.ts` | lead only | Imports the JSON files of `content/` and runs the content check. |
 | `main.ts` | a task | The frame loop, the key events and the training keys. |
 | `feel.ts` | a task | The feel cues: what happened, where, how strong and for how many ticks. It gives the shake, the flash and the camera for each tick. Pure: a test checks it. |
+| `sound-cues.ts` | a task | The sound cues: the name, the strength and the stereo position. It also holds the recipe of each sound. Pure: a test checks it. |
+| `sound.ts` | a task | Plays the cues with WebAudio nodes. It uses no audio file. |
 | `effects.ts` | a task | The shapes of the cues and events: sparks, guard plate, dust, rings. |
 | `view.ts` | a task | The Three.js scene: room, fighters, boxes, projectiles and beams. |
 | `hud.ts` | a task | The training displays of GDD section 10. |
@@ -153,6 +155,9 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 - Effects and displays start from core events. The shell never reads its own hook.
 - `feel.note` runs one time for each tick. All feel values come from ticks, so a paused page holds its picture.
 - The camera moves at most 0.2 m in one tick. Only a `training_reset` by command moves it at once.
+- A sound starts from the feel cues and the core events of the same tick. A skipped tick has no sound.
+- The browser blocks sound before the first key press or button press. The page drops the cues before that.
+- The V key turns the sound off and on.
 - A DIRTY content check shows its problems on the page and in `errors` of the hook.
 
 ### URL options
@@ -167,10 +172,14 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 | `bot=1` | The real-input driver (`src/drivers/keys.ts`) plays the training script in place of the keyboard. |
 | `greybox=1` | Plain boxes for the fighters, and no model file. |
 | `shake=N` | The size of the shakes and of the camera move toward a hit, in percent (0 to 200). Default 100. With `shake=0` there are none, and the camera only follows the fighters. |
+| `sound=0` | The sound is off at the start. Default: on. The V key turns it on. |
+| `volume=N` | The volume of the sound in percent (0 to 100). Default 70. |
 
 ### The test hook
 
-`window.__fb` has `ready`, `tick`, `statuses`, `frameMs` (the last 600 frame times) and `errors`. Tools only read it.
+`window.__fb` has `ready`, `tick`, `statuses`, `frameMs` (the last 600 frame times), `sounds` and `errors`. Tools only read it.
+
+`sounds` is the number of sound cues that the page played. A cue does not count while the browser blocks the sound or the sound is off. With `boxes=1`, the tick panel shows the number.
 
 ### Browser tools
 

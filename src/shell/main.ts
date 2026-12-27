@@ -11,10 +11,12 @@ import { parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
 import { gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, KEYMAP } from './input.ts';
 import { ticksDue } from './loop.ts';
+import { beamPan, soundCues } from './sound-cues.ts';
+import { createSound } from './sound.ts';
 import { createView } from './view.ts';
 
 const options = parseShellOptions(window.location.search);
-const hook: ShellHook = { ready: false, tick: 0, statuses: [], frameMs: [], errors: [] };
+const hook: ShellHook = { ready: false, tick: 0, statuses: [], frameMs: [], sounds: 0, errors: [] };
 window.__fb = hook;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view');
@@ -64,6 +66,9 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
 
   let state: GameState = createGame({ seed: options.seed }, ctx);
   const feel = createFeel(ctx, state, options.shake);
+  const sound = createSound({ on: options.sound, volume: options.volume });
+  /** True for the ticks of the URL option `skip`. They play no sound. */
+  let skipping = true;
   let held: InputState = { x: 0, z: 0, buttons: 0 };
   let pending: Command[] = [];
   let paused = options.pause;
@@ -79,7 +84,9 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     const result = step(state, commands, ctx);
     state = result.state;
     hud.note(result.events, state);
-    effects.note(result.events, state, feel.note(result.events, state));
+    const cues = feel.note(result.events, state);
+    effects.note(result.events, state, cues);
+    sound.note(soundCues(result.events, cues, state, ctx, skipping), skipping ? null : beamPan(state, ctx));
   }
 
   // The URL option `skip=N`: N ticks before the first frame. With `bot=1` the bot plays them. Without it, they have no input.
@@ -87,6 +94,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     if (bot) botTick(bot);
     else tick([]);
   }
+  skipping = false;
 
   /** One tick with the keys of the bot. The keyboard and the controller do not count, so a run is the same each time. */
   function botTick(player: KeyPlayer): void {
@@ -111,6 +119,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
       case 'KeyB': boxes = !boxes; view.setBoxes(boxes); return true;
       case 'KeyP': paused = !paused; return true;
       case 'KeyN': if (paused) oneTick(); return true;
+      case 'KeyV': sound.toggle(); return true;
       default: {
         const command = trainingKeyCommand(code, keys, state);
         // The bot has its own training keys. One more command would break its script.
@@ -125,6 +134,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
       if (KEYMAP[e.code] !== undefined) e.preventDefault();
       return;
     }
+    sound.wake();
     if (KEYMAP[e.code] !== undefined) {
       keys.add(e.code);
       e.preventDefault();
@@ -148,7 +158,9 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     const t0 = performance.now();
     const dt = lastTime === null ? 0 : time - lastTime;
     lastTime = time;
+    const before = pad.input.buttons;
     pad = readPad();
+    if ((pad.input.buttons & ~before) !== 0) sound.wake();
     showPad(pad.status);
     if (!paused) {
       const due = ticksDue(accMs, dt);
@@ -159,7 +171,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     }
     effects.draw(state.tick);
     view.draw(state, feel);
-    hud.draw(state, boxes, paused);
+    hook.sounds = sound.played;
+    hud.draw(state, boxes, paused, sound);
     recordFrame(hook, performance.now() - t0);
     hook.tick = state.tick;
     hook.statuses = [state.fighters[PLAYER]?.status ?? 'neutral', state.fighters[DUMMY]?.status ?? 'neutral'];
