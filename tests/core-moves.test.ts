@@ -1,0 +1,440 @@
+import { describe, expect, it } from 'vitest';
+import type { Button } from '../src/content/schema.ts';
+import {
+  BUTTON_ORDER, createGame, hashState, isActiveFrame, PLAYER, step,
+  type ActiveMove, type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
+} from '../src/core/index.ts';
+import { testContext, testMove, testMoves } from './helpers/bundle.ts';
+
+const ctx = testContext();
+const { bufferTicks } = ctx.content.rules.input;
+
+/** Drives the full `step`, so the order of the systems is the order of the game. */
+class Sim {
+  state: GameState;
+  readonly events: GameEvent[] = [];
+  private readonly ctx: StepContext;
+
+  constructor(facing: Facing = 1, context: StepContext = ctx) {
+    this.ctx = context;
+    this.state = createGame({ seed: 1 }, context);
+    this.f.facing = facing;
+  }
+
+  get f(): FighterState {
+    return this.state.fighters[PLAYER]!;
+  }
+
+  get move(): ActiveMove {
+    if (!this.f.move) throw new Error('no move plays');
+    return this.f.move;
+  }
+
+  tick(count = 1, commands: Command[] = []): void {
+    for (let i = 0; i < count; i++) {
+      const result = step(this.state, i === 0 ? commands : [], this.ctx);
+      this.state = result.state;
+      this.events.push(...result.events);
+    }
+  }
+
+  /** Sets the held input, then plays one tick. `fwd` is relative to the facing. */
+  hold(fwd: Sign, z: Sign, ...buttons: Button[]): void {
+    const mask = buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.indexOf(b)), 0);
+    const x = (fwd * this.f.facing || 0) as Sign;
+    this.tick(1, [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask }]);
+  }
+
+  press(...buttons: Button[]): void {
+    this.hold(0, 0, ...buttons);
+  }
+
+  release(): void {
+    this.hold(0, 0);
+  }
+
+  qcf(): void {
+    this.hold(0, 1);
+    this.hold(1, 1);
+    this.hold(1, 0);
+  }
+
+  /** Plays until frame `frame` of the move is done. */
+  toFrame(frame: number): void {
+    for (let i = 0; this.move.frame < frame; i++) {
+      if (i > 200) throw new Error(`frame ${frame} did not come`);
+      this.tick();
+    }
+  }
+
+  /** Plays until no move plays. */
+  toEnd(): void {
+    for (let i = 0; this.f.move; i++) {
+      if (i > 200) throw new Error('the move did not end');
+      this.tick();
+    }
+  }
+
+  all(name: GameEvent['name']): GameEvent[] {
+    return this.events.filter((e) => e.name === name && e.detail.fighter === PLAYER);
+  }
+
+  one(name: GameEvent['name']): GameEvent {
+    const found = this.all(name);
+    expect(found, name).toHaveLength(1);
+    return found[0]!;
+  }
+
+  started(): unknown[] {
+    return this.all('move_started').map((e) => e.detail.moveId);
+  }
+}
+
+describe('frame data', () => {
+  it.each([
+    ['t-jab', (s: Sim) => s.press('lp')],
+    ['t-hook', (s: Sim) => s.press('hp')],
+    ['t-throw', (s: Sim) => s.press('lp', 'lk')],
+    ['t-rush', (s: Sim) => { s.qcf(); s.press('lk'); }],
+  ])('%s plays its startup, active and recovery frames', (id, input) => {
+    const sim = new Sim();
+    input(sim);
+    const m = ctx.moveById.get(id)!;
+    const total = m.startup + m.active + m.recovery;
+    expect(sim.started()).toEqual([id]);
+    expect(sim.move.frame).toBe(1);
+    sim.toEnd();
+    const start = sim.one('move_started').time;
+    expect(sim.one('move_active').time - start).toBe(m.startup);
+    expect(sim.one('move_active').detail.frame).toBe(m.startup + 1);
+    expect(sim.one('move_recovery').time - start).toBe(m.startup + m.active);
+    expect(sim.one('move_recovery').detail.frame).toBe(m.startup + m.active + 1);
+    expect(sim.one('move_ended').detail).toEqual({ fighter: PLAYER, moveId: id, frames: total, reason: 'done' });
+    expect(sim.one('move_ended').time - start).toBe(total - 1);
+    expect(sim.f.status).toBe('neutral');
+  });
+
+  it('does nothing without a press', () => {
+    const sim = new Sim();
+    sim.hold(1, 0);
+    sim.tick(5);
+    expect(sim.started()).toEqual([]);
+  });
+
+  it('a held button starts one move only', () => {
+    const sim = new Sim();
+    sim.press('lp');
+    sim.tick(40);
+    expect(sim.started()).toEqual(['t-jab']);
+  });
+});
+
+describe('self motion', () => {
+  it('stops the walk in x and z on the tick that starts a move', () => {
+    const sim = new Sim();
+    sim.hold(1, 1);
+    const at = { ...sim.f.pos };
+    sim.hold(1, 1, 'lp');
+    sim.toEnd();
+    expect(sim.f.pos).toEqual(at);
+  });
+
+  it.each([1, -1] as const)('a rush moves toward the facing %i for its range', (facing) => {
+    const sim = new Sim(facing);
+    sim.f.pos.x = 60000;
+    sim.state.fighters[1]!.pos.z = 2500; // Out of the way.
+    sim.qcf();
+    sim.press('lk');
+    const x = sim.f.pos.x;
+    sim.toFrame(7);
+    expect(sim.f.vel.x).toBe(0);
+    sim.toFrame(8);
+    expect(sim.f.vel.x).toBe(facing * 500);
+    sim.toFrame(27);
+    expect(sim.f.vel.x).toBe(0);
+    expect(sim.f.pos.x - x).toBe(facing * 500 * 19); // Frames 8 to 26.
+    expect(() => hashState(sim.state)).not.toThrow();
+  });
+});
+
+describe('priority', () => {
+  it.each([1, -1] as const)('a qcf and lp give the special and not the jab, facing %i', (facing) => {
+    const sim = new Sim(facing);
+    sim.qcf();
+    sim.press('lp');
+    expect(sim.started()).toEqual(['t-shot']);
+    expect(sim.one('motion_read').detail).toEqual({ fighter: PLAYER, motion: 'qcf', moveId: 't-shot' });
+  });
+
+  it('lp and lk on one tick give the throw', () => {
+    const sim = new Sim();
+    sim.press('lp', 'lk');
+    expect(sim.started()).toEqual(['t-throw']);
+    expect(sim.all('motion_read')).toEqual([]);
+  });
+
+  it('forward and hp give the command normal', () => {
+    const sim = new Sim();
+    sim.hold(1, 0, 'hp');
+    expect(sim.started()).toEqual(['t-upper']);
+  });
+
+  it('a projectile at its limit gives the next move that fits', () => {
+    const sim = new Sim();
+    sim.state.projectiles.push({ id: 1, owner: PLAYER, moveId: 't-shot', pos: { x: 0, y: 0, z: 0 }, facing: 1, ticksLeft: 100 });
+    sim.qcf();
+    sim.press('lp');
+    expect(sim.started()).toEqual(['t-jab']);
+  });
+});
+
+describe('free status', () => {
+  it('starts a move from the guard and from a dash', () => {
+    const guard = new Sim();
+    guard.press('guard');
+    expect(guard.f.status).toBe('guard');
+    guard.press('guard', 'lp');
+    expect(guard.started()).toEqual(['t-jab']);
+
+    const dash = new Sim();
+    dash.hold(1, 0);
+    dash.release();
+    dash.hold(1, 0);
+    expect(dash.f.status).toBe('dash');
+    dash.press('lp');
+    expect(dash.started()).toEqual(['t-jab']);
+    expect(dash.f.vel.x).toBe(0);
+  });
+
+  it.each(['backdash', 'hitstun', 'knockdown'] as const)('does not start a move from %s', (status) => {
+    const sim = new Sim();
+    sim.f.status = status;
+    sim.f.ticksLeft = 10;
+    sim.press('lp');
+    expect(sim.started()).toEqual([]);
+  });
+});
+
+describe('buffer', () => {
+  const total = 14; // t-jab.
+
+  it.each(Array.from({ length: 6 }, (_, i) => total - i))('a press on frame %i of the jab starts the hook on the first free tick', (frame) => {
+    const sim = new Sim();
+    sim.press('lp');
+    sim.toFrame(frame - 1);
+    sim.press('hp');
+    sim.release();
+    sim.tick(bufferTicks);
+    expect(sim.started()).toEqual(['t-jab', 't-hook']);
+    expect(sim.all('move_started')[1]!.time).toBe(sim.all('move_ended')[0]!.time + 1);
+    expect(sim.all('move_started')[1]!.detail.cancelOf).toBeNull();
+  });
+
+  it('an earlier press is lost', () => {
+    const sim = new Sim();
+    sim.press('lp');
+    sim.toFrame(total - 7);
+    sim.press('hp');
+    sim.tick(20);
+    expect(sim.started()).toEqual(['t-jab']);
+  });
+});
+
+describe('cancels', () => {
+  /** Plays the move of `first` to `frame` with a result, then presses `then`. */
+  function cancel(first: Button, frame: number, result: ActiveMove['result'], then: Button): Sim {
+    const sim = new Sim();
+    sim.press(first);
+    sim.toFrame(frame);
+    sim.move.result = result;
+    sim.press(then);
+    return sim;
+  }
+
+  it.each(['hit', 'guard'] as const)('the jab chains into the hook on %s', (result) => {
+    const sim = cancel('lp', 5, result, 'hp');
+    expect(sim.one('move_ended').detail).toEqual({ fighter: PLAYER, moveId: 't-jab', frames: 5, reason: 'cancel' });
+    expect(sim.all('move_started')[1]!.detail).toEqual({ fighter: PLAYER, moveId: 't-hook', cancelOf: 't-jab' });
+    expect(sim.move).toMatchObject({ moveId: 't-hook', frame: 1, result: 'whiff' });
+    expect(sim.f.chainUsed).toEqual(['t-jab', 't-hook']);
+  });
+
+  it('the jab does not chain on a whiff or before the range', () => {
+    expect(cancel('lp', 5, 'whiff', 'hp').started()).toEqual(['t-jab']);
+    expect(cancel('lp', 4, 'hit', 'hp').started()).toEqual(['t-jab']);
+  });
+
+  it('the hook does not chain into the jab', () => {
+    expect(cancel('hp', 10, 'hit', 'lp').started()).toEqual(['t-hook']);
+  });
+
+  it('a normal that the chain used does not start again', () => {
+    const sim = new Sim();
+    sim.press('lp');
+    sim.toFrame(5);
+    sim.move.result = 'hit';
+    sim.f.chainUsed.push('t-hook');
+    sim.press('hp');
+    expect(sim.started()).toEqual(['t-jab']);
+  });
+
+  it('a move from a free status on the ground starts a new chain', () => {
+    const sim = cancel('lp', 5, 'hit', 'hp');
+    sim.toEnd();
+    sim.press('lp');
+    expect(sim.f.chainUsed).toEqual(['t-jab']);
+  });
+
+  it('a normal cancels into a special', () => {
+    const sim = new Sim();
+    sim.press('hp');
+    sim.toFrame(10);
+    sim.move.result = 'hit';
+    sim.qcf();
+    sim.press('lp');
+    expect(sim.started()).toEqual(['t-hook', 't-shot']);
+  });
+
+  it.each([1, -1] as const)('the launcher cancels into a jump toward the facing %i', (facing) => {
+    const sim = new Sim(facing);
+    sim.hold(1, 0, 'hp');
+    sim.toFrame(14);
+    sim.move.result = 'hit';
+    sim.press('jump');
+    expect(sim.one('move_ended').detail).toEqual({ fighter: PLAYER, moveId: 't-upper', frames: 14, reason: 'cancel' });
+    expect(sim.one('jumped').detail.vx).toBe(facing * ctx.content.rules.movement.jumpSpeedX);
+    expect(sim.f).toMatchObject({ status: 'air', grounded: false, move: null });
+    expect(sim.f.pos.y).toBeGreaterThan(0);
+  });
+
+  it('the launcher does not cancel into a jump on guard', () => {
+    const sim = new Sim();
+    sim.hold(1, 0, 'hp');
+    sim.toFrame(14);
+    sim.move.result = 'guard';
+    sim.press('jump');
+    expect(sim.all('jumped')).toEqual([]);
+  });
+});
+
+describe('hyper', () => {
+  function flare(meter: number): Sim {
+    const sim = new Sim();
+    sim.f.meter = meter;
+    sim.qcf();
+    sim.qcf();
+    sim.press('lp');
+    return sim;
+  }
+
+  it('does not start with too little meter', () => {
+    const sim = flare(999);
+    expect(sim.started()).toEqual(['t-shot']);
+    expect(sim.f.meter).toBe(999);
+    expect(sim.state.freeze).toBe(0);
+  });
+
+  it('costs one bar and freezes the room', () => {
+    const sim = flare(1500);
+    expect(sim.started()).toEqual(['t-beam']);
+    expect(sim.f.meter).toBe(500);
+    expect(sim.one('meter_changed').detail).toEqual({ fighter: PLAYER, from: 1500, to: 500, cause: 'cost' });
+    expect(sim.one('freeze_started').detail).toEqual({ fighter: PLAYER, moveId: 't-beam', ticks: 30 });
+    expect(sim.state.freeze).toBe(30);
+    sim.tick(30);
+    expect(sim.state.freeze).toBe(0);
+    expect(sim.move.frame).toBe(1);
+    sim.tick();
+    expect(sim.move.frame).toBe(2);
+  });
+});
+
+describe('moves that end on landing', () => {
+  /** The landing is the first recovery frame, and the move ends with its last one. */
+  function expectLanding(sim: Sim, id: string): void {
+    const { recovery } = ctx.moveById.get(id)!;
+    const landed = sim.one('landed').time;
+    expect(sim.one('move_recovery').time).toBe(landed);
+    expect(sim.one('move_ended').time).toBe(landed + recovery - 1);
+    expect(sim.one('move_ended').detail).toEqual({
+      fighter: PLAYER, moveId: id, frames: landed - sim.one('move_started').time + recovery, reason: 'land',
+    });
+    expect(sim.f).toMatchObject({ status: 'neutral', grounded: true });
+    expect(sim.f.pos.y).toBe(0);
+  }
+
+  it('the rising strike leaves the ground and ends after its landing recovery', () => {
+    const sim = new Sim();
+    sim.hold(1, 0);
+    sim.hold(0, 1);
+    sim.hold(1, 1);
+    sim.press('hp');
+    expect(sim.started()).toEqual(['t-rise']);
+    sim.toFrame(6);
+    expect(sim.f.grounded).toBe(true);
+    sim.toFrame(7);
+    expect(sim.f).toMatchObject({ grounded: false, vel: { x: 150, y: 1250 } });
+    sim.tick(10);
+    expect(sim.f.pos.y).toBeGreaterThan(0);
+    expect(sim.f.vel.x).toBe(150);
+    sim.toEnd();
+    expectLanding(sim, 't-rise');
+    expect(sim.f.vel.x).toBe(0);
+  });
+
+  it('the air punch starts only in the air and ends after its landing recovery', () => {
+    const ground = new Sim();
+    ground.press('lp');
+    expect(ground.started()).toEqual(['t-jab']);
+
+    const sim = new Sim();
+    sim.hold(1, 0, 'jump');
+    sim.tick(5);
+    sim.press('lp');
+    expect(sim.started()).toEqual(['t-air']);
+    expect(sim.f.vel.x).toBe(400);
+    sim.toEnd();
+    expectLanding(sim, 't-air');
+  });
+
+  it('air normals chain on a hit', () => {
+    const sim = new Sim();
+    sim.press('jump');
+    sim.press('lp');
+    sim.toFrame(5);
+    sim.move.result = 'hit';
+    sim.press('hp');
+    expect(sim.started()).toEqual(['t-air', 't-air-heavy']);
+    expect(sim.f.chainUsed).toEqual(['t-air', 't-air-heavy']);
+  });
+
+  it.each([0, 1, 2, 3, 4, 5])('an air punch that starts %i ticks before the landing is never active after it', (early) => {
+    const probe = new Sim();
+    probe.press('jump');
+    while (!probe.f.grounded) probe.tick();
+    const landing = probe.one('landed').time;
+
+    const sim = new Sim();
+    sim.press('jump');
+    while (sim.state.tick < landing - early) sim.tick();
+    sim.press('lp');
+    expect(sim.started()).toEqual(['t-air']);
+    while (sim.f.move) {
+      if (sim.f.grounded) expect(isActiveFrame(sim.f, ctx)).toBe(false);
+      sim.tick();
+    }
+    expect(sim.all('move_active')).toHaveLength(early > 4 ? 1 : 0);
+    expectLanding(sim, 't-air');
+  });
+});
+
+describe('selection reads data only', () => {
+  it('a move with a new id and new frames works with no code', () => {
+    const own = testContext({ moves: [...testMoves(), testMove({ id: 't-own', input: { motion: 'none', buttons: ['mk'] }, chainStep: 4, startup: 0, active: 2, recovery: 1, cancels: [] })] });
+    const sim = new Sim(1, own);
+    sim.press('mk');
+    expect(sim.one('move_active').time).toBe(sim.one('move_started').time);
+    sim.toEnd();
+    expect(sim.one('move_ended').detail.frames).toBe(3);
+  });
+});
