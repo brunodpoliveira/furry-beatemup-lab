@@ -37,3 +37,10 @@ The two fighters show as the fox model of the lab, not as boxes. The model stand
 - This PC has a GPU with 2 GB. Load the texture one time and share the geometry.
 
 ## Open questions
+
+## Runner report (2026-12-27T17:36:57.567Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-143636-verify-330702 (20.4 s))
+- Run folder: runs/task-0201-shell-rig/20261227-142818
+- Time: 8.7 min. Tokens: 2.30 M.
