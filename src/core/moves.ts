@@ -4,7 +4,7 @@
 import type { Button, CancelTarget, Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
-import { movementOf } from './context.ts';
+import { isRunning, movementOf } from './context.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
 import { canAirJump, startAirJump, startFollowJump, startJump } from './movement.ts';
@@ -19,17 +19,19 @@ import { isFree, setStatus } from './status.ts';
  */
 export function moveSelect(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const fresh = freshPresses(f.input);
-  if (fresh.length === 0) return;
+  // A fighter that waits for its hold cannot cancel.
+  if (fresh.length === 0 || f.waitTicks > 0) return;
   const next = (ctx.movesByStyle.get(f.styleId) ?? []).find((m) =>
     (m.stance === 'ground') === f.grounded
     && buttonsToPress(f, m, ctx).every((b) => fresh.includes(b))
+    && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && canReplace(f, m, ctx)))
     && f.meter >= m.meterCost
     && hasObjectLeft(state, f, m)
     && (isFree(f) || canReplace(f, m, ctx) || canCancelInto(f, m, ctx))
     && motionDone(f.input, m.input.motion, state.tick, ctx));
   if (next) {
     if (canReplace(f, next, ctx)) dropReplaced(state, f, ctx, events);
-    startMove(state, f, next, events);
+    startMove(state, f, next, ctx, events);
   } else if (fresh.includes('jump') && (f.grounded || canAirJump(f, ctx)) && hasCancel(f, 'jump', ctx)) {
     cancelIntoJump(state, f, ctx, events);
   }
@@ -106,6 +108,8 @@ function hasCancel(f: FighterState, into: CancelTarget, ctx: StepContext): boole
 }
 
 function canCancelInto(f: FighterState, target: Move, ctx: StepContext): boolean {
+  // A throw never comes from a chain, in any group. The grab of a strike starts from its hit, so it does not come here.
+  if (target.type === 'grab') return false;
   switch (target.group) {
     case 'throw': return false;
     case 'normal': return hasCancel(f, 'chain', ctx) && isNextInChain(f, target, ctx);
@@ -120,13 +124,15 @@ function isNextInChain(f: FighterState, target: Move, ctx: StepContext): boolean
   return target.stance === from.stance && target.chainStep > from.chainStep && !f.chainUsed.includes(target.id);
 }
 
-function startMove(state: GameState, f: FighterState, m: Move, events: GameEvent[]): void {
+function startMove(state: GameState, f: FighterState, m: Move, ctx: StepContext, events: GameEvent[]): void {
   const cancelOf = f.move?.moveId ?? null;
   if (f.move) endMove(state, f, 'cancel', events);
   else if (f.grounded) f.chainUsed = [];
   if (m.group === 'normal') f.chainUsed.push(m.id);
 
   usePresses(f.input, m.input.buttons);
+  // A cancel and a replace keep the status "move", so the start of the first move counts.
+  if (f.status !== 'move') f.moveFromRun = isRunning(f, ctx) ? 1 : 0;
   setStatus(state, f, 'move', 0, events);
   f.move = { moveId: m.id, frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0 };
   // movementTick runs before the first moveTick, so the speed of the walk or the dash stops here.
@@ -158,6 +164,8 @@ function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 
 export function moveTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const m = currentMove(f, ctx);
   if (!m || !f.move) return;
+  if (f.waitTicks > 0) f.waitTicks -= 1;
+  if (f.waitTicks > 0) return;
   f.move.frame += 1;
   const { frame } = f.move;
   selfMotion(f, m, frame);

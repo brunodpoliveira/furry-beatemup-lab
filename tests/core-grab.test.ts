@@ -9,7 +9,7 @@ import { testContext, testMove, testMoves } from './helpers/bundle.ts';
 const ctx = testContext();
 const { rules } = ctx.content;
 const toss = ctx.moveById.get('t-throw')!;
-const grab = toss.grab!;
+const grab = { ...toss.grab!, rangeTmm: toss.grab!.rangeTmm!, depthTmm: toss.grab!.depthTmm!, throw: toss.grab!.throw! };
 const GRAB_TICK = toss.startup; // The throw starts on tick 0. Its first active frame plays on this tick.
 
 function withMoves(...moves: Move[]): StepContext {

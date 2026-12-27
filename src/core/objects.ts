@@ -4,6 +4,7 @@
 import type { GameEvent } from './contracts/events.ts';
 import type { Move } from '../content/schema.ts';
 import type { ActiveMove, BeamState, FighterState, GameState, ProjectileState, StepContext } from './contracts/types.ts';
+import { hasBody } from './context.ts';
 import { emit } from './emit.ts';
 import { bodyScale, hitBox, hurtBox, overlap, type WorldBox } from './geometry.ts';
 import { applyHit, raiseResult, type HitData, type HitResult } from './hits.ts';
@@ -101,7 +102,7 @@ function hitAll(
 ): HitResult {
   let best: HitResult = 'miss';
   for (const target of state.fighters) {
-    if (target === owner || !overlap(box, hurtBox(target, ctx))) continue;
+    if (target === owner || !hasBody(target, ctx) || !overlap(box, hurtBox(target, ctx))) continue;
     const result = applyHit(state, owner, target, move, hit, { x: fromX, attackerStops: false }, ctx, events);
     if (result === 'miss') continue;
     if (best !== 'hit') best = result;

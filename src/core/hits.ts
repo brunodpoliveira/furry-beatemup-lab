@@ -1,19 +1,19 @@
 // Hits: strikes against hurt boxes, guard, hit stop, stun, launch, knockdown, the combo, the damage scale, meter gain, grabs
 // (GDD, sections 6 and 7). The signatures are part of the M2 contract.
 
-import type { Hit, Move } from '../content/schema.ts';
+import type { Grab, Hit, Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
-import type { ActiveMove, FighterState, GameState, StepContext } from './contracts/types.ts';
-import { movementOf } from './context.ts';
+import type { ActiveMove, FighterState, GameState, StepContext, Vec3 } from './contracts/types.ts';
+import { hasBody, holdOf, movementOf, type Hold } from './context.ts';
 import { emit } from './emit.ts';
 import { bodyScale, hitBox, hurtBox, mulPermille, overlap } from './geometry.ts';
 import { isHeld } from './input.ts';
-import { fallSpeed } from './movement.ts';
+import { fallSpeed, keepInRoom } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
 import { setStatus } from './status.ts';
 
 /** The hit data that every move type shares. A strike window, a projectile and a beam all give one. */
-export type HitData = Omit<Hit, 'fromFrame' | 'toFrame' | 'box'>;
+export type HitData = Omit<Hit, 'fromFrame' | 'toFrame' | 'box' | 'grabs'>;
 
 export type HitResult = 'hit' | 'guard' | 'miss';
 
@@ -52,10 +52,7 @@ export function applyHit(
     return 'guard';
   }
 
-  const { scalePermille } = target.combo;
-  const damage = mulPermille(hit.damage, scalePermille);
-  target.health = Math.max(target.health - damage, 0);
-  addToCombo(state, target, damage, ctx);
+  const { damage, scalePermille } = comboDamage(state, target, hit.damage, ctx);
   react(state, attacker, target, hit, away, ctx, events);
   emit(state, events, 'hit', {
     ...shared, damage, scalePermille, comboHits: target.combo.hits, hitStun: hit.hitStun, hitStop,
@@ -93,6 +90,15 @@ function isGuarding(f: FighterState): boolean {
   return f.grounded && (f.status === 'guard' || (f.status === 'blockstun' && isHeld(f.input, 'guard')));
 }
 
+/** Does the damage of one hit through the damage scale, and counts the hit in the combo. Returns the damage and the scale of this hit. */
+function comboDamage(state: GameState, target: FighterState, full: number, ctx: StepContext): { damage: number; scalePermille: number } {
+  const { scalePermille } = target.combo;
+  const damage = mulPermille(full, scalePermille);
+  target.health = Math.max(target.health - damage, 0);
+  addToCombo(state, target, damage, ctx);
+  return { damage, scalePermille };
+}
+
 /** Counts the hit, and sets the damage part of the next hit. */
 function addToCombo(state: GameState, target: FighterState, damage: number, ctx: StepContext): void {
   const { scaleFromHit, scaleStepPermille, scaleMinPermille } = ctx.content.rules.hit;
@@ -114,7 +120,7 @@ function react(
   if (!target.grounded || hit.launch) {
     if (!target.grounded) target.combo.gravityPermille += rules.gravityStepPermille;
     if (!target.grounded && hit.spike) {
-      spike(state, attacker, target, hit.spike, away, events);
+      spike(state, target, attacker.id, away * hit.spike.vx || 0, hit.spike, events);
       return;
     }
     const { vx, vy } = hit.launch ?? { vx: hit.push, vy: rules.airHitSpeedY };
@@ -135,6 +141,7 @@ function breakMove(state: GameState, target: FighterState, events: GameEvent[]):
   if (!target.move) return;
   emit(state, events, 'move_ended', { fighter: target.id, moveId: target.move.moveId, frames: target.move.frame, reason: 'hit' });
   target.move = null;
+  target.waitTicks = 0;
 }
 
 /** Puts the target in the air. It lies when it lands. */
@@ -150,15 +157,15 @@ function launch(state: GameState, target: FighterState, vx: number, vy: number, 
   emit(state, events, 'launched', { target: target.id, vx, vy });
 }
 
-/** Sends a target in the air down to the floor. The first spike of a combo gives a bounce there. */
+/** Sends a target down to the floor: a spike, or the slam of a grab. The first one of a combo gives a bounce there. */
 function spike(
-  state: GameState, attacker: FighterState, target: FighterState, data: NonNullable<HitData['spike']>, away: number, events: GameEvent[],
+  state: GameState, target: FighterState, by: number, vx: number, data: { speedDown: number; bounceSpeed: number }, events: GameEvent[],
 ): void {
-  launch(state, target, away * data.vx || 0, -data.speedDown, events);
+  launch(state, target, vx, -data.speedDown, events);
   target.spikesTaken += 1;
   if (target.spikesTaken > 1 || data.bounceSpeed === 0) return;
   target.bounceSpeed = data.bounceSpeed;
-  target.bounceBy = attacker.id;
+  target.bounceBy = by;
 }
 
 function gainMeter(state: GameState, f: FighterState, points: number, cause: 'hit' | 'guard', ctx: StepContext, events: GameEvent[]): void {
@@ -198,7 +205,7 @@ function ticksToFree(f: FighterState, ctx: StepContext): number | null {
 function moveTicksLeft(f: FighterState, ctx: StepContext): number | null {
   const m = currentMove(f, ctx);
   if (!m || !f.move) return 0;
-  if (!m.endsOnLanding) return m.startup + m.active + m.recovery - f.move.frame;
+  if (!m.endsOnLanding) return m.startup + m.active + m.recovery - f.move.frame + Math.max(f.waitTicks - 1, 0);
   // The landing tick plays the first recovery frame.
   if (!f.grounded) return fallTicks(f, ctx) + Math.max(m.recovery - 1, 0);
   if (f.move.landedAtFrame > 0 || m.stance === 'air') return Math.max(f.move.landedAtFrame + m.recovery - f.move.frame, 0);
@@ -245,21 +252,126 @@ export function stunTick(state: GameState, f: FighterState, ctx: StepContext, ev
       if (f.ticksLeft > 0) {
         f.ticksLeft -= 1;
       } else {
+        f.heldBy = -1; // After a pin.
         setStatus(state, f, 'neutral', 0, events);
         emit(state, events, 'got_up', { target: f.id });
       }
       break;
     case 'thrown':
-      if (f.ticksLeft > 0) {
-        f.ticksLeft -= 1;
-      } else {
-        f.heldBy = -1;
-        launch(state, f, f.vel.x, f.vel.y, events); // `connectGrab` put the throw speed in `vel`.
-      }
+      holdTick(state, f, ctx, events);
       break;
     default:
   }
   endCombo(state, f, events);
+}
+
+/** One tick of a fighter in a hold: the pull, the hits of the hold, and the end after the last hold tick. */
+function holdTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const hold = holdOf(f, ctx);
+  const attacker = holderOf(state, f);
+  if (!hold || !attacker) {
+    // Nobody holds it, so there is no pull, no hit and no throw: only the time.
+    if (f.ticksLeft > 0) f.ticksLeft -= 1;
+    else letGo(state, f, 0, events);
+    return;
+  }
+  const { move, grab } = hold;
+  if (f.ticksLeft === 0) {
+    endHold(state, f, attacker, hold, ctx, events);
+    return;
+  }
+  if (grab.attackerWaits && attacker.move?.moveId !== move.id) {
+    emit(state, events, 'grab_ended', { ...grabDetail(attacker, f, hold), end: 'broken' });
+    letGo(state, f, 0, events);
+    return;
+  }
+  f.ticksLeft -= 1;
+  const tick = grab.holdTicks - f.ticksLeft;
+  if (grab.pull && tick < grab.pull.ticks) {
+    // An equal part of the way for each tick that is left. `followTick` does the last part.
+    const to = holdPoint(attacker, grab.pull, ctx);
+    const left = grab.pull.ticks - tick + 1;
+    for (const axis of ['x', 'y', 'z'] as const) f.pos[axis] += Math.trunc((to[axis] - f.pos[axis]) / left);
+  }
+  const { holdHits } = grab;
+  if (!holdHits || tick < holdHits.firstTick) return;
+  const since = tick - holdHits.firstTick;
+  if (since % holdHits.gapTicks !== 0 || since / holdHits.gapTicks >= holdHits.count) return;
+  const { damage, scalePermille } = comboDamage(state, f, holdHits.damage, ctx);
+  // A hit of the hold has no hit stop, so the gap between two hits is the gap of the data.
+  emit(state, events, 'hit', {
+    attacker: attacker.id, target: f.id, moveId: move.id, damage, scalePermille, comboHits: f.combo.hits,
+    hitStun: 0, hitStop: 0, advantage: null, hold: true,
+  });
+  gainMeter(state, attacker, ctx.content.rules.meter.gain[move.strength], 'hit', ctx, events);
+}
+
+/** The fighter that holds this one. */
+function holderOf(state: GameState, f: FighterState): FighterState | undefined {
+  return state.fighters.find((a) => a.id === f.heldBy);
+}
+
+/** The place where the attacker holds its target. */
+function holdPoint(attacker: FighterState, pull: NonNullable<Grab['pull']>, ctx: StepContext): Vec3 {
+  const scale = bodyScale(attacker, ctx);
+  return {
+    x: attacker.pos.x + attacker.facing * mulPermille(pull.x, scale),
+    y: attacker.pos.y + mulPermille(pull.y, scale),
+    z: attacker.pos.z,
+  };
+}
+
+/** After the movement of all fighters: a target at the hold point goes with its attacker. A pull does not go through a wall. */
+function followTick(state: GameState, f: FighterState, ctx: StepContext): void {
+  const grab = holdOf(f, ctx)?.grab;
+  const attacker = holderOf(state, f);
+  if (!grab?.pull || !attacker) return;
+  if (grab.holdTicks - f.ticksLeft >= grab.pull.ticks) f.pos = holdPoint(attacker, grab.pull, ctx);
+  f.grounded = f.pos.y === 0;
+  keepInRoom(f, ctx);
+}
+
+/** The end of the hold, from the data. */
+function endHold(state: GameState, f: FighterState, attacker: FighterState, hold: Hold, ctx: StepContext, events: GameEvent[]): void {
+  const { slam, release, pin } = hold.grab;
+  const end = slam ? 'slam' : release ? 'release' : pin ? 'pin' : 'throw';
+  emit(state, events, 'grab_ended', { ...grabDetail(attacker, f, hold), end });
+  if (release) {
+    letGo(state, f, release.stunTicks, events);
+    return;
+  }
+  f.heldMove = -1;
+  if (pin) {
+    // `heldBy` stays until it gets up, so the two bodies do not push.
+    f.pos = { x: attacker.pos.x, y: 0, z: attacker.pos.z };
+    f.grounded = true;
+    f.knockdownOnLanding = false;
+    setStatus(state, f, 'knockdown', ctx.content.rules.hit.knockdownTicks - 1, events);
+    emit(state, events, 'knocked_down', { target: f.id });
+    return;
+  }
+  f.heldBy = -1;
+  // `connectGrab` put the end speed in `vel`.
+  if (slam) spike(state, f, attacker.id, f.vel.x, slam, events);
+  else launch(state, f, f.vel.x, f.vel.y, events);
+}
+
+/** Makes a held fighter free where it is: after this stun on the floor, or in a free fall. */
+function letGo(state: GameState, f: FighterState, stunTicks: number, events: GameEvent[]): void {
+  f.vel = { x: 0, y: 0, z: 0 };
+  f.heldBy = -1;
+  f.heldMove = -1;
+  f.hangTicks = 0;
+  f.knockdownOnLanding = false;
+  f.grounded = f.pos.y === 0;
+  if (!f.grounded) setStatus(state, f, 'air', 0, events);
+  else if (stunTicks > 0) setStatus(state, f, 'hitstun', stunTicks - 1, events);
+  else setStatus(state, f, 'neutral', 0, events);
+}
+
+/** The part that the events of all holds share. */
+function grabDetail(attacker: FighterState, target: FighterState, { move, grab }: Hold): Record<string, unknown> {
+  return { attacker: attacker.id, target: target.id, moveId: move.id, hide: grab.hide ?? false };
 }
 
 /** Ends the combo on a fighter that is not in hitstun, launched or thrown. */
@@ -272,11 +384,17 @@ function endCombo(state: GameState, f: FighterState, events: GameEvent[]): void 
   if (f.control === 'dummy') state.training.comboEndedTick = state.tick;
 }
 
-/** After movement: the active hit windows of strikes and rushes against the hurt boxes, and the grabs at their first active frame. */
+/**
+ * After movement: the held targets go with their attackers. Then the active hit windows of strikes and rushes against the
+ * hurt boxes, the grabs that their hits start, and the grabs at their first active frame.
+ */
 export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]): void {
+  for (const f of state.fighters) followTick(state, f, ctx);
   // Find all overlaps first. So two fighters that hit each other on one tick both hit.
   const found = state.fighters.flatMap((attacker) => strikeOverlaps(state, attacker, ctx));
-  for (const { attacker, target, move, active, index, hit } of found) {
+  const grabs: StrikeOverlap[] = [];
+  for (const overlapNow of found) {
+    const { attacker, target, move, active, index, hit } = overlapNow;
     const inAir = !attacker.grounded && !target.grounded;
     const result = applyHit(state, attacker, target, move, hit, { x: attacker.pos.x, attackerStops: true }, ctx, events);
     if (result === 'miss') continue;
@@ -287,6 +405,13 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
     }
     active.hitLog.push({ hit: index, target: target.id });
     raiseResult(active, result);
+    if (hit.grabs && result === 'hit') grabs.push(overlapNow);
+  }
+  // "On hit, grab" comes after all strikes: a hit on the attacker on this tick took its move, so it grabs nobody.
+  for (const { attacker, target, move, active } of grabs) {
+    if (attacker.move !== active || attacker.waitTicks > 0 || !move.grab) continue;
+    // Two attackers can touch one target on this tick. The first one gets it, and then the target is safe.
+    if (fitsTargets(target, move.grab) && !isSafe(target, 'throw', ctx)) connectGrab(state, attacker, target, { move, grab: move.grab }, ctx, events);
   }
   // The strikes come first: a hit on a fighter ends its grab on this tick.
   for (const attacker of state.fighters) grabTick(state, attacker, ctx, events);
@@ -315,40 +440,65 @@ function fall(attacker: FighterState): void {
 function grabTick(state: GameState, attacker: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const move = currentMove(attacker, ctx);
   const active = attacker.move;
-  if (!move?.grab || !active || active.frame !== move.startup + 1 || !isActiveFrame(attacker, ctx)) return;
+  if (move?.type !== 'grab' || !move.grab || !active || attacker.waitTicks > 0) return;
+  if (active.frame !== move.startup + 1 || !isActiveFrame(attacker, ctx)) return;
   const { grab } = move;
+  const { nearTmm = 0, rangeTmm = 0, depthTmm = 0 } = grab;
   const ahead = (f: FighterState): number => attacker.facing * (f.pos.x - attacker.pos.x);
   const target = state.fighters
-    .filter((f) => f !== attacker && canBeGrabbed(f, ctx)
-      && ahead(f) >= 0 && ahead(f) <= grab.rangeTmm && Math.abs(f.pos.z - attacker.pos.z) <= grab.depthTmm)
+    .filter((f) => f !== attacker && canBeGrabbed(f, ctx) && fitsTargets(f, grab) && fitsHeight(attacker, f, grab, ctx)
+      && ahead(f) >= nearTmm && ahead(f) <= rangeTmm && Math.abs(f.pos.z - attacker.pos.z) <= depthTmm)
     .sort((a, b) => ahead(a) - ahead(b))[0];
   if (!target) {
     emit(state, events, 'grab_missed', { attacker: attacker.id, moveId: move.id });
     return;
   }
-  connectGrab(state, attacker, target, move.id, grab, ctx, events);
+  connectGrab(state, attacker, target, { move, grab }, ctx, events);
   raiseResult(active, 'hit');
 }
 
-/** The guard does not stop a grab. */
+/** The guard does not stop a grab, and a stun on the ground does. A launched target in the air can be grabbed. */
 function canBeGrabbed(f: FighterState, ctx: StepContext): boolean {
-  return f.grounded && f.status !== 'hitstun' && f.status !== 'blockstun' && !isSafe(f, 'throw', ctx);
+  return f.status !== 'hitstun' && f.status !== 'blockstun' && !isSafe(f, 'throw', ctx);
 }
 
-function connectGrab(
-  state: GameState, attacker: FighterState, target: FighterState, moveId: string, grab: NonNullable<Move['grab']>,
-  ctx: StepContext, events: GameEvent[],
-): void {
-  emit(state, events, 'grab_connected', { attacker: attacker.id, target: target.id, moveId });
+function fitsTargets(f: FighterState, { targets = 'ground' }: Grab): boolean {
+  return targets === 'both' || (targets === 'ground') === f.grounded;
+}
+
+/** True: the body box of the target touches the height of the grab box. */
+function fitsHeight(attacker: FighterState, target: FighterState, { height }: Grab, ctx: StepContext): boolean {
+  if (!height) return true;
+  const low = attacker.pos.y + height.y;
+  const body = hurtBox(target, ctx);
+  return low < body.y1 && body.y0 < low + height.h;
+}
+
+function connectGrab(state: GameState, attacker: FighterState, target: FighterState, hold: Hold, ctx: StepContext, events: GameEvent[]): void {
+  const { move, grab } = hold;
+  emit(state, events, 'grab_connected', { ...grabDetail(attacker, target, hold), holdTicks: grab.holdTicks });
   breakMove(state, target, events);
-  const damage = mulPermille(grab.damage, target.combo.scalePermille);
-  target.health = Math.max(target.health - damage, 0);
-  addToCombo(state, target, damage, ctx);
-  // Nothing moves a thrown fighter, so `vel` keeps the throw speed until `stunTick` lets it go.
-  // The throw does not need the move of the attacker, which can end before the hold.
-  target.vel = { x: attacker.facing * grab.throw.vx || 0, y: grab.throw.vy, z: 0 };
+  if (grab.damage > 0) comboDamage(state, target, grab.damage, ctx);
+  // A grab in the air makes the next fall faster, as a hit does, so a juggle ends. The strike of "on hit, grab" did it before.
+  if (!target.grounded && move.type === 'grab') target.combo.gravityPermille += ctx.content.rules.hit.gravityStepPermille;
+  // The hold decides the motion now, so the bounce of an earlier spike goes.
+  target.bounceSpeed = 0;
+  target.bounceBy = -1;
+  // `vel` does not move a thrown fighter. It keeps the end speed, with the facing of now, until `endHold`.
+  // A throw without `attackerWaits` does not need the move of the attacker, which can end before the hold.
+  const { vx, vy } = grab.throw ?? (grab.slam ? { vx: grab.slam.vx, vy: -grab.slam.speedDown } : { vx: 0, vy: 0 });
+  target.vel = { x: attacker.facing * vx || 0, y: vy, z: 0 };
   target.heldBy = attacker.id;
+  target.heldMove = ctx.content.moves.indexOf(move);
   setStatus(state, target, 'thrown', grab.holdTicks, events);
+  if (!grab.attackerWaits || !attacker.move) return;
+  // The attacker stands on its last active frame for `holdTicks` ticks. Its first recovery frame plays on the tick of the end.
+  attacker.waitTicks = grab.holdTicks + 1;
+  attacker.move.frame = move.startup + move.active;
+  if (attacker.grounded) attacker.vel = { x: 0, y: 0, z: 0 };
+  // Both start the hold on one tick.
+  attacker.hitStop = Math.max(attacker.hitStop, target.hitStop);
+  target.hitStop = attacker.hitStop;
 }
 
 interface StrikeOverlap {
@@ -367,12 +517,12 @@ function strikeOverlaps(state: GameState, attacker: FighterState, ctx: StepConte
   const move = currentMove(attacker, ctx);
   const active = attacker.move;
   // A landing ends the active frames.
-  if (!move || !active || !isActiveFrame(attacker, ctx)) return [];
+  if (!move || !active || attacker.waitTicks > 0 || !isActiveFrame(attacker, ctx)) return [];
   return move.hits.flatMap((hit, index) => {
     if (active.frame < hit.fromFrame || active.frame > hit.toFrame) return [];
     const box = hitBox(hit.box, hit, attacker.pos, attacker.facing, bodyScale(attacker, ctx));
     return state.fighters
-      .filter((target) => target !== attacker
+      .filter((target) => target !== attacker && hasBody(target, ctx)
         && !active.hitLog.some((l) => l.hit === index && l.target === target.id)
         && overlap(box, hurtBox(target, ctx)))
       .map((target) => ({ attacker, target, move, active, index, hit }));

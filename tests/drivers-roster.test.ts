@@ -40,6 +40,8 @@ describe('the check of the roster scenario', () => {
   it('finds a movement that did not come, and a pair that is missing', () => {
     expect(check(edited((e) => (e.name === 'dash_started' && e.detail.back === false ? null : e)))).toContain('slime against quad: no dash');
     expect(check(edited((e) => (e.name === 'jumped' ? null : e)))).toContain('quad against fox: no jump in the air');
+    expect(check(edited((e) => (e.name === 'dash_started' && e.detail.run === true ? null : e)))).toContain('quad against fox: no run');
+    expect(check(edited((e) => (e.name === 'jumped' && e.detail.kind === 'run' ? null : e)))).toContain('quad against fox: no jump from a run');
     const missing = check(edited((e) => (e.name === 'fighter_changed' && e.detail.to === 'tentacle' ? null : e)));
     expect(missing).toContain('tentacle against tentacle: 0 plays, and not 1');
   });

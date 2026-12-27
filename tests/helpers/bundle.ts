@@ -152,6 +152,73 @@ export function testBundle(overrides: Partial<ContentBundle> = {}): ContentBundl
   };
 }
 
+/** One move for each rule of the body plans (task 0402). The buttons do not collide with `testMoves`. */
+export function planMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, cancels: [] } as const;
+  const grabs = { ...special, cancels: [], type: 'grab', active: 1, hits: [] } as const;
+  return [
+    // The devour. It comes before the moves of its two buttons.
+    testMove({
+      ...grabs, id: 'p-devour', name: 'Plan devour', hits: [], cancels: [], input: { motion: 'none', buttons: ['mp', 'mk'] }, startup: 6, recovery: 20,
+      grab: {
+        rangeTmm: 8000, depthTmm: 3000, damage: 0, holdTicks: 40, attackerWaits: true, hide: true, pull: { ticks: 2, x: 0, y: 0 },
+        holdHits: { count: 5, firstTick: 8, gapTicks: 8, damage: 15 }, throw: { vx: 700, vy: 900 },
+      },
+    }),
+    // The grab at range with a pull, then a throw.
+    testMove({
+      ...grabs, id: 'p-reach', name: 'Plan reach', hits: [], cancels: [], input: { motion: 'none', buttons: ['mp'] }, startup: 8, recovery: 24,
+      grab: {
+        nearTmm: 5000, rangeTmm: 30000, depthTmm: 3000, damage: 40, holdTicks: 12, attackerWaits: true,
+        pull: { ticks: 6, x: 6000, y: 0 }, throw: { vx: 400, vy: 800 },
+      },
+    }),
+    // A grab of a target in the air, then a slam.
+    testMove({
+      ...grabs, id: 'p-air-reach', name: 'Plan air reach', hits: [], cancels: [], input: { motion: 'none', buttons: ['mk'] }, startup: 6, recovery: 24,
+      grab: {
+        rangeTmm: 20000, depthTmm: 3000, height: { y: 4000, h: 12000 }, targets: 'air', damage: 30, holdTicks: 8, attackerWaits: true,
+        pull: { ticks: 4, x: 5000, y: 9000 }, slam: { vx: 100, speedDown: 1500, bounceSpeed: 1200 },
+      },
+    }),
+    // A hold with hits on every target, then a release.
+    testMove({
+      ...grabs, id: 'p-snare', name: 'Plan snare', hits: [], cancels: [], input: { motion: 'none', buttons: ['hk'] }, startup: 7, recovery: 10,
+      grab: {
+        rangeTmm: 20000, depthTmm: 3000, height: { y: 0, h: 20000 }, targets: 'both', damage: 20, holdTicks: 30, attackerWaits: true,
+        pull: { ticks: 6, x: 6000, y: 0 }, holdHits: { count: 4, firstTick: 8, gapTicks: 5, damage: 10 }, release: { stunTicks: 20 },
+      },
+    }),
+    // The pounce: a rush from a run. Its hit starts a hold with hits, then a pin.
+    testMove({
+      ...special, id: 'p-pounce', name: 'Plan pounce', cancels: [], type: 'rush', onlyFrom: 'run', input: { motion: 'none', buttons: ['lk'] },
+      startup: 6, active: 10, recovery: 18,
+      hits: [testHit({ fromFrame: 7, toFrame: 16, damage: 50, push: 0, grabs: true })],
+      selfMotion: [{ fromFrame: 1, toFrame: 16, vx: 900, vy: 0 }],
+      grab: {
+        damage: 0, holdTicks: 26, attackerWaits: true, pull: { ticks: 3, x: 3000, y: 0 },
+        holdHits: { count: 3, firstTick: 6, gapTicks: 8, damage: 20 }, pin: {},
+      },
+    }),
+    // The standing normal of the pounce button, and a normal of the run.
+    testMove({ id: 'p-low', name: 'Plan low kick', input: { motion: 'none', buttons: ['lk'] }, chainStep: 2 }),
+    testMove({ id: 'p-run-hook', name: 'Plan run hook', onlyFrom: 'run', input: { motion: 'none', buttons: ['hp'] }, chainStep: 6, cancels: [] }),
+    // A two-button throw of the run.
+    testMove({
+      ...grabs, id: 'p-run-toss', name: 'Plan run toss', hits: [], cancels: [], group: 'throw', onlyFrom: 'run', input: { motion: 'none', buttons: ['lp', 'mp'] },
+      startup: 5, recovery: 24, grab: { rangeTmm: 9000, depthTmm: 3000, damage: 60, holdTicks: 10, throw: { vx: 300, vy: 600 } },
+    }),
+  ];
+}
+
+/** The test bundle with `planMoves`. The fox runs, and the dummy dashes. */
+export function planBundle(change: (m: Move) => Move = (m) => m): ContentBundle {
+  return testBundle({
+    moves: [...testMoves(), ...planMoves()].map(change),
+    fighters: [testFighter('fox', { movement: { run: { jumpSpeedX: 900 } } }), testFighter('dummy')],
+  });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }

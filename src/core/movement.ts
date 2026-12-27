@@ -3,7 +3,7 @@
 
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, InputSample, Sign, StepContext } from './contracts/types.ts';
-import { movementOf } from './context.ts';
+import { isRunning, movementOf } from './context.ts';
 import { emit } from './emit.ts';
 import { clamp, mulPermille, overlap, pushBox } from './geometry.ts';
 import { freshPresses, isHeld, usePresses } from './input.ts';
@@ -16,6 +16,7 @@ import { setStatus } from './status.ts';
  */
 export function movementTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   if (f.status === 'thrown') return;
+  if (isRunning(f, ctx) && f.input.held.x !== f.facing) stopRun(state, f, events);
   if (f.grounded && (f.status === 'neutral' || f.status === 'guard')) freeTick(state, f, ctx, events);
   else if (f.grounded && f.status === 'dash') tryJump(state, f, ctx, events);
   else if (f.status === 'air' && canAirJump(f, ctx) && freshPresses(f.input).includes('jump')) startAirJump(state, f, ctx, events);
@@ -45,11 +46,19 @@ function freeTick(state: GameState, f: FighterState, ctx: StepContext, events: G
   f.vel.z = mulPermille(held.z * rules.walkSpeedZ, part);
 }
 
-/** Starts a jump from a fresh press of the jump button. */
+/** The stick left the forward direction. The fighter is free on this tick, so it can turn, jump or guard at once. */
+function stopRun(state: GameState, f: FighterState, events: GameEvent[]): void {
+  f.vel.x = 0;
+  setStatus(state, f, 'neutral', 0, events);
+}
+
+/** Starts a jump from a fresh press of the jump button. A jump from a run is longer. */
 function tryJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): boolean {
   if (!freshPresses(f.input).includes('jump')) return false;
   usePresses(f.input, ['jump']);
-  startJump(state, f, f.input.held.x, ctx, events);
+  const { run, jumpSpeedY } = movementOf(f, ctx);
+  if (run && isRunning(f, ctx)) takeOff(state, f, f.facing * run.jumpSpeedX, jumpSpeedY, 'run', events);
+  else startJump(state, f, f.input.held.x, ctx, events);
   return true;
 }
 
@@ -66,10 +75,11 @@ function doubleTap(history: readonly InputSample[], fwd: Sign, tick: number, max
 
 function startDash(state: GameState, f: FighterState, back: boolean, ctx: StepContext, events: GameEvent[]): void {
   const rules = movementOf(f, ctx);
-  setStatus(state, f, back ? 'backdash' : 'dash', back ? rules.backdashTicks : rules.dashTicks, events);
+  const run = !back && rules.run !== undefined;
+  setStatus(state, f, back ? 'backdash' : 'dash', back ? rules.backdashTicks : run ? 0 : rules.dashTicks, events);
   f.vel.x = back ? -f.facing * rules.backdashSpeed : f.facing * rules.dashSpeed;
   f.vel.z = 0;
-  emit(state, events, 'dash_started', { fighter: f.id, back });
+  emit(state, events, 'dash_started', { fighter: f.id, back, ...(run ? { run } : {}) });
 }
 
 function groundTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
@@ -79,7 +89,7 @@ function groundTick(state: GameState, f: FighterState, ctx: StepContext, events:
   f.pos.z += f.vel.z;
   if (slides) {
     f.vel.x = slowDown(f.vel.x, movementOf(f, ctx).friction);
-  } else if (f.status === 'dash' || f.status === 'backdash') {
+  } else if ((f.status === 'dash' || f.status === 'backdash') && !isRunning(f, ctx)) {
     // The tick that starts the dash is the first of its ticks.
     f.ticksLeft -= 1;
     if (f.ticksLeft <= 0) {
@@ -183,7 +193,7 @@ function arcDrop(ticks: number, fall: number): number {
 
 /** The part that all jumps share. A new jump starts a new air chain. */
 function takeOff(
-  state: GameState, f: FighterState, vx: number, vy: number, kind: 'ground' | 'follow' | 'air', events: GameEvent[],
+  state: GameState, f: FighterState, vx: number, vy: number, kind: 'ground' | 'run' | 'follow' | 'air', events: GameEvent[],
 ): void {
   f.vel = { x: vx || 0, y: vy, z: 0 }; // Never -0.
   f.grounded = false;
@@ -200,12 +210,15 @@ export function pushTick(state: GameState, ctx: StepContext, _events: GameEvent[
   for (const f of fighters) keepInRoom(f, ctx);
   fighters.forEach((a, i) => {
     for (const b of fighters.slice(i + 1)) {
+      // A pinned fighter lies under its attacker. The two push again when it gets up.
+      if (a.heldBy === b.id || b.heldBy === a.id) continue;
       if (a.grounded && b.grounded && overlap(pushBox(a, ctx), pushBox(b, ctx))) separate(a, b, ctx);
     }
   });
 }
 
-function keepInRoom(f: FighterState, ctx: StepContext): void {
+/** The walls stop the push box of a fighter. */
+export function keepInRoom(f: FighterState, ctx: StepContext): void {
   const { lengthTmm, depthTmm } = ctx.content.rules.room;
   const box = pushBox(f, ctx);
   f.pos.x = clamp(f.pos.x, f.pos.x - box.x0, lengthTmm - (box.x1 - f.pos.x));

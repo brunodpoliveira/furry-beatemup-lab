@@ -2,7 +2,7 @@
 // Pure: it takes the parsed JSON of each file. tools/content.ts reads the files.
 
 import { z } from 'zod';
-import { CONTENT_FILES, type ContentBundle, type ContentKind, type FighterDef, type Move, type Movement } from './schema.ts';
+import { CONTENT_FILES, type ContentBundle, type ContentKind, type FighterDef, type Grab, type Move, type Movement } from './schema.ts';
 
 export interface ContentProblem {
   readonly file: string;
@@ -28,7 +28,10 @@ function checkMove(m: Move, at: (message: string) => void): void {
   if ((m.group === 'normal') !== (m.chainStep !== null)) at('chainStep is for the group "normal", and only for it');
   if ((m.type === 'projectile') !== (m.projectile !== null)) at('"projectile" data is for the type "projectile", and only for it');
   if ((m.type === 'beam') !== (m.beam !== null)) at('"beam" data is for the type "beam", and only for it');
-  if ((m.type === 'grab') !== (m.grab !== null)) at('"grab" data is for the type "grab", and only for it');
+  if (m.type === 'grab' && !m.grab) at('the type "grab" needs "grab" data');
+  if (m.grab && (m.type === 'projectile' || m.type === 'beam')) at('"grab" data is for the types "grab", "strike" and "rush"');
+  if (m.grab) checkGrab(m, m.grab, at);
+  if (m.onlyFrom && m.stance !== 'ground') at('a move from a run starts on the ground');
   if (m.type === 'strike' || m.type === 'rush') {
     if (m.hits.length === 0) at(`a ${m.type} needs at least one hit window`);
   } else if (m.hits.length > 0) {
@@ -39,6 +42,9 @@ function checkMove(m: Move, at: (message: string) => void): void {
       at(`hits[${i}]: frames ${h.fromFrame}-${h.toFrame} are outside the active frames ${firstActive}-${lastActive}`);
     }
     if (h.fromFrame > h.toFrame) at(`hits[${i}]: fromFrame is after toFrame`);
+    if (!h.grabs) continue;
+    if (!m.grab) at(`hits[${i}]: "grabs" needs the "grab" data of the move`);
+    if (h.launch || h.knockdown || h.spike) at(`hits[${i}]: a hit that grabs has no launch, no knockdown and no spike`);
   }
   // A move that ends on landing has no fixed last frame: its ranges may go past the active frames.
   const max = m.endsOnLanding ? Number.MAX_SAFE_INTEGER : total;
@@ -56,6 +62,37 @@ function checkMove(m: Move, at: (message: string) => void): void {
   if (m.input.buttons.includes('jump') || m.input.buttons.includes('guard')) at('a move uses attack buttons only');
 }
 
+/** The rules between the values of one grab. */
+function checkGrab(m: Move, g: Grab, at: (message: string) => void): void {
+  if (m.type === 'grab') {
+    if (g.rangeTmm === undefined || g.depthTmm === undefined) at('grab: the type "grab" needs rangeTmm and depthTmm');
+    if ((g.nearTmm ?? 0) >= (g.rangeTmm ?? Infinity)) at(`grab: nearTmm ${g.nearTmm} must be less than rangeTmm ${g.rangeTmm}`);
+    if ((g.targets ?? 'ground') !== 'ground' && !g.height) at(`grab: the targets "${g.targets}" need a height`);
+  } else {
+    if (!m.hits.some((h) => h.grabs)) at('the "grab" data of a strike or a rush needs a hit window with "grabs"');
+    if (g.rangeTmm !== undefined || g.depthTmm !== undefined || g.nearTmm !== undefined || g.height) {
+      at('grab: the hit box of a strike or a rush finds the target, so rangeTmm, depthTmm, nearTmm and height have no use');
+    }
+    if (!g.attackerWaits) at('grab: a strike or a rush that grabs needs attackerWaits');
+  }
+
+  const ends = (['throw', 'slam', 'release', 'pin'] as const).filter((end) => g[end]);
+  if (ends.length !== 1) at(`grab: it needs exactly one end of throw, slam, release and pin, and it has ${ends.join(', ') || 'none'}`);
+  if ((g.release ?? g.pin) && !g.pull) at('grab: a release and a pin are at the attacker, so they need a pull');
+
+  if (g.pull && g.pull.ticks > g.holdTicks) at(`grab: the pull of ${g.pull.ticks} ticks is longer than the hold of ${g.holdTicks}`);
+  if (g.holdHits) {
+    const last = g.holdHits.firstTick + (g.holdHits.count - 1) * g.holdHits.gapTicks;
+    if (last > g.holdTicks) at(`grab: the last hold hit is on hold tick ${last}, after the hold of ${g.holdTicks}`);
+  }
+  if (g.hide && g.holdTicks === 0) at('grab: "hide" needs a hold');
+  // A target that follows the attacker, or that is inside it, needs an attacker that is still there.
+  const ticksLeft = m.endsOnLanding ? 0 : m.active - 1 + m.recovery;
+  if ((g.pull || g.holdHits || g.hide) && !g.attackerWaits && ticksLeft < g.holdTicks) {
+    at(`grab: the hold of ${g.holdTicks} ticks is longer than the move of the attacker, so it needs attackerWaits`);
+  }
+}
+
 /** The rules between two movement values must stay true with the values of the fighter. */
 function checkFighterMovement(own: NonNullable<FighterDef['movement']>, shared: Movement, at: (message: string) => void): void {
   const { ticks, minSpeedY } = shared.followJump;
@@ -66,6 +103,13 @@ function checkFighterMovement(own: NonNullable<FighterDef['movement']>, shared: 
   const safe = own.backdashSafeTicks ?? shared.backdashSafeTicks;
   const ticksOfBackdash = own.backdashTicks ?? shared.backdashTicks;
   if (safe > ticksOfBackdash) at(`movement.backdashSafeTicks ${safe} must not be more than backdashTicks ${ticksOfBackdash}`);
+  if (!own.run) return;
+  const jumpSpeedX = own.jumpSpeedX ?? shared.jumpSpeedX;
+  if (own.run.jumpSpeedX <= jumpSpeedX) at(`movement.run.jumpSpeedX ${own.run.jumpSpeedX} must be more than movement.jumpSpeedX ${jumpSpeedX}`);
+  const dashSpeed = own.dashSpeed ?? shared.dashSpeed;
+  const walkSpeedX = own.walkSpeedX ?? shared.walkSpeedX;
+  if (dashSpeed <= walkSpeedX) at(`movement.dashSpeed ${dashSpeed} is the speed of the run: it must be more than walkSpeedX ${walkSpeedX}`);
+  if (own.dashTicks !== undefined) at('movement.dashTicks has no use with a run');
 }
 
 export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): ContentResult {
@@ -110,7 +154,8 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
         continue;
       }
       // Two moves of one style with the same stance, motion and buttons: the player cannot select the second one.
-      const key = `${m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`;
+      // A move from a run can share the input of a move that does not need the run.
+      const key = `${m.onlyFrom ?? m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`;
       const other = inputs.get(key);
       if (other) at(`"${moveId}" and "${other}" have the same input (${key})`);
       inputs.set(key, moveId);
@@ -120,9 +165,14 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       if (!m) continue;
       for (const c of m.cancels) {
         if (c.into === 'jump' || c.into === 'chain') continue;
-        if (!s.moves.some((other) => moves.get(other)?.group === c.into)) at(`"${moveId}" cancels into "${c.into}", but the style has no such move`);
+        // No cancel goes into a move of the type "grab" or into a move from a run.
+        const fits = (other: Move | undefined): boolean => other?.group === c.into && other.type !== 'grab' && !other.onlyFrom;
+        if (!s.moves.some((other) => fits(moves.get(other)))) at(`"${moveId}" cancels into "${c.into}", but the style has no such move`);
       }
     }
+    const users = bundle.fighters.filter((f) => f.styleId === s.id);
+    const fromRun = s.moves.find((moveId) => moves.get(moveId)?.onlyFrom === 'run');
+    if (fromRun && users.length > 0 && !users.some((f) => f.movement?.run)) at(`"${fromRun}" starts only from a run, but no fighter of the style has a run`);
   }
 
   for (const f of bundle.fighters) {
