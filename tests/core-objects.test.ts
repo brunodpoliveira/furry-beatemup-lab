@@ -128,7 +128,9 @@ describe('a projectile', () => {
     expect(sim.f.hitStop).toBe(0); // The owner does not stop.
     expect(sim.state.projectiles).toEqual([]);
     expect(sim.one('projectile_ended')).toMatchObject({ time: hit.time, detail: { id: 1, reason: 'hit' } });
-    sim.tick(200);
+    sim.tick(80); // After the end of the combo, and before the dummy resets.
+    sim.one('combo_ended');
+    expect(sim.all('training_reset')).toEqual([]);
     sim.one('hit');
     expect(sim.dummy.health).toBe(930);
     expect(facing * (sim.dummy.pos.x - at)).toBeGreaterThan(0);
@@ -241,7 +243,8 @@ describe('a beam', () => {
     expect(hits.map((e) => e.time - started.time)).toEqual(Array.from({ length: HITS }, (_, i) => i * hitEveryTicks));
     expect(hits.map((e) => e.detail.comboHits)).toEqual(Array.from({ length: HITS }, (_, i) => i + 1));
     expect(sim.f).toMatchObject({ hitStop: 0, move: { moveId: 't-beam', result: 'hit' } });
-    sim.tick(150);
+    sim.tick(60); // After the end of the combo, and before the dummy resets.
+    expect(sim.all('training_reset')).toEqual([]);
     expect(sim.all('hit')).toHaveLength(HITS);
     expect(sim.one('combo_ended').detail.hits).toBe(HITS);
     expect(facing * (sim.dummy.pos.x - 60000)).toBeGreaterThan(20000); // Away from the owner.
