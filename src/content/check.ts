@@ -128,6 +128,12 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
   if (r.training.wallGapTmm >= r.room.lengthTmm) atRules('training.wallGapTmm must be less than room.lengthTmm');
   if (r.hit.scaleMinPermille === 0) atRules('hit.scaleMinPermille must be above 0, or a long combo does no damage');
   if (r.input.historySize < 8) atRules('input.historySize must hold the longest motion: at least 8 changes');
+  // Then a normal that a move with more buttons replaces never had an active frame.
+  for (const m of bundle.moves) {
+    if (m.group === 'normal' && r.input.multiPressTicks >= m.startup) {
+      atRules(`input.multiPressTicks must be less than the startup of each normal: "${m.id}" has ${m.startup}`);
+    }
+  }
 
   return { bundle: problems.length === 0 ? bundle : null, problems };
 }

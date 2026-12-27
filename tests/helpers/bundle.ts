@@ -13,7 +13,7 @@ export function testRules(): Rules {
       walkSpeedX: 400, walkSpeedZ: 267, lockWalkPermille: 600, dashTapTicks: 12, dashSpeed: 917, dashTicks: 18,
       backdashSpeed: 800, backdashTicks: 14, backdashSafeTicks: 6, jumpSpeedY: 1188, jumpSpeedX: 400, gravity: 54, friction: 60,
     },
-    input: { bufferTicks: 6, motionStepTicks: 10, motionButtonTicks: 10, chargeTicks: 40, historySize: 32 },
+    input: { bufferTicks: 6, motionStepTicks: 10, motionButtonTicks: 10, chargeTicks: 40, historySize: 32, multiPressTicks: 3 },
     hit: {
       hitStop: { light: 6, medium: 9, heavy: 12, special: 9, hyper: 16 },
       knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300,

@@ -21,7 +21,8 @@
     "motionStepTicks": 10,
     "motionButtonTicks": 10,
     "chargeTicks": 40,
-    "historySize": 32
+    "historySize": 32,
+    "multiPressTicks": 3
   },
   "hit": {
     "hitStop": { "light": 6, "medium": 9, "heavy": 12, "special": 9, "hyper": 16 },

@@ -68,6 +68,17 @@ describe('content check', () => {
     expect(problemsOf({ fighters: [testFighter('fox')] }).join(' ')).toMatch(/the fighter "dummy" is missing/);
   });
 
+  it('refuses a window for the second button that is below 0, or not less than the startup of each normal', () => {
+    const withWindow = (multiPressTicks: number): Partial<ContentBundle> =>
+      ({ rules: { ...testRules(), input: { ...testRules().input, multiPressTicks } } });
+    expect(problemsOf(withWindow(-1)).join(' ')).toMatch(/multiPressTicks/);
+    expect(problemsOf(withWindow(0))).toEqual([]);
+    expect(problemsOf(withWindow(3))).toEqual([]);
+    // The startup of the jab is 4.
+    expect(problemsOf(withWindow(4)).join(' ')).toMatch(/rules.json: input.multiPressTicks must be less than the startup of each normal: "t-jab" has 4/);
+    expect(problemsOf(withWindow(5)).join(' ')).toMatch(/"t-jab" has 4/);
+  });
+
   it('refuses a cancel into a group that the style does not have', () => {
     const moves = testMoves().filter((m) => m.group !== 'hyper');
     expect(problemsOf({ moves }).join(' ')).toMatch(/cancels into "hyper"/);

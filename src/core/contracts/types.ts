@@ -113,7 +113,10 @@ export interface FighterState {
   facing: Facing;
   grounded: boolean;
   status: FighterStatus;
-  /** Ticks in the status of now. */
+  /**
+   * Ticks in the status of now. A cancel keeps the status "move", so the count goes on.
+   * For a move that started from a free status, it is equal to `move.frame` when `moveSelect` runs.
+   */
   statusTicks: number;
   /** Ticks left of hitstun, blockstun, knockdown, getup, dash, backdash or thrown. */
   ticksLeft: number;

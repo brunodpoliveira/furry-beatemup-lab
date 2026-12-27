@@ -129,6 +129,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 | Rule | Proposal |
 |---|---|
 | Input buffer | A button press stays valid for 6 ticks. A move that is not possible now starts at the first possible tick inside that time. |
+| Two-button window | The second button of a two-button move can come up to 3 ticks after the first one. The move then replaces the normal of the first button, if that normal started from a free state and is in its startup with no hit. |
 | Motion window | Each step of a motion must come within 10 ticks of the step before it. The button must come within 10 ticks of the last step. |
 | Motions | Quarter circle forward (QCF), quarter circle back (QCB), rising motion (forward, down, down-forward), double QCF, double tap |
 | Charge | Not used by the brawler. The parser supports it: hold back for 40 ticks, then forward and a button. |

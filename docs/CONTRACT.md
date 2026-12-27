@@ -50,7 +50,7 @@ The pure shell modules are `input.ts`, `hook.ts` and `loop.ts` in `src/shell/`, 
 | `move_started` | fighter, moveId, cancelOf (a move id or null) | core: moves |
 | `move_active` | fighter, moveId, frame (the first active frame) | core: moves |
 | `move_recovery` | fighter, moveId, frame (the first recovery frame) | core: moves |
-| `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land) | core: moves |
+| `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
 | `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null when the target left the ground) | core: hits |
 | `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
