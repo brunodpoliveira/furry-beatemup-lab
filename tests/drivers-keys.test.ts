@@ -1,0 +1,205 @@
+// The real-input driver of the training room and the check of its scenario (milestone M4).
+import { describe, expect, it } from 'vitest';
+import {
+  createGame, hashState, isActiveFrame, PLAYER, step,
+  type Command, type GameEvent, type GameState, type InputState,
+} from '../src/core/index.ts';
+import {
+  checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS, runScenario,
+  trainingKeyCommand, type KeyFrame, type SimResult,
+} from '../src/drivers/index.ts';
+import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const scenario = findScenario('training-keys');
+const moves = ctx.movesByStyle.get('brawler') ?? [];
+const run = (seed: number): SimResult => runScenario(scenario, seed, { ctx });
+const first = run(1);
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+}
+
+interface Played {
+  readonly frames: readonly KeyFrame[];
+  /** The commands of each tick. */
+  readonly commands: readonly (readonly Command[])[];
+  /** The most active frames that one play of each move had. */
+  readonly active: ReadonlyMap<string, number>;
+  readonly final: GameState;
+}
+
+const memo = new Map<number, Played>();
+
+/** Plays a run tick by tick, as the page does with `bot=1`. */
+function playKeys(seed: number): Played {
+  const known = memo.get(seed);
+  if (known) return known;
+  const player = makeKeyPlayer(seed);
+  const frames: KeyFrame[] = [];
+  const commands: (readonly Command[])[] = [];
+  const active = new Map<string, number>();
+  let count = 0;
+  let lastFrame = 0;
+  let held: InputState = { x: 0, z: 0, buttons: 0 };
+  let state = createGame({ seed }, ctx);
+  for (let i = 0; i < scenario.ticks; i++) {
+    const frame = player.next(state, ctx);
+    const next = keyFrameCommands(frame, held, state);
+    held = next.held;
+    state = step(state, next.commands, ctx).state;
+    frames.push(frame);
+    commands.push(next.commands);
+    const f = state.fighters[PLAYER];
+    if (!f?.move) continue;
+    if (f.move.frame === 1) count = 0;
+    // The hit stop repeats a frame.
+    if (isActiveFrame(f, ctx) && f.move.frame !== lastFrame) count += 1;
+    lastFrame = f.move.frame;
+    active.set(f.move.moveId, Math.max(active.get(f.move.moveId) ?? 0, count));
+  }
+  const played = { frames, commands, active, final: state };
+  memo.set(seed, played);
+  return played;
+}
+
+/** The lengths of the runs of equal values. The first and the last run can be cut, so they are not there. */
+function runLengths(values: readonly unknown[]): { value: unknown; ticks: number }[] {
+  const out: { value: unknown; ticks: number }[] = [];
+  for (const value of values) {
+    const last = out.at(-1);
+    if (last && last.value === value) last.ticks += 1;
+    else out.push({ value, ticks: 1 });
+  }
+  return out.slice(1, -1);
+}
+
+function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
+  return { ...first, events: first.events.map(change).filter((e) => e !== null) };
+}
+
+describe('the key driver', () => {
+  it('passes its check on other seeds', () => {
+    // `pnpm fb run training-keys --seeds 1..20` does the wide sweep.
+    const problems = [1, 2, 3, 4].flatMap((seed) => (scenario.check?.(seed === 1 ? first : run(seed)) ?? ['no check']).map((f) => `seed ${seed}: ${f}`));
+    expect(problems).toEqual([]);
+  }, 60_000);
+
+  it('is not structural, and it sends no assist event', () => {
+    expect(scenario.makeDriver?.(1).structural).toBe(false);
+    expect(first.events.some((e) => e.name === 'driver_assist')).toBe(false);
+  });
+
+  it('never writes the state', () => {
+    const driver = makeTrainingKeysDriver(2);
+    let state = createGame({ seed: 2 }, ctx);
+    for (let i = 0; i < 1500; i++) state = step(state, driver.commands(deepFreeze(state), ctx, []), ctx).state;
+    expect(state.tick).toBe(1500);
+  });
+
+  it('has human limits, and its input commands come from the key layout', () => {
+    for (const seed of [1, 2]) {
+      const { frames, commands } = playKeys(seed);
+      const inputs = commands.flatMap((list, i) => list.filter((c) => c.kind === 'input').map((command) => ({ command, keys: frames[i]?.keys })));
+      expect(inputs.length).toBeGreaterThan(200);
+      for (const { command, keys } of inputs) expect(command).toEqual({ kind: 'input', fighter: PLAYER, ...inputFromKeys(keys ?? new Set()) });
+      expect(frames.flatMap((f) => [...f.keys]).every((code) => KEYMAP[code] !== undefined)).toBe(true);
+      expect(new Set(frames.flatMap((f) => [...f.keys])).size).toBe(Object.keys(KEYMAP).length);
+
+      for (const code of Object.keys(KEYMAP)) {
+        const short = runLengths(frames.map((f) => f.keys.has(code))).filter((r) => r.ticks < MIN_HOLD_TICKS);
+        expect(short, `seed ${seed}, key ${code}`).toEqual([]);
+      }
+      const sticks = runLengths(frames.map((f) => {
+        const { x, z } = inputFromKeys(f.keys);
+        return `${x},${z}`;
+      }));
+      expect(sticks.filter((r) => r.value !== '0,0' && r.ticks < MIN_HOLD_TICKS)).toEqual([]);
+    }
+  });
+
+  it('changes its times with the seed', () => {
+    const taps = (seed: number): number[] =>
+      runLengths(playKeys(seed).frames.map((f) => f.keys.has('KeyU'))).filter((r) => r.value === true).map((r) => r.ticks);
+    const [a, b] = [taps(1), taps(2)];
+    expect(new Set([...a, ...b]).size).toBeGreaterThan(2);
+    expect(a).not.toEqual(b);
+  });
+
+  it('gives the page the same game as the scenario, and a replay gives the same hash', () => {
+    expect(hashState(playKeys(1).final)).toBe(first.hash);
+    expect(runScenario(scenario, 1, { ctx, replay: first.inputs }).hash).toBe(first.hash);
+  });
+});
+
+describe('the training keys', () => {
+  it('give the commands of the training room', () => {
+    const state = createGame({ seed: 1 }, ctx);
+    const none = new Set<string>();
+    expect(trainingKeyCommand('KeyR', none, state)).toEqual({ kind: 'training-reset', dummyPlace: 'center' });
+    expect(trainingKeyCommand('KeyR', new Set(['ShiftLeft']), state)).toEqual({ kind: 'training-reset', dummyPlace: 'wall' });
+    expect(trainingKeyCommand('KeyM', none, state)).toEqual({ kind: 'set-meter-mode', mode: 'refill' });
+    state.training.meterMode = 'refill';
+    expect(trainingKeyCommand('KeyM', none, state)).toEqual({ kind: 'set-meter-mode', mode: 'normal' });
+    expect(['Digit1', 'Digit2', 'Digit3', 'Digit4'].map((code) => trainingKeyCommand(code, none, state)))
+      .toEqual(['stand', 'jump', 'guard-all', 'guard-after-first'].map((mode) => ({ kind: 'set-dummy-mode', mode })));
+    expect(['Digit5', 'KeyU', 'KeyB'].map((code) => trainingKeyCommand(code, none, state))).toEqual([null, null, null]);
+  });
+});
+
+describe('the frame data', () => {
+  it('has the active frames of the data for each move, also for a move that ends on landing', () => {
+    // No event tells the end of the active frames in the air, so this test counts them in the states.
+    expect(Object.fromEntries(playKeys(1).active)).toEqual(Object.fromEntries(moves.map((m) => [m.id, m.active])));
+  });
+
+  it('measures each phase of each move from the events', () => {
+    const plays = measureMoves(first.events, moves);
+    expect(new Set(plays.map((p) => p.moveId)).size).toBe(30);
+    const hyper = plays.find((p) => p.moveId === 'nine-tail-flare-l' && p.phases.recovery !== undefined);
+    expect(hyper?.phases).toEqual({ startup: 8, active: 50, recovery: 30 });
+    const rush = plays.find((p) => p.moveId === 'dash-kicks-h' && p.phases.recovery !== undefined);
+    expect(rush?.phases).toEqual({ startup: 14, active: 31, recovery: 22 });
+    expect(rush?.hitFrames).toHaveLength(4);
+  });
+});
+
+describe('the check of the scenario', () => {
+  const check = (result: SimResult): string => checkTrainingKeys(result, moves).join('\n');
+  const shift = (name: string, moveId: string) => (e: GameEvent): GameEvent =>
+    (e.name === name && e.detail.moveId === moveId ? { ...e, time: e.time + 1 } : e);
+
+  it('finds a wrong startup, active and recovery', () => {
+    expect(check(edited(shift('move_active', 'nine-tail-flare-l')))).toMatch(/nine-tail-flare-l at tick \d+: the measured startup is 9 ticks, the data has 8/);
+    expect(check(edited(shift('move_recovery', 'tail-sweep')))).toMatch(/tail-sweep at tick \d+: the measured active is 6 ticks, the data has 5/);
+    expect(check(edited(shift('move_ended', 'tail-sweep')))).toMatch(/tail-sweep at tick \d+: the measured recovery is 25 ticks, the data has 24/);
+    expect(check(edited(shift('move_recovery', 'air-jab')))).toMatch(/air-jab at tick \d+: the recovery did not start at the landing/);
+  });
+
+  it('finds a phase that nothing measured', () => {
+    expect(check(edited((e) => (e.name === 'move_recovery' && e.detail.moveId === 'hook' ? null : e)))).toMatch(/hook: nothing measured the active\nhook: nothing measured the recovery/);
+  });
+
+  it('finds a motion that did not hit with the fighter facing left', () => {
+    const failures = check(edited((e) => (e.name === 'facing_changed' ? null : e)));
+    for (const motion of ['forward', 'qcf', 'qcb', 'rise', 'qcf-qcf']) expect(failures).toContain(`no hit with the motion ${motion} and the fighter facing left`);
+  });
+
+  it('finds a missing combo', () => {
+    const failures = check(edited((e) => (e.name === 'combo_ended' ? { ...e, detail: { ...e.detail, hits: 2 } } : e)));
+    expect(failures).toMatch(/no combo with a chain of 3 normals, a special and the hyper/);
+    expect(failures).toMatch(/no combo with the launcher, a jump and 2 air normals/);
+  });
+
+  it('finds a stuck fighter, a long wait and a script that did not end', () => {
+    const lastStun = first.events.findLast((e) => e.name === 'status_changed' && e.detail.to === 'neutral');
+    expect(check(edited((e) => (e === lastStun ? null : e)))).toMatch(/stuck: fighter \d is in \w+ for \d+ ticks/);
+    expect(check({ ...first, inputs: first.inputs.filter((i) => i.tick < 500 || i.tick > 1000) })).toMatch(/stuck: the script waits/);
+    expect(check({ ...first, ticks: (first.inputs.at(-1)?.tick ?? 0) + 10 })).toMatch(/the script did not end/);
+  });
+});

@@ -1,0 +1,579 @@
+// The real-input driver of the training room (milestone M4) and the check of its scenario.
+// It plays with fingers: for each tick it gives the keys that are down. The key layout of the shell makes the commands.
+// It looks at the state of now for the distance and for the end of a move, as a player looks at the picture.
+// It does not react inside a combo. It plays the rhythm that the frame data gives, as a player learns it.
+
+import type { Button, Motion, Move } from '../content/schema.ts';
+import {
+  createRng, DUMMY, isFree, nextInt, PLAYER,
+  type Command, type DummyMode, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
+  type RngState, type Sign, type StepContext,
+} from '../core/index.ts';
+import { inputCommand, inputFromKeys, KEYMAP, type StickKey } from '../shell/input.ts';
+import type { Driver } from './driver.ts';
+import type { SimResult } from './sim.ts';
+import { checkTraining } from './training.ts';
+
+/** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
+const SEED_SALT = 0x4b45_0205;
+/** The human limit: a key stays down, and a stick step lasts, this many ticks or more. */
+export const MIN_HOLD_TICKS = 2;
+/** The longest wait for one thing. After it the script goes on, and the check reports the wait. */
+const WAIT_CAP = 400;
+/** No normal wait of the script is this long. */
+const QUIET_CAP = 300;
+/** No status except the free ones lasts this long. */
+const STATUS_CAP = 240;
+/** The player stands this far inside the reach of a move. */
+const REACH_MARGIN = 1500;
+/** The farthest start of a projectile or a beam. */
+const FAR_START = 14000;
+
+type Range = readonly [min: number, max: number];
+
+const TAP: Range = [2, 5];
+/** A tap inside a combo. */
+const QUICK_TAP: Range = [2, 3];
+/** A button inside a combo comes this many ticks from the first tick that can take it. The input buffer holds an early one. */
+const RHYTHM: Range = [-4, 1];
+
+// --- the keys of the page ---------------------------------------------------------------------------------------
+
+const DUMMY_MODE_KEYS: Readonly<Record<string, DummyMode>> = {
+  Digit1: 'stand', Digit2: 'jump', Digit3: 'guard-all', Digit4: 'guard-after-first',
+};
+
+/** The command of a training key, or null for another key. The page and the driver both use it. `keys` are the keys that are down. */
+export function trainingKeyCommand(code: string, keys: ReadonlySet<string>, state: GameState): Command | null {
+  if (code === 'KeyR') return { kind: 'training-reset', dummyPlace: keys.has('ShiftLeft') ? 'wall' : 'center' };
+  if (code === 'KeyM') return { kind: 'set-meter-mode', mode: state.training.meterMode === 'normal' ? 'refill' : 'normal' };
+  const mode = DUMMY_MODE_KEYS[code];
+  return mode ? { kind: 'set-dummy-mode', mode } : null;
+}
+
+/** What the fingers do on one tick. */
+export interface KeyFrame {
+  /** The codes of `KEYMAP` that are down. */
+  readonly keys: ReadonlySet<string>;
+  /** The training keys that go down on this tick. */
+  readonly training: readonly string[];
+}
+
+/** Plays the training script. Call `next` one time for each tick, with the state before that tick. */
+export interface KeyPlayer {
+  next(state: GameState, ctx: StepContext): KeyFrame;
+}
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+const RELEASED: KeyFrame = { keys: NO_KEYS, training: [] };
+
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`the key driver needs ${what}`);
+  return value;
+}
+
+function keyFor(target: StickKey | Button): string {
+  return must(Object.keys(KEYMAP).find((code) => KEYMAP[code] === target), `a key for ${target}`);
+}
+
+// --- the script -------------------------------------------------------------------------------------------------
+
+/** One script step is one tick. The script sees the next state after each `yield`. */
+type Script<T = void> = Generator<KeyFrame, T, void>;
+
+interface MotionPlan {
+  /** Stick directions relative to the facing: [forward, depth]. */
+  readonly steps: readonly (readonly [Sign, Sign])[];
+  /** Hold guard: the facing stays, and a double tap forward does not start a dash. */
+  readonly lock?: boolean;
+}
+
+const QCF: MotionPlan['steps'] = [[0, 1], [1, 1], [1, 0]];
+const MOTION_PLANS: Readonly<Record<Exclude<Motion, 'charge'>, MotionPlan>> = {
+  none: { steps: [] },
+  forward: { steps: [[1, 0]] },
+  qcf: { steps: QCF },
+  qcb: { steps: [[0, 1], [-1, 1], [-1, 0]], lock: true },
+  // Two forward steps in 12 ticks start a dash. The special cancels it.
+  rise: { steps: [[1, 0], [0, 1], [1, 1]] },
+  'qcf-qcf': { steps: [...QCF, ...QCF], lock: true },
+};
+
+class TrainingFingers implements KeyPlayer {
+  private readonly rng: RngState;
+  private script: Script | null = null;
+  private state!: GameState;
+  private ctx!: StepContext;
+
+  constructor(seed: number) {
+    this.rng = createRng((seed ^ SEED_SALT) >>> 0);
+  }
+
+  next(state: GameState, ctx: StepContext): KeyFrame {
+    this.state = state;
+    this.ctx = ctx;
+    this.script ??= this.run();
+    const frame = this.script.next();
+    return frame.done ? RELEASED : frame.value;
+  }
+
+  private *run(): Script {
+    const parts: (() => Script)[] = [
+      ...this.moves().map((m) => () => this.soloPart(m)),
+      ...this.leftMoves().map((m) => () => this.leftPart(m)),
+      () => this.guardThrowPart(),
+      () => this.groundComboPart(),
+      () => this.airComboPart(),
+    ];
+    for (const part of this.shuffle(parts)) {
+      yield* this.tapTraining('KeyR');
+      yield* part();
+      yield* this.settle();
+    }
+  }
+
+  /** One move for each motion. The one for the quarter circle forward is a projectile. */
+  private leftMoves(): Move[] {
+    const moves = this.moves().filter((m) => m.input.motion !== 'none');
+    return [...new Set(moves.map((m) => m.input.motion))].map((motion) => {
+      const same = moves.filter((m) => m.input.motion === motion);
+      const projectiles = same.filter((m) => m.type === 'projectile');
+      return this.pick(projectiles.length > 0 ? projectiles : same);
+    });
+  }
+
+  /** One move on the standing dummy, from the start points. */
+  private *soloPart(m: Move): Script {
+    yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
+    yield* this.walkTo(this.startDistance(m));
+    yield* this.solo(m);
+  }
+
+  /** One move from the other side of the dummy, so the fighter faces left. */
+  private *leftPart(m: Move): Script {
+    yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
+    const distance = this.startDistance(m);
+    // The push boxes stop a walk through the dummy, so the player goes around it in the depth.
+    const { depth } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes.push;
+    const { walkSpeedZ, dashTapTicks } = this.ctx.content.rules.movement;
+    const away = this.pick<Sign>([-1, 1]);
+    yield* this.holdUntil(0, away, () => Math.abs(this.player.pos.z - this.dummy.pos.z) > 2 * depth + 500);
+    yield* this.holdUntil(1, 0, () => this.player.pos.x - this.dummy.pos.x >= distance);
+    yield* this.holdUntil(0, -away as Sign, () => Math.abs(this.player.pos.z - this.dummy.pos.z) < walkSpeedZ);
+    yield* this.hold(-1, 0, [], this.int(...QUICK_TAP));
+    // The turn is a tap. The motion must not make a double tap with it.
+    yield* this.rest(dashTapTicks + this.int(1, 4));
+    yield* this.solo(m);
+  }
+
+  /** The throw beats the guard. */
+  private *guardThrowPart(): Script {
+    const m = must(this.moves().find((x) => x.type === 'grab'), 'a throw');
+    yield* this.tapTraining('Digit3');
+    yield* this.walkTo(this.startDistance(m));
+    yield* this.solo(m);
+    yield* this.settle();
+    yield* this.tapTraining('Digit1');
+  }
+
+  /** A chain of 3 or 4 normals, a special, then the hyper. */
+  private *groundComboPart(): Script {
+    const moves = this.moves();
+    const normals = this.normals('ground');
+    const early = normals.filter((m) => m.strength !== 'heavy');
+    const special = this.pick(moves.filter((m) => m.group === 'special' && (m.type === 'projectile' || m.input.motion === 'qcb')));
+    // The slow projectile needs the long hit stun of a heavy normal. The tail needs the short push of the others.
+    const chain = special.type === 'projectile'
+      ? [...this.pickInOrder(early, 2), this.pick(normals.filter((m) => m.strength === 'heavy'))]
+      : this.pickInOrder(early, this.int(3, early.length));
+
+    yield* this.setMeter('refill');
+    yield* this.walkTo(this.int(4700, 5200));
+    yield* this.combo([...chain, special, this.pick(moves.filter((m) => m.group === 'hyper'))]);
+  }
+
+  /** The launcher, a jump cancel, then 2 or 3 air normals. */
+  private *airComboPart(): Script {
+    const launcher = must(this.moves().find((m) => m.cancels.some((c) => c.into === 'jump')), 'a launcher');
+    const jumpFrom = must(launcher.cancels.find((c) => c.into === 'jump'), 'a jump cancel').fromFrame;
+    const air = this.normals('air').filter((m) => m.strength !== 'heavy');
+
+    yield* this.walkTo(this.int(5000, 6500));
+    const launch = yield* this.input(launcher, this.state.tick);
+    const canJump = launch + jumpFrom + this.ctx.content.rules.hit.hitStop[launcher.strength];
+    yield* this.restUntil(canJump + this.int(...RHYTHM));
+    const jump = Math.max(this.state.tick, canJump);
+    yield* this.tap(['jump'], QUICK_TAP);
+    yield* this.restUntil(jump + this.int(2, 5));
+    yield* this.combo(this.pickInOrder(air, this.int(2, 3)));
+  }
+
+  // --- the fingers ----------------------------------------------------------------------------------------------
+
+  /** Walks toward the dummy to this distance, then stops. */
+  private *walkTo(distance: number): Script {
+    yield* this.holdUntil(this.player.facing, 0, () => Math.abs(this.dummy.pos.x - this.player.pos.x) <= distance);
+    yield* this.rest(this.int(3, 8));
+  }
+
+  /** One move with no combo. An air move gets its jump first. */
+  private *solo(m: Move): Script {
+    if (m.stance === 'air') {
+      const press = this.state.tick + this.int(24, 30);
+      yield* this.tap(['jump']);
+      yield* this.restUntil(press);
+    }
+    yield* this.input(m);
+  }
+
+  /** Moves that cancel each other, in the rhythm of their frame data. The first one starts now. */
+  private *combo(moves: readonly Move[]): Script {
+    let ready = this.state.tick;
+    for (const m of moves) ready = (yield* this.input(m, ready)) + this.ticksToCancel(m);
+  }
+
+  /**
+   * The motion and the buttons of a move. Returns the tick that starts the move.
+   * `ready` is for a combo: the first tick that can take the move. The buttons come near it.
+   */
+  private *input(m: Move, ready?: number): Script<number> {
+    const { motion } = m.input;
+    if (motion === 'charge') throw new Error(`the key driver has no plan for the charge of ${m.id}`);
+    const inCombo = ready !== undefined;
+    const plan = MOTION_PLANS[motion];
+    // In a combo a move plays: the fighter cannot turn and cannot dash, so the lock has no use there.
+    const lock: readonly Button[] = plan.lock && !inCombo ? ['guard'] : [];
+    const steps = plan.steps.map(([forward, depth]) => ({
+      x: (forward * this.player.facing || 0) as Sign, // Never -0.
+      z: depth,
+      ticks: this.int(MIN_HOLD_TICKS, inCombo ? 3 : 4),
+    }));
+    if (inCombo) {
+      const total = (): number => steps.reduce((sum, s) => sum + s.ticks, 0);
+      // The player knows a short window, and does the motion faster there. The human limit stays.
+      for (const s of steps) if (this.state.tick + total() > ready + RHYTHM[1]) s.ticks = MIN_HOLD_TICKS;
+      yield* this.restUntil(ready + this.int(...RHYTHM) - total());
+    }
+
+    if (lock.length > 0) yield* this.hold(0, 0, lock, this.int(2, 4));
+    for (const s of steps) yield* this.hold(s.x, s.z, lock, s.ticks);
+    const press = this.state.tick;
+    const last = steps.at(-1);
+    yield* this.hold(last?.x ?? 0, last?.z ?? 0, [...lock, ...m.input.buttons], this.int(...(inCombo ? QUICK_TAP : TAP)));
+    yield* this.rest(1);
+    return Math.max(press, ready ?? press);
+  }
+
+  /** Taps buttons with the stick in the middle. */
+  private *tap(buttons: readonly Button[], ticks: Range = TAP): Script {
+    yield* this.hold(0, 0, buttons, this.int(...ticks));
+    yield* this.rest(1);
+  }
+
+  /** Taps a key of the training room. */
+  private *tapTraining(code: string): Script {
+    yield { keys: NO_KEYS, training: [code] };
+    yield* this.rest(this.int(2, 6));
+  }
+
+  private *setMeter(mode: MeterMode): Script {
+    if (this.state.training.meterMode !== mode) yield* this.tapTraining('KeyM');
+  }
+
+  private *hold(x: Sign, z: Sign, buttons: readonly Button[], ticks: number): Script {
+    const frame = keysDown(x, z, buttons);
+    for (let i = 0; i < Math.max(ticks, MIN_HOLD_TICKS); i++) yield frame;
+  }
+
+  /** Holds the stick until the player sees the end of the way. */
+  private *holdUntil(x: Sign, z: Sign, done: () => boolean): Script {
+    yield* this.hold(x, z, [], MIN_HOLD_TICKS);
+    const frame = keysDown(x, z, []);
+    for (let i = 0; i < WAIT_CAP && !done(); i++) yield frame;
+  }
+
+  private *rest(ticks: number): Script {
+    for (let i = 0; i < ticks; i++) yield RELEASED;
+  }
+
+  private *restUntil(tick: number): Script {
+    yield* this.rest(tick - this.state.tick);
+  }
+
+  /** Until both fighters are free on the ground, and no object and no combo is left. */
+  private *settle(): Script {
+    const done = (): boolean => bothFree(this.state) && this.state.freeze === 0
+      && this.state.projectiles.length === 0 && this.state.beams.length === 0 && this.dummy.combo.hits === 0;
+    for (let i = 0; i < WAIT_CAP && !done(); i++) yield RELEASED;
+    yield* this.rest(this.int(2, 8));
+  }
+
+  // --- what the player knows ------------------------------------------------------------------------------------
+
+  private get player(): FighterState {
+    return must(this.state.fighters[PLAYER], 'a player');
+  }
+
+  private get dummy(): FighterState {
+    return must(this.state.fighters[DUMMY], 'a dummy');
+  }
+
+  private moves(): readonly Move[] {
+    return must(this.ctx.movesByStyle.get(this.player.styleId), 'a style');
+  }
+
+  /** The normals of a stance, in the order of the chain. */
+  private normals(stance: Move['stance']): readonly Move[] {
+    return this.moves()
+      .filter((m) => m.group === 'normal' && m.stance === stance)
+      .sort((a, b) => (a.chainStep ?? 0) - (b.chainStep ?? 0));
+  }
+
+  /** The ticks from the start of a move to its first cancel, when it hits on its first active frame. A projectile does not stop its owner. */
+  private ticksToCancel(m: Move): number {
+    return m.startup + 1 + (m.projectile ? 0 : this.ctx.content.rules.hit.hitStop[m.strength]);
+  }
+
+  /** A distance to the dummy where the first hit of the move reaches it. */
+  private startDistance(m: Move): number {
+    const { stand, push } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
+    const near = push.w + 300;
+    const box = m.hits[0]?.box;
+    const reach = m.grab ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
+    return this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
+  }
+
+  // --- the seed -------------------------------------------------------------------------------------------------
+
+  private int(min: number, max: number): number {
+    return nextInt(this.rng, min, max);
+  }
+
+  private pick<T>(list: readonly T[]): T {
+    return must(list[this.int(0, list.length - 1)], 'a move for each part');
+  }
+
+  /** `count` items of the list, in the order of the list. */
+  private pickInOrder<T>(list: readonly T[], count: number): T[] {
+    const chosen = new Set(this.shuffle(list).slice(0, count));
+    return list.filter((item) => chosen.has(item));
+  }
+
+  private shuffle<T>(list: readonly T[]): T[] {
+    const left = [...list];
+    const out: T[] = [];
+    while (left.length > 0) out.push(...left.splice(this.int(0, left.length - 1), 1));
+    return out;
+  }
+}
+
+function keysDown(x: Sign, z: Sign, buttons: readonly Button[]): KeyFrame {
+  const targets: (StickKey | Button)[] = [...buttons];
+  if (x !== 0) targets.push(x > 0 ? 'right' : 'left');
+  if (z !== 0) targets.push(z > 0 ? 'down' : 'up');
+  return { keys: new Set(targets.map(keyFor)), training: [] };
+}
+
+function bothFree(state: GameState): boolean {
+  return state.fighters.every((f) => f.grounded && (f.status === 'neutral' || f.status === 'guard'));
+}
+
+/** The fingers alone. The page uses them with `bot=1`. */
+export function makeKeyPlayer(seed: number): KeyPlayer {
+  return new TrainingFingers(seed);
+}
+
+/** The commands for these keys: the training keys first, then the change of the held input. The page uses the same order. */
+export function keyFrameCommands(frame: KeyFrame, before: InputState, state: GameState): { commands: Command[]; held: InputState } {
+  const held = inputFromKeys(frame.keys);
+  const training = frame.training.map((code) => trainingKeyCommand(code, frame.keys, state));
+  return { commands: [...training, inputCommand(PLAYER, before, held)].filter((c) => c !== null), held };
+}
+
+/** A new driver for one run. */
+export function makeTrainingKeysDriver(seed: number): Driver {
+  const player = makeKeyPlayer(seed);
+  let held: InputState = { x: 0, z: 0, buttons: 0 };
+  return {
+    name: 'training-keys',
+    structural: false,
+    commands(state, ctx) {
+      const result = keyFrameCommands(player.next(state, ctx), held, state);
+      held = result.held;
+      return result.commands;
+    },
+  };
+}
+
+// --- the check of the scenario ----------------------------------------------------------------------------------
+
+/** The "Done for the first slice" list of docs/PROJECT.md, for one finished run. `moves` are the moves of the style. */
+export function checkTrainingKeys(result: SimResult, moves: readonly Move[]): string[] {
+  return [
+    // Each move hits, the startup, the two combos, no rejected command, and both fighters free at the end.
+    ...checkTraining(result, moves),
+    ...checkFacings(result.events, moves),
+    ...checkFrameData(result.events, moves),
+    ...checkStuck(result),
+  ];
+}
+
+/** Each motion of the style hits with the fighter facing right and facing left. */
+function checkFacings(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  const byId = new Map(moves.map((m) => [m.id, m]));
+  const startFacing = new Map<string, number>();
+  const seen = new Set<string>();
+  let facing = 1;
+  for (const { name, detail } of events) {
+    const id = String(detail.moveId);
+    if (name === 'training_reset' && detail.cause === 'command') facing = 1;
+    else if (name === 'facing_changed' && detail.fighter === PLAYER) facing = Number(detail.facing);
+    else if (name === 'move_started' && detail.fighter === PLAYER) startFacing.set(id, facing);
+    else if (name === 'hit' && detail.attacker === PLAYER) seen.add(`${byId.get(id)?.input.motion} ${startFacing.get(id)}`);
+  }
+  const motions = new Set(moves.map((m) => m.input.motion).filter((motion) => motion !== 'none'));
+  const sides = [[1, 'right'], [-1, 'left']] as const;
+  return [...motions].flatMap((motion) => sides
+    .filter(([side]) => !seen.has(`${motion} ${side}`))
+    .map(([, side]) => `no hit with the motion ${motion} and the fighter facing ${side}`));
+}
+
+type Phase = 'startup' | 'active' | 'recovery';
+
+/** One play of a move, with its measured phases. A phase that a cancel or a reset cut is not there. */
+export interface MeasuredMove {
+  readonly moveId: string;
+  readonly start: number;
+  readonly phases: Partial<Record<Phase, number>>;
+  /** The frames with a hit of a strike or a rush. */
+  readonly hitFrames: number[];
+  /** For a move that ends on landing: true when the recovery starts on the tick of the landing. Null before the recovery. */
+  recoveryAtLanding: boolean | null;
+}
+
+/** The frame data of each move of the player, from the events. The ticks of a freeze and of the hit stop of the player do not count. */
+export function measureMoves(events: readonly GameEvent[], moves: readonly Move[]): MeasuredMove[] {
+  const byId = new Map(moves.map((m) => [m.id, m]));
+  const out: MeasuredMove[] = [];
+  const paused = new Set<number>();
+  const pause = (from: number, ticks: number): void => {
+    for (let i = 1; i <= ticks; i++) paused.add(from + i);
+  };
+  /** The frames that played after the tick `from`, up to the tick `to`. */
+  const played = (from: number, to: number): number => {
+    let n = 0;
+    for (let t = from + 1; t <= to; t++) if (!paused.has(t)) n += 1;
+    return n;
+  };
+  let now: MeasuredMove | null = null;
+  let active: number | null = null;
+  let recovery: number | null = null;
+  let landed: number | null = null;
+  for (const { name, time, detail } of events) {
+    const isPlayer = detail.fighter === PLAYER;
+    switch (name) {
+      case 'training_reset':
+        // The reset command ends a move with no event, and it ends the hit stop and the freeze.
+        if (detail.cause !== 'command') break;
+        now = null;
+        paused.clear();
+        break;
+      case 'hit':
+      case 'guarded': {
+        const move = byId.get(String(detail.moveId));
+        // A projectile and a beam give no hit stop to their owner.
+        if (detail.attacker !== PLAYER || !move || move.projectile || move.beam) break;
+        if (now?.moveId === move.id) now.hitFrames.push(played(now.start, time) + 1);
+        pause(time, Number(detail.hitStop));
+        break;
+      }
+      case 'freeze_started':
+        if (isPlayer) pause(time, Number(detail.ticks));
+        break;
+      case 'landed':
+        if (isPlayer) landed = time;
+        break;
+      case 'move_started':
+        if (!isPlayer) break;
+        now = { moveId: String(detail.moveId), start: time, phases: {}, hitFrames: [], recoveryAtLanding: null };
+        out.push(now);
+        active = null;
+        recovery = null;
+        break;
+      case 'move_active':
+        if (!isPlayer || !now) break;
+        active = time;
+        now.phases.startup = played(now.start, time);
+        break;
+      case 'move_recovery':
+        if (!isPlayer || !now) break;
+        recovery = time;
+        if (byId.get(now.moveId)?.endsOnLanding) now.recoveryAtLanding = landed === time;
+        else if (active !== null) now.phases.active = played(active, time);
+        break;
+      case 'move_ended':
+        if (!isPlayer || !now) break;
+        // The move ends on the tick of its last recovery frame.
+        if (recovery !== null && detail.reason !== 'cancel') now.phases.recovery = played(recovery, time) + 1;
+        now = null;
+        break;
+      default:
+    }
+  }
+  return out;
+}
+
+/**
+ * The measured frame data equals the data of each move.
+ * No event tells the end of the active frames of a move that ends on landing. For it, each hit must be inside
+ * the active frames of the data, and the recovery must start at the landing.
+ */
+function checkFrameData(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  const failures: string[] = [];
+  const plays = measureMoves(events, moves);
+  for (const m of moves) {
+    const mine = plays.filter((p) => p.moveId === m.id);
+    const phases: readonly Phase[] = m.endsOnLanding ? ['startup', 'recovery'] : ['startup', 'active', 'recovery'];
+    for (const phase of phases) {
+      if (mine.every((p) => p.phases[phase] === undefined)) failures.push(`${m.id}: nothing measured the ${phase}`);
+    }
+    for (const p of mine) {
+      const at = `${m.id} at tick ${p.start}`;
+      for (const phase of phases) {
+        const ticks = p.phases[phase];
+        if (ticks !== undefined && ticks !== m[phase]) failures.push(`${at}: the measured ${phase} is ${ticks} ticks, the data has ${m[phase]}`);
+      }
+      for (const frame of p.hitFrames) {
+        if (frame <= m.startup || frame > m.startup + m.active) failures.push(`${at}: the hit on frame ${frame} is not in the active frames`);
+      }
+      if (p.recoveryAtLanding === false) failures.push(`${at}: the recovery did not start at the landing`);
+    }
+  }
+  return failures;
+}
+
+/** No status and no wait of the script is too long, and the script ends before the run. */
+function checkStuck(result: SimResult): string[] {
+  const failures: string[] = [];
+  for (const f of result.finalState.fighters) {
+    // The status that starts at `from`. The end of the run closes the last one.
+    let from = 0;
+    let status = 'neutral';
+    const changes = result.events
+      .filter((e) => e.name === 'status_changed' && e.detail.fighter === f.id)
+      .map((e) => ({ time: e.time, to: String(e.detail.to) }));
+    for (const { time, to } of [...changes, { time: result.ticks, to: f.status }]) {
+      const free = isFree({ ...f, status: status as FighterState['status'] });
+      if (!free && time - from > STATUS_CAP) failures.push(`stuck: fighter ${f.id} is in ${status} for ${time - from} ticks from tick ${from}`);
+      from = time;
+      status = to;
+    }
+  }
+  let last = 0;
+  for (const { tick } of result.inputs) {
+    if (tick - last > QUIET_CAP) failures.push(`stuck: the script waits ${tick - last} ticks from tick ${last}`);
+    last = tick;
+  }
+  if (result.ticks - last < QUIET_CAP) failures.push(`the script did not end: the last input is at tick ${last} of ${result.ticks}`);
+  return failures;
+}
