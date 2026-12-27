@@ -13,7 +13,9 @@ echo "self-test ($MODE) in $T"
 
 # 1. A copy of the working tree as a new repo with one commit on main.
 mkdir -p "$R"
-(cd "$SRC" && git ls-files -co --exclude-standard -z | grep -zv -e '^art/' -e '^out/' | xargs -0 cp --parents -t "$R")
+# The live runner moves task files, so a tracked file can be absent: copy only the files that exist.
+(cd "$SRC" && git ls-files -co --exclude-standard -z | grep -zv -e '^art/' -e '^out/' \
+  | while IFS= read -r -d '' f; do if [ -e "$f" ]; then printf '%s\0' "$f"; fi; done | xargs -0 cp --parents -t "$R")
 cd "$R"
 rm -f queue/PAUSE # a pause of the real queue must not stop the self-test
 git init -q -b main && git add -A && git -c user.name=selftest -c user.email=selftest@localhost commit -q -m "self-test base"

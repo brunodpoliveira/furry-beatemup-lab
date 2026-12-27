@@ -31,7 +31,7 @@ content -> nothing
 
 Lint enforces these directions (M0). `tests/lint-boundaries.test.ts` proves it.
 
-The pure shell modules are `input.ts`, `hook.ts` and `loop.ts` in `src/shell/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does.
+The pure shell modules are `input.ts`, `hook.ts` and `loop.ts` in `src/shell/`, and `math.ts`, `skeleton.ts`, `sampler.ts` and `poses.ts` in `src/shell/rig/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does.
 
 ## 3. Events
 
@@ -138,6 +138,7 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 | `main.ts` | a task | The frame loop, the key events and the training keys. |
 | `view.ts` | a task | The Three.js scene: room, fighters, boxes, projectiles and beams. |
 | `hud.ts` | a task | The training displays of GDD section 10. |
+| `rig/` | a task | The skeleton and the sampler of the lab (pure), the pose data (pure), the model loader and the toon material. |
 
 ### Rules
 

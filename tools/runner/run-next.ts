@@ -211,10 +211,31 @@ function killInWorktree(wt: string): number {
   return killed;
 }
 
+/**
+ * Saves the work that a builder did not commit, as a patch in the run folder of the task.
+ * A blocked builder commits nothing, and its worktree goes away. `git apply` brings the work back.
+ */
+function saveUncommitted(id: string, wt: string): void {
+  try {
+    if (git(['status', '--porcelain'], wt).out.trim() === '') return;
+    git(['add', '-A'], wt);
+    const diff = spawnSync('git', ['diff', '--cached', '--binary', 'HEAD'], { cwd: wt, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    if (diff.status !== 0 || diff.stdout === '') return;
+    const dir = join(RUNS, `task-${id}`);
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `uncommitted-${new Date().toISOString().replace(/[:.]/g, '-')}.patch`);
+    writeFileSync(file, diff.stdout);
+    log(`task ${id}: saved the work that was not committed to ${file}`);
+  } catch {
+    // The patch is a help only. A failure here never stops the runner.
+  }
+}
+
 function removeWorktree(id: string, deleteBranch: boolean): void {
   const wt = worktreePath(id);
   const killed = killInWorktree(wt);
   if (killed > 0) log(`killed ${killed} process(es) left in ${wt}`);
+  if (existsSync(wt)) saveUncommitted(id, wt);
   if (existsSync(wt)) git(['worktree', 'remove', '--force', wt]);
   git(['worktree', 'prune']);
   if (deleteBranch) git(['branch', '-D', `task/${id}`]);
