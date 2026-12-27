@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { checkContent } from '../src/content/check.ts';
+import type { ContentBundle } from '../src/content/schema.ts';
+import { TICK_HZ } from '../src/core/index.ts';
+import { loadAndCheckContent } from '../tools/content.ts';
+import { testBundle, testFighter, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
+
+function problemsOf(overrides: Partial<ContentBundle>): string[] {
+  return checkContent({ ...testBundle(overrides) }).problems.map((p) => `${p.file}: ${p.message}`);
+}
+
+/** The test moves, with one of them changed. */
+function withMove(id: string, change: Parameters<typeof testMove>[0]): ContentBundle['moves'] {
+  return testMoves().map((m) => (m.id === id ? { ...m, ...change } : m));
+}
+
+describe('content check', () => {
+  it('passes the real content', () => {
+    const { bundle, problems } = loadAndCheckContent();
+    expect(problems).toEqual([]);
+    expect(bundle?.rules.tickHz).toBe(TICK_HZ);
+  });
+
+  it('passes the test bundle', () => {
+    expect(problemsOf({})).toEqual([]);
+  });
+
+  it('reports a schema problem with the file name', () => {
+    const { bundle, problems } = checkContent({ ...testBundle(), rules: { ...testRules(), tickHz: 30 } });
+    expect(bundle).toBeNull();
+    expect(problems[0]?.file).toBe('rules.json');
+  });
+
+  it('refuses an unknown key and a float', () => {
+    expect(checkContent({ ...testBundle(), rules: { ...testRules(), extra: 1 } }).problems.length).toBeGreaterThan(0);
+    expect(problemsOf({ moves: withMove('t-jab', { startup: 4.5 }) }).length).toBeGreaterThan(0);
+  });
+
+  it('refuses a duplicate id', () => {
+    expect(problemsOf({ moves: [...testMoves(), testMove()] }).join(' ')).toMatch(/duplicate id "t-jab"/);
+  });
+
+  it('refuses a hit window outside the active frames', () => {
+    expect(problemsOf({ moves: withMove('t-jab', { hits: [testHit({ fromFrame: 4, toFrame: 7 })] }) }).join(' ')).toMatch(/outside the active frames 5-7/);
+  });
+
+  it('refuses type data that does not fit the type', () => {
+    expect(problemsOf({ moves: withMove('t-shot', { projectile: null }) }).join(' ')).toMatch(/"projectile" data/);
+    expect(problemsOf({ moves: withMove('t-jab', { hits: [] }) }).join(' ')).toMatch(/needs at least one hit window/);
+  });
+
+  it('refuses a hyper with no cost, and a cost on a move that is not a hyper', () => {
+    expect(problemsOf({ moves: withMove('t-beam', { meterCost: 0 }) }).join(' ')).toMatch(/a hyper costs meter/);
+    expect(problemsOf({ moves: withMove('t-jab', { meterCost: 500 }) }).join(' ')).toMatch(/only a hyper/);
+  });
+
+  it('refuses two moves of a style with the same input', () => {
+    const moves = [...testMoves(), testMove({ id: 't-jab-2' })];
+    expect(problemsOf({ moves }).join(' ')).toMatch(/have the same input/);
+  });
+
+  it('refuses a style with an unknown move, and a fighter with an unknown style', () => {
+    expect(problemsOf({ styles: [{ id: 'brawler', name: 'Brawler', moves: ['nothing'] }] }).join(' ')).toMatch(/unknown move "nothing"/);
+    expect(problemsOf({ fighters: [testFighter('fox', { styleId: 'none' }), testFighter('dummy')] }).join(' ')).toMatch(/unknown style "none"/);
+  });
+
+  it('needs the fox and the dummy', () => {
+    expect(problemsOf({ fighters: [testFighter('fox')] }).join(' ')).toMatch(/the fighter "dummy" is missing/);
+  });
+
+  it('refuses a cancel into a group that the style does not have', () => {
+    const moves = testMoves().filter((m) => m.group !== 'hyper');
+    expect(problemsOf({ moves }).join(' ')).toMatch(/cancels into "hyper"/);
+  });
+});

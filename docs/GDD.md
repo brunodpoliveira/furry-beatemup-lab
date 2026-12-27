@@ -1,0 +1,242 @@
+# Furry beat-em-up — Game Design Document
+
+Draft 0.2, 2026-12-27. Status: Bruno accepted the rules and the brawler list of draft 0.1 in round 3. Every number is still a first proposal that a playtest must tune. Section 15 lists the open questions.
+
+Sources: `docs/RULINGS.md` (Bruno's words), `docs/PROJECT.md` (the intake) and `README.md` (the art method test).
+
+## 1. Summary
+
+A furry 2D beat-em-up in the browser, for one player. The player builds a fighter in a character creator: a body type, a species and a fighting style. The fighter walks through belt-scroll stages and fights groups of enemies. Each style has a moveset as complex as a fighting game: six attack buttons, chain combos, motion inputs, specials and a hyper.
+
+The game is original. It uses free mechanics of arcade fighters and beat-em-ups. It has its own cast, its own move names and its own look.
+
+## 2. Pillars
+
+1. **A fighting game moveset in a beat-em-up.** Frame data, cancels and motion inputs are exact and readable. A player can practise a combo and repeat it.
+2. **One fighter, many bodies.** A move is made one time. Each body type and each species plays it. The creator changes the look and the reach, not the rules.
+3. **Shared move logic.** Each move is data with a move type. A beam hyper of one style and a beam hyper of a different style use the same code.
+4. **Crowds stay readable.** Depth, guard and facing have clear rules, so a fight against six enemies is fair.
+5. **The body plan changes the play.** Later, a quadruped, a slime and a tentacle creature each play in a different way.
+
+## 3. The first slice: the training room
+
+One flat room. One fox with the brawler style. One training dummy. No enemy AI, no stage and no goal.
+
+The player moves, attacks the dummy and reads the displays. The slice proves the move system: frame data, hit boxes, guard, cancels, chains, motion inputs, hit stop, the projectile, the beam and the throw.
+
+The slice has no character creator. Sections 13 and 14 list what comes later.
+
+## 4. Controls
+
+Eight buttons and one stick or eight directions. Guard and facing lock are one button (Bruno, round 3). Bruno tests with the keyboard, so the keyboard layout comes first.
+
+| Action | Name in this document | Keyboard (proposal) | Gamepad (proposal, Xbox names) |
+|---|---|---|---|
+| Move | stick | W A S D | left stick or D-pad |
+| Light, medium, heavy punch | LP, MP, HP | U, I, O | X, Y, RB |
+| Light, medium, heavy kick | LK, MK, HK | J, K, L | A, B, RT |
+| Jump | JMP | Space | LB |
+| Guard and facing lock | GRD | Left Shift | LT |
+
+- Left and right move along the stage. Up and down move in the depth of the belt.
+- A motion input uses the stick directions relative to the facing: forward, back, and the two depth directions.
+- In a motion, "down" is the direction toward the camera. A quarter circle forward is: down, down-forward, forward.
+
+## 5. Movement
+
+| Item | Proposal | Note |
+|---|---|---|
+| Walk speed along the stage | 2.4 m/s | |
+| Walk speed in depth | 1.6 m/s | Slower, as in the genre |
+| Dash | Tap forward two times in 12 ticks | 5.5 m/s for 18 ticks. A normal or a special cancels it. |
+| Back dash | With GRD held, tap back two times | 14 ticks, no hit on the fighter for the first 6 |
+| Jump | JMP | Apex 1.3 m, 44 ticks in the air |
+| Jump direction | The stick at the moment of the jump | Straight up, forward or back. Depth does not change in the air. |
+| Room size | 12 m long, 3 m deep | Walls stop the fighter and the dummy |
+
+### Facing
+
+- A press of left or right turns the fighter to that side. This is the belt-scroll rule.
+- While GRD is held, the facing does not change. The fighter walks backward at 60% of the walk speed.
+- The fighter cannot turn during a move.
+- A motion input reads forward and back from the facing at the moment of each stick change.
+
+## 6. Guard
+
+- Hold GRD on the ground to guard. The guard starts on the next tick.
+- The guard stops strikes, projectiles and beams from both sides.
+- A guarded hit gives block stun and a small push. A guarded special or hyper gives chip damage: 10% of its damage.
+- A throw beats the guard.
+- The fighter cannot guard in the air (Bruno, round 3) or during a move.
+- Any attack button starts a move from the guard. So a held GRD plus a motion gives the back motions and the charge moves.
+- The guard has no limit and no guard meter (Bruno, round 3). The stage fight can show that a limit is necessary. Then the designer asks again.
+
+## 7. The move system
+
+### Move data
+
+A move is one record in `content/moves.json`. The core never has code for one named move.
+
+| Field | Meaning |
+|---|---|
+| id, name | Kebab-case id and an original name |
+| type | The move type: `strike`, `rush`, `projectile`, `beam`, `grab` (more types later) |
+| startup, active, recovery | Frame data in ticks |
+| hit boxes | Boxes relative to the fighter, for each active window: x toward the facing, y up, and a half width in depth |
+| damage, hit stun, block stun | Integers |
+| hit stop | Ticks that both fighters freeze on a hit |
+| push, launch, knockdown | What the hit does to the target |
+| motion of the fighter | Speeds during the move, for a rush or a rising strike |
+| cancels | The list of moves or move groups that can cancel this move, and the window |
+| input | The buttons, and the motion if any |
+| meter | Meter gain on hit, on guard and on whiff. Meter cost for a hyper. |
+| type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: range, the throw result. |
+
+The animation is a second record with the same id: a list of key poses for the sampler of the lab. The shell reads it. The core does not.
+
+### Body boxes
+
+- Each fighter has hurt boxes: a body box for the standing pose, and one for the air.
+- A push box keeps two fighters apart on the ground.
+- A hit happens when a hit box and a hurt box overlap in x and y, and the depth distance is inside the sum of the two half widths.
+- Body type scales the boxes: cub 75%, normal 100%, large 125%. The slice uses the normal body. The numbers wait for the creator.
+
+### Hits
+
+- **Hit stop:** light 6 ticks, medium 9, heavy 12, hyper 16.
+- **Hit stun and block stun:** from the move data. The frame advantage on hit and on guard follows from them.
+- **Launch:** the target goes into the air with a set speed. A target in the air can take more hits (a juggle).
+- **Knockdown:** the target lies for 30 ticks, then gets up in 20 ticks. No hit touches it while it gets up.
+- **Combo:** a combo continues while the target stays in hit stun, in the air after a launch, or in a throw. The counter shows hits and damage.
+- **Damage scale:** hit 1 and hit 2 do 100%. Each later hit loses 10%, down to 30%.
+- **Gravity scale:** each hit on a target in the air adds 8% to its fall speed, so a juggle ends.
+
+### Cancels (the chain series of the brawler)
+
+| From | To | Window |
+|---|---|---|
+| A normal on the ground, on hit or on guard | A normal of a higher step in the series LP, LK, MP, MK, HP, HK | Active and recovery frames |
+| A normal on the ground, on hit or on guard | A command normal, a special or the hyper | Active and recovery frames |
+| The launcher, on hit | Jump (the fighter follows the target) | Recovery frames |
+| An air normal, on hit or on guard | An air normal of a higher step in the series | Active and recovery frames |
+| A special, on hit or on guard | The hyper | Active frames and the first 8 recovery frames |
+| A dash | A normal or a special | Any frame |
+
+Each step in a chain can be used one time for each combo on the ground and one time for each jump.
+
+### Inputs
+
+| Rule | Proposal |
+|---|---|
+| Input buffer | A button press stays valid for 6 ticks. A move that is not possible now starts at the first possible tick inside that time. |
+| Motion window | Each step of a motion must come within 10 ticks of the step before it. The button must come within 10 ticks of the last step. |
+| Motions | Quarter circle forward (QCF), quarter circle back (QCB), rising motion (forward, down, down-forward), double QCF, double tap |
+| Charge | Not used by the brawler. The parser supports it: hold back for 40 ticks, then forward and a button. |
+| Priority | Hyper, then special, then command normal, then normal. With two buttons on one tick, the throw input wins. |
+| Strength | The button of a special gives its strength: light is fast and short, heavy is slow and strong. |
+
+### Meter
+
+- The hyper meter holds 3 bars. One bar is 1,000 points.
+- A hit gives meter to the attacker: light 30, medium 50, heavy 70, special 80 for each hit. A guarded hit gives half.
+- The hyper costs one bar.
+- The training room has a setting: normal meter, or a meter that fills again when a combo ends.
+
+## 8. The brawler: move list
+
+Style idea: a fast fox that fights with fists, feet, tail and fox fire. All names are new. Bruno accepted this list and the fox fire in round 3.
+
+### Normals
+
+| Move | Input | Startup | Active | Recovery | Damage | Note |
+|---|---|---|---|---|---|---|
+| Jab | LP | 4 | 3 | 7 | 30 | |
+| Shin kick | LK | 5 | 3 | 9 | 35 | |
+| Cross | MP | 6 | 4 | 12 | 55 | |
+| Side kick | MK | 7 | 4 | 14 | 60 | Long reach |
+| Hook | HP | 9 | 5 | 18 | 85 | |
+| Roundhouse | HK | 11 | 5 | 20 | 95 | Long reach |
+| Air jab, air knee | LP, LK in the air | 4, 5 | 6 | until landing | 30, 35 | |
+| Air elbow, air kick | MP, MK in the air | 6, 7 | 6 | until landing | 50, 55 | |
+| Hammer fist, drop kick | HP, HK in the air | 8, 9 | 6 | until landing | 75, 80 | In an air combo, each one knocks the target to the floor |
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | Note |
+|---|---|---|---|---|---|---|
+| Sky upper | forward + HP | 8 | 5 | 22 | 80 | The launcher. On hit, JMP follows the target. |
+| Tail sweep | forward + HK | 10 | 5 | 24 | 80 | Knockdown. Hits a wide depth band. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | Note |
+|---|---|---|---|---|---|
+| Fox fire | QCF + punch | projectile | 12 / 14 / 16 | 70 | One ball of fire. Slow, medium or fast. One on the screen at a time. |
+| Rising fang | forward, down, down-forward + punch | strike with motion | 4 / 5 / 6 | 90 / 110 / 130 | Rises with the hit. No hit touches the heavy one for its first 6 ticks. Long recovery. |
+| Dash kicks | QCF + kick | rush | 10 / 12 / 14 | 2, 3 or 4 hits of 35 | Moves forward. The last hit knocks down. |
+| Crescent tail | QCB + kick (hold GRD) | strike | 9 / 11 / 13 | 80 / 95 / 110 | A spin with the tail. Hits in front and behind, in a wide depth band. Shows that back motions work with the lock. |
+
+### Throw
+
+| Move | Input | Type | Startup | Note |
+|---|---|---|---|---|
+| Scruff toss | LP + LK, near the target | grab | 5 | Beats the guard. 100 damage, knockdown, the target lands 2 m away. A miss has 24 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | Note |
+|---|---|---|---|---|
+| Nine-tail flare | QCF, QCF + punch | beam | 8 after a freeze of 30 ticks | One bar. A beam 6 m long for 50 ticks, 15 hits of 22. Its depth band is wide. |
+
+A playtest must tune every number in this section.
+
+## 9. The training dummy
+
+- The dummy is a fighter with the normal body and no inputs. It has 1,000 health.
+- Its health and its position reset 60 ticks after a combo ends.
+- Settings: stand, jump again and again, guard all, or guard after the first hit.
+- A reset button puts both fighters at the start points. A second setting puts the dummy near a wall.
+
+## 10. Training displays
+
+| Display | Content |
+|---|---|
+| Input history | The last 20 stick and button inputs, with the ticks that each one was held |
+| Frame data | For the last move: startup, active, recovery, and the advantage on hit or on guard |
+| Boxes | Hit boxes, hurt boxes and push boxes, drawn on the fighters. The depth band shows on the floor. |
+| Combo | Hits, damage, and the damage scale of the next hit |
+| Meter | The hyper meter of the fighter |
+| Motion | The name of the motion or the move that the parser accepted |
+
+## 11. Look and sound of the slice
+
+- The fighter is the fox model of the lab, with the toon shader and the outline. The dummy is the same model in one flat color.
+- The room is greybox: a floor grid with depth lines, and a back wall.
+- The camera is fixed, at the side, a little above the floor. It follows the midpoint of the two fighters along the stage.
+- Each move needs key poses for the sampler of the lab: about 30 moves, from 4 to 8 key poses each.
+- Hit effects are plain shapes. The fox fire and the beam are plain glowing shapes.
+- The slice has no sound. Later: own samples in Furnace, and no samples from arcade ROMs.
+
+## 12. What the slice must show
+
+The list is in `docs/PROJECT.md`, "Done for the first slice".
+
+## 13. After the slice, in this order (proposal)
+
+1. One stage fight: 2 enemy types with simple AI, waves, a clear screen.
+2. The character creator: body types cub, normal and large, and a second species (head and tail).
+3. A second style, with a hyper of a type that the first style already has.
+4. More stages, a boss, sound.
+
+## 14. Later ideas from Bruno (not planned yet)
+
+- Styles: brawler, taekwondo, sword, shield, gunkata.
+- A protogen science hero with beam attacks and a beam hyper.
+- Body plans with their own movesets: slimes devour opponents, quadrupeds use a feral moveset, tentacle creatures grab opponents.
+- Slimes start at cub size. They eat to get mass. More mass gives a larger body and more moves, and it costs speed.
+
+## 15. Open for Bruno
+
+1. **The title.** The game has no name yet (round 3).
+2. **Health and failure.** The training room has no life bar for the player. The stage fight needs one. Bruno skipped this for now (round 3).
+3. **Key layout.** Section 4 proposes W A S D with U I O and J K L. Bruno tests it when the shell works.

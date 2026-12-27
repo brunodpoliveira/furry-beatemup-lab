@@ -1,7 +1,7 @@
 // Print a checksum of the biped motion: every joint position and rotation for some frames of every biped move.
 // Use it before and after a change of lab/core.js: the two outputs must be the same.
-import { sample, BODIES } from '../lab/core.js';
-import { MOVES } from '../lab/moves.js';
+import { sample, BODIES } from '../core.js';
+import { MOVES } from '../moves.js';
 const out = [];
 for (const m of ['idle', 'combo', 'spin', 'beam']) for (const b of ['normal', 'cub', 'large']) for (const f of [0, 7, 18, 23.5, 36, 50]) {
   const st = sample(MOVES[m], f, BODIES[b]);

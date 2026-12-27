@@ -1,13 +1,28 @@
-# Furry beat-em-up: art method test
+# Furry beat-em-up
 
-This is the test lab for a planned furry 2D beat-em-up with a character creator.
-It is not the game. It settles how to make and animate the characters.
+A furry 2D beat-em-up in the browser, with a character creator and movesets as complex as a fighting game. It is in development. The first slice is a training room.
+
+This repo holds two things:
+
+- **The game:** `src/`, `content/`, `tests/`, `tools/`, `queue/` and `docs/`. Start with `docs/PROJECT.md`, then `docs/GDD.md`. `CLAUDE.md` holds the rules for agents.
+- **The lab:** `lab/`, `art/` and `out/`. It is the art method test of 2026-12-26, which settled how to make and animate the characters. The rest of this file describes it.
+
+## Work on the game
+
+1. Install the dependencies: `pnpm install`
+2. Check everything: `pnpm verify`
+3. Run one headless scenario: `pnpm fb run idle --seed 1`
+4. List the other commands: `pnpm fb help`
+
+# The art method test
+
+This is the test lab for the game. It is not the game. It settles how to make and animate the characters.
 The tests ran on 2026-12-26.
 
 ## Run the lab
 
-1. Install the one dependency: `pnpm install`
-2. Start the server: `node server.mjs`
+1. Install the dependencies: `pnpm install`
+2. Start the server: `pnpm lab`
 3. Open `http://localhost:5173/lab/`
 
 The menus select the move, the body type, the 3D view (placeholder or AI art) and the parts.
@@ -73,7 +88,7 @@ A character with no rig costs about 62,200 tokens ($1.24).
 | `lab/skins.js` | AI art for the three other body plans |
 | `lab/view3d.js`, `lab/view2d.js` | The two renderers |
 | `lab/main.js` | The page, and the recorders for sheets and frames |
-| `tools/` | Small scripts to read GLB files and to check the biped motion |
+| `lab/tools/` | Small scripts to read GLB files and to check the biped motion |
 | `art/` | The pictures and the models from RFab |
 | `out/` | The sheets and the videos of each test |
 

@@ -1,0 +1,51 @@
+{
+  "tickHz": 60,
+  "room": { "lengthTmm": 120000, "depthTmm": 30000 },
+  "movement": {
+    "walkSpeedX": 400,
+    "walkSpeedZ": 267,
+    "lockWalkPermille": 600,
+    "dashTapTicks": 12,
+    "dashSpeed": 917,
+    "dashTicks": 18,
+    "backdashSpeed": 800,
+    "backdashTicks": 14,
+    "backdashSafeTicks": 6,
+    "jumpSpeedY": 1188,
+    "jumpSpeedX": 400,
+    "gravity": 54,
+    "friction": 60
+  },
+  "input": {
+    "bufferTicks": 6,
+    "motionStepTicks": 10,
+    "motionButtonTicks": 10,
+    "chargeTicks": 40,
+    "historySize": 32
+  },
+  "hit": {
+    "hitStop": { "light": 6, "medium": 9, "heavy": 12, "special": 9, "hyper": 16 },
+    "knockdownTicks": 30,
+    "getupTicks": 20,
+    "scaleFromHit": 3,
+    "scaleStepPermille": 100,
+    "scaleMinPermille": 300,
+    "gravityStepPermille": 80,
+    "chipPermille": 100,
+    "guardPushPermille": 500,
+    "airHitSpeedY": 500
+  },
+  "meter": {
+    "barPoints": 1000,
+    "bars": 3,
+    "gain": { "light": 30, "medium": 50, "heavy": 70, "special": 80, "hyper": 0 },
+    "guardGainPermille": 500
+  },
+  "training": {
+    "resetTicks": 60,
+    "startGapTmm": 20000,
+    "wallGapTmm": 8000,
+    "dummyJumpGapTicks": 20
+  },
+  "bodyScalePermille": { "cub": 750, "normal": 1000, "large": 1250 }
+}

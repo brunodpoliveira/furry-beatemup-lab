@@ -1,0 +1,49 @@
+// Lead-only. The event names from docs/CONTRACT.md, section 3.
+// Add a name to the contract first, then here.
+
+export const EVENT_NAMES = [
+  'run_started',
+  'driver_assist',
+  'run_finished',
+  'command_rejected',
+  // M2: inputs and movement
+  'motion_read',
+  'facing_changed',
+  'status_changed',
+  'jumped',
+  'landed',
+  'dash_started',
+  // M2: moves
+  'move_started',
+  'move_active',
+  'move_recovery',
+  'move_ended',
+  'freeze_started',
+  // M2: hits
+  'hit',
+  'guarded',
+  'launched',
+  'knocked_down',
+  'got_up',
+  'combo_ended',
+  'meter_changed',
+  // M2: move types
+  'projectile_spawned',
+  'projectile_ended',
+  'beam_started',
+  'beam_ended',
+  'grab_connected',
+  'grab_missed',
+  // M2: training
+  'training_reset',
+  'training_setting_changed',
+] as const;
+
+export type EventName = (typeof EVENT_NAMES)[number];
+
+/** One thing that happened. `time` is the tick. */
+export interface GameEvent {
+  readonly time: number;
+  readonly name: EventName;
+  readonly detail: Readonly<Record<string, unknown>>;
+}

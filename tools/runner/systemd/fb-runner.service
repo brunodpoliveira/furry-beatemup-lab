@@ -1,0 +1,6 @@
+[Unit]
+Description=Furry beat-em-up runner tick (starts one task in its own transient unit)
+
+[Service]
+Type=oneshot
+ExecStart=@REPO@/tools/runner/launch.sh

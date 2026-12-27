@@ -1,0 +1,209 @@
+// Lead-only. The state, command and context types of the core (docs/CONTRACT.md).
+// M2 contract, 2026-12-27: the training room (GDD draft 0.2).
+// Units: lengths are integer tenths of a millimetre, speeds are tenths of a millimetre for each tick, times are ticks.
+
+import type { BodyType, Button, ContentBundle, FighterDef, Move, Style } from '../../content/schema.ts';
+import type { GameEvent } from './events.ts';
+
+/** The core runs at a fixed 60 ticks for each second. One tick is one frame of frame data. */
+export const TICK_HZ = 60;
+
+/** The button of bit i in a button mask. The same order as BUTTONS in the content schema. */
+export const BUTTON_ORDER: readonly Button[] = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'jump', 'guard'];
+/** The six attack buttons, in the order of the chain series (GDD, section 7). */
+export const ATTACK_BUTTONS: readonly Button[] = ['lp', 'lk', 'mp', 'mk', 'hp', 'hk'];
+
+/** The index of the player and of the dummy in `state.fighters`. */
+export const PLAYER = 0;
+export const DUMMY = 1;
+
+export interface RngState {
+  s: number;
+}
+
+export interface GameConfig {
+  readonly seed: number;
+  /** Ids in fighters.json. Default: "fox" and "dummy". */
+  readonly playerFighter?: string;
+  readonly dummyFighter?: string;
+}
+
+export interface Vec3 {
+  /** Along the stage. Right is positive. 0 is the left wall. */
+  x: number;
+  /** Height. 0 is the floor. */
+  y: number;
+  /** Depth of the belt. Toward the camera is positive. 0 is the back wall. */
+  z: number;
+}
+
+export type Sign = -1 | 0 | 1;
+export type Facing = -1 | 1;
+
+/** What a player holds at one moment. */
+export interface InputState {
+  /** -1 left, 1 right. */
+  x: Sign;
+  /** -1 away from the camera (stick up), 1 toward the camera (stick down). */
+  z: Sign;
+  /** Bit i is BUTTON_ORDER[i]. */
+  buttons: number;
+}
+
+/** One change of the held input. `fwd` is x relative to the facing at that tick: 1 forward, -1 back. */
+export interface InputSample extends InputState {
+  tick: number;
+  fwd: Sign;
+}
+
+/** A new button press, kept for `rules.input.bufferTicks`. `used` is true after it started a move, a jump or a dash. */
+export interface ButtonPress {
+  button: Button;
+  tick: number;
+  used: boolean;
+}
+
+export interface FighterInput {
+  held: InputState;
+  /** The last `rules.input.historySize` changes. The newest is last. */
+  history: InputSample[];
+  presses: ButtonPress[];
+}
+
+/**
+ * neutral: on the ground, free (it stands or walks). air: in a jump, free. guard: guard is held on the ground.
+ * move: a move plays (`move` is set). launched: in the air after a hit, not free. thrown: a grab holds it.
+ */
+export type FighterStatus =
+  | 'neutral' | 'dash' | 'backdash' | 'air' | 'guard' | 'move'
+  | 'hitstun' | 'blockstun' | 'launched' | 'knockdown' | 'getup' | 'thrown';
+
+export interface ActiveMove {
+  moveId: string;
+  /** The frame that plays on this tick. Frame 1 is the first tick of the move. */
+  frame: number;
+  /** The best result of this move until now. A cancel reads it. */
+  result: 'whiff' | 'guard' | 'hit';
+  /** Each hit window that connected, with its target, so one window hits one target one time. */
+  hitLog: { hit: number; target: number }[];
+  /** For a move that ends on landing: the frame of the landing, or 0 before it. */
+  landedAtFrame: number;
+}
+
+/** The combo that a fighter takes now. */
+export interface ComboState {
+  hits: number;
+  damage: number;
+  /** The damage part of the next hit. */
+  scalePermille: number;
+  /** The fall speed part of the target, 1000 or more. */
+  gravityPermille: number;
+  lastHitTick: number;
+}
+
+export interface FighterState {
+  /** The index in `state.fighters`. */
+  id: number;
+  fighterId: string;
+  styleId: string;
+  bodyType: BodyType;
+  control: 'player' | 'dummy';
+  pos: Vec3;
+  vel: Vec3;
+  facing: Facing;
+  grounded: boolean;
+  status: FighterStatus;
+  /** Ticks in the status of now. */
+  statusTicks: number;
+  /** Ticks left of hitstun, blockstun, knockdown, getup, dash, backdash or thrown. */
+  ticksLeft: number;
+  /** Ticks left of the hit stop. A fighter in hit stop does not move and its move frame does not advance. */
+  hitStop: number;
+  health: number;
+  meter: number;
+  move: ActiveMove | null;
+  /** The ids of the normals that this ground chain or this jump used. */
+  chainUsed: string[];
+  /** A knockdown hit touched it in the air: it lies when it lands. */
+  knockdownOnLanding: boolean;
+  /** The fighter that holds it in a grab, or -1. */
+  heldBy: number;
+  combo: ComboState;
+  input: FighterInput;
+}
+
+export interface ProjectileState {
+  id: number;
+  owner: number;
+  moveId: string;
+  pos: Vec3;
+  facing: Facing;
+  ticksLeft: number;
+}
+
+export interface BeamState {
+  id: number;
+  owner: number;
+  moveId: string;
+  ticksLeft: number;
+  /** Ticks until the next hit. */
+  nextHitIn: number;
+}
+
+export type DummyMode = 'stand' | 'jump' | 'guard-all' | 'guard-after-first';
+export type MeterMode = 'normal' | 'refill';
+export type DummyPlace = 'center' | 'wall';
+
+export interface TrainingState {
+  dummyMode: DummyMode;
+  meterMode: MeterMode;
+  dummyPlace: DummyPlace;
+  /** The tick when the last combo on the dummy ended, or -1. The dummy resets `rules.training.resetTicks` later. */
+  comboEndedTick: number;
+}
+
+/** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
+export interface GameState {
+  version: 2;
+  seed: number;
+  tick: number;
+  rng: RngState;
+  /** [PLAYER, DUMMY]. */
+  fighters: FighterState[];
+  projectiles: ProjectileState[];
+  beams: BeamState[];
+  nextObjectId: number;
+  /** Ticks left of the screen freeze of a hyper. Nothing moves. Inputs still count. */
+  freeze: number;
+  training: TrainingState;
+}
+
+export type Command =
+  | { readonly kind: 'noop' }
+  /** The held input of a fighter. Send it when it changes. */
+  | { readonly kind: 'input'; readonly fighter: number; readonly x: Sign; readonly z: Sign; readonly buttons: number }
+  /** Both fighters go to the start points, with full health. */
+  | { readonly kind: 'training-reset'; readonly dummyPlace: DummyPlace }
+  | { readonly kind: 'set-dummy-mode'; readonly mode: DummyMode }
+  | { readonly kind: 'set-meter-mode'; readonly mode: MeterMode };
+export type CommandKind = Command['kind'];
+
+export interface TimedCommand {
+  readonly tick: number;
+  readonly command: Command;
+}
+
+/** Data that `step` reads and never changes. Make it with `makeContext` (src/core/context.ts). */
+export interface StepContext {
+  readonly content: ContentBundle;
+  readonly moveById: ReadonlyMap<string, Move>;
+  readonly styleById: ReadonlyMap<string, Style>;
+  readonly fighterById: ReadonlyMap<string, FighterDef>;
+  /** The moves of each style, in the order of the input priority: hyper, special, throw, command, normal (GDD, section 7). */
+  readonly movesByStyle: ReadonlyMap<string, readonly Move[]>;
+}
+
+export interface StepResult {
+  readonly state: GameState;
+  readonly events: GameEvent[];
+}

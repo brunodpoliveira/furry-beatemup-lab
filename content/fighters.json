@@ -1,0 +1,28 @@
+[
+  {
+    "id": "fox",
+    "name": "Fox",
+    "species": "fox",
+    "bodyType": "normal",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "dummy",
+    "name": "Training dummy",
+    "species": "fox",
+    "bodyType": "normal",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  }
+]

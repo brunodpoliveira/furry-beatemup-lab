@@ -1,0 +1,124 @@
+# Contract — Furry beat-em-up
+
+The lead owns this file. Agents read it before every task and ask for changes in their reports. M0 created these paths on 2026-12-27.
+
+## 1. Modules and ownership
+
+| Module | Paths | Owner | Notes |
+|---|---|---|---|
+| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `hits.ts`, `objects.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
+| core: skeleton | `src/core/game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` | lead only | The step order, the lookup tables, the box rules, the status change, the hash and the generator |
+| core: contracts | `src/core/contracts/` | lead only | State types, event names, command types |
+| content: data | `content/*.json` | furry-beatemup-content | `rules.json`, `moves.json`, `styles.json`, `fighters.json` |
+| content: schema and check | `src/content/` | lead only | Zod schemas (`schema.ts`) and the content check rules (`check.ts`) |
+| shell | `src/shell/` | furry-beatemup-game | Three.js renderer, the skeleton and the sampler from the lab, keyboard and gamepad, training displays |
+| drivers | `src/drivers/` | furry-beatemup-game | The scenario table, the sim loop, the drivers. M0 has the `idle` scenario. |
+| tools | `tools/` | lead only | `verify`, the `fb` CLI, gates, run folders, the runner, locks |
+| tests | `tests/` | the task that owns the module | `tests/golden/hashes.json` changes only with a reason in the commit message. `tests/helpers/` is lead-only. |
+| design docs | `docs/GDD.md`, `docs/RULINGS.md` | furry-beatemup-designer | |
+| project docs | `docs/PROJECT.md`, `docs/CONTRACT.md`, `CLAUDE.md`, `.claude/agents/`, `README.md` | lead only | |
+| the lab | `lab/`, `art/`, `out/`, `server.mjs` | lead only | The art method test of 2026-12-26. Reference code and assets. Game code never imports `lab/`. A task ports what it needs into `src/shell/`. |
+
+## 2. Import directions
+
+```
+shell   -> core, content, drivers (a bot mode)
+drivers -> core, content, the pure shell modules
+tools   -> everything
+core    -> content (types only)
+content -> nothing
+```
+
+Lint enforces these directions (M0). `tests/lint-boundaries.test.ts` proves it.
+
+The pure shell modules are `input.ts` and `hook.ts` in `src/shell/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does. M0 reserves the two names. M3 writes the files.
+
+## 3. Events
+
+| Event | Detail | Emitted by |
+|---|---|---|
+| `run_started` | scenario, seed | core |
+| `driver_assist` | on / off, reason | drivers |
+| `run_finished` | hash, ticks | core |
+| `command_rejected` | kind, reason (a short snake_case code) | core |
+| `motion_read` | fighter, motion, moveId | core: moves |
+| `facing_changed` | fighter, facing (1 or -1) | core: movement |
+| `status_changed` | fighter, from, to | core: `setStatus` |
+| `jumped` | fighter, vx | core: movement |
+| `landed` | fighter | core: movement |
+| `dash_started` | fighter, back (true or false) | core: movement |
+| `move_started` | fighter, moveId, cancelOf (a move id or null) | core: moves |
+| `move_active` | fighter, moveId, frame (the first active frame) | core: moves |
+| `move_recovery` | fighter, moveId, frame (the first recovery frame) | core: moves |
+| `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land) | core: moves |
+| `freeze_started` | fighter, moveId, ticks | core: moves |
+| `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null when the target left the ground) | core: hits |
+| `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
+| `launched` | target, vx, vy | core: hits |
+| `knocked_down` | target | core: hits |
+| `got_up` | target | core: hits |
+| `combo_ended` | target, hits, damage | core: hits |
+| `meter_changed` | fighter, from, to, cause (hit, guard, cost, refill) | core: hits, moves, training |
+| `projectile_spawned` | id, owner, moveId | core: objects |
+| `projectile_ended` | id, reason (hit, guard, wall, life) | core: objects |
+| `beam_started` | id, owner, moveId | core: objects |
+| `beam_ended` | id, reason (done, owner_hit) | core: objects |
+| `grab_connected` | attacker, target, moveId | core: hits |
+| `grab_missed` | attacker, moveId | core: hits |
+| `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
+| `training_setting_changed` | setting (dummy-mode, meter-mode), value | core: training |
+
+Add an event here before code emits it. The M2 contract of 2026-12-27 added the rows from `motion_read` down.
+
+The frame advantage in `hit` and `guarded` is the stun of the target minus the frames that the attacker still needs, with the hit stop of both left out. It assumes that the attacker does not cancel.
+
+### The order of one step
+
+`src/core/game.ts` owns the order. A task does not change it.
+
+1. Apply the commands of the tick.
+2. `inputTick` for each fighter. Inputs count in a freeze and in hit stop too.
+3. `trainingTick`: the dummy acts, and the room resets.
+4. In a freeze: the freeze counter goes down, and the step ends here.
+5. For each fighter that is not in hit stop: `stunTick`, `moveSelect`, `movementTick`, `moveTick`. A fighter in hit stop only counts its hit stop down.
+6. `objectsTick`: projectiles and beams start, move and hit.
+7. `pushTick`: fighters on the ground do not overlap, and walls stop them.
+8. `hitsTick`: the strikes and the grabs of this tick.
+
+## 4. Budgets
+
+| Budget | Limit | Checked by |
+|---|---|---|
+| Core step, 99th percentile of one run | 0.5 ms | `pnpm fb run <scenario>` (`stepMsP99` in `summary.json`). Not judged when the load average is above the core count. |
+| Shell frame time, 95th percentile | 16.7 ms | `pnpm fb perf` (M3) |
+| `verify` | 120 s | `pnpm verify` (`seconds` in `summary.json`). Not judged when the load at the start is above the core count. |
+| `verify --changed` | 30 s | `pnpm verify --changed` |
+
+## 5. Machine budget
+
+| Item | Day | Night (23:00-07:00) |
+|---|---|---|
+| Runner slots | 1 | 2 |
+| Expensive resource locks (browser, GPU) | 1 | 1 |
+| Free RAM gate for a runner task | 6 GB | 3 GB |
+| Free RAM gate for a tool run | 2 GB | 2 GB |
+| Free disk gate | 10 GB | 10 GB |
+
+- Each tool run sets `oom_score_adj` to 1000, so a memory shortage kills tool runs first.
+- A machine lock is a folder in `~/.cache/furry-beatemup/locks/`. Every worktree shares it.
+- Runner worktrees are in `~/worktrees/furry-beatemup/<task id>`.
+
+## 6. Coordinates, units and naming
+
+- Time: one tick is 1/60 s. Frame data counts ticks. `TICK_HZ` in the core and `tickHz` in `content/rules.json` are both 60.
+- Axes of the stage: x goes along the stage (right is positive). y is the height (up is positive, the floor is 0). z is the depth of the belt (toward the camera is positive).
+- Lengths in core state and in content: integer tenths of a millimetre. 1 m is 10,000. A field name ends with `Tmm` where the unit is not clear.
+- Speeds: integer tenths of a millimetre for each tick.
+- Parts and chances: integer permille. `mulPermille` in `src/core/geometry.ts` is the one rounding rule: toward zero.
+- Never floats in core state. The state hash refuses a float.
+- A box of a move: `x` is the near edge from the fighter toward its facing, `y` is the bottom edge from the feet, `depth` is the half width in z. `placeBox` puts it in the room.
+- A frame of a move counts from 1. Frame 1 is the first tick of the move. The first active frame is `startup + 1`.
+- Buttons in a mask: bit 0 to bit 7 are lp, mp, hp, lk, mk, hk, jump, guard.
+- Stick: x is -1 for left and 1 for right. z is -1 for up (away from the camera) and 1 for down (toward the camera).
+- Ids: kebab-case, for example `brawler` or `rising-knee`. Task ids: `0101-core-movement`.
+- The lab uses other axes for its models: a model from the 3D service faces +x, and the motion data faces +z (`README.md`). The shell converts. The core never knows a model.
