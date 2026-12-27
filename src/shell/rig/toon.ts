@@ -14,9 +14,38 @@ function gradient(): THREE.DataTexture {
   return steps;
 }
 
-/** A material with the texture of a model, or with one flat color. */
-export function toonMaterial(look: { map: THREE.Texture } | { color: number }): THREE.MeshToonMaterial {
-  return new THREE.MeshToonMaterial({ ...look, gradientMap: gradient() });
+/** One flat color over the whole body. `amount` 1 hides the look under it. */
+export interface Tint {
+  readonly color: number;
+  readonly amount: number;
+}
+
+export interface ToonLook {
+  readonly material: THREE.MeshToonMaterial;
+  /** Null: no tint. It changes a uniform only, so it costs no new shader. */
+  setTint(tint: Tint | null): void;
+}
+
+/** A material with the texture of a model, or with one flat color. The tint comes after the light, so white is white in the shade too. */
+export function toonMaterial(look: { map: THREE.Texture } | { color: number }): ToonLook {
+  const material = new THREE.MeshToonMaterial({ ...look, gradientMap: gradient() });
+  const tintColor = { value: new THREE.Color(0xffffff) };
+  const tintAmount = { value: 0 };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { tintColor, tintAmount });
+    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\n${shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      '#include <opaque_fragment>\n gl_FragColor.rgb = mix( gl_FragColor.rgb, tintColor, tintAmount );',
+    )}`;
+  };
+  material.customProgramCacheKey = () => 'toon-tint';
+  return {
+    material,
+    setTint(tint) {
+      tintAmount.value = tint?.amount ?? 0;
+      if (tint) tintColor.value.set(tint.color);
+    },
+  };
 }
 
 /** The outline: the back faces of the mesh, moved out along the normals. `width` is in units of the mesh geometry. */

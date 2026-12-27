@@ -1,0 +1,405 @@
+// The feel of a hit. This module turns the core events into cues: what happened, where, how strong and for how many ticks.
+// The camera, the flash, the body shake, the sparks and the dust all read the same cues. A sound can read them too.
+// Pure: no DOM, no clock, no random source and no Three.js. It reads the core state and never writes it.
+// Every value comes from ticks, so a paused page holds its picture, and the same events give the same picture.
+
+import type { Move, Strength } from '../content/schema.ts';
+import {
+  bodyScale, clamp, hurtBox, placeBox,
+  type Facing, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3,
+} from '../core/index.ts';
+
+/** Core lengths are tenths of a millimetre. The camera and the shakes use metres. */
+const M = 1 / 10000;
+
+// --- the cues ---------------------------------------------------------------------------------------------------
+
+/**
+ * hit, guard: one hit on a body. launch, spike: the same hit also sends the body up or down. hyper: the first frame of a hyper.
+ * land, fall, bounce, jump, dash: a body and the floor.
+ */
+export type CueKind = 'hit' | 'guard' | 'launch' | 'spike' | 'hyper' | 'land' | 'fall' | 'bounce' | 'jump' | 'dash';
+
+export interface FeelCue {
+  readonly kind: CueKind;
+  /** The state tick of the first frame that shows it. */
+  readonly tick: number;
+  /** The time that the camera or the dust uses, in ticks. */
+  readonly ticks: number;
+  /** The place in core units: the contact point of a hit, or the floor under the body. */
+  readonly at: Vec3;
+  /** The body that the cue is about: the target of a hit. */
+  readonly fighter: number;
+  /** From 0 to 1000. */
+  readonly power: number;
+  /** Along the stage: away from the attacker for a hit, and the direction of travel for a dash. 0: no direction. */
+  readonly dir: -1 | 0 | 1;
+  /** The move that caused it, and its strength. Null for a cue of the floor. */
+  readonly moveId: string | null;
+  readonly strength: Strength | null;
+  /** The ticks that the body stays white or tinted. 0: no flash. */
+  readonly flashTicks: number;
+  /** The ticks of the hit stop. The body shakes in them. */
+  readonly stopTicks: number;
+  /** One more hit of the same move, soon after the last one. A beam gives many. It is a rumble, not a new blow. */
+  readonly repeat: boolean;
+}
+
+/** No shake is longer than this. */
+export const MAX_SHAKE_TICKS = 20;
+/** A second hit of the same move in fewer ticks than this gives no new flash, so a beam does not flicker. */
+export const REPEAT_TICKS = 12;
+
+/** The damage adds at most `DAMAGE_PART`. It is less than one step of this table, so a stronger move is always stronger. */
+const BASE_POWER: Readonly<Record<Strength, number>> = { light: 150, medium: 320, heavy: 500, special: 670, hyper: 840 };
+const DAMAGE_PART = 150;
+const GUARD_PART = 0.4;
+const FLASH: Readonly<Record<Strength, number>> = { light: 2, medium: 3, heavy: 4, special: 4, hyper: 4 };
+const GUARD_FLASH = 3;
+
+/** The strength of one hit, from 0 to 1000. `damage` is the damage that the hit did, or the chip damage. */
+export function hitPower(strength: Strength, damage: number, guarded = false): number {
+  const power = BASE_POWER[strength] + clamp(damage, 0, DAMAGE_PART);
+  return Math.round(guarded ? power * GUARD_PART : power);
+}
+
+/** The last known place of a projectile. `projectile_ended` has only the id, and the state no longer has the object. */
+export interface ProjectileTrack {
+  readonly owner: number;
+  readonly moveId: string;
+  readonly pos: Vec3;
+}
+export type ProjectileTracks = ReadonlyMap<number, ProjectileTrack>;
+
+/** The place after one more tick of flight. A projectile moves before it ends. */
+function flown(pos: Vec3, facing: Facing, move: Move): Vec3 {
+  return { ...pos, x: pos.x + facing * (move.projectile?.speed ?? 0) };
+}
+
+/** The place where each projectile of the state is on the next tick. */
+export function trackProjectiles(state: GameState, ctx: StepContext): ProjectileTracks {
+  const tracks = new Map<number, ProjectileTrack>();
+  for (const p of state.projectiles) {
+    const move = ctx.moveById.get(p.moveId);
+    if (move) tracks.set(p.id, { owner: p.owner, moveId: p.moveId, pos: flown(p.pos, p.facing, move) });
+  }
+  return tracks;
+}
+
+/** The tracks with the projectiles that start on this tick. One can end on the tick that makes it, so no state ever shows it. */
+export function withSpawned(before: ProjectileTracks, events: readonly GameEvent[], state: GameState, ctx: StepContext): ProjectileTracks {
+  const tracks = new Map(before);
+  for (const { name, detail } of events) {
+    if (name !== 'projectile_spawned') continue;
+    const owner = state.fighters[Number(detail.owner)];
+    const move = ctx.moveById.get(String(detail.moveId));
+    if (!owner || !move?.projectile) continue;
+    const { x, y } = move.projectile.offset;
+    const start = { x: owner.pos.x + owner.facing * x, y: owner.pos.y + y, z: owner.pos.z };
+    tracks.set(Number(detail.id), { owner: owner.id, moveId: move.id, pos: flown(start, owner.facing, move) });
+  }
+  return tracks;
+}
+
+/** The place where a hit touches: the near side of the target, at the height of the thing that hits. */
+export function contactPoint(attacker: FighterState, target: FighterState, move: Move, tracks: ProjectileTracks, ctx: StepContext): Vec3 {
+  const body = hurtBox(target, ctx);
+  const shot = move.projectile ? [...tracks.values()].find((t) => t.owner === attacker.id && t.moveId === move.id) : undefined;
+  let fromX = attacker.pos.x;
+  let y = (body.y0 + body.y1) / 2;
+  if (shot) {
+    fromX = shot.pos.x;
+    y = shot.pos.y;
+  } else {
+    const frame = attacker.move?.moveId === move.id ? attacker.move.frame : 0;
+    const box = move.beam?.box ?? (move.hits.find((h) => frame >= h.fromFrame && frame <= h.toFrame) ?? move.hits[0])?.box;
+    if (box) {
+      const placed = placeBox(box, attacker.pos, attacker.facing, bodyScale(attacker, ctx));
+      y = (Math.max(placed.y0, body.y0) + Math.min(placed.y1, body.y1)) / 2;
+    }
+  }
+  return { x: clamp(fromX, body.x0, body.x1), y: clamp(y, body.y0, body.y1), z: target.pos.z };
+}
+
+const FLOOR_CUES: Readonly<Partial<Record<GameEvent['name'], { kind: CueKind; power: number }>>> = {
+  bounced: { kind: 'bounce', power: 900 },
+  knocked_down: { kind: 'fall', power: 700 },
+  landed: { kind: 'land', power: 400 },
+  jumped: { kind: 'jump', power: 350 },
+  dash_started: { kind: 'dash', power: 300 },
+};
+const DUST_TICKS = 18;
+/** The camera stays near for these ticks. Then it goes back. */
+const NEAR_TICKS = { launch: 12, spike: 14, hyper: 24 } as const;
+
+/** How the hit sends the body: the `launched` event of the same tick and the data of the move tell it. */
+function sendOf(events: readonly GameEvent[], target: number, move: Move): 'launch' | 'spike' | null {
+  const vy = events.find((e) => e.name === 'launched' && e.detail.target === target)?.detail.vy;
+  if (typeof vy !== 'number') return null;
+  if (vy < 0) return 'spike';
+  // Each hit on a body in the air gives `launched`. Only a move with launch data is a launcher.
+  const hits = [...move.hits, move.projectile?.hit, move.beam?.hit];
+  return hits.some((h) => h?.launch) ? 'launch' : null;
+}
+
+/**
+ * The cues that start on this tick. `state` is the state after the tick. `before` is `trackProjectiles` of the state before it.
+ * `recent` holds the cues of the last ticks. It tells a new blow from one more hit of a beam.
+ */
+export function feelCues(
+  events: readonly GameEvent[], state: GameState, before: ProjectileTracks, ctx: StepContext, recent: readonly FeelCue[] = [],
+): FeelCue[] {
+  const cues: FeelCue[] = [];
+  const tracks = withSpawned(before, events, state, ctx);
+  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false } as const;
+  for (const { name, detail } of events) {
+    const move = ctx.moveById.get(String(detail.moveId));
+    if (name === 'hit' || name === 'guarded') {
+      const attacker = state.fighters[Number(detail.attacker)];
+      const target = state.fighters[Number(detail.target)];
+      if (!attacker || !target || !move) continue;
+      const guarded = name === 'guarded';
+      const { strength } = move;
+      const power = hitPower(strength, Number(guarded ? detail.chip : detail.damage), guarded);
+      const same = recent.filter((c) => c.moveId === move.id && c.fighter === target.id && (c.kind === 'hit' || c.kind === 'guard'));
+      const cue: FeelCue = {
+        kind: guarded ? 'guard' : 'hit', tick: state.tick, ticks: shakeTicks(power),
+        at: contactPoint(attacker, target, move, tracks, ctx), fighter: target.id, power,
+        dir: target.pos.x === attacker.pos.x ? attacker.facing : target.pos.x > attacker.pos.x ? 1 : -1,
+        moveId: move.id, strength,
+        flashTicks: same.some((c) => c.flashTicks > 0 && state.tick - c.tick < REPEAT_TICKS) ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
+        stopTicks: Number(detail.hitStop),
+        repeat: same.some((c) => state.tick - c.tick < REPEAT_TICKS),
+      };
+      cues.push(cue);
+      const send = guarded ? null : sendOf(events, target.id, move);
+      if (send) cues.push({ ...cue, kind: send, ticks: NEAR_TICKS[send], flashTicks: 0, stopTicks: 0 });
+    } else if (name === 'freeze_started') {
+      const f = state.fighters[Number(detail.fighter)];
+      if (!f || !move) continue;
+      cues.push({
+        ...plain, kind: 'hyper', ticks: NEAR_TICKS.hyper, at: { ...f.pos }, fighter: f.id, power: BASE_POWER[move.strength], dir: 0,
+        moveId: move.id, strength: move.strength,
+      });
+    } else {
+      const floor = FLOOR_CUES[name];
+      const f = state.fighters[Number(detail.fighter ?? detail.target)];
+      // A jump in the air touches no floor.
+      if (!floor || !f || (name === 'jumped' && detail.kind === 'air')) continue;
+      const dir = floor.kind === 'dash' ? ((detail.back === true ? -f.facing : f.facing) as Facing) : 0;
+      cues.push({ ...plain, ...floor, ticks: DUST_TICKS, at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, dir });
+    }
+  }
+  return cues;
+}
+
+/** The age of a cue in ticks, or null before its start and after `ticks`. */
+function ageOf(cue: FeelCue, tick: number, ticks: number): number | null {
+  const age = tick - cue.tick;
+  return age >= 0 && age < ticks ? age : null;
+}
+
+// --- the shake of the picture -----------------------------------------------------------------------------------
+
+export interface Shake {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The time of a shake in ticks. */
+export function shakeTicks(power: number): number {
+  return Math.min(MAX_SHAKE_TICKS, 4 + Math.round((power / 1000) * 14));
+}
+
+/** The largest move of the picture in metres. A light hit stays under 2 cm. */
+export function shakeSize(power: number): number {
+  const p = power / 1000;
+  return 0.12 * p * p + 0.03 * p;
+}
+
+/** The shake of the picture at one tick, in metres. Of all live cues, the largest one counts: shakes do not add up. */
+export function shakeAt(cues: readonly FeelCue[], tick: number, percent = 100): Shake {
+  let best: Shake = { x: 0, y: 0 };
+  let most = 0;
+  for (const c of cues) {
+    if (c.kind !== 'hit' && c.kind !== 'guard') continue;
+    const age = ageOf(c, tick, c.ticks);
+    if (age === null) continue;
+    const size = (shakeSize(c.power) * (c.repeat ? 0.5 : 1) * (1 - age / c.ticks) * percent) / 100;
+    if (size <= most) continue;
+    most = size;
+    // The first move goes with the blow. Two different speeds keep the path from being a line.
+    best = { x: size * Math.cos(age * 1.9) * (c.dir || 1), y: size * 0.6 * Math.sin(age * 2.6 + 0.8) };
+  }
+  return best;
+}
+
+// --- the body that takes the hit --------------------------------------------------------------------------------
+
+export type Flash = 'hit' | 'guard';
+
+export interface BodyFeel {
+  /** hit: the body is white. guard: a short blue tint. */
+  readonly flash: Flash | null;
+  /** The move of the drawn body along the stage in metres. The core position does not change. */
+  readonly shakeX: number;
+}
+
+export function bodyFeel(cues: readonly FeelCue[], fighter: number, tick: number, percent = 100): BodyFeel {
+  let flash: Flash | null = null;
+  let shakeX = 0;
+  for (const c of cues) {
+    if (c.fighter !== fighter || (c.kind !== 'hit' && c.kind !== 'guard')) continue;
+    if (ageOf(c, tick, c.flashTicks) !== null) flash = c.kind;
+    const age = ageOf(c, tick, c.stopTicks);
+    if (age === null) continue;
+    const size = (0.015 + 0.05 * (c.power / 1000)) * (c.repeat ? 0.5 : 1) * (1 - age / c.stopTicks);
+    shakeX = (((age >> 1) % 2 === 0 ? 1 : -1) * (c.dir || 1) * size * percent) / 100;
+  }
+  return { flash, shakeX };
+}
+
+// --- the camera -------------------------------------------------------------------------------------------------
+
+/** The vertical angle of the picture in degrees. */
+export const CAMERA_FOV = 30;
+/** The camera never moves more than this in one tick, in metres. A reset by command is the exception. */
+export const CAMERA_STEP = 0.2;
+/** The part of the step that the follow move can use. The rest is always there for the shake. */
+const FOLLOW_STEP = 0.14;
+
+const HALF = Math.tan((CAMERA_FOV * Math.PI) / 360);
+/** At rest: 9.5 m before the belt, 2.3 m high, and it looks at a point 1.05 m high in the middle of the belt. */
+const REST_BACK = 9.5;
+const REST_RISE = 1.25;
+const REST_AIM = 1.05;
+/** The parts of the half height of the picture that the display panels leave free, above and below the middle. */
+const FREE_TOP = 0.78;
+const FREE_LOW = 0.6;
+/** The camera goes back this much for an air combo, to keep the floor in the picture. Above that, it goes up. */
+const MOST_BACK = 4;
+/** The head and the ears of the normal body are this high over its feet. */
+const HEAD = 2;
+/** The camera aims at the place of a fighter in this many ticks. This is the time that the smooth move is late. */
+const LEAD_TICKS = 8;
+const STIFF = 2 / LEAD_TICKS;
+/** The camera moves in by this much, in metres. A spike gets less, because the body falls to the low edge of the free picture. */
+const NEAR_BY: Readonly<Partial<Record<CueKind, number>>> = { launch: 0.8, spike: 0.5, hyper: 1.2 };
+
+/** The place and the target of the camera in metres. */
+export interface CameraPose {
+  readonly eye: Vec3;
+  readonly look: Vec3;
+}
+
+interface Aim {
+  /** The point that the camera looks at. */
+  readonly x: number;
+  readonly y: number;
+  /** The distance from that point to the camera. */
+  readonly dist: number;
+}
+
+interface Rig extends Aim {
+  readonly speed: Aim;
+  readonly shake: Shake;
+}
+
+const STILL: Aim = { x: 0, y: 0, dist: 0 };
+
+/** How much the camera wants to be nearer, in metres. */
+export function nearBy(cues: readonly FeelCue[], tick: number, percent = 100): number {
+  const wants = cues.map((c) => (ageOf(c, tick, c.ticks) === null ? 0 : (NEAR_BY[c.kind] ?? 0)));
+  return (Math.max(0, ...wants) * percent) / 100;
+}
+
+function restDistance(ctx: StepContext): number {
+  return Math.hypot(REST_RISE, REST_BACK + (ctx.content.rules.room.depthTmm * M) / 2);
+}
+
+/** The aim that shows all fighters. */
+function cameraGoal(state: GameState, near: number, ctx: StepContext): Aim {
+  const rest = restDistance(ctx);
+  if (state.fighters.length === 0) return { x: 0, y: REST_AIM, dist: rest };
+  const xs = state.fighters.map((f) => f.pos.x * M);
+  const spread = Math.max(...xs) - Math.min(...xs);
+  let top = 0;
+  let low = Infinity;
+  for (const f of state.fighters) {
+    const y = f.pos.y * M;
+    const next = f.grounded ? y : Math.max(0, y + f.vel.y * M * LEAD_TICKS);
+    top = Math.max(top, Math.max(y, next) + (HEAD * bodyScale(f, ctx)) / 1000);
+    low = Math.min(low, y, next);
+  }
+  // Back, until the floor and the top both fit. Then up. The two fighters always fit.
+  const back = Math.min(top / (FREE_TOP + FREE_LOW) / HALF, rest + MOST_BACK);
+  const both = (top - low) / (FREE_TOP + 0.9) / HALF;
+  const dist = Math.max(both, Math.max(back, rest + Math.max(0, spread - 4) * 0.9) - near);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.max(REST_AIM, top - FREE_TOP * dist * HALF), dist };
+}
+
+/** One tick of a smooth move: it speeds up and slows down, and it does not go past a goal that stands still. */
+function ease(value: number, speed: number, goal: number): number {
+  return speed + STIFF * STIFF * (goal - value) - 2 * STIFF * speed;
+}
+
+function stepRig(rig: Rig, goal: Aim, shake: Shake, tilt: { sin: number; cos: number }): Rig {
+  const x = ease(rig.x, rig.speed.x, goal.x);
+  const y = ease(rig.y, rig.speed.y, goal.y);
+  const dist = ease(rig.dist, rig.speed.dist, goal.dist);
+  const length = Math.hypot(x, y + dist * tilt.sin, dist * tilt.cos);
+  const k = length > FOLLOW_STEP ? FOLLOW_STEP / length : 1;
+  const speed = { x: x * k, y: y * k, dist: dist * k };
+  // The shake gets what the follow move leaves.
+  const free = CAMERA_STEP - length * k;
+  const [sx, sy] = [shake.x - rig.shake.x, shake.y - rig.shake.y];
+  const jump = Math.hypot(sx, sy);
+  const s = jump > free ? free / jump : 1;
+  return {
+    x: rig.x + speed.x, y: rig.y + speed.y, dist: rig.dist + speed.dist, speed,
+    shake: s === 1 ? shake : { x: rig.shake.x + sx * s, y: rig.shake.y + sy * s },
+  };
+}
+
+// --- the whole feel of the page --------------------------------------------------------------------------------
+
+/** Longer than each time in this module. An older cue changes nothing. */
+const KEEP_TICKS = 40;
+
+export interface Feel {
+  /** Takes the events of one tick, and the state after it. Call it one time for each tick. Gives the new cues. */
+  note(events: readonly GameEvent[], state: GameState): readonly FeelCue[];
+  camera(): CameraPose;
+  body(fighter: number): BodyFeel;
+}
+
+/** `percent` is the URL option `shake`: the size of the shakes and of the move toward a hit. The camera always follows the fighters. */
+export function createFeel(ctx: StepContext, first: GameState, percent = 100): Feel {
+  const middle = (ctx.content.rules.room.depthTmm * M) / 2;
+  const rest = restDistance(ctx);
+  const tilt = { sin: REST_RISE / rest, cos: (REST_BACK + middle) / rest };
+  const still = (state: GameState): Rig => ({ ...cameraGoal(state, 0, ctx), speed: STILL, shake: { x: 0, y: 0 } });
+
+  let tick = first.tick;
+  let live: readonly FeelCue[] = [];
+  let tracks = trackProjectiles(first, ctx);
+  let rig = still(first);
+
+  return {
+    note(events, state) {
+      tick = state.tick;
+      const reset = events.some((e) => e.name === 'training_reset' && e.detail.cause === 'command');
+      const recent = reset ? [] : live.filter((c) => tick - c.tick < KEEP_TICKS);
+      const cues = feelCues(events, state, tracks, ctx, recent);
+      tracks = trackProjectiles(state, ctx);
+      live = [...recent, ...cues];
+      rig = reset ? still(state) : stepRig(rig, cameraGoal(state, nearBy(live, tick, percent), ctx), shakeAt(live, tick, percent), tilt);
+      return cues;
+    },
+    camera() {
+      const look = { x: rig.x + rig.shake.x, y: rig.y + rig.shake.y, z: middle };
+      return { look, eye: { x: look.x, y: look.y + rig.dist * tilt.sin, z: look.z + rig.dist * tilt.cos } };
+    },
+    body: (fighter) => bodyFeel(live, fighter, tick, percent),
+  };
+}

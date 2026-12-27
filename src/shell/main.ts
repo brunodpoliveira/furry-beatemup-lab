@@ -5,6 +5,7 @@ import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameSt
 import { keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
 import { loadContent } from './content.ts';
 import { createEffects } from './effects.ts';
+import { createFeel } from './feel.ts';
 import { createGamepadReader, type PadReading } from './gamepad.ts';
 import { parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
@@ -62,6 +63,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const readPad = createGamepadReader();
 
   let state: GameState = createGame({ seed: options.seed }, ctx);
+  const feel = createFeel(ctx, state, options.shake);
   let held: InputState = { x: 0, z: 0, buttons: 0 };
   let pending: Command[] = [];
   let paused = options.pause;
@@ -77,7 +79,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     const result = step(state, commands, ctx);
     state = result.state;
     hud.note(result.events, state);
-    effects.note(result.events, state);
+    effects.note(result.events, state, feel.note(result.events, state));
   }
 
   // The URL option `skip=N`: N ticks before the first frame. With `bot=1` the bot plays them. Without it, they have no input.
@@ -156,7 +158,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
       accMs = 0;
     }
     effects.draw(state.tick);
-    view.draw(state);
+    view.draw(state, feel);
     hud.draw(state, boxes, paused);
     recordFrame(hook, performance.now() - t0);
     hook.tick = state.tick;
