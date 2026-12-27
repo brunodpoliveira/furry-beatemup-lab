@@ -4,9 +4,13 @@ title: Core training room - reset, dummy modes and meter mode
 owns:
   - src/core/training.ts
   - tests/core-training.test.ts
+  - tests/core-moves.test.ts
+  - tests/core-movement.test.ts
+  - tests/core-hits.test.ts
   - tests/golden/hashes.json
 depends: [0104-core-hits]
 timeout_min: 60
+merge: authorized
 proof:
   - pnpm verify
   - pnpm exec vitest run tests/core-training.test.ts
@@ -40,8 +44,17 @@ Tests:
 
 - GDD section 9.
 - If the idle golden hashes change, write them with `pnpm fb hashes --write` and give the reason in the commit message.
+- This task also owns the test files of earlier core tasks. A new rule can change what an old test sees: for example, a throw now connects, or the dummy now moves. Then set up the old test so that it still tests its own rule (put the dummy out of line with `sim.state.fighters[1]!.pos.z = 2500;`, or set the dummy mode). Never weaken an old test. Say each change in the report.
+- Commit on the task branch only with a CLEAN `pnpm verify`.
 
 ## Open questions
 
 - Leave empty if none. If a question is open, the runner does not start this task.
 
+## Runner report (2026-12-27T17:55:00.924Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: blocked
+- Run folder: runs/task-0106-core-training/20261227-145033
+- Time: 4.5 min. Tokens: 0.96 M.
+- The branch task/0106-core-training stays for review.
