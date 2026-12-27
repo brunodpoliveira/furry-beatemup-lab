@@ -1,0 +1,358 @@
+// The clip of each fighter status. Pure data. Task 0202 wrote these poses for this game.
+
+import type { FighterStatus } from '../../core/index.ts';
+import type { Pose } from '../rig/sampler.ts';
+import { loop, reversed, type StatusClip } from './clip.ts';
+import { d, P, R, w } from './pose.ts';
+
+// --- idle and walk ----------------------------------------------------------------------------------------------
+
+const IDLE: StatusClip = {
+  clock: 'loop',
+  motion: loop('idle', [
+    { f: 0, root: R(), pose: P() },
+    {
+      f: 26, root: R(0.015), pose: P({
+        spine: [['x', 9]], chest: [['x', 8]], forearmL: d(0.35, 0.6, 0.68), forearmR: d(0.3, 0.78, 0.54),
+        thighL: d(0.26, -0.86, 0.42), shinL: d(0.05, -1, -0.2), thighR: d(-0.24, -0.93, -0.08), shinR: d(-0.12, -0.88, -0.46), tail2: d(0.3, 0.1, -1),
+      }),
+    },
+    { f: 52, root: R(), pose: P() },
+  ]),
+};
+
+/** The arms swing against the legs. `s` is 1 when the left leg is in front. */
+const stride = (s: 1 | -1, reach: number): Pose => {
+  const front = { thigh: w(0.5 * reach, -0.9, 0), shin: w(0.12 * reach, -1, 0), foot: w(1, 0.2, 0.05) };
+  const back = { thigh: w(-0.36 * reach, -0.93, 0), shin: w(-0.75 * reach, -0.75, 0), foot: w(0.7, -0.7, 0.05) };
+  const [l, r] = s === 1 ? [front, back] : [back, front];
+  return P({
+    hips: [['y', -7 * s * reach]], chest: [['x', 5], ['y', 12 * s * reach]], head: [['y', 18]],
+    upperArmL: d(0.25, -0.95, 0.1 - 0.3 * s * reach), forearmL: d(0.3, 0.4 - 0.2 * s * reach, 0.8),
+    upperArmR: d(-0.3, -0.95, 0.05 + 0.3 * s * reach), forearmR: d(0.25, 0.5 + 0.2 * s * reach, 0.7),
+    thighL: l.thigh, shinL: l.shin, footL: l.foot, thighR: r.thigh, shinR: r.shin, footR: r.foot, tail2: d(0.35 * s, 0.1, -1),
+  });
+};
+/** One leg stands straight, and the other passes it with a bent knee. `s` is 1 when the left leg stands. */
+const passing = (s: 1 | -1, reach: number): Pose => {
+  const stands = { thigh: w(0.04, -1, 0), shin: w(-0.05, -1, 0), foot: w(1, -0.28, 0.05) };
+  const swings = { thigh: w(0.42 * reach, -0.9, 0), shin: w(-0.7 * reach, -0.8, 0), foot: w(0.85, -0.5, 0.05) };
+  const [l, r] = s === 1 ? [stands, swings] : [swings, stands];
+  return P({
+    chest: [['x', 5]], head: [['y', 18]],
+    upperArmL: d(0.25, -0.95, 0.1), forearmL: d(0.3, 0.4, 0.8), upperArmR: d(-0.3, -0.95, 0.05), forearmR: d(0.25, 0.5, 0.7),
+    thighL: l.thigh, shinL: l.shin, footL: l.foot, thighR: r.thigh, shinR: r.shin, footR: r.foot,
+  });
+};
+
+/** 32 ticks for two steps. At the walk speed that is 1.28 m. */
+export const WALK: StatusClip = {
+  clock: 'loop',
+  motion: loop('walk', [
+    { f: 0, root: R(0, 0, 70), pose: stride(1, 1) },
+    { f: 8, e: 'lin', root: R(0, 0, 70), pose: passing(1, 1) },
+    { f: 16, e: 'lin', root: R(0, 0, 70), pose: stride(-1, 1) },
+    { f: 24, e: 'lin', root: R(0, 0, 70), pose: passing(-1, 1) },
+    { f: 32, e: 'lin', root: R(0, 0, 70), pose: stride(1, 1) },
+  ]),
+};
+
+// --- guard ------------------------------------------------------------------------------------------------------
+
+/** Both forearms stand in front of the muzzle, and the tail wraps to the front. */
+const GUARD_ARMS: Partial<Pose> = {
+  spine: [['x', 12]], chest: [['x', 10], ['y', 6]], neck: [['x', 4]], head: [['x', 8], ['y', 22]],
+  upperArmL: w(0.75, -0.55, -0.3), forearmL: w(0.25, 0.95, 0.12), upperArmR: w(0.6, -0.65, 0.3), forearmR: w(0.4, 0.9, -0.2),
+};
+const GUARD_LEGS: Partial<Pose> = {
+  thighL: w(0.6, -0.78, -0.05), shinL: w(-0.22, -0.97, -0.08), footL: w(1, -0.28, 0),
+  thighR: w(-0.15, -0.96, 0.12), shinR: w(-0.65, -0.76, -0.05), footR: w(0.65, -0.35, 0.6),
+};
+const GUARD_POSE = P({ ...GUARD_ARMS, ...GUARD_LEGS, tail2: d(0.7, 0.1, -0.7) });
+
+const GUARD: StatusClip = {
+  clock: 'loop',
+  motion: loop('guard', [
+    { f: 0, root: R(0, 0, 62), pose: GUARD_POSE },
+    { f: 24, root: R(0.01, 0, 62), pose: { ...GUARD_POSE, spine: [['x', 14]] } },
+    { f: 48, root: R(0, 0, 62), pose: GUARD_POSE },
+  ]),
+};
+
+const guardStep = (pose: Pose): Pose => ({ ...pose, ...GUARD_ARMS });
+/** The steps are short: the walk with the lock has 60% of the speed. */
+export const GUARD_WALK: StatusClip = {
+  clock: 'loop',
+  motion: loop('guard walk', [
+    { f: 0, root: R(0, 0, 62), pose: guardStep(stride(1, 0.65)) },
+    { f: 8, e: 'lin', root: R(0, 0, 62), pose: guardStep(passing(1, 0.8)) },
+    { f: 16, e: 'lin', root: R(0, 0, 62), pose: guardStep(stride(-1, 0.65)) },
+    { f: 24, e: 'lin', root: R(0, 0, 62), pose: guardStep(passing(-1, 0.8)) },
+    { f: 32, e: 'lin', root: R(0, 0, 62), pose: guardStep(stride(1, 0.65)) },
+  ]),
+};
+export const GUARD_WALK_BACK: StatusClip = { clock: 'loop', motion: reversed('guard walk back', GUARD_WALK.motion) };
+
+// --- dash, back dash and jump -----------------------------------------------------------------------------------
+
+/** A low run on a long stride, with the arms swept back and the muzzle first. */
+const DASH_REACH = P({
+  spine: [['x', 28]], chest: [['x', 14]], neck: [['x', -20]], head: [['x', -14], ['y', 8]],
+  upperArmL: w(-0.6, -0.65, -0.35), forearmL: w(-0.9, -0.2, -0.2), upperArmR: w(-0.7, -0.6, 0.35), forearmR: w(-0.95, -0.1, 0.2),
+  thighL: w(0.9, -0.42, 0), shinL: w(0.1, -1, 0), footL: w(1, 0.05, 0),
+  thighR: w(-0.6, -0.8, 0), shinR: w(-0.95, -0.35, 0), footR: w(0.2, -1, 0), tail1: d(0, 0.2, -1), tail2: d(0, 0.4, -1),
+});
+const DASH: StatusClip = {
+  clock: 'span',
+  motion: {
+    name: 'dash',
+    keys: [
+      { f: 0, root: R(0, 0, 65), pose: P({ ...GUARD_LEGS, spine: [['x', 20]], head: [['y', 15]] }) },
+      { f: 3, e: 'out', root: R(0.12, 0.03, 80), pose: DASH_REACH },
+      {
+        f: 9, e: 'lin', root: R(0.12, 0.05, 82), pose: {
+          ...DASH_REACH, thighL: w(-0.1, -1, 0), shinL: w(-0.8, -0.6, 0), footL: w(0.5, -0.85, 0), thighR: w(0.55, -0.8, 0), shinR: w(-0.7, -0.7, 0), footR: w(0.9, -0.4, 0),
+        },
+      },
+      {
+        f: 14, e: 'lin', root: R(0.1, 0, 80), pose: {
+          ...DASH_REACH, spine: [['x', 16]], thighL: w(-0.55, -0.82, 0), shinL: w(-0.9, -0.45, 0), footL: w(0.3, -0.95, 0),
+          thighR: w(0.75, -0.65, 0), shinR: w(0.15, -1, 0), footR: w(1, 0.1, 0),
+        },
+      },
+      { f: 18, root: R(0.03, 0, 62), pose: P({ ...GUARD_LEGS }) },
+    ],
+  },
+};
+
+const BACKDASH: StatusClip = {
+  clock: 'span',
+  motion: {
+    name: 'back dash',
+    keys: [
+      { f: 0, root: R(0, 0, 60), pose: P({ ...GUARD_LEGS, spine: [['x', 16]] }) },
+      {
+        f: 3, e: 'out', root: R(-0.05, 0.12, 58), pose: P({
+          hips: [['x', -14]], spine: [['x', 14]], chest: [['x', 16]], head: [['y', 24]],
+          upperArmL: w(0.9, -0.2, -0.3), forearmL: w(0.8, 0.5, 0), upperArmR: w(0.6, -0.5, 0.5), forearmR: w(0.85, 0.4, 0),
+          thighL: w(0.85, -0.5, 0), shinL: w(0.45, -0.9, 0), footL: w(0.9, 0.3, 0), thighR: w(0.35, -0.92, 0.1), shinR: w(-0.55, -0.83, 0), footR: w(0.6, -0.8, 0.1),
+        }),
+      },
+      {
+        f: 9, e: 'lin', root: R(-0.04, 0.09, 58), pose: P({
+          hips: [['x', -8]], spine: [['x', 14]], chest: [['x', 12]],
+          upperArmL: w(0.8, -0.45, -0.3), forearmL: w(0.7, 0.65, 0), upperArmR: w(0.4, -0.7, 0.5), forearmR: w(0.8, 0.5, 0),
+          thighL: w(0.6, -0.78, 0), shinL: w(0.1, -1, 0), footL: w(1, -0.1, 0), thighR: w(-0.2, -0.97, 0.1), shinR: w(-0.3, -0.95, 0), footR: w(0.7, -0.7, 0.1),
+        }),
+      },
+      { f: 14, root: R(0, 0, 58), pose: P({ ...GUARD_LEGS }) },
+    ],
+  },
+};
+
+/** The apex is at the middle of the frames (`flight` clock). */
+const AIR: StatusClip = {
+  clock: 'flight',
+  motion: {
+    name: 'air',
+    keys: [
+      {
+        f: 0, root: R(0, 0, 62), pose: P({
+          spine: [['x', 2]], chest: [['x', -4]], upperArmL: w(0.6, 0.6, -0.4), forearmL: w(0.4, 0.9, 0), upperArmR: w(0.1, 0.8, 0.5), forearmR: w(0.3, 0.95, 0),
+          thighL: w(0.35, -0.94, 0), shinL: w(-0.4, -0.92, 0), footL: w(0.6, -0.8, 0), thighR: w(-0.25, -0.97, 0), shinR: w(-0.35, -0.94, 0), footR: w(0.3, -0.95, 0),
+        }),
+      },
+      {
+        f: 12, root: R(0, -0.2, 62), pose: P({
+          spine: [['x', 14]], upperArmL: w(0.7, -0.3, -0.5), forearmL: w(0.75, 0.6, 0.2), upperArmR: w(-0.1, -0.6, 0.75), forearmR: w(0.7, 0.4, 0.4),
+          thighL: w(0.88, -0.45, -0.05), shinL: w(-0.45, -0.9, 0), footL: w(0.6, -0.8, 0), thighR: w(0.4, -0.9, 0.1), shinR: w(-0.8, -0.6, 0), footR: w(0.1, -1, 0),
+        }),
+      },
+      {
+        f: 24, root: R(0, -0.25, 62), pose: P({
+          spine: [['x', 18]], upperArmL: w(0.6, -0.1, -0.75), forearmL: w(0.85, 0.35, -0.2), upperArmR: w(-0.3, -0.2, 0.9), forearmR: w(0.5, 0.2, 0.8),
+          thighL: w(0.92, -0.35, -0.05), shinL: w(-0.35, -0.93, 0), footL: w(0.7, -0.7, 0), thighR: w(0.6, -0.8, 0.1), shinR: w(-0.75, -0.65, 0), footR: w(0.2, -0.98, 0),
+        }),
+      },
+      {
+        f: 44, root: R(0, 0, 60), pose: P({
+          spine: [['x', 10]], upperArmL: w(0.5, 0.25, -0.8), forearmL: w(0.7, 0.6, -0.3), upperArmR: w(-0.3, 0.2, 0.9), forearmR: w(0.2, 0.7, 0.6),
+          thighL: w(0.4, -0.9, 0), shinL: w(-0.05, -1, 0), footL: w(0.9, -0.45, 0), thighR: w(-0.1, -1, 0.05), shinR: w(-0.35, -0.93, 0), footR: w(0.6, -0.8, 0.1),
+        }),
+      },
+    ],
+  },
+};
+
+// --- hits -------------------------------------------------------------------------------------------------------
+
+/** The head snaps back and the arms open. Each new hit starts it again, because the clock is `left`. */
+const HITSTUN: StatusClip = {
+  clock: 'left',
+  motion: {
+    name: 'hitstun',
+    keys: [
+      {
+        f: 0, root: R(-0.12, 0, 48), pose: P({
+          hips: [['x', -12]], spine: [['x', -20]], chest: [['x', -18], ['y', -10]], neck: [['x', -18]], head: [['x', -26], ['y', 18], ['z', 10]],
+          upperArmL: w(0.65, -0.35, -0.65), forearmL: w(0.8, 0.45, -0.4), upperArmR: w(-0.2, -0.55, 0.8), forearmR: w(0.55, -0.1, 0.8),
+          thighL: w(0.55, -0.83, 0), shinL: w(0.15, -1, 0), footL: w(0.95, 0.15, 0), thighR: w(-0.1, -0.97, 0.12), shinR: w(-0.7, -0.72, 0), footR: w(0.6, -0.4, 0.6),
+        }),
+      },
+      {
+        f: 7, root: R(-0.08, 0, 50), pose: P({
+          spine: [['x', 20]], chest: [['x', 16], ['y', -4]], neck: [['x', 6]], head: [['x', 14], ['y', 22]],
+          upperArmL: w(0.45, -0.85, -0.2), forearmL: w(0.7, -0.1, 0.5), upperArmR: w(0.2, -0.95, 0.3), forearmR: w(0.85, 0.05, -0.1),
+          ...GUARD_LEGS,
+        }),
+      },
+      { f: 12, root: R(), pose: P() },
+    ],
+  },
+};
+
+const BLOCKSTUN: StatusClip = {
+  clock: 'left',
+  motion: {
+    name: 'blockstun',
+    keys: [
+      {
+        f: 0, root: R(-0.1, 0, 60), pose: {
+          ...GUARD_POSE, hips: [['x', -10]], spine: [['x', 20]], chest: [['x', 18], ['y', 6]], head: [['x', 14], ['y', 22]],
+          upperArmL: w(0.6, -0.7, -0.3), forearmL: w(-0.1, 0.98, 0.12), upperArmR: w(0.45, -0.8, 0.3), forearmR: w(0.1, 0.98, -0.2),
+          thighL: w(0.75, -0.65, -0.05), shinL: w(0.12, -1, 0), thighR: w(0.05, -1, 0.12), shinR: w(-0.7, -0.7, -0.05),
+        },
+      },
+      { f: 8, root: R(0, 0, 62), pose: GUARD_POSE },
+    ],
+  },
+};
+
+const LIMP: Partial<Pose> = { neck: [['x', -10]], head: [['x', -14], ['y', 12]] };
+/** It flies on its back, away from the front. */
+const LAUNCHED: StatusClip = {
+  clock: 'flight',
+  motion: {
+    name: 'launched',
+    keys: [
+      {
+        f: 0, root: R(-0.05, 0.02, 60), pose: P({
+          ...LIMP, hips: [['x', -30]], spine: [['x', -14]], chest: [['x', -16]],
+          upperArmL: w(0.4, 0.75, -0.5), forearmL: w(0.7, 0.6, -0.2), upperArmR: w(-0.1, 0.8, 0.6), forearmR: w(0.4, 0.85, 0.3),
+          thighL: w(0.6, -0.8, 0), shinL: w(0.2, -0.98, 0), footL: w(0.6, -0.8, 0), thighR: w(0.2, -0.97, 0.1), shinR: w(-0.3, -0.95, 0), footR: w(0.3, -0.95, 0),
+        }),
+      },
+      {
+        f: 20, root: R(-0.05, -0.3, 68), pose: P({
+          ...LIMP, hips: [['x', -72]], spine: [['x', 6]], chest: [['x', 4]],
+          upperArmL: w(0.35, 0.75, -0.55), forearmL: w(0.65, 0.7, 0), upperArmR: w(0.05, 0.6, 0.8), forearmR: w(0.4, 0.85, 0.2),
+          thighL: w(0.75, 0.6, -0.1), shinL: w(0.9, -0.4, 0), footL: w(0.9, 0.3, 0), thighR: w(0.9, 0.2, 0.15), shinR: w(0.55, -0.8, 0), footR: w(0.8, -0.3, 0),
+        }),
+      },
+      {
+        f: 44, root: R(-0.05, -0.62, 72), pose: P({
+          ...LIMP, hips: [['x', -92]], spine: [['x', 8]], chest: [['x', 6]],
+          upperArmL: w(-0.4, 0.6, -0.7), forearmL: w(-0.2, 0.95, 0), upperArmR: w(-0.5, 0.35, 0.8), forearmR: w(-0.2, 0.9, 0.4),
+          thighL: w(0.7, 0.7, -0.1), shinL: w(0.95, 0.1, 0), footL: w(0.6, 0.8, 0), thighR: w(0.85, 0.5, 0.15), shinR: w(0.85, -0.45, 0), footR: w(0.8, 0.5, 0),
+        }),
+      },
+    ],
+  },
+};
+
+/** Flat on the back. */
+const LYING = P({
+  hips: [['x', -90]], spine: [['x', 0]], chest: [['x', 2]], neck: [['x', 0]], head: [['x', 6], ['y', 20]],
+  upperArmL: w(-0.3, 0.05, -0.95), forearmL: w(-0.8, -0.05, -0.6), upperArmR: w(0.25, -0.12, 0.95), forearmR: w(0.75, -0.05, 0.6),
+  thighL: w(0.8, 0.6, -0.1), shinL: w(0.6, -0.8, 0), footL: w(0.95, -0.2, 0), thighR: w(1, 0.02, 0.15), shinR: w(1, -0.05, 0.05), footR: w(0.6, 0.6, 0.5),
+});
+const KNOCKDOWN: StatusClip = {
+  clock: 'span',
+  motion: {
+    name: 'knockdown',
+    keys: [
+      {
+        f: 0, root: R(-0.05, 0.14, 72), pose: {
+          ...LYING, hips: [['x', -74]], spine: [['x', 14]], chest: [['x', 10]], upperArmL: w(-0.2, 0.75, -0.65), forearmL: w(0.1, 0.95, 0), upperArmR: w(0, 0.6, 0.8), forearmR: w(0.2, 0.9, 0.3),
+          thighL: w(0.7, 0.7, -0.1), shinL: w(0.9, 0.2, 0), thighR: w(0.8, 0.55, 0.15), shinR: w(0.9, -0.3, 0),
+        },
+      },
+      { f: 5, e: 'in', root: R(-0.1, 0, 74), pose: { ...LYING, head: [['x', -8], ['y', 20]], thighL: w(0.75, 0.65, -0.1), shinL: w(0.95, 0.3, 0), thighR: w(0.85, 0.5, 0.15), shinR: w(0.95, 0.25, 0) } },
+      { f: 9, e: 'out', root: R(-0.12, 0.05, 74), pose: { ...LYING, spine: [['x', 10]], thighL: w(0.8, 0.55, -0.1), shinL: w(0.8, -0.5, 0) } },
+      { f: 14, e: 'in', root: R(-0.14, 0, 74), pose: LYING },
+      { f: 30, root: R(-0.14, 0, 74), pose: LYING },
+    ],
+  },
+};
+
+const GETUP: StatusClip = {
+  clock: 'span',
+  motion: {
+    name: 'getup',
+    keys: [
+      { f: 0, root: R(-0.14, 0, 74), pose: LYING },
+      {
+        // It sits up on the near hand, with one foot under the body.
+        f: 7, root: R(-0.1, 0, 66), pose: P({
+          hips: [['x', -34]], spine: [['x', 26]], chest: [['x', 20]], neck: [['x', 8]], head: [['x', 6], ['y', 20]],
+          upperArmL: w(0.75, -0.3, -0.5), forearmL: w(0.9, 0.2, 0), upperArmR: w(-0.55, -0.75, 0.35), forearmR: w(-0.2, -0.97, 0.1),
+          thighL: w(0.75, 0.62, -0.1), shinL: w(0.15, -1, 0), footL: w(1, -0.25, 0), thighR: w(0.92, 0.2, 0.3), shinR: w(-0.3, -0.75, 0.5), footR: w(0.6, -0.6, 0.5),
+        }),
+      },
+      {
+        f: 14, root: R(0, 0, 62), pose: P({
+          spine: [['x', 32]], chest: [['x', 18]], neck: [['x', -10]], head: [['x', -8], ['y', 20]],
+          upperArmL: w(0.6, -0.75, -0.2), forearmL: w(0.75, 0.4, 0.3), upperArmR: w(0.15, -0.95, 0.3), forearmR: w(0.75, -0.3, 0.2),
+          thighL: w(0.9, -0.42, -0.05), shinL: w(-0.4, -0.92, 0), footL: w(1, -0.28, 0), thighR: w(0.35, -0.93, 0.15), shinR: w(-0.93, -0.38, 0), footR: w(0.5, -0.85, 0.2),
+        }),
+      },
+      { f: 20, root: R(), pose: P() },
+    ],
+  },
+};
+
+/** The attacker holds it by the scruff: it folds forward, then it goes up. */
+const THROWN: StatusClip = {
+  clock: 'elapsed',
+  motion: {
+    name: 'thrown',
+    keys: [
+      {
+        f: 0, root: R(0, 0, 62), pose: P({
+          spine: [['x', 22]], chest: [['x', 18]], neck: [['x', 14]], head: [['x', 10], ['y', 16]],
+          upperArmL: w(0.5, -0.75, -0.45), forearmL: w(0.7, -0.6, 0), upperArmR: w(0.2, -0.8, 0.5), forearmR: w(0.6, -0.7, 0.2), ...GUARD_LEGS,
+        }),
+      },
+      {
+        f: 7, root: R(0.08, 0.05, 74), pose: P({
+          hips: [['x', 14]], spine: [['x', 30]], chest: [['x', 24]], neck: [['x', 16]], head: [['x', 16], ['y', 8]],
+          upperArmL: w(0.35, -0.92, -0.2), forearmL: w(0.15, -1, 0), upperArmR: w(0.3, -0.92, 0.25), forearmR: w(0.05, -1, 0),
+          thighL: w(0.35, -0.93, -0.05), shinL: w(-0.4, -0.9, 0), footL: w(0.3, -0.95, 0), thighR: w(0.05, -1, 0.1), shinR: w(-0.45, -0.88, 0), footR: w(0.1, -1, 0),
+        }),
+      },
+      {
+        f: 19, e: 'in', root: R(-0.05, 0.3, 66), pose: P({
+          ...LIMP, hips: [['x', -24]], spine: [['x', -6]], chest: [['x', -8]],
+          upperArmL: w(0.5, 0.6, -0.6), forearmL: w(0.7, 0.6, -0.2), upperArmR: w(0, 0.7, 0.7), forearmR: w(0.5, 0.8, 0.3),
+          thighL: w(0.65, -0.75, 0), shinL: w(0.15, -1, 0), footL: w(0.5, -0.85, 0), thighR: w(0.3, -0.95, 0.1), shinR: w(-0.3, -0.95, 0), footR: w(0.3, -0.95, 0),
+        }),
+      },
+    ],
+  },
+};
+
+/** `move` shows only for a move that has no clip of its own. A test proves that no move of the content needs it. */
+export const STATUS_CLIPS: Readonly<Record<FighterStatus, StatusClip>> = {
+  neutral: IDLE,
+  dash: DASH,
+  backdash: BACKDASH,
+  air: AIR,
+  guard: GUARD,
+  move: { clock: 'elapsed', motion: { name: 'move', keys: [{ f: 0, root: R(), pose: P() }] } },
+  hitstun: HITSTUN,
+  blockstun: BLOCKSTUN,
+  launched: LAUNCHED,
+  knockdown: KNOCKDOWN,
+  getup: GETUP,
+  thrown: THROWN,
+};

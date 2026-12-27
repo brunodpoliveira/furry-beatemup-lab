@@ -1,0 +1,301 @@
+import { ESLint } from 'eslint';
+import { readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { Move } from '../src/content/schema.ts';
+import {
+  createGame, DUMMY, PLAYER, step,
+  type Command, type FighterState, type FighterStatus, type GameState,
+} from '../src/core/index.ts';
+import { motionFrame, moveFrame, poseOf } from '../src/shell/anim/animate.ts';
+import { lastFrame, moveMotions } from '../src/shell/anim/clip.ts';
+import { MOVE_CLIPS } from '../src/shell/anim/moves.ts';
+import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
+import { buttonBit } from '../src/shell/input.ts';
+import { rotate, type Vec } from '../src/shell/rig/math.ts';
+import { STAND } from '../src/shell/rig/poses.ts';
+import { sample, type Motion, type Sample } from '../src/shell/rig/sampler.ts';
+import { BODIES, type Joint } from '../src/shell/rig/skeleton.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const { moves } = ctx.content;
+const BODY = BODIES.normal;
+
+/** The compiler wants every status here, so a new status needs a clip. */
+const STATUSES = Object.keys({
+  neutral: 0, dash: 0, backdash: 0, air: 0, guard: 0, move: 0, hitstun: 0, blockstun: 0, launched: 0, knockdown: 0, getup: 0, thrown: 0,
+} satisfies Record<FighterStatus, 0>) as FighterStatus[];
+
+function fighter(over: Partial<FighterState> = {}): FighterState {
+  const f = createGame({ seed: 1 }, ctx).fighters[PLAYER];
+  if (!f) throw new Error('no player');
+  return { ...f, ...over };
+}
+
+function moveById(id: string): Move {
+  const m = ctx.moveById.get(id);
+  if (!m) throw new Error(`no move ${id}`);
+  return m;
+}
+
+/** A fighter on a frame of a move. It is in the air when the move needs it. */
+function inMove(move: Move, frame: number): FighterState {
+  const rises = move.selfMotion.some((s) => s.vy > 0 && frame >= s.fromFrame);
+  const air = move.stance === 'air' || rises;
+  return fighter({
+    status: 'move', grounded: !air, pos: { x: 0, y: air ? 9000 : 0, z: 0 },
+    move: { moveId: move.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 },
+  });
+}
+
+const range = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+/** The rotations of a pose without the tail. The tail lags behind the key pose. */
+const bodyOf = (s: Sample): unknown => ({ ...s.rot, tail1: null, tail2: null });
+
+describe('the clips', () => {
+  it('cover each fighter status', () => {
+    expect(Object.keys(STATUS_CLIPS).sort()).toEqual([...STATUSES].sort());
+    for (const status of STATUSES) expect(STATUS_CLIPS[status].motion.keys.length).toBeGreaterThan(0);
+  });
+
+  it('cover each move of the content, and no other move', () => {
+    expect(Object.keys(MOVE_CLIPS).sort()).toEqual(moves.map((m) => m.id).sort());
+  });
+
+  it('have 4 to 8 different key poses for each move', () => {
+    for (const [id, clip] of Object.entries(MOVE_CLIPS)) {
+      const parts = clip ? [clip.startup, clip.active, clip.between, clip.last, clip.fall, clip.recovery] : [];
+      const keys = parts.flatMap((p) => p ?? []).map((k) => JSON.stringify([k.root, k.pose]));
+      expect(new Set(keys).size, id).toBeGreaterThanOrEqual(4);
+      expect(new Set(keys).size, id).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('have rising frame numbers', () => {
+    const motions: Motion[] = [
+      ...[...Object.values(STATUS_CLIPS), WALK, GUARD_WALK, GUARD_WALK_BACK].map((c) => c.motion),
+      ...moves.flatMap((m) => {
+        const clip = MOVE_CLIPS[m.id];
+        const both = clip ? moveMotions(clip, m) : null;
+        return both ? [both.main, ...(both.landing ? [both.landing] : [])] : [];
+      }),
+    ];
+    for (const { name, keys } of motions) keys.slice(1).forEach((k, i) => expect(k.f, name).toBeGreaterThan(keys[i]?.f ?? Infinity));
+  });
+});
+
+describe('the frame map of a move', () => {
+  /** The first active key pose of the clip, with no motion before it. */
+  function firstActive(move: Move): Sample {
+    const key = MOVE_CLIPS[move.id]?.active[0];
+    if (!key) throw new Error(`no clip for ${move.id}`);
+    return sample({ name: 'key', keys: [{ f: 0, root: key.root, pose: key.pose }] }, 0, BODY);
+  }
+  function shown(move: Move, frame: number): Sample {
+    const at = moveFrame(inMove(move, frame), move);
+    if (!at) throw new Error(`no motion for ${move.id}`);
+    return sample(at.motion, at.frame, BODY);
+  }
+
+  it('gives the first active pose at frame startup + 1, and not before', () => {
+    for (const m of moves) {
+      expect(bodyOf(shown(m, m.startup + 1)), m.id).toEqual(bodyOf(firstActive(m)));
+      expect(bodyOf(shown(m, m.startup)), m.id).not.toEqual(bodyOf(firstActive(m)));
+    }
+  });
+
+  it('follows a change of the frame data', () => {
+    for (const m of moves) {
+      const slow: Move = {
+        ...m, startup: m.startup + 5, active: m.active + 3, recovery: m.recovery + 4,
+        hits: m.hits.map((h) => ({ ...h, fromFrame: h.fromFrame + 5, toFrame: h.toFrame + 5 })),
+      };
+      expect(bodyOf(shown(slow, slow.startup + 1)), m.id).toEqual(bodyOf(firstActive(slow)));
+    }
+  });
+
+  it('plays the strike pose in each hit window of a rush', () => {
+    const m = moveById('dash-kicks-h');
+    const poses = m.hits.map((h) => bodyOf(shown(m, h.fromFrame)));
+    expect(poses[1]).toEqual(poses[0]);
+    expect(poses[2]).toEqual(poses[0]);
+    expect(poses[3]).not.toEqual(poses[0]);
+    expect(bodyOf(shown(m, 21))).not.toEqual(poses[0]);
+  });
+
+  it('ends in the stance', () => {
+    const stance = sample({ name: 'end', keys: [{ ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }] }, 0, BODY);
+    for (const m of moves.filter((x) => !x.endsOnLanding)) {
+      const end = sample(moveFrame(inMove(m, 1), m)?.motion ?? STAND, m.startup + m.active + m.recovery, BODY);
+      expect(end.pos.handL.x, m.id).toBeCloseTo(stance.pos.handL.x, 6);
+      expect(end.pos.footR.x, m.id).toBeCloseTo(stance.pos.footR.x, 6);
+    }
+  });
+
+  it('plays the landing from the landing frame', () => {
+    const m = moveById('air-kick');
+    const before = motionFrame(inMove(m, 30), ctx);
+    const f = inMove(m, 31);
+    const landed: FighterState = { ...f, grounded: true, move: f.move && { ...f.move, landedAtFrame: 30 } };
+    const after = motionFrame(landed, ctx);
+    expect(before.frame).toBe(30);
+    expect(after.motion).not.toBe(before.motion);
+    expect(after.frame).toBe(1);
+    // The landing starts from the last pose of the fall.
+    expect(bodyOf(sample(after.motion, 0, BODY))).toEqual(bodyOf(sample(before.motion, 30, BODY)));
+  });
+});
+
+describe('the active pose', () => {
+  /** About the metres of the model for one metre of the skeleton: the model is 1.7 m high with its ears. */
+  const MODEL = 0.92;
+  const NEAR = 0.1;
+  const PARTS: readonly Joint[] = ['handEndL', 'handEndR', 'forearmL', 'forearmR', 'shinL', 'shinR', 'footL', 'footR', 'toeL', 'toeR'];
+  const stand = poseOf(fighter({ grounded: true }), ctx);
+  const originX = (stand.pos.footL.x + stand.pos.footR.x) / 2;
+  const floor = Math.min(stand.pos.toeL.y, stand.pos.toeR.y);
+
+  /** The parts that strike, in metres from `pos`. The tail of the model has no bones: it turns with the hips. */
+  function parts(s: Sample): { x: number; y: number }[] {
+    const tail = rotate({ x: 0, y: -0.55, z: -0.5 }, s.rot.hips);
+    const points: Vec[] = [...PARTS.map((j) => s.pos[j]), { x: s.pos.hips.x + tail.x, y: s.pos.hips.y + tail.y, z: 0 }];
+    return points.map((p) => ({ x: (p.x - originX) * MODEL, y: (p.y - floor) * MODEL }));
+  }
+
+  it('puts a hand, a foot or the tail in the hit box on each active frame', () => {
+    const misses: string[] = [];
+    for (const m of moves) {
+      for (const { fromFrame, toFrame, box } of m.hits) {
+        const [x0, x1, y0, y1] = [box.x, box.x + box.w, box.y, box.y + box.h].map((v) => v / 10000) as [number, number, number, number];
+        for (const frame of range(fromFrame, toFrame)) {
+          const near = parts(poseOf(inMove(m, frame), ctx)).filter((p) => p.x > x0 - NEAR && p.x < x1 + NEAR && p.y > y0 - NEAR && p.y < y1 + NEAR);
+          // On the first frame, it is in the far half of the box, or near to that half.
+          const reach = frame === fromFrame ? (x0 + x1) / 2 - NEAR : x0 - NEAR;
+          if (!near.some((p) => p.x > reach)) misses.push(`${m.id} frame ${frame}`);
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it('puts the hand at the fox fire', () => {
+    const m = moveById('fox-fire-m');
+    const offset = m.projectile?.offset ?? { x: 0, y: 0 };
+    const near = parts(poseOf(inMove(m, m.startup + 1), ctx)).some((p) => Math.hypot(p.x - offset.x / 10000, p.y - offset.y / 10000) < 0.25);
+    expect(near).toBe(true);
+  });
+});
+
+describe('the clocks', () => {
+  const at = (over: Partial<FighterState>): { motion: Motion; frame: number } => motionFrame(fighter(over), ctx);
+
+  it('play the loops from statusTicks', () => {
+    const vel = { x: 400, y: 0, z: 0 };
+    for (const over of [{ status: 'neutral' }, { status: 'neutral', vel }, { status: 'guard' }, { status: 'guard', vel }] as const) {
+      const round = lastFrame(at(over).motion) / 2;
+      expect(at({ ...over, statusTicks: 5 }).frame - at({ ...over, statusTicks: 4 }).frame).toBe(1);
+      expect(poseOf(fighter({ ...over, statusTicks: 3 }), ctx)).toEqual(poseOf(fighter({ ...over, statusTicks: 3 + round }), ctx));
+    }
+  });
+
+  it('walk forward and back with the facing locked, for both facings', () => {
+    for (const facing of [1, -1] as const) {
+      expect(at({ status: 'guard', facing, vel: { x: 240 * facing, y: 0, z: 0 } }).motion).toBe(GUARD_WALK.motion);
+      expect(at({ status: 'guard', facing, vel: { x: -240 * facing, y: 0, z: 0 } }).motion).toBe(GUARD_WALK_BACK.motion);
+    }
+    // The walk back is the walk forward, back in time.
+    const legs = (motion: Motion, f: number): unknown => sample(motion, f, BODY).rot.thighL;
+    expect(legs(GUARD_WALK_BACK.motion, 40)).toEqual(legs(GUARD_WALK.motion, 24));
+  });
+
+  it('show the apex of a jump at the apex', () => {
+    const { motion, frame } = at({ status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+    expect(frame).toBe(lastFrame(motion) / 2);
+  });
+
+  it('end a stun, a fall and a dash with the last key', () => {
+    for (const status of ['dash', 'backdash', 'hitstun', 'blockstun', 'knockdown', 'getup'] as const) {
+      const { motion, frame } = at({ status, ticksLeft: 0, statusTicks: 40 });
+      expect(frame, status).toBe(lastFrame(motion));
+      expect(at({ status, ticksLeft: 90 }).frame, status).toBe(0);
+    }
+  });
+});
+
+describe('the pose in the game', () => {
+  /** Steps the game with the held buttons, and gives the state of each tick. The dummy stands 0.6 m away. */
+  function play(ticks: number, commandsAt: (tick: number) => Command[], prepare: (s: GameState) => void = () => {}): GameState[] {
+    let state = createGame({ seed: 1 }, ctx);
+    const [player, dummy] = state.fighters;
+    if (!player || !dummy) throw new Error('no fighters');
+    dummy.pos.x = player.pos.x + 6000;
+    prepare(state);
+    return range(1, ticks).map((tick) => (state = step(state, commandsAt(tick), ctx).state));
+  }
+  const input = (x: 0 | 1, z: 0 | 1, buttons = 0): Command => ({ kind: 'input', fighter: PLAYER, x, z, buttons });
+  const poses = (s: GameState): Sample[] => s.fighters.map((f) => poseOf(f, ctx));
+  const holds = (states: readonly GameState[]): void => {
+    const first = states[0];
+    if (!first) throw new Error('no states');
+    for (const s of states) expect(poses(s)).toEqual(poses(first));
+  };
+
+  it('holds in hit stop', () => {
+    const states = play(20, (tick) => (tick === 1 ? [input(0, 0, buttonBit('lp'))] : []));
+    const from = states.findIndex((s) => (s.fighters[DUMMY]?.hitStop ?? 0) > 0);
+    const stop = states.slice(from, from + 1 + ctx.content.rules.hit.hitStop.light);
+    expect(stop.length).toBe(7);
+    expect(stop[0]?.fighters[DUMMY]?.status).toBe('hitstun');
+    holds(stop);
+    expect(poses(states[from + 9] as GameState)).not.toEqual(poses(stop[0] as GameState));
+  });
+
+  it('holds in the freeze of the hyper', () => {
+    const stick: readonly Command[] = [input(0, 1), input(1, 1), input(1, 0), input(0, 1), input(1, 1), input(1, 0), input(0, 0, buttonBit('lp'))];
+    const states = play(60, (tick) => stick.slice(tick - 1, tick), (s) => {
+      const player = s.fighters[PLAYER];
+      if (player) player.meter = 1000;
+    });
+    const frozen = states.filter((s) => s.freeze > 0);
+    expect(frozen.length).toBe(moveById('nine-tail-flare-l').freezeTicks);
+    holds(frozen);
+    // It holds the first key pose of the clip, and not the stance.
+    const key = MOVE_CLIPS['nine-tail-flare-l']?.startup[0];
+    expect(key?.at).toBe(0);
+    expect(poses(frozen[0] as GameState)[PLAYER]?.rot.forearmL).toEqual(key && sample({ name: 'key', keys: [{ f: 0, root: key.root, pose: key.pose }] }, 0, BODY).rot.forearmL);
+  });
+});
+
+describe('the floor rule', () => {
+  it('puts no part of a pose under the floor, for each body type', () => {
+    const lowOf = (s: Sample): number => Math.min(...Object.entries(s.pos).filter(([j]) => !j.startsWith('tail')).map(([, p]) => p.y));
+    for (const bodyType of ['cub', 'normal', 'large'] as const) {
+      const floor = lowOf(poseOf(fighter({ bodyType }), ctx));
+      for (const status of STATUSES) {
+        for (const ticks of range(0, 40)) {
+          const s = poseOf(fighter({ bodyType, status, statusTicks: ticks, ticksLeft: 40 - ticks }), ctx);
+          // The skin of the sole goes 5 cm under the ankle, so a toe that points down can go a little lower.
+          expect(lowOf(s), `${bodyType} ${status} ${ticks}`).toBeGreaterThan(floor - 0.06);
+        }
+      }
+    }
+  });
+});
+
+describe('the pose modules', () => {
+  it('import no Three.js and use no DOM and no clock', async () => {
+    const eslint = new ESLint({
+      cwd: process.cwd(),
+      overrideConfig: {
+        rules: {
+          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
+          'no-restricted-globals': ['error', 'window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'],
+        },
+      },
+    });
+    const files = readdirSync('src/shell/anim').map((n) => `src/shell/anim/${n}`);
+    const results = await eslint.lintFiles(files);
+    expect(results).toHaveLength(files.length);
+    expect(results.flatMap((r) => r.messages)).toEqual([]);
+  });
+});
