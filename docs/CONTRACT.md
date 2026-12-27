@@ -155,11 +155,11 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 | Option | Effect |
 |---|---|
 | `seed=N` | The seed of the game. Default 1. |
-| `skip=N` | Steps N ticks with no input before the first frame. |
+| `skip=N` | Steps N ticks before the first frame. With no bot, the ticks have no input. With `bot=1`, the driver plays them. |
 | `pause=1` | The clock stops after the skip. |
 | `boxes=1` | The boxes show at the start. |
 | `hud=0` | No training displays. |
-| `bot=1` | The training driver plays (after task 0108). |
+| `bot=1` | The real-input driver (`src/drivers/keys.ts`) plays the training script in place of the keyboard. |
 | `greybox=1` | Plain boxes for the fighters, and no model file. |
 
 ### The test hook

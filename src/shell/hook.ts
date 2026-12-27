@@ -15,7 +15,7 @@ export interface ShellOptions {
   readonly boxes: boolean;
   /** `hud=0`: no training displays. */
   readonly hud: boolean;
-  /** `bot=1`: the training driver plays instead of the keyboard (after task 0108). */
+  /** `bot=1`: the real-input driver plays the training script in place of the keyboard. */
   readonly bot: boolean;
   /** `greybox=1`: plain boxes for the fighters, and no model file. */
   readonly greybox: boolean;
