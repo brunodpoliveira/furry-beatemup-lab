@@ -8,9 +8,11 @@ import {
   type FighterState, type GameState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import { poseOf } from './anim/animate.ts';
+import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
 import { loadFighterModel, type FighterModel, type FighterModelSource } from './rig/model.ts';
 import { BODIES } from './rig/skeleton.ts';
+import type { Tint } from './rig/toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
@@ -38,25 +40,33 @@ const COLORS = {
   hurt: 0x39d98a, hit: 0xff4d4d, push: 0x4d9bff, projectile: 0xffc247, beam: 0xfff0a8,
 };
 
+/** The color of the body that takes a hit. */
+const FLASHES: Readonly<Record<Flash, Tint>> = {
+  hit: { color: 0xffffff, amount: 0.92 },
+  guard: { color: 0x6f9fd8, amount: 0.55 },
+};
+
 interface FighterView {
   readonly group: THREE.Group;
-  readonly body: THREE.Mesh;
+  readonly body: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
   readonly nose: THREE.Mesh;
   readonly shadow: THREE.Mesh;
   /** Holds the fox model. Its x scale is the facing. Null in the greybox view. */
   readonly figure: THREE.Group | null;
   /** Sets the pose of the fox model. Null in the greybox view. */
   readonly pose: FighterModel['pose'] | null;
+  /** Sets the flash of the fox model. Null in the greybox view. */
+  readonly setTint: FighterModel['setTint'] | null;
 }
 
-type Figure = Pick<FighterView, 'figure' | 'pose'>;
+type Figure = Pick<FighterView, 'figure' | 'pose' | 'setTint'>;
 
 export interface View {
-  /** Draws one frame from the state. */
-  draw(state: GameState): void;
+  /** Draws one frame from the state. `feel` gives the camera, the flash and the shake of each body. */
+  draw(state: GameState, feel: Pick<Feel, 'camera' | 'body'>): void;
   resize(width: number, height: number): void;
   setBoxes(on: boolean): void;
-  /** The group of a fighter, at its `pos`. It holds the model, or the greybox body. */
+  /** The group of a fighter, at its `pos` plus the shake of a hit. It holds the model, or the greybox body. */
   fighterGroup(id: number): THREE.Group | undefined;
   readonly scene: THREE.Scene;
 }
@@ -76,9 +86,10 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(length / 2, 0, depth / 2);
   scene.add(floor);
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(length + 16, 6), new THREE.MeshLambertMaterial({ color: 0x1a1d25 }));
+  // Deep enough for the camera that goes back in an air combo.
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(length + 24, 14), new THREE.MeshLambertMaterial({ color: 0x1a1d25 }));
   front.rotation.x = -Math.PI / 2;
-  front.position.set(length / 2, -0.01, depth + 3);
+  front.position.set(length / 2, -0.01, depth + 7);
   scene.add(front);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(length + 16, 5), new THREE.MeshLambertMaterial({ color: COLORS.wall }));
   wall.position.set(length / 2, 2.5, -0.01);
@@ -104,10 +115,10 @@ function buildFigure(source: FighterModelSource, f: FighterState, ctx: StepConte
   const fighter = source.create({ body, height: (box.y1 - box.y0) * M, ...(f.id === PLAYER ? {} : { color: COLORS.dummy }) });
   const figure = new THREE.Group();
   figure.add(fighter.object);
-  return { figure, pose: fighter.pose };
+  return { figure, pose: fighter.pose, setTint: fighter.setTint };
 }
 
-function buildFighter(scene: THREE.Scene, color: number, { figure, pose }: Figure): FighterView {
+function buildFighter(scene: THREE.Scene, color: number, { figure, pose, setTint }: Figure): FighterView {
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color }));
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: COLORS.nose }));
@@ -116,7 +127,7 @@ function buildFighter(scene: THREE.Scene, color: number, { figure, pose }: Figur
   if (figure) group.add(figure);
   else group.add(body, nose);
   scene.add(group, shadow);
-  return { group, body, nose, shadow, figure, pose };
+  return { group, body, nose, shadow, figure, pose, setTint };
 }
 
 /** The 12 edges of a box, as line segment points. */
@@ -159,7 +170,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(-3, 8, 6);
   scene.add(sun);
-  const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV,16 / 9, 0.1, 200);
   buildRoom(scene, ctx);
 
   const fighters: FighterView[] = [];
@@ -196,7 +207,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   if (typeof model === 'string') reportError(model);
 
   function figureOf(f: FighterState): Figure {
-    const none: Figure = { figure: null, pose: null };
+    const none: Figure = { figure: null, pose: null, setTint: null };
     if (model === null || typeof model === 'string') return none;
     try {
       return buildFigure(model, f, ctx);
@@ -206,8 +217,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     }
   }
 
-  function draw(state: GameState): void {
-    const depth = ctx.content.rules.room.depthTmm * M;
+  function draw(state: GameState, feel: Pick<Feel, 'camera' | 'body'>): void {
     for (const f of state.fighters.slice(fighters.length)) {
       fighters.push(buildFighter(scene, f.id === PLAYER ? COLORS.player : COLORS.dummy, figureOf(f)));
     }
@@ -222,7 +232,12 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const h = (box.y1 - box.y0) * M;
       const d = (box.z1 - box.z0) * M;
       const lying = f.status === 'knockdown';
-      view.group.position.set(f.pos.x * M, f.pos.y * M, f.pos.z * M);
+      // The shake moves the picture of the body only. The boxes and the shadow stay at the core position.
+      const { flash, shakeX } = feel.body(f.id);
+      const tint = flash ? FLASHES[flash] : null;
+      view.setTint?.(tint);
+      view.body.material.emissive.set(tint?.color ?? 0x000000).multiplyScalar(tint?.amount ?? 0);
+      view.group.position.set(f.pos.x * M + shakeX, f.pos.y * M, f.pos.z * M);
       // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
       view.figure?.scale.set(f.facing, 1, 1);
       view.pose?.(poseOf(f, ctx));
@@ -265,13 +280,10 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       layers.push.set(push);
     }
 
-    // The camera stays at the side, a little above the floor. It follows the midpoint of the fighters along the stage.
-    const xs = state.fighters.map((f) => f.pos.x * M);
-    const mid = xs.length > 0 ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
-    const spread = xs.length > 0 ? Math.max(...xs) - Math.min(...xs) : 0;
-    const back = 9.5 + Math.max(0, spread - 4) * 0.9;
-    camera.position.set(mid, 2.3, depth + back);
-    camera.lookAt(mid, 1.05, depth / 2);
+    // The camera stays at the side, a little above the floor. `feel.ts` moves it one time for each tick.
+    const { eye, look } = feel.camera();
+    camera.position.set(eye.x, eye.y, eye.z);
+    camera.lookAt(look.x, look.y, look.z);
     renderer.render(scene, camera);
   }
 

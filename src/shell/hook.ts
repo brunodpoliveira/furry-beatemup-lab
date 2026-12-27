@@ -19,7 +19,12 @@ export interface ShellOptions {
   readonly bot: boolean;
   /** `greybox=1`: plain boxes for the fighters, and no model file. */
   readonly greybox: boolean;
+  /** `shake=N`: the size of the shakes and of the camera move toward a hit, in percent. Default: 100. 0: none. */
+  readonly shake: number;
 }
+
+/** The largest value of the option `shake`. */
+export const MAX_SHAKE_PERCENT = 200;
 
 const int = (v: string | null): number | null => (v !== null && /^\d{1,9}$/.test(v) ? Number(v) : null);
 
@@ -33,6 +38,7 @@ export function parseShellOptions(search: string): ShellOptions {
     hud: q.get('hud') !== '0',
     bot: q.get('bot') === '1',
     greybox: q.get('greybox') === '1',
+    shake: Math.min(int(q.get('shake')) ?? 100, MAX_SHAKE_PERCENT),
   };
 }
 

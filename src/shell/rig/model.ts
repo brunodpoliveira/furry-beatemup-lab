@@ -10,7 +10,7 @@ import { add, scale as scaleVec, type Triple } from './math.ts';
 import { STAND } from './poses.ts';
 import { sample, type Sample } from './sampler.ts';
 import { bodyLength, SKELETON, type Body, type LengthGroup, type RotJoint } from './skeleton.ts';
-import { outlineMaterial, toonMaterial } from './toon.ts';
+import { outlineMaterial, toonMaterial, type Tint } from './toon.ts';
 
 /** Our joint, and the bone of the model that it drives. A bone comes after its parent. */
 const DRIVE: readonly (readonly [RotJoint, string])[] = [
@@ -68,6 +68,8 @@ export interface FighterModel {
   /** Add this to the scene. The feet of the standing pose are at the origin, and the model faces +x. */
   readonly object: THREE.Object3D;
   pose(s: Sample): void;
+  /** One flat color over the body, or null for the normal look. The outline stays dark. */
+  setTint(tint: Tint | null): void;
 }
 
 export interface FighterModelSource {
@@ -189,7 +191,8 @@ function createFighter(template: Template, outline: THREE.Material, look: Fighte
   const skeleton = new THREE.Skeleton(mesh.skeleton.bones, mesh.skeleton.boneInverses.map((m) => m.clone()));
   const bones = bonesByName(mesh);
   mesh.bind(skeleton, mesh.bindMatrix);
-  mesh.material = look.color === undefined && template.map ? toonMaterial({ map: template.map }) : toonMaterial({ color: look.color ?? 0xffffff });
+  const toon = toonMaterial(look.color === undefined && template.map ? { map: template.map } : { color: look.color ?? 0xffffff });
+  mesh.material = toon.material;
   const hull = new THREE.SkinnedMesh(mesh.geometry, outline);
   hull.position.copy(mesh.position);
   hull.quaternion.copy(mesh.quaternion);
@@ -238,7 +241,7 @@ function createFighter(template: Template, outline: THREE.Material, look: Fighte
   fit.scale.setScalar(k);
   fit.position.set(-feet.x * k, -bounds.min.y * k, -feet.z * k);
   fit.add(root);
-  return { object: fit, pose };
+  return { object: fit, pose, setTint: toon.setTint };
 }
 
 /** Loads the model file one time. */

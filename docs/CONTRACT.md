@@ -137,6 +137,8 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 | `input.ts` | a task | The key layout, and the held input from a set of keys. Pure. |
 | `content.ts` | lead only | Imports the JSON files of `content/` and runs the content check. |
 | `main.ts` | a task | The frame loop, the key events and the training keys. |
+| `feel.ts` | a task | The feel cues: what happened, where, how strong and for how many ticks. It gives the shake, the flash and the camera for each tick. Pure: a test checks it. |
+| `effects.ts` | a task | The shapes of the cues and events: sparks, guard plate, dust, rings. |
 | `view.ts` | a task | The Three.js scene: room, fighters, boxes, projectiles and beams. |
 | `hud.ts` | a task | The training displays of GDD section 10. |
 | `rig/` | a task | The skeleton and the sampler of the lab (pure), the pose data (pure), the model loader and the toon material. |
@@ -149,6 +151,8 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 - The view reads the state and the content. It reads positions and boxes with the functions of `src/core/geometry.ts`, so the picture and the rules agree.
 - Core lengths are tenths of a millimetre. The view uses metres: 1 m is 10000.
 - Effects and displays start from core events. The shell never reads its own hook.
+- `feel.note` runs one time for each tick. All feel values come from ticks, so a paused page holds its picture.
+- The camera moves at most 0.2 m in one tick. Only a `training_reset` by command moves it at once.
 - A DIRTY content check shows its problems on the page and in `errors` of the hook.
 
 ### URL options
@@ -162,6 +166,7 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 | `hud=0` | No training displays. |
 | `bot=1` | The real-input driver (`src/drivers/keys.ts`) plays the training script in place of the keyboard. |
 | `greybox=1` | Plain boxes for the fighters, and no model file. |
+| `shake=N` | The size of the shakes and of the camera move toward a hit, in percent (0 to 200). Default 100. With `shake=0` there are none, and the camera only follows the fighters. |
 
 ### The test hook
 
