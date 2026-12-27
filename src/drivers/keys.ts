@@ -2,6 +2,7 @@
 // It plays with fingers: for each tick it gives the keys that are down. The key layout of the shell makes the commands.
 // It looks at the state of now for the distance and for the end of a move, as a player looks at the picture.
 // It does not react inside a combo. It plays the rhythm that the frame data gives, as a player learns it.
+// The one exception is the bounce after a spike: there it waits until the body comes down to the height of its hit.
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
@@ -40,10 +41,12 @@ const QUICK_TAP: Range = [2, 3];
 const RHYTHM: Range = [-4, 1];
 /** The same in the air combo, where the rules must give the player more time (GDD, section 7). */
 export const AIR_RHYTHM: Range = [-4, 3];
-/** The normals of the air combo before and after the double jump, and all its hits with the launcher. */
+/** The button after a bounce comes this many ticks after the player sees that the hit can reach the body. */
+const BOUNCE_LATE: Range = [0, 2];
+/** The normals of the air combo before and after the double jump, and all its hits with the launcher, the spike and the hit in the bounce. */
 const AIR_CHAIN = 4;
 const AIR_CHAIN_AFTER = 2;
-const AIR_COMBO_HITS = 1 + AIR_CHAIN + AIR_CHAIN_AFTER;
+const AIR_COMBO_HITS = 1 + AIR_CHAIN + AIR_CHAIN_AFTER + 2;
 
 // --- the keys of the page ---------------------------------------------------------------------------------------
 
@@ -200,11 +203,13 @@ class TrainingFingers implements KeyPlayer {
     yield* this.combo([...chain, special, this.pick(moves.filter((m) => m.group === 'hyper'))]);
   }
 
-  /** The launcher, the follow jump, four air normals, the double jump, then two air normals. */
+  /** The launcher, the follow jump, four air normals, the double jump, two air normals, the spike, then a ground normal in the bounce. */
   private *airComboPart(): Script {
     const launcher = must(this.moves().find((m) => m.stance === 'ground' && m.cancels.some((c) => c.into === 'jump')), 'a launcher');
     const jumpFrom = must(launcher.cancels.find((c) => c.into === 'jump'), 'a jump cancel').fromFrame;
-    const air = this.normals('air').filter((m) => m.strength !== 'heavy');
+    const air = this.normals('air').filter((m) => !hasSpike(m));
+    const spike = this.pick(this.normals('air').filter(hasSpike));
+    const last = this.pick(this.normals('ground').filter((m) => m.strength !== 'heavy'));
 
     yield* this.walkTo(this.int(5000, 6500));
     const launch = yield* this.input(launcher, this.state.tick);
@@ -213,7 +218,21 @@ class TrainingFingers implements KeyPlayer {
     ready = yield* this.combo(this.pickInOrder(air, AIR_CHAIN), ready, AIR_RHYTHM);
     // Some players hold forward in the double jump, and some do not.
     ready = yield* this.comboJump(ready, this.pick<Sign>([0, 1]));
-    yield* this.combo(this.pickInOrder(air, AIR_CHAIN_AFTER), ready, AIR_RHYTHM);
+    yield* this.combo([...this.pickInOrder(air, AIR_CHAIN_AFTER), spike], ready, AIR_RHYTHM);
+    yield* this.hitBounce(last);
+  }
+
+  /** A ground normal on the body in the bounce: the player lands, and presses when the body comes down to the height of the hit. */
+  private *hitBounce(m: Move): Script {
+    const box = must(m.hits[0], 'a hit for the bounce').box;
+    const inReach = (): boolean => {
+      const { pos, vel, bounceSpeed } = this.dummy;
+      return bounceSpeed === 0 && pos.y + (m.startup + 1) * vel.y < box.y + box.h;
+    };
+    const landed = (): boolean => this.player.grounded && isFree(this.player);
+    for (let i = 0; i < WAIT_CAP && !(landed() && inReach()); i++) yield RELEASED;
+    yield* this.rest(this.int(...BOUNCE_LATE));
+    yield* this.tap(m.input.buttons, QUICK_TAP);
   }
 
   /** A jump cancel near the tick `ready`, the first one that can take it. Returns the first tick that can take a move after it. */
@@ -401,6 +420,10 @@ function keysDown(x: Sign, z: Sign, buttons: readonly Button[]): KeyFrame {
   return { keys: new Set(targets.map(keyFor)), training: [] };
 }
 
+function hasSpike(m: Move): boolean {
+  return m.hits.some((h) => h.spike);
+}
+
 function bothFree(state: GameState): boolean {
   return state.fighters.every((f) => f.grounded && (f.status === 'neutral' || f.status === 'guard'));
 }
@@ -446,18 +469,27 @@ export function checkTrainingKeys(result: SimResult, moves: readonly Move[]): st
   ];
 }
 
-/** One combo has the launcher, the follow jump, four air normals, the double jump and two air normals or more, in this order. */
+/**
+ * One combo has the launcher, the follow jump, four air normals, the double jump, two air normals or more, the spike,
+ * the bounce and a ground normal, in this order.
+ */
 function checkAirCombo(events: readonly GameEvent[], moves: readonly Move[]): string[] {
   const byId = new Map(moves.map((m) => [m.id, m]));
-  // l: a launcher. n: an air normal. f, a: the follow jump and the air jump. x: something else.
-  const order = new RegExp(`^lfn{${AIR_CHAIN}}an{${AIR_CHAIN_AFTER},}$`);
+  // l: a launcher. n: an air normal. s: an air normal with a spike. g: a ground normal. b: the bounce.
+  // f, a: the follow jump and the air jump. x: something else.
+  const order = new RegExp(`^lfn{${AIR_CHAIN}}an{${AIR_CHAIN_AFTER},}sbg$`);
+  const letter = (m: Move | undefined): string => {
+    if (m?.group === 'normal') return m.stance === 'ground' ? 'g' : hasSpike(m) ? 's' : 'n';
+    return m?.hits.some((h) => h.launch) ? 'l' : 'x';
+  };
   let open = '';
   for (const { name, detail } of events) {
     if (name === 'training_reset' && detail.cause === 'command') {
       open = '';
     } else if (name === 'hit' && detail.attacker === PLAYER) {
-      const m = byId.get(String(detail.moveId));
-      open += m?.group === 'normal' && m.stance === 'air' ? 'n' : m?.hits.some((h) => h.launch) ? 'l' : 'x';
+      open += letter(byId.get(String(detail.moveId)));
+    } else if (name === 'bounced' && detail.fighter === DUMMY && detail.by === PLAYER) {
+      open += 'b';
     } else if (name === 'jumped' && detail.fighter === PLAYER && open !== '') {
       open += detail.kind === 'follow' ? 'f' : detail.kind === 'air' ? 'a' : 'x';
     } else if (name === 'combo_ended' && detail.target === DUMMY) {
@@ -465,7 +497,7 @@ function checkAirCombo(events: readonly GameEvent[], moves: readonly Move[]): st
       open = '';
     }
   }
-  return [`no combo with the launcher, the follow jump, ${AIR_CHAIN} air normals, the double jump and ${AIR_CHAIN_AFTER} air normals has ${AIR_COMBO_HITS} hits or more`];
+  return [`no combo with the launcher, the follow jump, ${AIR_CHAIN} air normals, the double jump, ${AIR_CHAIN_AFTER} air normals, the spike, the bounce and a ground normal has ${AIR_COMBO_HITS} hits or more`];
 }
 
 /** Each motion of the style hits with the fighter facing right and facing left. */

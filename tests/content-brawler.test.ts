@@ -114,6 +114,17 @@ describe('brawler: the GDD tables', () => {
     expect(onlyHit(m)).toMatchObject({ damage, fromFrame: startup + 1, toFrame: startup + active });
   });
 
+  it('only the hammer fist and the drop kick have a spike, and both have a bounce', () => {
+    const spikes = moves.flatMap((m) => [...m.hits, m.projectile?.hit, m.beam?.hit].flatMap((h) => (h?.spike ? [{ id: m.id, ...h.spike }] : [])));
+    expect(spikes.map((s) => s.id).sort()).toEqual(['drop-kick', 'hammer-fist']);
+    for (const s of spikes) {
+      // Faster to the floor than any jump goes up, and away from the fighter.
+      expect(s.speedDown).toBeGreaterThan(rules.movement.jumpSpeedY);
+      expect(s.bounceSpeed).toBeGreaterThan(0);
+      expect(s.vx).toBeGreaterThan(0);
+    }
+  });
+
   it('sky upper launches, and tail sweep knocks down in a wide band', () => {
     expect(onlyHit(move('sky-upper')).launch).not.toBeNull();
     const sweep = onlyHit(move('tail-sweep'));

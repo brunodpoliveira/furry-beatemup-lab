@@ -55,7 +55,7 @@ export function applyHit(
   const damage = mulPermille(hit.damage, scalePermille);
   target.health = Math.max(target.health - damage, 0);
   addToCombo(state, target, damage, ctx);
-  react(state, target, hit, away, ctx, events);
+  react(state, attacker, target, hit, away, ctx, events);
   emit(state, events, 'hit', {
     ...shared, damage, scalePermille, comboHits: target.combo.hits, hitStun: hit.hitStun, hitStop,
     advantage: advantage(attacker, target, ctx),
@@ -104,12 +104,18 @@ function addToCombo(state: GameState, target: FighterState, damage: number, ctx:
   if (steps > 0) combo.scalePermille = Math.max(1000 - steps * scaleStepPermille, scaleMinPermille);
 }
 
-/** What a hit with no guard does to the body of the target: the end of its move, then the launch, the knockdown or the stun. */
-function react(state: GameState, target: FighterState, hit: HitData, away: number, ctx: StepContext, events: GameEvent[]): void {
+/** What a hit with no guard does to the body of the target: the end of its move, then the spike, the launch, the knockdown or the stun. */
+function react(
+  state: GameState, attacker: FighterState, target: FighterState, hit: HitData, away: number, ctx: StepContext, events: GameEvent[],
+): void {
   const rules = ctx.content.rules.hit;
   breakMove(state, target, events);
   if (!target.grounded || hit.launch) {
     if (!target.grounded) target.combo.gravityPermille += rules.gravityStepPermille;
+    if (!target.grounded && hit.spike) {
+      spike(state, attacker, target, hit.spike, away, events);
+      return;
+    }
     const { vx, vy } = hit.launch ?? { vx: hit.push, vy: rules.airHitSpeedY };
     launch(state, target, away * vx || 0, vy, events);
     return;
@@ -136,8 +142,22 @@ function launch(state: GameState, target: FighterState, vx: number, vy: number, 
   target.grounded = false;
   target.hangTicks = 0;
   target.knockdownOnLanding = true;
+  // The last hit decides the motion: a hit before the floor takes the bounce of a spike away.
+  target.bounceSpeed = 0;
+  target.bounceBy = -1;
   setStatus(state, target, 'launched', 0, events);
   emit(state, events, 'launched', { target: target.id, vx, vy });
+}
+
+/** Sends a target in the air down to the floor. The first spike of a combo gives a bounce there. */
+function spike(
+  state: GameState, attacker: FighterState, target: FighterState, data: NonNullable<HitData['spike']>, away: number, events: GameEvent[],
+): void {
+  launch(state, target, away * data.vx || 0, -data.speedDown, events);
+  target.spikesTaken += 1;
+  if (target.spikesTaken > 1 || data.bounceSpeed === 0) return;
+  target.bounceSpeed = data.bounceSpeed;
+  target.bounceBy = attacker.id;
 }
 
 function gainMeter(state: GameState, f: FighterState, points: number, cause: 'hit' | 'guard', ctx: StepContext, events: GameEvent[]): void {
@@ -247,6 +267,7 @@ function endCombo(state: GameState, f: FighterState, events: GameEvent[]): void 
   if (hits === 0 || f.status === 'hitstun' || f.status === 'launched' || f.status === 'thrown') return;
   emit(state, events, 'combo_ended', { target: f.id, hits, damage });
   f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 };
+  f.spikesTaken = 0;
   if (f.control === 'dummy') state.training.comboEndedTick = state.tick;
 }
 
@@ -259,7 +280,10 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
     const result = applyHit(state, attacker, target, move, hit, { x: attacker.pos.x, attackerStops: true }, ctx, events);
     if (result === 'miss') continue;
     // A hit on the attacker on this tick took its move. Then it does not hang.
-    if (inAir && result === 'hit' && attacker.move === active) hang(attacker, target, ctx);
+    if (inAir && result === 'hit' && attacker.move === active) {
+      if (hit.spike) fall(attacker);
+      else hang(attacker, target, ctx);
+    }
     active.hitLog.push({ hit: index, target: target.id });
     raiseResult(active, result);
   }
@@ -274,6 +298,16 @@ function hang(attacker: FighterState, target: FighterState, ctx: StepContext): v
   attacker.vel.x = mulPermille(target.vel.x, carryXPermille) || 0; // Never -0.
   attacker.vel.y = speedY;
   attacker.hangTicks = ticks;
+}
+
+/**
+ * After a spike, the attacker does not hang. It falls straight down with the full gravity, so it lands near the bounce:
+ * with the speed of a follow jump, it would land past the target.
+ */
+function fall(attacker: FighterState): void {
+  attacker.vel.x = 0;
+  attacker.vel.y = Math.min(attacker.vel.y, 0);
+  attacker.hangTicks = 0;
 }
 
 /** Resolves the grab of a fighter on the first active frame of its move. */

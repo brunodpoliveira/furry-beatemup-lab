@@ -142,6 +142,12 @@ export const HitSchema = z.strictObject({
   launch: z.strictObject({ vx: int, vy: pos }).nullable(),
   /** True: a target on the ground falls. A target in the air stays down when it lands. */
   knockdown: z.boolean(),
+  /**
+   * What the hit does to a target in the air, in place of the launch or the push. `vx` is away from the attacker.
+   * `speedDown` sends the target to the floor. `bounceSpeed` is the up speed that the floor gives back. 0: no bounce.
+   * A target on the ground takes a normal hit.
+   */
+  spike: z.strictObject({ vx: int, speedDown: pos, bounceSpeed: nat }).optional(),
 });
 
 export const CancelSchema = z.strictObject({

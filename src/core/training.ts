@@ -68,6 +68,9 @@ function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events
     f.airJumpsUsed = 0;
     f.chainUsed = [];
     f.knockdownOnLanding = false;
+    f.bounceSpeed = 0;
+    f.bounceBy = -1;
+    f.spikesTaken = 0;
     f.heldBy = -1;
     f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 };
     // The shell sends the held input only when it changes, so `held` stays.

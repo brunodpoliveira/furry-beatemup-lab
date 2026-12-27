@@ -156,7 +156,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9500, "h": 8000, "depth": 3500 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9500, "h": 8000, "depth": 3500 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -170,7 +170,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 9, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11500, "h": 8000, "depth": 3500 }, "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11500, "h": 8000, "depth": 3500 }, "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [

@@ -103,6 +103,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | damage, hit stun, block stun | Integers |
 | hit stop | Ticks that both fighters freeze on a hit |
 | push, launch, knockdown | What the hit does to the target |
+| spike (optional) | What the hit does to a target in the air: the speed down, the speed along the stage and the speed of the bounce |
 | motion of the fighter | Speeds during the move, for a rush or a rising strike |
 | cancels | The list of moves or move groups that can cancel this move, and the window |
 | input | The buttons, and the motion if any |
@@ -132,8 +133,15 @@ The animation is a second record with the same id: a list of key poses for the s
   - The attacker also takes the speed of the target along the stage, so the push does not take the target out of reach.
   - A guarded hit and a hit on a target on the ground give no hang.
   - The values are in `hit.hang` of `content/rules.json`. With `ticks` 0, the rule is off.
+- **Spike:** a hit with `spike` data sends a target in the air down to the floor (Bruno, 2026-12-27).
+  - The target stays in the launched state. At the floor it bounces one time, and a hit can touch it there. At the next landing it is knocked down.
+  - Each combo has one bounce. After a second spike in the same combo, the target is knocked down when it lands.
+  - The last hit decides the motion. A normal hit before the floor takes the bounce away.
+  - The attacker does not hang. It stops its rise and falls straight down, so it lands near the bounce.
+  - A target on the ground takes a normal hit with the knockdown rule of the move. The guard stops a spike as it stops each strike.
+  - The two heavy air normals have a spike: 1,500 down, 40 along the stage and 1,500 up for the bounce. The values are in `content/moves.json`.
 
-The air combo that these rules must connect: the launcher, the follow jump, four air normals, the double jump, two air normals. That is 7 hits. It connects when each press comes from 0 to 3 ticks after the first possible tick.
+The air combo that these rules must connect: the launcher, the follow jump, four air normals, the double jump, two air normals. That is 7 hits. It connects when each press comes from 0 to 3 ticks after the first possible tick. A heavy air normal then spikes the target (hit 8), and a ground normal hits it in the bounce (hit 9).
 
 ### Cancels (the chain series of the brawler)
 
@@ -184,7 +192,7 @@ Style idea: a fast fox that fights with fists, feet, tail and fox fire. All name
 | Roundhouse | HK | 11 | 5 | 20 | 95 | Long reach |
 | Air jab, air knee | LP, LK in the air | 4, 5 | 6 | until landing | 30, 35 | |
 | Air elbow, air kick | MP, MK in the air | 6, 7 | 6 | until landing | 50, 55 | |
-| Hammer fist, drop kick | HP, HK in the air | 8, 9 | 6 | until landing | 75, 80 | In an air combo, each one knocks the target to the floor |
+| Hammer fist, drop kick | HP, HK in the air | 8, 9 | 6 | until landing | 75, 80 | The air finishers. Each one spikes a target in the air, and the target bounces one time (section 7). It knocks down a target on the ground. |
 
 ### Command normals
 

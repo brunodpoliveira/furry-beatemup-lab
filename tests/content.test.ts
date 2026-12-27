@@ -90,6 +90,19 @@ describe('content check', () => {
     expect(problemsOf(withFollow({ ticks: 0, gapTmm: 0, belowTmm: 0, minSpeedY: 0, maxSpeedY: 0, maxSpeedX: 0 }))).toEqual([]);
   });
 
+  it('takes a hit with a spike or without one, and refuses a spike with no speed down or a bounce speed below 0', () => {
+    const withSpike = (change: Record<string, unknown>): Partial<ContentBundle> => {
+      const spike = { vx: 40, speedDown: 1500, bounceSpeed: 1400, ...change };
+      return { moves: withMove('t-air-heavy', { hits: [testHit({ fromFrame: 9, toFrame: 14, spike })] }) };
+    };
+    expect(problemsOf(withSpike({}))).toEqual([]);
+    expect(problemsOf(withSpike({ vx: -40, bounceSpeed: 0 }))).toEqual([]);
+    expect(problemsOf(withSpike({ speedDown: 0 })).join(' ')).toMatch(/moves.json: .*speedDown/s);
+    expect(problemsOf(withSpike({ speedDown: -1500 })).join(' ')).toMatch(/speedDown/);
+    expect(problemsOf(withSpike({ bounceSpeed: -1 })).join(' ')).toMatch(/moves.json: .*bounceSpeed/s);
+    expect(problemsOf(withSpike({ extra: 1 })).join(' ')).toMatch(/extra/);
+  });
+
   it('refuses a cancel into a group that the style does not have', () => {
     const moves = testMoves().filter((m) => m.group !== 'hyper');
     expect(problemsOf({ moves }).join(' ')).toMatch(/cancels into "hyper"/);

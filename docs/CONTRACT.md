@@ -54,7 +54,8 @@ The pure shell modules are `input.ts`, `hook.ts` and `loop.ts` in `src/shell/`, 
 | `freeze_started` | fighter, moveId, ticks | core: moves |
 | `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null when the target left the ground) | core: hits |
 | `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
-| `launched` | target, vx, vy | core: hits |
+| `launched` | target, vx, vy (below 0 for a spike) | core: hits |
+| `bounced` | fighter, by (the fighter that gave the spike), speed (up). The floor sends a spiked fighter up. No `landed` comes on this tick. | core: movement |
 | `knocked_down` | target | core: hits |
 | `got_up` | target | core: hits |
 | `combo_ended` | target, hits, damage | core: hits |
