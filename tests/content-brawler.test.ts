@@ -167,9 +167,10 @@ describe('brawler: cancels (GDD, section 7)', () => {
     expect(m.cancels).toEqual(['chain', 'command', 'special', 'hyper'].map((into) => ({ into, ...window })));
   });
 
-  it.each(AIR.map((r) => r[0]))('%s cancels into the air chain for the rest of a jump', (id) => {
+  it.each(AIR.map((r) => r[0]))('%s cancels into the air chain for the rest of a jump, and into the double jump on hit', (id) => {
     const m = move(id);
-    expect(m.cancels).toEqual([{ into: 'chain', on: both, fromFrame: m.startup + 1, toFrame: airTicks(rules.movement.jumpSpeedY) }]);
+    const window = { fromFrame: m.startup + 1, toFrame: airTicks(rules.movement.jumpSpeedY) };
+    expect(m.cancels).toEqual([{ into: 'chain', on: both, ...window }, { into: 'jump', on: ['hit'], ...window }]);
   });
 
   it('the launcher cancels into the jump, on hit, in its recovery frames', () => {

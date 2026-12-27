@@ -6,7 +6,7 @@ import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
-import { startJump } from './movement.ts';
+import { canAirJump, startAirJump, startFollowJump, startJump } from './movement.ts';
 import { spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -29,11 +29,29 @@ export function moveSelect(state: GameState, f: FighterState, ctx: StepContext, 
   if (next) {
     if (canReplace(f, next, ctx)) dropReplaced(state, f, ctx, events);
     startMove(state, f, next, events);
-  } else if (f.grounded && fresh.includes('jump') && hasCancel(f, 'jump', ctx)) {
-    endMove(state, f, 'cancel', events);
-    usePresses(f.input, ['jump']);
-    startJump(state, f, f.facing, ctx, events);
+  } else if (fresh.includes('jump') && (f.grounded || canAirJump(f, ctx)) && hasCancel(f, 'jump', ctx)) {
+    cancelIntoJump(state, f, ctx, events);
   }
+}
+
+/** In the air: an air jump. On the ground: the follow jump after a launch, or else a jump toward the facing. */
+function cancelIntoJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const target = ctx.content.rules.movement.followJump.ticks > 0 ? launchedTarget(state, f, ctx) : undefined;
+  endMove(state, f, 'cancel', events);
+  if (!f.grounded) {
+    startAirJump(state, f, ctx, events);
+    return;
+  }
+  usePresses(f.input, ['jump']);
+  if (target) startFollowJump(state, f, target, ctx, events);
+  else startJump(state, f, f.facing, ctx, events);
+}
+
+/** The fighter that the move of `f` launched last, while it is still in the air. A guarded hit does not launch. */
+function launchedTarget(state: GameState, f: FighterState, ctx: StepContext): FighterState | undefined {
+  const hits = currentMove(f, ctx)?.hits ?? [];
+  const log = f.move?.hitLog.findLast((l) => hits[l.hit]?.launch);
+  return state.fighters.find((t) => t.id === log?.target && t.status === 'launched' && !t.grounded);
 }
 
 /**

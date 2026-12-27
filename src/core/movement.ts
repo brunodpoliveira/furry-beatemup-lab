@@ -17,6 +17,7 @@ export function movementTick(state: GameState, f: FighterState, ctx: StepContext
   if (f.status === 'thrown') return;
   if (f.grounded && (f.status === 'neutral' || f.status === 'guard')) freeTick(state, f, ctx, events);
   else if (f.grounded && f.status === 'dash') tryJump(state, f, ctx, events);
+  else if (f.status === 'air' && canAirJump(f, ctx) && freshPresses(f.input).includes('jump')) startAirJump(state, f, ctx, events);
 
   // A jump that starts on this tick moves on this tick too.
   if (f.grounded) groundTick(state, f, ctx, events);
@@ -92,10 +93,17 @@ function slowDown(speed: number, friction: number): number {
   return speed > 0 ? Math.max(speed - friction, 0) : Math.min(speed + friction, 0);
 }
 
+/** The y speed that a fighter in the air loses on one tick. `hangTicks` are the ticks left of its hang at that tick. */
+export function fallSpeed(f: FighterState, hangTicks: number, ctx: StepContext): number {
+  const { hit, movement } = ctx.content.rules;
+  if (f.status === 'launched') return mulPermille(movement.gravity, f.combo.gravityPermille);
+  return hangTicks > 0 ? mulPermille(movement.gravity, hit.hang.gravityPermille) : movement.gravity;
+}
+
 /** Gravity, the speed and the landing. The depth does not change in the air. */
 function airTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
-  const { gravity } = ctx.content.rules.movement;
-  const fall = f.status === 'launched' ? mulPermille(gravity, f.combo.gravityPermille) : gravity;
+  const fall = fallSpeed(f, f.hangTicks, ctx);
+  if (f.hangTicks > 0) f.hangTicks -= 1;
   f.pos.x += f.vel.x;
   // The mean of the speeds before and after gravity. So the jump has the apex and the air time of the GDD.
   f.pos.y += f.vel.y - (fall >> 1);
@@ -105,6 +113,8 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
   f.pos.y = 0;
   f.vel.y = 0;
   f.grounded = true;
+  f.hangTicks = 0;
+  f.airJumpsUsed = 0;
   emit(state, events, 'landed', { fighter: f.id });
   if (f.status === 'air') {
     f.vel.x = 0;
@@ -120,11 +130,53 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
  */
 export function startJump(state: GameState, f: FighterState, dirX: Sign, ctx: StepContext, events: GameEvent[]): void {
   const rules = ctx.content.rules.movement;
-  f.vel = { x: dirX * rules.jumpSpeedX, y: rules.jumpSpeedY, z: 0 };
+  takeOff(state, f, dirX * rules.jumpSpeedX, rules.jumpSpeedY, 'ground', events);
+}
+
+/** True: the fighter is in the air and has a jump left there. */
+export function canAirJump(f: FighterState, ctx: StepContext): boolean {
+  return !f.grounded && f.airJumpsUsed < ctx.content.rules.movement.airJumps;
+}
+
+/** Uses one jump in the air and the jump press. The held stick gives the direction. The caller checks `canAirJump`. */
+export function startAirJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const rules = ctx.content.rules.movement;
+  usePresses(f.input, ['jump']);
+  f.airJumpsUsed += 1;
+  takeOff(state, f, f.input.held.x * rules.jumpSpeedX, rules.jumpSpeedY, 'air', events);
+}
+
+/**
+ * The jump after a launch: it brings the fighter to `target`, which is in the air (`rules.movement.followJump`).
+ * The speed comes from the arc of the target, one time. Both arcs use the steps of `airTick`.
+ */
+export function startFollowJump(state: GameState, f: FighterState, target: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const { movement, room } = ctx.content.rules;
+  const { ticks, gapTmm, belowTmm, minSpeedY, maxSpeedY, maxSpeedX } = movement.followJump;
+  const halfW = target.pos.x - pushBox(target, ctx).x0;
+  const targetX = clamp(target.pos.x + ticks * target.vel.x, halfW, room.lengthTmm - halfW);
+  const targetY = Math.max(target.pos.y + ticks * target.vel.y - arcDrop(ticks, fallSpeed(target, 0, ctx)), 0);
+  const side = Math.sign(target.pos.x - f.pos.x) || f.facing;
+  const vx = Math.trunc((targetX - side * gapTmm - f.pos.x) / ticks);
+  const vy = Math.trunc((targetY - belowTmm - f.pos.y + arcDrop(ticks, movement.gravity)) / ticks);
+  takeOff(state, f, clamp(vx, -maxSpeedX, maxSpeedX), clamp(vy, minSpeedY, maxSpeedY), 'follow', events);
+}
+
+/** The height that an arc loses in `ticks` ticks, when each tick takes `fall` from the y speed. */
+function arcDrop(ticks: number, fall: number): number {
+  return ticks * (fall >> 1) + (fall * ticks * (ticks - 1)) / 2;
+}
+
+/** The part that all jumps share. A new jump starts a new air chain. */
+function takeOff(
+  state: GameState, f: FighterState, vx: number, vy: number, kind: 'ground' | 'follow' | 'air', events: GameEvent[],
+): void {
+  f.vel = { x: vx || 0, y: vy, z: 0 }; // Never -0.
   f.grounded = false;
+  f.hangTicks = 0;
   f.chainUsed = [];
   setStatus(state, f, 'air', 0, events);
-  emit(state, events, 'jumped', { fighter: f.id, vx: f.vel.x });
+  emit(state, events, 'jumped', { fighter: f.id, vx: f.vel.x, kind });
 }
 
 /** After all fighters moved: push boxes of fighters on the ground do not overlap, and every fighter stays inside the room. */

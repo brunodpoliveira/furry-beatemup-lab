@@ -44,7 +44,7 @@ The pure shell modules are `input.ts`, `hook.ts` and `loop.ts` in `src/shell/`, 
 | `motion_read` | fighter, motion, moveId | core: moves |
 | `facing_changed` | fighter, facing (1 or -1) | core: movement |
 | `status_changed` | fighter, from, to | core: `setStatus` |
-| `jumped` | fighter, vx | core: movement |
+| `jumped` | fighter, vx, kind (`ground`, `follow`: the jump cancel after a launch, `air`: a jump in the air) | core: movement |
 | `landed` | fighter | core: movement |
 | `dash_started` | fighter, back (true or false) | core: movement |
 | `move_started` | fighter, moveId, cancelOf (a move id or null) | core: moves |

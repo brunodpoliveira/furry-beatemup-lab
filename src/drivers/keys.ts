@@ -38,6 +38,12 @@ const TAP: Range = [2, 5];
 const QUICK_TAP: Range = [2, 3];
 /** A button inside a combo comes this many ticks from the first tick that can take it. The input buffer holds an early one. */
 const RHYTHM: Range = [-4, 1];
+/** The same in the air combo, where the rules must give the player more time (GDD, section 7). */
+export const AIR_RHYTHM: Range = [-4, 3];
+/** The normals of the air combo before and after the double jump, and all its hits with the launcher. */
+const AIR_CHAIN = 4;
+const AIR_CHAIN_AFTER = 2;
+const AIR_COMBO_HITS = 1 + AIR_CHAIN + AIR_CHAIN_AFTER;
 
 // --- the keys of the page ---------------------------------------------------------------------------------------
 
@@ -194,20 +200,31 @@ class TrainingFingers implements KeyPlayer {
     yield* this.combo([...chain, special, this.pick(moves.filter((m) => m.group === 'hyper'))]);
   }
 
-  /** The launcher, a jump cancel, then 2 or 3 air normals. */
+  /** The launcher, the follow jump, four air normals, the double jump, then two air normals. */
   private *airComboPart(): Script {
-    const launcher = must(this.moves().find((m) => m.cancels.some((c) => c.into === 'jump')), 'a launcher');
+    const launcher = must(this.moves().find((m) => m.stance === 'ground' && m.cancels.some((c) => c.into === 'jump')), 'a launcher');
     const jumpFrom = must(launcher.cancels.find((c) => c.into === 'jump'), 'a jump cancel').fromFrame;
     const air = this.normals('air').filter((m) => m.strength !== 'heavy');
 
     yield* this.walkTo(this.int(5000, 6500));
     const launch = yield* this.input(launcher, this.state.tick);
-    const canJump = launch + jumpFrom + this.ctx.content.rules.hit.hitStop[launcher.strength];
-    yield* this.restUntil(canJump + this.int(...RHYTHM));
-    const jump = Math.max(this.state.tick, canJump);
-    yield* this.tap(['jump'], QUICK_TAP);
-    yield* this.restUntil(jump + this.int(2, 5));
-    yield* this.combo(this.pickInOrder(air, this.int(2, 3)));
+    // The player needs no stick for the follow jump.
+    let ready = yield* this.comboJump(launch + jumpFrom + this.ctx.content.rules.hit.hitStop[launcher.strength], 0);
+    ready = yield* this.combo(this.pickInOrder(air, AIR_CHAIN), ready, AIR_RHYTHM);
+    // Some players hold forward in the double jump, and some do not.
+    ready = yield* this.comboJump(ready, this.pick<Sign>([0, 1]));
+    yield* this.combo(this.pickInOrder(air, AIR_CHAIN_AFTER), ready, AIR_RHYTHM);
+  }
+
+  /** A jump cancel near the tick `ready`, the first one that can take it. Returns the first tick that can take a move after it. */
+  private *comboJump(ready: number, forward: Sign): Script<number> {
+    yield* this.restUntil(ready + this.int(...AIR_RHYTHM));
+    const jump = Math.max(this.state.tick, ready);
+    // The stick is still down on the tick that takes an early press.
+    const ticks = jump - this.state.tick + this.int(...QUICK_TAP);
+    yield* this.hold((forward * this.player.facing || 0) as Sign, 0, ['jump'], ticks);
+    yield* this.rest(1);
+    return jump + 1;
   }
 
   // --- the fingers ----------------------------------------------------------------------------------------------
@@ -228,17 +245,20 @@ class TrainingFingers implements KeyPlayer {
     yield* this.input(m);
   }
 
-  /** Moves that cancel each other, in the rhythm of their frame data. The first one starts now. */
-  private *combo(moves: readonly Move[]): Script {
-    let ready = this.state.tick;
-    for (const m of moves) ready = (yield* this.input(m, ready)) + this.ticksToCancel(m);
+  /**
+   * Moves that cancel each other, in the rhythm of their frame data. `ready` is the first tick that can take the first one.
+   * Returns the first tick that can take a cancel of the last one.
+   */
+  private *combo(moves: readonly Move[], ready = this.state.tick, rhythm = RHYTHM): Script<number> {
+    for (const m of moves) ready = (yield* this.input(m, ready, rhythm)) + this.ticksToCancel(m);
+    return ready;
   }
 
   /**
    * The motion and the buttons of a move. Returns the tick that starts the move.
    * `ready` is for a combo: the first tick that can take the move. The buttons come near it.
    */
-  private *input(m: Move, ready?: number): Script<number> {
+  private *input(m: Move, ready?: number, rhythm = RHYTHM): Script<number> {
     const { motion } = m.input;
     if (motion === 'charge') throw new Error(`the key driver has no plan for the charge of ${m.id}`);
     const inCombo = ready !== undefined;
@@ -253,8 +273,8 @@ class TrainingFingers implements KeyPlayer {
     if (inCombo) {
       const total = (): number => steps.reduce((sum, s) => sum + s.ticks, 0);
       // The player knows a short window, and does the motion faster there. The human limit stays.
-      for (const s of steps) if (this.state.tick + total() > ready + RHYTHM[1]) s.ticks = MIN_HOLD_TICKS;
-      yield* this.restUntil(ready + this.int(...RHYTHM) - total());
+      for (const s of steps) if (this.state.tick + total() > ready + rhythm[1]) s.ticks = MIN_HOLD_TICKS;
+      yield* this.restUntil(ready + this.int(...rhythm) - total());
     }
 
     if (lock.length > 0) yield* this.hold(0, 0, lock, this.int(2, 4));
@@ -418,16 +438,34 @@ export function makeTrainingKeysDriver(seed: number): Driver {
 export function checkTrainingKeys(result: SimResult, moves: readonly Move[]): string[] {
   return [
     // Each move hits, the startup, the two combos, no rejected command, and both fighters free at the end.
-    ...checkTraining({ ...result, events: result.events.map(replaceAsCancel) }, moves),
+    ...checkTraining(result, moves),
+    ...checkAirCombo(result.events, moves),
     ...checkFacings(result.events, moves),
     ...checkFrameData(result.events, moves),
     ...checkStuck(result),
   ];
 }
 
-/** A replace cuts the startup of a normal, as a cancel does. `checkTraining` leaves out only the plays that a cancel cut. */
-function replaceAsCancel(e: GameEvent): GameEvent {
-  return e.name === 'move_ended' && e.detail.reason === 'replace' ? { ...e, detail: { ...e.detail, reason: 'cancel' } } : e;
+/** One combo has the launcher, the follow jump, four air normals, the double jump and two air normals or more, in this order. */
+function checkAirCombo(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  const byId = new Map(moves.map((m) => [m.id, m]));
+  // l: a launcher. n: an air normal. f, a: the follow jump and the air jump. x: something else.
+  const order = new RegExp(`^lfn{${AIR_CHAIN}}an{${AIR_CHAIN_AFTER},}$`);
+  let open = '';
+  for (const { name, detail } of events) {
+    if (name === 'training_reset' && detail.cause === 'command') {
+      open = '';
+    } else if (name === 'hit' && detail.attacker === PLAYER) {
+      const m = byId.get(String(detail.moveId));
+      open += m?.group === 'normal' && m.stance === 'air' ? 'n' : m?.hits.some((h) => h.launch) ? 'l' : 'x';
+    } else if (name === 'jumped' && detail.fighter === PLAYER && open !== '') {
+      open += detail.kind === 'follow' ? 'f' : detail.kind === 'air' ? 'a' : 'x';
+    } else if (name === 'combo_ended' && detail.target === DUMMY) {
+      if (order.test(open) && Number(detail.hits) >= AIR_COMBO_HITS) return [];
+      open = '';
+    }
+  }
+  return [`no combo with the launcher, the follow jump, ${AIR_CHAIN} air normals, the double jump and ${AIR_CHAIN_AFTER} air normals has ${AIR_COMBO_HITS} hits or more`];
 }
 
 /** Each motion of the style hits with the fighter facing right and facing left. */

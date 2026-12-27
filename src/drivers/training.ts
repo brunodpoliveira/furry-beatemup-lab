@@ -49,8 +49,9 @@ function mask(buttons: readonly Button[]): number {
   return buttons.reduce((bits, b) => bits | (1 << BUTTON_ORDER.indexOf(b)), 0);
 }
 
+/** An air normal has a jump cancel too, but it is no launcher. */
 function hasLaunch(m: Move): boolean {
-  return m.cancels.some((c) => c.into === 'jump');
+  return m.stance === 'ground' && m.cancels.some((c) => c.into === 'jump');
 }
 
 function must<T>(value: T | undefined, what: string): T {
@@ -440,7 +441,7 @@ function isAirCombo(c: Combo): boolean {
 
 /**
  * The measured startup of each ground move with a fixed length equals its data.
- * A move that got a cancel does not count, and a move with a freeze or a hit stop before its active frames does not count.
+ * A move that a cancel or a replace ended does not count, and a move with a freeze or a hit stop before its active frames does not count.
  */
 function checkStartup(events: readonly GameEvent[], moves: readonly Move[]): string[] {
   const failures: string[] = [];
@@ -451,7 +452,7 @@ function checkStartup(events: readonly GameEvent[], moves: readonly Move[]): str
       if (start.name !== 'move_started' || !isPlayerMove(start, m)) continue;
       const after = events.slice(i + 1);
       const end = after.findIndex((e) => e.name === 'move_ended' && isPlayerMove(e, m));
-      if (end >= 0 && after[end]?.detail.reason === 'cancel') continue;
+      if (end >= 0 && ['cancel', 'replace'].includes(String(after[end]?.detail.reason))) continue;
       const active = (end >= 0 ? after.slice(0, end) : after).find((e) => e.name === 'move_active' && isPlayerMove(e, m));
       const until = active?.time ?? start.time + m.startup;
       // A hit of this move before its active frames is no excuse: it is a fault.

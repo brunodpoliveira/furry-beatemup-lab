@@ -52,7 +52,24 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 | Back dash | With GRD held, tap back two times | 14 ticks, no hit on the fighter for the first 6 |
 | Jump | JMP | Apex 1.3 m, 44 ticks in the air |
 | Jump direction | The stick at the moment of the jump | Straight up, forward or back. Depth does not change in the air. |
+| Follow jump | JMP after the launcher hits | See below |
+| Double jump | JMP in the air, one time (`airJumps` 1) | The speeds of a normal jump. The held stick gives the direction. |
 | Room size | 12 m long, 3 m deep | Walls stop the fighter and the dummy |
+
+### The follow jump and the double jump
+
+Bruno chose both rules on 2026-12-27.
+
+- A jump cancel from a move that launched its target on this hit is a follow jump. It is higher and faster than a normal jump.
+- The follow jump needs no stick. The core sets its speed one time, at its start. Nothing steers the fighter after that.
+- The speed comes from the arc of the target. After 10 ticks, the fighter is 0.35 m from the target and 0.2 m under it.
+- The rules limit the speed: up from 1,250 to 1,900, and at most 1,200 along the stage (tenths of a millimetre for each tick). A normal jump has 1,188 and 400.
+- When the target is on the ground again, the cancel gives a normal jump.
+- The double jump needs a new press and a free fighter in the air. An air normal can also cancel into it, on hit.
+- A follow jump counts as the jump from the ground, so one double jump is left. The landing gives the double jump back.
+- Each jump starts a new air chain.
+
+The values are in `movement` of `content/rules.json`: `airJumps` and `followJump`. With `airJumps` 0 or `followJump.ticks` 0, that rule is off.
 
 ### Facing
 
@@ -110,6 +127,13 @@ The animation is a second record with the same id: a list of key poses for the s
 - **Combo:** a combo continues while the target stays in hit stun, in the air after a launch, or in a throw. The counter shows hits and damage.
 - **Damage scale:** hit 1 and hit 2 do 100%. Each later hit loses 10%, down to 30%.
 - **Gravity scale:** each hit on a target in the air adds 8% to its fall speed, so a juggle ends.
+- **Hang:** a strike in the air that hits a target in the air stops the fall of the attacker (Bruno, 2026-12-27).
+  - The attacker gets an up speed of 250 (tenths of a millimetre for each tick). For 16 ticks after the hit stop, half of the gravity pulls it.
+  - The attacker also takes the speed of the target along the stage, so the push does not take the target out of reach.
+  - A guarded hit and a hit on a target on the ground give no hang.
+  - The values are in `hit.hang` of `content/rules.json`. With `ticks` 0, the rule is off.
+
+The air combo that these rules must connect: the launcher, the follow jump, four air normals, the double jump, two air normals. That is 7 hits. It connects when each press comes from 0 to 3 ticks after the first possible tick.
 
 ### Cancels (the chain series of the brawler)
 
@@ -117,8 +141,9 @@ The animation is a second record with the same id: a list of key poses for the s
 |---|---|---|
 | A normal on the ground, on hit or on guard | A normal of a higher step in the series LP, LK, MP, MK, HP, HK | Active and recovery frames |
 | A normal on the ground, on hit or on guard | A command normal, a special or the hyper | Active and recovery frames |
-| The launcher, on hit | Jump (the fighter follows the target) | Recovery frames |
+| The launcher, on hit | Follow jump (section 5) | Recovery frames |
 | An air normal, on hit or on guard | An air normal of a higher step in the series | Active and recovery frames |
+| An air normal, on hit | Double jump (section 5) | Active and recovery frames |
 | A special, on hit or on guard | The hyper | Active frames and the first 8 recovery frames |
 | A dash | A normal or a special | Any frame |
 

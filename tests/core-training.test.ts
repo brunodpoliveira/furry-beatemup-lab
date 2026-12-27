@@ -224,7 +224,7 @@ describe('the dummy modes', () => {
     sim.untilEvent('jumped', 4);
     const jumps = sim.all('jumped');
     const lands = sim.all('landed');
-    expect(jumps.map((e) => e.detail)).toEqual(Array.from({ length: 4 }, () => ({ fighter: DUMMY, vx: 0 })));
+    expect(jumps.map((e) => e.detail)).toEqual(Array.from({ length: 4 }, () => ({ fighter: DUMMY, vx: 0, kind: 'ground' })));
     expect(jumps[0]!.time).toBe(dummyJumpGapTicks);
     expect(lands.map((e, i) => jumps[i + 1]!.time - e.time)).toEqual([dummyJumpGapTicks, dummyJumpGapTicks, dummyJumpGapTicks]);
     expect(sim.dummy.pos).toMatchObject({ x, z });

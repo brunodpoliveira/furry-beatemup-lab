@@ -7,6 +7,7 @@ import type { ActiveMove, FighterState, GameState, StepContext } from './contrac
 import { emit } from './emit.ts';
 import { bodyScale, hurtBox, mulPermille, overlap, placeBox } from './geometry.ts';
 import { isHeld } from './input.ts';
+import { fallSpeed } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
 import { setStatus } from './status.ts';
 
@@ -133,6 +134,7 @@ function breakMove(state: GameState, target: FighterState, events: GameEvent[]):
 function launch(state: GameState, target: FighterState, vx: number, vy: number, events: GameEvent[]): void {
   target.vel = { x: vx, y: vy, z: 0 };
   target.grounded = false;
+  target.hangTicks = 0;
   target.knockdownOnLanding = true;
   setStatus(state, target, 'launched', 0, events);
   emit(state, events, 'launched', { target: target.id, vx, vy });
@@ -184,13 +186,13 @@ function moveTicksLeft(f: FighterState, ctx: StepContext): number | null {
 
 /** The ticks until a fighter in a move lands. The same arc as `airTick` in movement.ts. */
 function fallTicks(f: FighterState, ctx: StepContext): number {
-  const { gravity } = ctx.content.rules.movement;
   let { y } = f.pos;
   let speed = f.vel.y;
   let ticks = 0;
   do {
-    y += speed - (gravity >> 1);
-    speed -= gravity;
+    const fall = fallSpeed(f, f.hangTicks - ticks, ctx);
+    y += speed - (fall >> 1);
+    speed -= fall;
     ticks += 1;
   } while (y > 0 || speed >= 0);
   return ticks;
@@ -253,13 +255,25 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
   // Find all overlaps first. So two fighters that hit each other on one tick both hit.
   const found = state.fighters.flatMap((attacker) => strikeOverlaps(state, attacker, ctx));
   for (const { attacker, target, move, active, index, hit } of found) {
+    const inAir = !attacker.grounded && !target.grounded;
     const result = applyHit(state, attacker, target, move, hit, { x: attacker.pos.x, attackerStops: true }, ctx, events);
     if (result === 'miss') continue;
+    // A hit on the attacker on this tick took its move. Then it does not hang.
+    if (inAir && result === 'hit' && attacker.move === active) hang(attacker, target, ctx);
     active.hitLog.push({ hit: index, target: target.id });
     raiseResult(active, result);
   }
   // The strikes come first: a hit on a fighter ends its grab on this tick.
   for (const attacker of state.fighters) grabTick(state, attacker, ctx, events);
+}
+
+/** After a hit in the air on a target in the air, the attacker stops its fall and goes with the target (`rules.hit.hang`). */
+function hang(attacker: FighterState, target: FighterState, ctx: StepContext): void {
+  const { speedY, ticks, carryXPermille } = ctx.content.rules.hit.hang;
+  if (ticks === 0) return;
+  attacker.vel.x = mulPermille(target.vel.x, carryXPermille) || 0; // Never -0.
+  attacker.vel.y = speedY;
+  attacker.hangTicks = ticks;
 }
 
 /** Resolves the grab of a fighter on the first active frame of its move. */
