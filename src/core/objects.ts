@@ -5,7 +5,7 @@ import type { GameEvent } from './contracts/events.ts';
 import type { Move } from '../content/schema.ts';
 import type { ActiveMove, BeamState, FighterState, GameState, ProjectileState, StepContext } from './contracts/types.ts';
 import { emit } from './emit.ts';
-import { bodyScale, hurtBox, overlap, placeBox, type WorldBox } from './geometry.ts';
+import { bodyScale, hitBox, hurtBox, overlap, type WorldBox } from './geometry.ts';
 import { applyHit, raiseResult, type HitData, type HitResult } from './hits.ts';
 
 /**
@@ -55,7 +55,7 @@ function projectileTick(
   const cast = castOf(owner, move, lifeTicks - p.ticksLeft);
   p.pos.x += p.facing * speed;
   p.ticksLeft -= 1;
-  const result = hitAll(state, owner, move, hit, placeBox(hit.box, p.pos, p.facing, 1000), p.pos.x, cast, ctx, events);
+  const result = hitAll(state, owner, move, hit, hitBox(hit.box, hit, p.pos, p.facing, 1000), p.pos.x, cast, ctx, events);
   if (result !== 'miss') return result;
   if (p.pos.x <= 0 || p.pos.x >= ctx.content.rules.room.lengthTmm) return 'wall';
   return p.ticksLeft <= 0 ? 'life' : null;
@@ -70,7 +70,7 @@ function beamTick(state: GameState, b: BeamState, ctx: StepContext, events: Game
   if (!cast) return 'owner_hit';
   // The rhythm does not depend on a target: a beam that touches nobody counts on.
   if (b.nextHitIn === 0) {
-    hitAll(state, owner, move, hit, placeBox(box, owner.pos, owner.facing, bodyScale(owner, ctx)), owner.pos.x, cast, ctx, events);
+    hitAll(state, owner, move, hit, hitBox(box, hit, owner.pos, owner.facing, bodyScale(owner, ctx)), owner.pos.x, cast, ctx, events);
     b.nextHitIn = hitEveryTicks;
   }
   b.nextHitIn -= 1;

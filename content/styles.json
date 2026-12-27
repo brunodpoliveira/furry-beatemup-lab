@@ -13,5 +13,8 @@
       "scruff-toss",
       "nine-tail-flare-l", "nine-tail-flare-m", "nine-tail-flare-h"
     ]
-  }
+  },
+  { "id": "feral", "name": "Feral", "moves": [] },
+  { "id": "ooze", "name": "Ooze", "moves": [] },
+  { "id": "tendril", "name": "Tendril", "moves": [] }
 ]

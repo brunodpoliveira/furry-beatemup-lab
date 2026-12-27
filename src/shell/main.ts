@@ -2,12 +2,12 @@
 // The core steps at a fixed 60 Hz. A key change applies at the next tick.
 
 import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameState, type InputState } from '../core/index.ts';
-import { keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
+import { fighterKeyCommand, keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
 import { loadContent } from './content.ts';
 import { createEffects } from './effects.ts';
 import { createFeel } from './feel.ts';
 import { createGamepadReader, type PadReading } from './gamepad.ts';
-import { parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
+import { fighterErrors, parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
 import { gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, KEYMAP } from './input.ts';
 import { ticksDue } from './loop.ts';
@@ -23,11 +23,14 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view');
 const hudRoot = document.querySelector<HTMLElement>('#hud');
 if (!canvas || !hudRoot) throw new Error('the page has no #view canvas or no #hud element');
 
-function showErrors(root: HTMLElement, lines: readonly string[]): void {
+/** Shows the errors on the page and in the hook. The game does not start. */
+function stop(root: HTMLElement, title: string, lines: readonly string[]): void {
   const el = document.createElement('div');
   el.className = 'panel tl';
-  el.textContent = ['The content check is DIRTY. Run: pnpm fb content-check', ...lines].join('\n');
+  el.textContent = [title, ...lines].join('\n');
   root.appendChild(el);
+  hook.errors.push(...lines);
+  hook.ready = true;
 }
 
 /** The panel under the clock. It shows only while a controller is connected. */
@@ -48,10 +51,11 @@ function createPadPanel(root: HTMLElement): (status: PadReading['status']) => vo
 }
 
 const loaded = loadContent();
+const wrongFighters = fighterErrors(options, loaded.bundle?.fighters.map((f) => f.id) ?? []);
 if (!loaded.bundle) {
-  hook.errors.push(...loaded.problems.map((p) => `${p.file}: ${p.message}`));
-  showErrors(hudRoot, hook.errors);
-  hook.ready = true;
+  stop(hudRoot, 'The content check is DIRTY. Run: pnpm fb content-check', loaded.problems.map((p) => `${p.file}: ${p.message}`));
+} else if (wrongFighters.length > 0) {
+  stop(hudRoot, 'The page address has a wrong fighter.', wrongFighters);
 } else {
   start(loaded.bundle, canvas, hudRoot);
 }
@@ -64,7 +68,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const showPad = createPadPanel(hudEl);
   const readPad = createGamepadReader();
 
-  let state: GameState = createGame({ seed: options.seed }, ctx);
+  let state: GameState = createGame({ seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2 }, ctx);
   const feel = createFeel(ctx, state, options.shake);
   const sound = createSound({ on: options.sound, volume: options.volume });
   /** True for the ticks of the URL option `skip`. They play no sound. */
@@ -121,7 +125,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
       case 'KeyN': if (paused) oneTick(); return true;
       case 'KeyV': sound.toggle(); return true;
       default: {
-        const command = trainingKeyCommand(code, keys, state);
+        const command = trainingKeyCommand(code, keys, state) ?? fighterKeyCommand(code, state, ctx);
         // The bot has its own training keys. One more command would break its script.
         if (command && !bot) pending.push(command);
         return command !== null;

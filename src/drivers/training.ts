@@ -4,9 +4,10 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, createRng, DUMMY, nextInt, PLAYER,
-  type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext,
+  BUTTON_ORDER, createRng, DUMMY, nextInt, PLAYER, pushBox,
+  type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext, type WorldBox,
 } from '../core/index.ts';
+import { movementOf } from '../core/context.ts';
 import type { Driver } from './driver.ts';
 import type { SimResult } from './sim.ts';
 
@@ -21,7 +22,7 @@ const FAR_START = 14000;
 
 type Range = readonly [min: number, max: number];
 /** One script step gives the commands of one tick. The bot sees the next state after each `yield`. */
-type Script<T = void> = Generator<readonly Command[], T, void>;
+export type Script<T = void> = Generator<readonly Command[], T, void>;
 
 interface MotionPlan {
   /** Stick directions relative to the facing: [forward, depth]. */
@@ -50,8 +51,15 @@ function mask(buttons: readonly Button[]): number {
 }
 
 /** An air normal has a jump cancel too, but it is no launcher. */
-function hasLaunch(m: Move): boolean {
+export function hasLaunch(m: Move): boolean {
   return m.stance === 'ground' && m.cancels.some((c) => c.into === 'jump');
+}
+
+/** The distance between the two fighters when their push boxes touch, along the stage and in the depth. */
+export function contactOf(state: GameState, ctx: StepContext): { x: number; z: number } {
+  const boxes = state.fighters.map((f) => pushBox(f, ctx));
+  const half = (size: (b: WorldBox) => number): number => boxes.reduce((sum, b) => sum + size(b), 0) >> 1;
+  return { x: half((b) => b.x1 - b.x0), z: half((b) => b.z1 - b.z0) };
 }
 
 function must<T>(value: T | undefined, what: string): T {
@@ -59,13 +67,28 @@ function must<T>(value: T | undefined, what: string): T {
   return value;
 }
 
-class TrainingBot implements Driver {
-  readonly name = 'training';
+/** The parts of the training script that the moves of a style can do. A style with no moves has none of them. */
+export function partsFor(moves: readonly Move[]): { projectile: boolean; back: boolean; throw: boolean; groundCombo: boolean; airCombo: boolean } {
+  const has = (test: (m: Move) => boolean): boolean => moves.some(test);
+  const normals = (stance: Move['stance']): number => moves.filter((m) => m.group === 'normal' && m.stance === stance).length;
+  const projectile = has((m) => m.type === 'projectile');
+  const back = has((m) => m.input.motion === 'qcb');
+  return {
+    projectile, back,
+    throw: has((m) => m.type === 'grab'),
+    groundCombo: normals('ground') >= 3 && (projectile || back) && has((m) => m.group === 'hyper'),
+    airCombo: has(hasLaunch) && normals('air') >= 2,
+  };
+}
+
+/** The structural bot. A scenario with another script takes its helpers (`roster.ts`). */
+export class TrainingBot implements Driver {
+  readonly name: string = 'training';
   readonly structural = true;
   private readonly rng: RngState;
   private script: Script | null = null;
-  private state!: GameState;
-  private ctx!: StepContext;
+  protected state!: GameState;
+  protected ctx!: StepContext;
 
   constructor(seed: number) {
     this.rng = createRng((seed ^ SEED_SALT) >>> 0);
@@ -81,15 +104,16 @@ class TrainingBot implements Driver {
 
   // --- the script ---------------------------------------------------------------------------------------------
 
-  private *run(): Script {
+  protected *run(): Script {
     const moves = this.moves();
+    const can = partsFor(moves);
     const parts: (() => Script)[] = [
       ...moves.map((m) => () => this.soloPart(m)),
-      () => this.leftPart(this.pick(moves.filter((m) => m.type === 'projectile'))),
-      () => this.leftPart(this.pick(moves.filter((m) => m.input.motion === 'qcb'))),
-      () => this.guardThrowPart(),
-      () => this.groundComboPart(),
-      () => this.airComboPart(),
+      ...(can.projectile ? [() => this.leftPart(this.pick(moves.filter((m) => m.type === 'projectile')))] : []),
+      ...(can.back ? [() => this.leftPart(this.pick(moves.filter((m) => m.input.motion === 'qcb')))] : []),
+      ...(can.throw ? [() => this.guardThrowPart()] : []),
+      ...(can.groundCombo ? [() => this.groundComboPart()] : []),
+      ...(can.airCombo ? [() => this.airComboPart()] : []),
     ];
     for (const part of this.shuffle(parts)) {
       yield* part();
@@ -98,7 +122,7 @@ class TrainingBot implements Driver {
   }
 
   /** One move on the standing dummy, from the start points. */
-  private *soloPart(m: Move): Script {
+  protected *soloPart(m: Move): Script {
     yield* this.reset();
     if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'refill' }];
     yield* this.walkTo(this.startDistance(m));
@@ -107,26 +131,26 @@ class TrainingBot implements Driver {
   }
 
   /** One move from the other side of the dummy, so the fighter faces left. */
-  private *leftPart(m: Move): Script {
+  protected *leftPart(m: Move): Script {
     yield* this.reset();
     const distance = this.startDistance(m);
     // The push boxes stop a walk through the dummy, so the bot goes around it in the depth.
-    const { depth } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes.push;
+    const { walkSpeedZ, dashTapTicks } = movementOf(this.player, this.ctx);
     const away = this.pick<Sign>([-1, 1]);
     yield* this.hold(0, away, []);
-    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) > 2 * depth + 500);
+    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) > contactOf(this.state, this.ctx).z + 500);
     yield* this.hold(1, 0, []);
     yield* this.until(() => this.player.pos.x - this.dummy.pos.x >= distance);
     yield* this.hold(0, -away as Sign, []);
-    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) < this.ctx.content.rules.movement.walkSpeedZ);
+    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) < walkSpeedZ);
     yield* this.hold(-1, 0, [], 2);
     // The turn is a tap. The motion must not make a double tap with it.
-    yield* this.hold(0, 0, [], this.ctx.content.rules.movement.dashTapTicks + this.int(1, 4));
+    yield* this.hold(0, 0, [], dashTapTicks + this.int(1, 4));
     yield* this.solo(m);
   }
 
   /** The throw beats the guard. */
-  private *guardThrowPart(): Script {
+  protected *guardThrowPart(): Script {
     const m = must(this.moves().find((x) => x.type === 'grab'), 'a throw');
     yield* this.reset();
     yield [{ kind: 'set-dummy-mode', mode: 'guard-all' }];
@@ -136,7 +160,7 @@ class TrainingBot implements Driver {
   }
 
   /** A chain of 3 or 4 normals, a special, then the hyper. */
-  private *groundComboPart(): Script {
+  protected *groundComboPart(): Script {
     const moves = this.moves();
     const normals = this.normals('ground');
     const early = normals.filter((m) => m.strength !== 'heavy');
@@ -148,7 +172,7 @@ class TrainingBot implements Driver {
 
     yield* this.reset();
     yield [{ kind: 'set-meter-mode', mode: 'refill' }];
-    yield* this.walkTo(this.int(4700, 5200));
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
     for (const [i, m] of chain.entries()) {
       if (i > 0) yield* this.untilCancel();
       yield* this.press(m.input.buttons);
@@ -163,14 +187,14 @@ class TrainingBot implements Driver {
   }
 
   /** The launcher, a jump cancel, then 2 or 3 air normals. */
-  private *airComboPart(): Script {
+  protected *airComboPart(): Script {
     const launcher = must(this.moves().find(hasLaunch), 'a launcher');
     const jumpFrom = must(launcher.cancels.find((c) => c.into === 'jump'), 'a jump cancel').fromFrame;
     const air = this.normals('air').filter((m) => m.strength !== 'heavy');
     const chain = this.pickInOrder(air, this.int(2, 3));
 
     yield* this.reset();
-    yield* this.walkTo(this.int(5000, 6500));
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(500, 2000));
     yield* this.input(launcher);
     yield* this.untilHit(launcher);
     const early = this.int(0, 4);
@@ -187,20 +211,20 @@ class TrainingBot implements Driver {
   // --- the inputs ---------------------------------------------------------------------------------------------
 
   /** Both fighters go to the start points. */
-  private *reset(): Script {
+  protected *reset(): Script {
     yield [{ kind: 'training-reset', dummyPlace: 'center' }];
     yield* this.wait(this.int(1, 6));
   }
 
   /** Walks toward the dummy to this distance, then stops. */
-  private *walkTo(distance: number): Script {
+  protected *walkTo(distance: number): Script {
     yield* this.hold(this.player.facing, 0, []);
     yield* this.until(() => Math.abs(this.dummy.pos.x - this.player.pos.x) <= distance);
     yield* this.hold(0, 0, [], this.int(3, 8));
   }
 
   /** One move with no combo. An air move gets its jump first. The part ends when the result of the move ends. */
-  private *solo(m: Move): Script {
+  protected *solo(m: Move): Script {
     if (m.stance === 'air') {
       yield* this.press(['jump']);
       const fall = this.int(24, 30);
@@ -211,7 +235,7 @@ class TrainingBot implements Driver {
   }
 
   /** The motion and the buttons of a move. `ready` waits for the tick of the buttons. */
-  private *input(m: Move, options: { gap?: Range; ready?: () => Script } = {}): Script {
+  protected *input(m: Move, options: { gap?: Range; ready?: () => Script } = {}): Script {
     const plan = MOTION_PLANS[m.input.motion];
     const gap = options.gap ?? plan.gap;
     const lock: readonly Button[] = plan.lock ? ['guard'] : [];
@@ -230,38 +254,38 @@ class TrainingBot implements Driver {
   }
 
   /** Taps buttons with the stick in the middle. */
-  private *press(buttons: readonly Button[]): Script {
+  protected *press(buttons: readonly Button[]): Script {
     yield* this.hold(0, 0, buttons, this.int(1, 2));
     yield* this.hold(0, 0, []);
   }
 
   /** Holds this input for `ticks` ticks. The input stays held after them. */
-  private *hold(x: Sign, z: Sign, buttons: readonly Button[], ticks = 1): Script {
+  protected *hold(x: Sign, z: Sign, buttons: readonly Button[], ticks = 1): Script {
     yield [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask(buttons) }];
     yield* this.wait(ticks - 1);
   }
 
-  private *wait(ticks: number): Script {
+  protected *wait(ticks: number): Script {
     for (let i = 0; i < ticks; i++) yield [];
   }
 
-  private *until(done: () => boolean): Script {
+  protected *until(done: () => boolean): Script {
     for (let i = 0; i < WAIT_CAP && !done(); i++) yield [];
   }
 
   /** Until the move plays and has a hit. */
-  private *untilHit(m: Move): Script {
+  protected *untilHit(m: Move): Script {
     yield* this.until(() => this.player.move?.moveId === m.id && this.player.move.result === 'hit');
   }
 
   /** Until a press can stay in the buffer for the rest of the hit stop. */
-  private *untilCancel(): Script {
+  protected *untilCancel(): Script {
     const early = this.int(0, this.ctx.content.rules.input.bufferTicks - 2);
     yield* this.until(() => this.player.hitStop <= early);
   }
 
   /** Until both fighters are free on the ground, and no object and no combo is left. */
-  private *settle(): Script {
+  protected *settle(): Script {
     yield* this.until(() => bothFree(this.state) && this.state.freeze === 0
       && this.state.projectiles.length === 0 && this.state.beams.length === 0 && this.dummy.combo.hits === 0);
     yield* this.wait(this.int(2, 8));
@@ -269,15 +293,15 @@ class TrainingBot implements Driver {
 
   // --- what the bot reads -------------------------------------------------------------------------------------
 
-  private get player(): FighterState {
+  protected get player(): FighterState {
     return must(this.state.fighters[PLAYER], 'a player');
   }
 
-  private get dummy(): FighterState {
+  protected get dummy(): FighterState {
     return must(this.state.fighters[DUMMY], 'a dummy');
   }
 
-  private moves(): readonly Move[] {
+  protected moves(): readonly Move[] {
     return must(this.ctx.movesByStyle.get(this.player.styleId), 'a style');
   }
 
@@ -290,8 +314,8 @@ class TrainingBot implements Driver {
 
   /** A distance to the dummy where the first hit of the move reaches it. */
   private startDistance(m: Move): number {
-    const { stand, push } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
-    const near = push.w + 300;
+    const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
+    const near = contactOf(this.state, this.ctx).x + 300;
     const box = m.hits[0]?.box;
     const reach = m.grab ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
     return this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
@@ -299,11 +323,11 @@ class TrainingBot implements Driver {
 
   // --- the seed -----------------------------------------------------------------------------------------------
 
-  private int(min: number, max: number): number {
+  protected int(min: number, max: number): number {
     return nextInt(this.rng, min, max);
   }
 
-  private pick<T>(list: readonly T[]): T {
+  protected pick<T>(list: readonly T[]): T {
     return must(list[this.int(0, list.length - 1)], 'a move for each part');
   }
 
@@ -313,7 +337,7 @@ class TrainingBot implements Driver {
     return list.filter((item) => chosen.has(item));
   }
 
-  private shuffle<T>(list: readonly T[]): T[] {
+  protected shuffle<T>(list: readonly T[]): T[] {
     const left = [...list];
     const out: T[] = [];
     while (left.length > 0) out.push(...left.splice(this.int(0, left.length - 1), 1));
@@ -321,7 +345,7 @@ class TrainingBot implements Driver {
   }
 }
 
-function bothFree(state: GameState): boolean {
+export function bothFree(state: GameState): boolean {
   return state.fighters.every((f) => f.grounded && (f.status === 'neutral' || f.status === 'guard'));
 }
 

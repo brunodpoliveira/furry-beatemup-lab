@@ -24,7 +24,7 @@ One flat room. One fox with the brawler style. One training dummy. No enemy AI, 
 
 The player moves, attacks the dummy and reads the displays. The slice proves the move system: frame data, hit boxes, guard, cancels, chains, motion inputs, hit stop, the projectile, the beam and the throw.
 
-The slice has no character creator. Sections 13 and 14 list what comes later.
+The slice has no character creator. Sections 13 and 14 list what comes later. Section 16 has the fighters that came after the slice.
 
 ## 4. Controls
 
@@ -100,6 +100,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | type | The move type: `strike`, `rush`, `projectile`, `beam`, `grab` (more types later) |
 | startup, active, recovery | Frame data in ticks |
 | hit boxes | Boxes relative to the fighter, for each active window: x toward the facing, y up, and a half width in depth |
+| reach down (optional) | How far the hit also goes under its box, so a high move touches a low body (section 16) |
 | damage, hit stun, block stun | Integers |
 | hit stop | Ticks that both fighters freeze on a hit |
 | push, launch, knockdown | What the hit does to the target |
@@ -230,11 +231,13 @@ A playtest must tune every number in this section.
 - Its health resets 60 ticks after a combo ends. The dummy stays where it is: only the reset button moves a fighter.
 - Settings: stand, jump again and again, guard all, or guard after the first hit.
 - A reset button puts both fighters at the start points. A second setting puts the dummy near a wall.
+- Each fighter of the roster (section 16) can be the player or the dummy. One key changes the player to the next fighter, and one key changes the dummy. Each change starts the room again.
 
 ## 10. Training displays
 
 | Display | Content |
 |---|---|
+| Fighters | The name of the player and the name of the dummy, with their states |
 | Input history | The last 20 stick and button inputs, with the ticks that each one was held |
 | Frame data | For the last move: startup, active, recovery, and the advantage on hit or on guard |
 | Boxes | Hit boxes, hurt boxes and push boxes, drawn on the fighters. The depth band shows on the floor. |
@@ -277,3 +280,39 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 1. **The title.** The game has no name yet (round 3).
 2. **Health and failure.** The training room has no life bar for the player. The stage fight needs one. Bruno skipped this for now (round 3).
 3. **Key layout.** Section 4 proposes W A S D with U I O and J K L. Bruno tests it when the shell works.
+
+## 16. The roster
+
+The training room has four fighters, one for each body plan. The training dummy is a fifth record with the body of the fox. The names and the numbers are first proposals.
+
+### The bodies
+
+Sizes are in metres. The width is along the stage. The depth is the full depth in the belt.
+
+| Fighter | Id | Body plan | Style | Standing body (width x height x depth) | Body in the air | Push box (width x depth) |
+|---|---|---|---|---|---|---|
+| Fox | `fox` | biped | brawler | 0.50 x 1.70 x 0.50 | 0.50 x 1.20 x 0.50 | 0.45 x 0.50 |
+| Bracken | `quad` | quad | feral | 1.20 x 1.05 x 0.40 | 1.20 x 0.80 x 0.40 | 0.90 x 0.40 |
+| Dollop | `slime` | slime | ooze | 0.88 x 0.78 x 0.88 | 0.75 x 0.78 x 0.76 | 0.80 x 0.80 |
+| Sargasso | `tentacle` | tentacle | tendril | 0.60 x 1.16 x 0.60 | 0.60 x 1.00 x 0.60 | 0.55 x 0.60 |
+
+- The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
+- Each fighter has 1,000 health.
+
+### The movement
+
+Speeds are in tenths of a millimetre for each tick. A fighter replaces only the values that differ from `movement` of `content/rules.json`. All fighters share the gravity, the double jump and the follow jump.
+
+| Fighter | Walk (stage, depth) | Dash | Back dash | Jump (up, along the stage) |
+|---|---|---|---|---|
+| Fox | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
+| Bracken | 500, 320 | 1,150 for 18 ticks | 950 for 14 ticks | 1,100, 560 |
+| Dollop | 260, 180 | 650 for 20 ticks | 560 for 16 ticks | 1,000, 280 |
+| Sargasso | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
+
+### The rules
+
+- The three new styles have no moves yet. Their fighters walk, dash, jump, guard, take hits and fall. Later tasks add the moves.
+- The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
+- An air normal has no reach down. The player must be low enough to hit a low body with it.
+- A body plan with no model shows as a plain body with its name above it.

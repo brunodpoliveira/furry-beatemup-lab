@@ -1,19 +1,23 @@
 // The scenario table. `pnpm fb run <name>` runs one of these headless.
 
+import fightersJson from '../../content/fighters.json';
 import movesJson from '../../content/moves.json';
 import stylesJson from '../../content/styles.json';
 import { CONTENT_FILES, type Move } from '../content/schema.ts';
 import { PLAYER, TICK_HZ } from '../core/index.ts';
 import type { Driver } from './driver.ts';
-import type { SimResult } from './sim.ts';
+import type { FighterChoice, SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
 import { checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
+import { checkRoster, makeRosterDriver } from './roster.ts';
 import { checkTraining, makeTrainingDriver } from './training.ts';
 
 export interface Scenario {
   readonly name: string;
   readonly description: string;
   readonly ticks: number;
+  /** The fighters at the start. Default: the ones of `createGame`. The options of `runScenario` win over them. */
+  readonly fighters?: FighterChoice;
   readonly driver: Driver;
   /**
    * A driver with memory needs a new instance for each run. When set, `runScenario` calls it
@@ -57,6 +61,19 @@ export const SCENARIOS: readonly Scenario[] = [
     driver: makeTrainingKeysDriver(1),
     makeDriver: makeTrainingKeysDriver,
     check: (result) => checkTrainingKeys(result, playerMoves(result)),
+  },
+  {
+    name: 'roster',
+    description: 'Task 0401: each fighter as the player against each fighter as the dummy. Walk, dash, jump, guard, the full chain and the launcher.',
+    // The script takes the time of about 25 pairs. After it, the driver sends nothing.
+    ticks: 300 * TICK_HZ,
+    driver: makeRosterDriver(1),
+    makeDriver: makeRosterDriver,
+    check: (result) => checkRoster(result, {
+      fighters: CONTENT_FILES.fighters.parse(fightersJson),
+      styles: CONTENT_FILES.styles.parse(stylesJson),
+      moves: CONTENT_FILES.moves.parse(movesJson),
+    }),
   },
 ];
 

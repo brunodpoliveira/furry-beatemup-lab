@@ -2,7 +2,7 @@
 // M2 contract, 2026-12-27: the training room (GDD draft 0.2).
 // Units: lengths are integer tenths of a millimetre, speeds are tenths of a millimetre for each tick, times are ticks.
 
-import type { BodyType, Button, ContentBundle, FighterDef, Move, Style } from '../../content/schema.ts';
+import type { BodyType, Button, ContentBundle, FighterDef, Move, Movement, Style } from '../../content/schema.ts';
 import type { GameEvent } from './events.ts';
 
 /** The core runs at a fixed 60 ticks for each second. One tick is one frame of frame data. */
@@ -198,7 +198,9 @@ export type Command =
   /** Both fighters go to the start points, with full health. */
   | { readonly kind: 'training-reset'; readonly dummyPlace: DummyPlace }
   | { readonly kind: 'set-dummy-mode'; readonly mode: DummyMode }
-  | { readonly kind: 'set-meter-mode'; readonly mode: MeterMode };
+  | { readonly kind: 'set-meter-mode'; readonly mode: MeterMode }
+  /** The fighter in the place `fighter` (PLAYER or DUMMY) becomes this one of fighters.json, and the room starts again. */
+  | { readonly kind: 'select-fighter'; readonly fighter: number; readonly fighterId: string };
 export type CommandKind = Command['kind'];
 
 export interface TimedCommand {
@@ -212,6 +214,8 @@ export interface StepContext {
   readonly moveById: ReadonlyMap<string, Move>;
   readonly styleById: ReadonlyMap<string, Style>;
   readonly fighterById: ReadonlyMap<string, FighterDef>;
+  /** `rules.movement` with the values that each fighter replaces. Read it with `movementOf` (src/core/context.ts). */
+  readonly movementByFighter: ReadonlyMap<string, Movement>;
   /** The moves of each style, in the order of the input priority: hyper, special, throw, command, normal (GDD, section 7). */
   readonly movesByStyle: ReadonlyMap<string, readonly Move[]>;
 }

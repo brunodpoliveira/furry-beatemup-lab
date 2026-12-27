@@ -10,10 +10,11 @@ import {
   type Command, type DummyMode, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
   type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
+import { movementOf } from '../core/context.ts';
 import { inputCommand, inputFromKeys, KEYMAP, type StickKey } from '../shell/input.ts';
 import type { Driver } from './driver.ts';
 import type { SimResult } from './sim.ts';
-import { checkTraining } from './training.ts';
+import { bothFree, checkTraining, contactOf, partsFor } from './training.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
 const SEED_SALT = 0x4b45_0205;
@@ -60,6 +61,18 @@ export function trainingKeyCommand(code: string, keys: ReadonlySet<string>, stat
   if (code === 'KeyM') return { kind: 'set-meter-mode', mode: state.training.meterMode === 'normal' ? 'refill' : 'normal' };
   const mode = DUMMY_MODE_KEYS[code];
   return mode ? { kind: 'set-dummy-mode', mode } : null;
+}
+
+/** The keys that change a fighter to the next one of fighters.json, by the place of that fighter. */
+export const FIGHTER_KEYS: Readonly<Record<string, number>> = { Digit5: PLAYER, Digit6: DUMMY };
+
+/** The command of a fighter key, or null for another key. After the last fighter, the first one comes again. */
+export function fighterKeyCommand(code: string, state: GameState, ctx: StepContext): Command | null {
+  const fighter = FIGHTER_KEYS[code];
+  if (fighter === undefined) return null;
+  const ids = ctx.content.fighters.map((f) => f.id);
+  const next = ids[(ids.indexOf(state.fighters[fighter]?.fighterId ?? '') + 1) % ids.length];
+  return next === undefined ? null : { kind: 'select-fighter', fighter, fighterId: next };
 }
 
 /** What the fingers do on one tick. */
@@ -129,12 +142,13 @@ class TrainingFingers implements KeyPlayer {
   }
 
   private *run(): Script {
+    const can = partsFor(this.moves());
     const parts: (() => Script)[] = [
       ...this.moves().map((m) => () => this.soloPart(m)),
       ...this.leftMoves().map((m) => () => this.leftPart(m)),
-      () => this.guardThrowPart(),
-      () => this.groundComboPart(),
-      () => this.airComboPart(),
+      ...(can.throw ? [() => this.guardThrowPart()] : []),
+      ...(can.groundCombo ? [() => this.groundComboPart()] : []),
+      ...(can.airCombo && this.normals('air').some(hasSpike) ? [() => this.airComboPart()] : []),
     ];
     for (const part of this.shuffle(parts)) {
       yield* this.tapTraining('KeyR');
@@ -165,10 +179,9 @@ class TrainingFingers implements KeyPlayer {
     yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
     const distance = this.startDistance(m);
     // The push boxes stop a walk through the dummy, so the player goes around it in the depth.
-    const { depth } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes.push;
-    const { walkSpeedZ, dashTapTicks } = this.ctx.content.rules.movement;
+    const { walkSpeedZ, dashTapTicks } = movementOf(this.player, this.ctx);
     const away = this.pick<Sign>([-1, 1]);
-    yield* this.holdUntil(0, away, () => Math.abs(this.player.pos.z - this.dummy.pos.z) > 2 * depth + 500);
+    yield* this.holdUntil(0, away, () => Math.abs(this.player.pos.z - this.dummy.pos.z) > contactOf(this.state, this.ctx).z + 500);
     yield* this.holdUntil(1, 0, () => this.player.pos.x - this.dummy.pos.x >= distance);
     yield* this.holdUntil(0, -away as Sign, () => Math.abs(this.player.pos.z - this.dummy.pos.z) < walkSpeedZ);
     yield* this.hold(-1, 0, [], this.int(...QUICK_TAP));
@@ -199,7 +212,7 @@ class TrainingFingers implements KeyPlayer {
       : this.pickInOrder(early, this.int(3, early.length));
 
     yield* this.setMeter('refill');
-    yield* this.walkTo(this.int(4700, 5200));
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
     yield* this.combo([...chain, special, this.pick(moves.filter((m) => m.group === 'hyper'))]);
   }
 
@@ -211,7 +224,7 @@ class TrainingFingers implements KeyPlayer {
     const spike = this.pick(this.normals('air').filter(hasSpike));
     const last = this.pick(this.normals('ground').filter((m) => m.strength !== 'heavy'));
 
-    yield* this.walkTo(this.int(5000, 6500));
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(500, 2000));
     const launch = yield* this.input(launcher, this.state.tick);
     // The player needs no stick for the follow jump.
     let ready = yield* this.comboJump(launch + jumpFrom + this.ctx.content.rules.hit.hitStop[launcher.strength], 0);
@@ -382,8 +395,8 @@ class TrainingFingers implements KeyPlayer {
 
   /** A distance to the dummy where the first hit of the move reaches it. */
   private startDistance(m: Move): number {
-    const { stand, push } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
-    const near = push.w + 300;
+    const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
+    const near = contactOf(this.state, this.ctx).x + 300;
     const box = m.hits[0]?.box;
     const reach = m.grab ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
     return this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
@@ -422,10 +435,6 @@ function keysDown(x: Sign, z: Sign, buttons: readonly Button[]): KeyFrame {
 
 function hasSpike(m: Move): boolean {
   return m.hits.some((h) => h.spike);
-}
-
-function bothFree(state: GameState): boolean {
-  return state.fighters.every((f) => f.grounded && (f.status === 'neutral' || f.status === 'guard'));
 }
 
 /** The fingers alone. The page uses them with `bot=1`. */
@@ -635,7 +644,7 @@ function checkFrameData(events: readonly GameEvent[], moves: readonly Move[]): s
 }
 
 /** No status and no wait of the script is too long, and the script ends before the run. */
-function checkStuck(result: SimResult): string[] {
+export function checkStuck(result: SimResult): string[] {
   const failures: string[] = [];
   for (const f of result.finalState.fighters) {
     // The status that starts at `from`. The end of the run closes the last one.

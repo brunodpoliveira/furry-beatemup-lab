@@ -1,0 +1,114 @@
+// The roster in content/ and the rules of its schema: the body plan, the own movement values and `reachDown` (task 0401).
+import { describe, expect, it } from 'vitest';
+import { checkContent } from '../src/content/check.ts';
+import type { ContentBundle, FighterDef } from '../src/content/schema.ts';
+import { loadContext } from '../tools/content.ts';
+import { testBundle, testFighter, testHit, testMoves } from './helpers/bundle.ts';
+
+const { content, movesByStyle } = loadContext();
+
+function fighter(id: string): FighterDef {
+  const def = content.fighters.find((f) => f.id === id);
+  if (!def) throw new Error(`no fighter ${id}`);
+  return def;
+}
+
+function problemsOf(overrides: Partial<ContentBundle>): string {
+  return checkContent({ ...testBundle(overrides) }).problems.map((p) => `${p.file}: ${p.message}`).join('\n');
+}
+
+/** The problems of a fox with these raw values. They can be wrong for the type on purpose. */
+function foxWith(change: Readonly<Record<string, unknown>>): string {
+  return problemsOf({ fighters: [{ ...testFighter('fox'), ...change } as FighterDef, testFighter('dummy')] });
+}
+
+describe('the schema of a fighter', () => {
+  it.each(['biped', 'quad', 'slime', 'tentacle'])('takes the body plan %s', (bodyPlan) => {
+    expect(foxWith({ bodyPlan })).toBe('');
+  });
+
+  it('refuses a wrong body plan and a missing one', () => {
+    expect(foxWith({ bodyPlan: 'centaur' })).toMatch(/fighters.json: .*bodyPlan/s);
+    expect(foxWith({ bodyPlan: undefined })).toMatch(/fighters.json: .*bodyPlan/s);
+  });
+
+  it('takes a part of the movement values', () => {
+    expect(foxWith({ movement: {} })).toBe('');
+    expect(foxWith({ movement: { walkSpeedX: 300, dashTicks: 10 } })).toBe('');
+  });
+
+  it.each([
+    ['a speed of 0', { walkSpeedX: 0 }, /walkSpeedX/],
+    ['a speed below 0', { dashSpeed: -5 }, /dashSpeed/],
+    ['a float', { jumpSpeedX: 1.5 }, /jumpSpeedX/],
+    ['an unknown value', { swimSpeed: 5 }, /swimSpeed/],
+    ['a value that is the same for every fighter', { gravity: 40 }, /gravity/],
+  ])('refuses %s in the movement', (_, movement, message) => {
+    expect(foxWith({ movement })).toMatch(message);
+  });
+
+  it('refuses a jump that is as high as the smallest follow jump, from the value of the fighter', () => {
+    expect(foxWith({ movement: { jumpSpeedY: 1249 } })).toBe('');
+    expect(foxWith({ movement: { jumpSpeedY: 1250 } })).toBe(
+      'fighters.json: fox: movement.jumpSpeedY 1250 must be less than movement.followJump.minSpeedY 1250 of the rules',
+    );
+  });
+
+  it('refuses a back dash that is shorter than its safe ticks, also when only one of the two values is own', () => {
+    expect(foxWith({ movement: { backdashTicks: 6 } })).toBe('');
+    expect(foxWith({ movement: { backdashTicks: 5 } })).toMatch(/fox: movement.backdashSafeTicks 6 must not be more than backdashTicks 5/);
+    expect(foxWith({ movement: { backdashSafeTicks: 15 } })).toMatch(/backdashSafeTicks 15 must not be more than backdashTicks 14/);
+  });
+
+  it('takes a hit that reaches down, and refuses a reach below 0', () => {
+    const withReach = (reachDown: number): string =>
+      problemsOf({ moves: testMoves().map((m) => (m.id === 't-jab' ? { ...m, hits: [testHit({ reachDown })] } : m)) });
+    expect(withReach(4000)).toBe('');
+    expect(withReach(-1)).toMatch(/moves.json: .*reachDown/s);
+  });
+});
+
+describe('the roster', () => {
+  it('has a fighter for each body plan, with its own name and its own style', () => {
+    expect(content.fighters.map((f) => [f.id, f.bodyPlan, f.styleId])).toEqual([
+      ['fox', 'biped', 'brawler'], ['dummy', 'biped', 'brawler'], ['quad', 'quad', 'feral'], ['slime', 'slime', 'ooze'], ['tentacle', 'tentacle', 'tendril'],
+    ]);
+    expect(new Set(content.fighters.map((f) => f.name)).size).toBe(content.fighters.length);
+  });
+
+  it('has bodies of different shapes: a long low one, a wide low one and a tall core', () => {
+    const [fox, quad, slime, tentacle] = ['fox', 'quad', 'slime', 'tentacle'].map((id) => fighter(id).boxes.stand);
+    if (!fox || !quad || !slime || !tentacle) throw new Error('a body is missing');
+    expect(quad.w).toBeGreaterThan(quad.h);
+    expect(slime.w).toBeGreaterThan(slime.h);
+    expect(tentacle.h).toBeGreaterThan(tentacle.w);
+    // The slime is the lowest and the deepest one. The quad is the longest one.
+    expect(Math.min(fox.h, quad.h, tentacle.h)).toBeGreaterThan(slime.h);
+    expect(Math.max(fox.depth, quad.depth, tentacle.depth)).toBeLessThan(slime.depth);
+    expect(Math.max(fox.w, slime.w, tentacle.w)).toBeLessThan(quad.w);
+  });
+
+  it('has no push box that is larger than the body', () => {
+    for (const { id, boxes } of content.fighters) {
+      expect(boxes.push.w, id).toBeLessThanOrEqual(boxes.stand.w);
+      expect(boxes.push.depth, id).toBeLessThanOrEqual(boxes.stand.depth);
+    }
+  });
+
+  it('gives each ground move of the brawler a hit box that is as low as every standing body', () => {
+    const missed: string[] = [];
+    for (const m of movesByStyle.get('brawler') ?? []) {
+      if (m.stance !== 'ground' || m.type === 'grab') continue;
+      // The low edges of its hits. A projectile flies at the height of its start point.
+      const lows = [
+        ...m.hits.map((h) => h.box.y - (h.reachDown ?? 0)),
+        ...(m.projectile ? [m.projectile.offset.y + m.projectile.hit.box.y - (m.projectile.hit.reachDown ?? 0)] : []),
+        ...(m.beam ? [m.beam.box.y - (m.beam.hit.reachDown ?? 0)] : []),
+      ];
+      for (const f of content.fighters) {
+        if (lows.some((y) => y >= f.boxes.stand.h)) missed.push(`${m.id} goes over ${f.id}`);
+      }
+    }
+    expect(missed).toEqual([]);
+  });
+});

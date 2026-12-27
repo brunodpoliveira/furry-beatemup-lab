@@ -1,6 +1,6 @@
 // Shared box and number helpers. Lead-owned (M2 contract): every core module uses the same box rules.
 
-import type { Box } from '../content/schema.ts';
+import type { Box, Hit } from '../content/schema.ts';
 import type { Facing, FighterState, StepContext, Vec3 } from './contracts/types.ts';
 
 /** A box in the room. A box holds its low edges and not its high edges. */
@@ -60,6 +60,12 @@ export function placeBox(box: Box, at: Vec3, facing: Facing, scalePermille: numb
   const y0 = at.y + mulPermille(box.y, scalePermille);
   const depth = mulPermille(box.depth, scalePermille);
   return { x0, x1: x0 + w, y0, y1: y0 + mulPermille(box.h, scalePermille), z0: at.z - depth, z1: at.z + depth };
+}
+
+/** The box in which a hit touches a body: its content box, and `reachDown` under it. Every move type uses it. */
+export function hitBox(box: Box, hit: Pick<Hit, 'reachDown'>, at: Vec3, facing: Facing, scalePermille: number): WorldBox {
+  const down = hit.reachDown ?? 0;
+  return placeBox({ ...box, y: box.y - down, h: box.h + down }, at, facing, scalePermille);
 }
 
 export function overlap(a: WorldBox, b: WorldBox): boolean {

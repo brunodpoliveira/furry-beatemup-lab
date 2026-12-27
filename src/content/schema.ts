@@ -13,6 +13,8 @@ const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is kebab-case');
 export const BUTTONS = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'jump', 'guard'] as const;
 export const ButtonSchema = z.enum(BUTTONS);
 export const BODY_TYPES = ['cub', 'normal', 'large'] as const;
+/** The build of a body: two legs, four legs, a soft body with no limbs, or a core on tentacles. */
+export const BODY_PLANS = ['biped', 'quad', 'slime', 'tentacle'] as const;
 export const STRENGTHS = ['light', 'medium', 'heavy', 'special', 'hyper'] as const;
 export const MOVE_TYPES = ['strike', 'rush', 'projectile', 'beam', 'grab'] as const;
 export const MOVE_GROUPS = ['normal', 'command', 'special', 'hyper', 'throw'] as const;
@@ -28,37 +30,40 @@ export const CANCEL_CAUSES = ['hit', 'guard', 'whiff'] as const;
 
 // --- rules.json ------------------------------------------------------------------------------------------------
 
+export const MovementSchema = z.strictObject({
+  walkSpeedX: pos,
+  walkSpeedZ: pos,
+  /** The walk speed while guard is held, as a part of the walk speed. */
+  lockWalkPermille: permille,
+  dashTapTicks: pos,
+  dashSpeed: pos,
+  dashTicks: pos,
+  backdashSpeed: pos,
+  backdashTicks: pos,
+  /** No hit touches the fighter for this number of ticks at the start of a back dash. */
+  backdashSafeTicks: nat,
+  jumpSpeedY: pos,
+  jumpSpeedX: nat,
+  /** The jumps that a fighter has in the air, with the speeds of a normal jump. A landing gives them back. 0: no jump in the air. */
+  airJumps: nat,
+  /**
+   * The jump cancel of a move that launched its target. The core sets its speed one time, at its start: after `ticks`
+   * ticks, the fighter is `gapTmm` from the target along the stage and `belowTmm` under it. Nothing steers it after that.
+   * `ticks` 0: this jump is off, and the cancel gives a normal jump.
+   */
+  followJump: z.strictObject({ ticks: nat, gapTmm: nat, belowTmm: int, minSpeedY: nat, maxSpeedY: nat, maxSpeedX: nat }),
+  /** Subtracted from the y speed on each tick in the air. */
+  gravity: pos,
+  /** Subtracted from the size of the x speed on each tick on the ground, when no walk, dash or move sets the speed. */
+  friction: pos,
+});
+
 export const RulesSchema = z.strictObject({
   /** The fixed tick rate. The core constant TICK_HZ must have the same value. */
   tickHz: z.literal(60),
   room: z.strictObject({ lengthTmm: pos, depthTmm: pos }),
-  movement: z.strictObject({
-    walkSpeedX: pos,
-    walkSpeedZ: pos,
-    /** The walk speed while guard is held, as a part of the walk speed. */
-    lockWalkPermille: permille,
-    dashTapTicks: pos,
-    dashSpeed: pos,
-    dashTicks: pos,
-    backdashSpeed: pos,
-    backdashTicks: pos,
-    /** No hit touches the fighter for this number of ticks at the start of a back dash. */
-    backdashSafeTicks: nat,
-    jumpSpeedY: pos,
-    jumpSpeedX: nat,
-    /** The jumps that a fighter has in the air, with the speeds of a normal jump. A landing gives them back. 0: no jump in the air. */
-    airJumps: nat,
-    /**
-     * The jump cancel of a move that launched its target. The core sets its speed one time, at its start: after `ticks`
-     * ticks, the fighter is `gapTmm` from the target along the stage and `belowTmm` under it. Nothing steers it after that.
-     * `ticks` 0: this jump is off, and the cancel gives a normal jump.
-     */
-    followJump: z.strictObject({ ticks: nat, gapTmm: nat, belowTmm: int, minSpeedY: nat, maxSpeedY: nat, maxSpeedX: nat }),
-    /** Subtracted from the y speed on each tick in the air. */
-    gravity: pos,
-    /** Subtracted from the size of the x speed on each tick on the ground, when no walk, dash or move sets the speed. */
-    friction: pos,
-  }),
+  /** The movement of every fighter. A fighter can replace some of the values (`FighterMovementSchema`). */
+  movement: MovementSchema,
   input: z.strictObject({
     /** A button press stays valid for this number of ticks. */
     bufferTicks: pos,
@@ -133,6 +138,8 @@ export const HitSchema = z.strictObject({
   fromFrame: pos,
   toFrame: pos,
   box: BoxSchema,
+  /** The hit also goes this far down under its box, so it touches a body that is lower than the box. Default: 0. */
+  reachDown: nat.optional(),
   damage: nat,
   hitStun: nat,
   blockStun: nat,
@@ -220,11 +227,19 @@ export const StyleSchema = z.strictObject({
   moves: z.array(id),
 });
 
+/** The values of `rules.movement` that a fighter can replace. The others are the same for every fighter. */
+export const FighterMovementSchema = MovementSchema.pick({
+  walkSpeedX: true, walkSpeedZ: true, lockWalkPermille: true,
+  dashSpeed: true, dashTicks: true, backdashSpeed: true, backdashTicks: true, backdashSafeTicks: true,
+  jumpSpeedY: true, jumpSpeedX: true,
+}).partial();
+
 export const FighterSchema = z.strictObject({
   id,
   name: z.string().min(1),
   species: id,
   bodyType: z.enum(BODY_TYPES),
+  bodyPlan: z.enum(BODY_PLANS),
   styleId: id,
   health: pos,
   /** Boxes of the normal body. `rules.bodyScalePermille` scales them. */
@@ -235,6 +250,8 @@ export const FighterSchema = z.strictObject({
     /** Keeps two fighters apart on the ground. */
     push: z.strictObject({ w: pos, depth: pos }),
   }),
+  /** The core reads the result with `movementOf` (src/core/context.ts). */
+  movement: FighterMovementSchema.optional(),
 });
 
 export const CONTENT_FILES = {
@@ -247,6 +264,7 @@ export const CONTENT_FILES = {
 export type ContentKind = keyof typeof CONTENT_FILES;
 export type Button = (typeof BUTTONS)[number];
 export type BodyType = (typeof BODY_TYPES)[number];
+export type BodyPlan = (typeof BODY_PLANS)[number];
 export type Strength = (typeof STRENGTHS)[number];
 export type MoveType = (typeof MOVE_TYPES)[number];
 export type MoveGroup = (typeof MOVE_GROUPS)[number];
@@ -254,6 +272,7 @@ export type Motion = (typeof MOTIONS)[number];
 export type CancelTarget = (typeof CANCEL_TARGETS)[number];
 export type CancelCause = (typeof CANCEL_CAUSES)[number];
 export type Rules = z.infer<typeof RulesSchema>;
+export type Movement = z.infer<typeof MovementSchema>;
 export type Box = z.infer<typeof BoxSchema>;
 export type Hit = z.infer<typeof HitSchema>;
 export type Cancel = z.infer<typeof CancelSchema>;

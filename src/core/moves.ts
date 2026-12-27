@@ -4,6 +4,7 @@
 import type { Button, CancelTarget, Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
+import { movementOf } from './context.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
 import { canAirJump, startAirJump, startFollowJump, startJump } from './movement.ts';
@@ -36,7 +37,7 @@ export function moveSelect(state: GameState, f: FighterState, ctx: StepContext, 
 
 /** In the air: an air jump. On the ground: the follow jump after a launch, or else a jump toward the facing. */
 function cancelIntoJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
-  const target = ctx.content.rules.movement.followJump.ticks > 0 ? launchedTarget(state, f, ctx) : undefined;
+  const target = movementOf(f, ctx).followJump.ticks > 0 ? launchedTarget(state, f, ctx) : undefined;
   endMove(state, f, 'cancel', events);
   if (!f.grounded) {
     startAirJump(state, f, ctx, events);
