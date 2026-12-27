@@ -38,3 +38,10 @@ The fox shows what it does: it walks, dashes, jumps, guards, attacks, takes a hi
 - `--play` steps: `down:KeyD`, `up:KeyD`, `tap:KeyU`, `wait:30`. The page pauses after the last step.
 
 ## Open questions
+
+## Runner report (2026-12-27T18:32:22.748Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-153142-verify-356373 (40.1 s))
+- Run folder: runs/task-0202-shell-poses/20261227-151108
+- Time: 21.2 min. Tokens: 4.99 M.
