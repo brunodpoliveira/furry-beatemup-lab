@@ -7,6 +7,7 @@ owns:
   - tests/golden/hashes.json
 depends: [0101-core-input, 0102-core-movement]
 timeout_min: 90
+merge: authorized
 proof:
   - pnpm verify
   - pnpm exec vitest run tests/core-moves.test.ts
@@ -63,3 +64,9 @@ Tests:
 
 - Leave empty if none. If a question is open, the runner does not start this task.
 
+## Runner report (2026-12-27T17:21:21.905Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-142049-verify-318361 (31.8 s))
+- Run folder: runs/task-0103-core-moves/20261227-141533
+- Time: 5.8 min. Tokens: 0.79 M.
