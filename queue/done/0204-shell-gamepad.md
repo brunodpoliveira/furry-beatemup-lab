@@ -34,3 +34,10 @@ A player with a controller plays the training room. The keyboard stays the main 
 - The M4 driver plays through `input.ts`. Keep `inputFromKeys`, `inputCommand` and `KEYMAP`.
 
 ## Open questions
+
+## Runner report (2026-12-27T18:47:18.096Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-154649-verify-362846 (28.7 s))
+- Run folder: runs/task-0204-shell-gamepad/20261227-154204
+- Time: 5.2 min. Tokens: 1.34 M.
