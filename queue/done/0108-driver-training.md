@@ -9,6 +9,7 @@ owns:
   - tests/golden/hashes.json
 depends: [0105-core-objects-grab, 0106-core-training, 0107-content-brawler]
 timeout_min: 90
+merge: authorized
 proof:
   - pnpm verify
   - pnpm exec vitest run tests/drivers-training.test.ts
@@ -51,3 +52,9 @@ Add the structural driver of milestone M2 and the scenario `training`. The bot p
 
 - Leave empty if none. If a question is open, the runner does not start this task.
 
+## Runner report (2026-12-27T18:11:07.663Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-151041-verify-345081 (26.2 s))
+- Run folder: runs/task-0108-driver-training/20261227-145953
+- Time: 11.2 min. Tokens: 2.42 M.
