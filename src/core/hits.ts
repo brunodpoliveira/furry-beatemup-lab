@@ -1,14 +1,21 @@
 // Hits: strikes against hurt boxes, guard, hit stop, stun, launch, knockdown, the combo, the damage scale, meter gain, grabs
-// (GDD, sections 6 and 7). Task 0104 fills this file in. The signatures are part of the M2 contract.
+// (GDD, sections 6 and 7). The signatures are part of the M2 contract. Task 0105 adds the grabs.
 
 import type { Hit, Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
-import type { FighterState, GameState, StepContext } from './contracts/types.ts';
+import type { ActiveMove, FighterState, GameState, StepContext } from './contracts/types.ts';
+import { emit } from './emit.ts';
+import { bodyScale, hurtBox, mulPermille, overlap, placeBox } from './geometry.ts';
+import { isHeld } from './input.ts';
+import { currentMove, isActiveFrame } from './moves.ts';
+import { setStatus } from './status.ts';
 
 /** The hit data that every move type shares. A strike window, a projectile and a beam all give one. */
 export type HitData = Omit<Hit, 'fromFrame' | 'toFrame' | 'box'>;
 
 export type HitResult = 'hit' | 'guard' | 'miss';
+
+const RESULT_ORDER: readonly ActiveMove['result'][] = ['whiff', 'guard', 'hit'];
 
 /**
  * Applies one hit of `move` by `attacker` to `target`. The caller found the box overlap.
@@ -17,18 +24,245 @@ export type HitResult = 'hit' | 'guard' | 'miss';
  * `from.attackerStops` is true for a strike: the attacker gets the hit stop too. A projectile and a beam give false.
  */
 export function applyHit(
-  _state: GameState, _attacker: FighterState, _target: FighterState, _move: Move, _hit: HitData,
-  _from: { x: number; attackerStops: boolean }, _ctx: StepContext, _events: GameEvent[],
+  state: GameState, attacker: FighterState, target: FighterState, move: Move, hit: HitData,
+  from: { x: number; attackerStops: boolean }, ctx: StepContext, events: GameEvent[],
 ): HitResult {
-  return 'miss'; // Task 0104.
+  if (isSafe(target, ctx)) return 'miss';
+  const { rules } = ctx.content;
+  // At the same x, the push goes toward the facing of the attacker.
+  const away = Math.sign(target.pos.x - from.x) || attacker.facing;
+
+  const hitStop = rules.hit.hitStop[move.strength];
+  // When two fighters hit each other on one tick, the longer hit stop counts.
+  target.hitStop = Math.max(target.hitStop, hitStop);
+  if (from.attackerStops) attacker.hitStop = Math.max(attacker.hitStop, hitStop);
+
+  const gain = rules.meter.gain[move.strength];
+  const shared = { attacker: attacker.id, target: target.id, moveId: move.id };
+  if (isGuarding(target)) {
+    const chips = move.strength === 'special' || move.strength === 'hyper';
+    const chip = chips ? mulPermille(hit.damage, rules.hit.chipPermille) : 0;
+    target.health = Math.max(target.health - chip, 0);
+    target.vel = { x: away * mulPermille(hit.push, rules.hit.guardPushPermille) || 0, y: 0, z: 0 }; // Never -0.
+    setStatus(state, target, 'blockstun', hit.blockStun, events);
+    emit(state, events, 'guarded', { ...shared, chip, blockStun: hit.blockStun, hitStop, advantage: advantage(attacker, target, ctx) });
+    gainMeter(state, attacker, mulPermille(gain, rules.meter.guardGainPermille), 'guard', ctx, events);
+    return 'guard';
+  }
+
+  const { scalePermille } = target.combo;
+  const damage = mulPermille(hit.damage, scalePermille);
+  target.health = Math.max(target.health - damage, 0);
+  addToCombo(state, target, damage, ctx);
+  react(state, target, hit, away, ctx, events);
+  emit(state, events, 'hit', {
+    ...shared, damage, scalePermille, comboHits: target.combo.hits, hitStun: hit.hitStun, hitStop,
+    advantage: advantage(attacker, target, ctx),
+  });
+  gainMeter(state, attacker, gain, 'hit', ctx, events);
+  return 'hit';
 }
 
-/** The timers of hitstun, blockstun, knockdown, getup and thrown of one fighter, the landing of a launched fighter, and the end of the combo on it. */
-export function stunTick(_state: GameState, _f: FighterState, _ctx: StepContext, _events: GameEvent[]): void {
-  // Task 0104.
+/** True: no strike, projectile or beam touches the fighter now. */
+function isSafe(f: FighterState, ctx: StepContext): boolean {
+  switch (f.status) {
+    case 'knockdown':
+    case 'getup':
+    case 'thrown':
+      return true;
+    case 'launched':
+      return f.grounded; // It landed on this tick. The next `stunTick` gives it the status `knockdown`.
+    case 'backdash':
+      // `step` counts the tick that starts the back dash before the hits of that tick.
+      return f.statusTicks <= ctx.content.rules.movement.backdashSafeTicks;
+    default: {
+      const frame = f.move?.frame ?? 0;
+      return currentMove(f, ctx)?.safe.some((s) => s.against !== 'throw' && frame >= s.fromFrame && frame <= s.toFrame) ?? false;
+    }
+  }
+}
+
+function isGuarding(f: FighterState): boolean {
+  return f.grounded && (f.status === 'guard' || (f.status === 'blockstun' && isHeld(f.input, 'guard')));
+}
+
+/** Counts the hit, and sets the damage part of the next hit. */
+function addToCombo(state: GameState, target: FighterState, damage: number, ctx: StepContext): void {
+  const { scaleFromHit, scaleStepPermille, scaleMinPermille } = ctx.content.rules.hit;
+  const { combo } = target;
+  combo.hits += 1;
+  combo.damage += damage;
+  combo.lastHitTick = state.tick;
+  // The next hit is hit number `hits + 1`. Hit number `scaleFromHit` loses the first step.
+  const steps = Math.max(combo.hits + 2 - scaleFromHit, 0);
+  if (steps > 0) combo.scalePermille = Math.max(1000 - steps * scaleStepPermille, scaleMinPermille);
+}
+
+/** What a hit with no guard does to the body of the target: the end of its move, then the launch, the knockdown or the stun. */
+function react(state: GameState, target: FighterState, hit: HitData, away: number, ctx: StepContext, events: GameEvent[]): void {
+  const rules = ctx.content.rules.hit;
+  if (target.move) {
+    emit(state, events, 'move_ended', { fighter: target.id, moveId: target.move.moveId, frames: target.move.frame, reason: 'hit' });
+    target.move = null;
+  }
+  if (!target.grounded || hit.launch) {
+    if (!target.grounded) target.combo.gravityPermille += rules.gravityStepPermille;
+    const { vx, vy } = hit.launch ?? { vx: hit.push, vy: rules.airHitSpeedY };
+    target.vel = { x: away * vx || 0, y: vy, z: 0 };
+    target.grounded = false;
+    target.knockdownOnLanding = true;
+    setStatus(state, target, 'launched', 0, events);
+    emit(state, events, 'launched', { target: target.id, vx: target.vel.x, vy });
+    return;
+  }
+  target.vel = { x: away * hit.push || 0, y: 0, z: 0 };
+  if (hit.knockdown) {
+    setStatus(state, target, 'knockdown', rules.knockdownTicks, events);
+    emit(state, events, 'knocked_down', { target: target.id });
+  } else {
+    setStatus(state, target, 'hitstun', hit.hitStun, events);
+  }
+}
+
+function gainMeter(state: GameState, f: FighterState, points: number, cause: 'hit' | 'guard', ctx: StepContext, events: GameEvent[]): void {
+  const { bars, barPoints } = ctx.content.rules.meter;
+  const from = f.meter;
+  f.meter = Math.min(from + points, bars * barPoints);
+  if (f.meter !== from) emit(state, events, 'meter_changed', { fighter: f.id, from, to: f.meter, cause });
+}
+
+/** The stun of the target minus the ticks that the attacker still needs, or null when one of the two is not known. */
+function advantage(attacker: FighterState, target: FighterState, ctx: StepContext): number | null {
+  const stun = ticksToFree(target, ctx);
+  const needs = ticksToFree(attacker, ctx);
+  return stun === null || needs === null ? null : stun - needs;
+}
+
+/** The ticks before the fighter is free, with the hit stop left out, or null when the state does not tell it. */
+function ticksToFree(f: FighterState, ctx: StepContext): number | null {
+  switch (f.status) {
+    case 'hitstun':
+    case 'blockstun':
+    case 'getup':
+    case 'backdash':
+      return f.ticksLeft;
+    case 'knockdown':
+      return f.ticksLeft + ctx.content.rules.hit.getupTicks;
+    case 'launched':
+    case 'thrown':
+      return null;
+    case 'move':
+      return moveTicksLeft(f, ctx);
+    default:
+      return 0;
+  }
+}
+
+function moveTicksLeft(f: FighterState, ctx: StepContext): number | null {
+  const m = currentMove(f, ctx);
+  if (!m || !f.move) return 0;
+  if (!m.endsOnLanding) return m.startup + m.active + m.recovery - f.move.frame;
+  // The landing tick plays the first recovery frame.
+  if (!f.grounded) return fallTicks(f, ctx) + Math.max(m.recovery - 1, 0);
+  if (f.move.landedAtFrame > 0 || m.stance === 'air') return Math.max(f.move.landedAtFrame + m.recovery - f.move.frame, 0);
+  return null; // The move did not leave the ground yet.
+}
+
+/** The ticks until a fighter in a move lands. The same arc as `airTick` in movement.ts. */
+function fallTicks(f: FighterState, ctx: StepContext): number {
+  const { gravity } = ctx.content.rules.movement;
+  let { y } = f.pos;
+  let speed = f.vel.y;
+  let ticks = 0;
+  do {
+    y += speed - (gravity >> 1);
+    speed -= gravity;
+    ticks += 1;
+  } while (y > 0 || speed >= 0);
+  return ticks;
+}
+
+/** The timers of hitstun, blockstun, knockdown and getup of one fighter, the landing of a launched fighter, and the end of the combo on it. */
+export function stunTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const rules = ctx.content.rules.hit;
+  // A stun of n ticks holds the fighter for n full ticks. It is free on the tick after them.
+  // A status that starts here counts this tick, so its timer starts at n - 1.
+  switch (f.status) {
+    case 'hitstun':
+    case 'blockstun':
+      if (f.ticksLeft > 0) f.ticksLeft -= 1;
+      else setStatus(state, f, 'neutral', 0, events);
+      break;
+    case 'launched':
+      if (!f.grounded) break;
+      f.vel = { x: 0, y: 0, z: 0 };
+      f.knockdownOnLanding = false;
+      setStatus(state, f, 'knockdown', rules.knockdownTicks - 1, events);
+      emit(state, events, 'knocked_down', { target: f.id });
+      break;
+    case 'knockdown':
+      if (f.ticksLeft > 0) f.ticksLeft -= 1;
+      else setStatus(state, f, 'getup', rules.getupTicks - 1, events);
+      break;
+    case 'getup':
+      if (f.ticksLeft > 0) {
+        f.ticksLeft -= 1;
+      } else {
+        setStatus(state, f, 'neutral', 0, events);
+        emit(state, events, 'got_up', { target: f.id });
+      }
+      break;
+    default: // Task 0105: the timer of `thrown`.
+  }
+  endCombo(state, f, events);
+}
+
+/** Ends the combo on a fighter that is not in hitstun, launched or thrown. */
+function endCombo(state: GameState, f: FighterState, events: GameEvent[]): void {
+  const { hits, damage } = f.combo;
+  if (hits === 0 || f.status === 'hitstun' || f.status === 'launched' || f.status === 'thrown') return;
+  emit(state, events, 'combo_ended', { target: f.id, hits, damage });
+  f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 };
+  if (f.control === 'dummy') state.training.comboEndedTick = state.tick;
 }
 
 /** After movement: the active hit windows of strikes and rushes against the hurt boxes, and the grabs at their first active frame. */
-export function hitsTick(_state: GameState, _ctx: StepContext, _events: GameEvent[]): void {
-  // Task 0104 (strikes) and task 0105 (grabs).
+export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]): void {
+  // Find all overlaps first. So two fighters that hit each other on one tick both hit.
+  const found = state.fighters.flatMap((attacker) => strikeOverlaps(state, attacker, ctx));
+  for (const { attacker, target, move, active, index, hit } of found) {
+    const result = applyHit(state, attacker, target, move, hit, { x: attacker.pos.x, attackerStops: true }, ctx, events);
+    if (result === 'miss') continue;
+    active.hitLog.push({ hit: index, target: target.id });
+    if (RESULT_ORDER.indexOf(result) > RESULT_ORDER.indexOf(active.result)) active.result = result;
+  }
+  // Task 0105: grabs.
+}
+
+interface StrikeOverlap {
+  attacker: FighterState;
+  target: FighterState;
+  move: Move;
+  /** The move state of the attacker. A hit on the attacker on this tick can remove it from the fighter. */
+  active: ActiveMove;
+  /** The index of the hit window in the move. */
+  index: number;
+  hit: Hit;
+}
+
+/** The hit windows of this frame that touch a fighter for the first time. */
+function strikeOverlaps(state: GameState, attacker: FighterState, ctx: StepContext): StrikeOverlap[] {
+  const move = currentMove(attacker, ctx);
+  const active = attacker.move;
+  // A landing ends the active frames.
+  if (!move || !active || !isActiveFrame(attacker, ctx)) return [];
+  return move.hits.flatMap((hit, index) => {
+    if (active.frame < hit.fromFrame || active.frame > hit.toFrame) return [];
+    const box = placeBox(hit.box, attacker.pos, attacker.facing, bodyScale(attacker, ctx));
+    return state.fighters
+      .filter((target) => target !== attacker
+        && !active.hitLog.some((l) => l.hit === index && l.target === target.id)
+        && overlap(box, hurtBox(target, ctx)))
+      .map((target) => ({ attacker, target, move, active, index, hit }));
+  });
 }

@@ -98,6 +98,7 @@ describe('frame data', () => {
     ['t-rush', (s: Sim) => { s.qcf(); s.press('lk'); }],
   ])('%s plays its startup, active and recovery frames', (id, input) => {
     const sim = new Sim();
+    sim.state.fighters[1]!.pos.z = 2500; // Out of the way: a hit adds hit stop.
     input(sim);
     const m = ctx.moveById.get(id)!;
     const total = m.startup + m.active + m.recovery;
