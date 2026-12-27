@@ -1,0 +1,304 @@
+// The display model of the training room and the hit effects (GDD, section 10). No DOM: only the pure part of hud.ts.
+
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import {
+  BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, step,
+  type Command, type GameEvent, type GameState, type Sign,
+} from '../src/core/index.ts';
+import type { Button } from '../src/content/schema.ts';
+import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
+import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, MAX_HELD, noteHud, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { testContext, testMove } from './helpers/bundle.ts';
+
+const ctx = testContext();
+
+/** A training room that feeds the display and the effects as main.ts does. */
+class Room {
+  state: GameState;
+  memory: HudMemory = EMPTY_MEMORY;
+  readonly effects: Effect[] = [];
+  readonly events: GameEvent[] = [];
+
+  constructor(gap = 6000) {
+    this.state = createGame({ seed: 1 }, ctx);
+    const [player, dummy] = this.state.fighters;
+    if (player && dummy) player.pos.x = dummy.pos.x - gap;
+  }
+
+  tick(commands: readonly Command[] = []): void {
+    const before = trackProjectiles(this.state, ctx);
+    const result = step(this.state, commands, ctx);
+    this.state = result.state;
+    this.events.push(...result.events);
+    this.memory = noteHud(this.memory, result.events, this.state, ctx);
+    this.effects.push(...effectsOf(result.events, this.state, before, ctx));
+  }
+
+  run(ticks: number): void {
+    for (let i = 0; i < ticks; i++) this.tick();
+  }
+
+  hold(x: Sign, z: Sign, buttons: readonly Button[] = [], ticks = 1): void {
+    this.tick([{ kind: 'input', fighter: PLAYER, x, z, buttons: buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.indexOf(b)), 0) }]);
+    this.run(ticks - 1);
+  }
+
+  tap(...buttons: Button[]): void {
+    this.hold(0, 0, buttons);
+    this.hold(0, 0);
+  }
+
+  qcf(): void {
+    this.hold(0, 1, [], 2);
+    this.hold(1, 1, [], 2);
+    this.hold(1, 0, [], 2);
+  }
+
+  until(done: () => boolean, cap = 300): void {
+    for (let i = 0; !done(); i++) {
+      if (i >= cap) throw new Error('the room never got there');
+      this.tick();
+    }
+  }
+
+  named(name: GameEvent['name']): GameEvent[] {
+    return this.events.filter((e) => e.name === name);
+  }
+
+  get model(): HudModel {
+    const model = hudModel(this.state, this.memory, ctx);
+    if (!model) throw new Error('no model');
+    return model;
+  }
+}
+
+const phases = (model: HudModel): string => (model.frames?.cells ?? []).map((c) => c.phase[0]).join('');
+const marks = (model: HudModel): number[] => (model.frames?.cells ?? []).flatMap((c, i) => (c.mark ? [i + 1] : []));
+
+describe('the input history display', () => {
+  it('shows the newest entry first, with arrows, button names and the ticks held', () => {
+    const room = new Room(20000);
+    room.hold(1, 0, [], 5);
+    room.hold(1, 1, ['lp', 'guard'], 3);
+    room.hold(0, 0, [], 2);
+    expect(room.model.inputs).toEqual([
+      { held: 2, arrow: '·', buttons: '' },
+      { held: 3, arrow: '↘', buttons: 'LP+GRD' },
+      { held: 5, arrow: '→', buttons: '' },
+    ]);
+  });
+
+  it('shows the last 20 entries and caps a long hold', () => {
+    const room = new Room(20000);
+    for (let i = 0; i < 15; i++) {
+      room.hold(0, 0, ['guard'], 1 + (i % 3));
+      room.hold(0, 0, []);
+    }
+    expect(room.state.fighters[PLAYER]?.input.history).toHaveLength(30);
+    expect(room.model.inputs).toHaveLength(HISTORY_ROWS);
+    room.run(MAX_HELD + 50);
+    expect(room.model.inputs[0]?.held).toBe(MAX_HELD);
+  });
+});
+
+describe('the frame data display', () => {
+  it('has one cell for each frame and marks the frame of the hit', () => {
+    const room = new Room();
+    room.tap('lp');
+    room.until(() => room.state.fighters[PLAYER]?.status === 'neutral');
+    expect(room.model.frames).toMatchObject({ name: 'Test jab', startup: 4, active: 3, recovery: 7 });
+    expect(phases(room.model)).toBe('ssssaaarrrrrrr');
+    expect(marks(room.model)).toEqual([5]);
+    expect(room.model.frames?.cells.every((c) => c.played)).toBe(true);
+    // 14 ticks of hit stun, and 9 of 14 frames left.
+    expect(room.named('hit')[0]?.detail.advantage).toBe(5);
+    expect(room.model.frames?.result).toBe('on hit: +5');
+  });
+
+  it('fills the cells while the move plays', () => {
+    const room = new Room(20000);
+    room.tap('lp');
+    room.tick();
+    expect(room.model.frames?.cells.filter((c) => c.played)).toHaveLength(3);
+    expect(room.model.frames?.result).toBe('no hit');
+  });
+
+  it('shows a guarded hit as a guard mark with its advantage', () => {
+    const room = new Room();
+    room.tick([{ kind: 'set-dummy-mode', mode: 'guard-all' }]);
+    room.run(2);
+    room.tap('lp');
+    room.until(() => room.named('guarded').length > 0);
+    expect(room.model.frames?.cells[4]?.mark).toBe('guard');
+    expect(room.model.frames?.result).toBe('on guard: +1');
+    expect(room.model.combo.kind).toBe('none');
+    expect(room.model.dummy.mode).toBe('guard all');
+  });
+
+  it('leaves the frames after a cancel not played, and starts the bar of the next move', () => {
+    const room = new Room();
+    room.tap('lp');
+    room.until(() => room.named('hit').length > 0);
+    const first = room.memory.last;
+    room.tap('hp');
+    room.until(() => room.named('move_started').length === 2);
+    expect(room.named('move_ended')[0]?.detail.reason).toBe('cancel');
+    expect(first?.marks).toEqual([{ frame: 5, contact: 'hit' }]);
+    expect(room.model.frames).toMatchObject({ name: 'Test hook', result: 'no hit' });
+  });
+
+  it('counts the air frames of a move that ends on landing', () => {
+    const room = new Room(20000);
+    room.tap('jump');
+    room.run(3);
+    room.tap('lp');
+    room.until(() => room.state.fighters[PLAYER]?.status === 'neutral');
+    const { frames } = room.model;
+    expect(phases(room.model)).toMatch(/^s{4}a{7,}r{4}$/);
+    expect(frames?.cells.some((c) => c.phase === 'air')).toBe(true);
+    expect(frames?.cells).toHaveLength(Number(room.named('move_ended')[0]?.detail.frames));
+    expect(frames?.cells.every((c) => c.played)).toBe(true);
+  });
+
+  it('cuts the active cells when the landing comes first', () => {
+    const move = testMove({ stance: 'air', active: 6, recovery: 4, endsOnLanding: true });
+    const record: MoveRecord = { moveId: move.id, frame: 6, endedTick: null, recoveryFrom: 6, contact: null, advantage: null, marks: [] };
+    expect(frameCells(move, record).map((c) => c.phase[0]).join('')).toBe('ssssarrrr');
+  });
+
+  it('gives a late projectile hit to its own move only', () => {
+    const late = new Room(40000);
+    late.qcf();
+    late.tap('lp');
+    late.until(() => late.named('hit').length > 0);
+    expect(late.named('move_ended')).toHaveLength(1);
+    expect(late.model.frames?.name).toBe('Test shot');
+    expect(late.model.frames?.result).toMatch(/^on hit: \+/);
+    expect(marks(late.model)).toEqual([]);
+
+    const other = new Room(40000);
+    other.qcf();
+    other.tap('lp');
+    other.until(() => other.named('move_ended').length > 0);
+    other.tap('hp');
+    other.until(() => other.named('hit').length > 0);
+    expect(other.model.frames).toMatchObject({ name: 'Test hook', result: 'no hit' });
+    expect(marks(other.model)).toEqual([]);
+  });
+});
+
+describe('the combo, health, meter and motion displays', () => {
+  it('shows the running combo with the scale of the next hit, then the totals', () => {
+    const room = new Room();
+    expect(room.model.combo.kind).toBe('none');
+    room.tap('lp');
+    room.until(() => room.named('hit').length === 1);
+    expect(room.model.combo).toEqual({ kind: 'live', hits: 1, damage: 30, nextScalePercent: 100 });
+    room.tap('hp');
+    room.until(() => room.named('hit').length === 2);
+    expect(room.model.combo).toEqual({ kind: 'live', hits: 2, damage: 115, nextScalePercent: 90 });
+    expect(room.model.dummy).toMatchObject({ health: 885, healthMax: 1000 });
+    room.until(() => room.named('combo_ended').length === 1);
+    expect(room.model.combo).toEqual({ kind: 'ended', hits: 2, damage: 115, nextScalePercent: 100 });
+    // The reset of the dummy after the combo keeps the totals. The reset key clears them.
+    room.until(() => room.named('training_reset').length === 1);
+    expect(room.model.combo.kind).toBe('ended');
+    room.tick([{ kind: 'training-reset', dummyPlace: 'wall' }]);
+    expect(room.model.combo.kind).toBe('none');
+  });
+
+  it('counts a grab in the combo and names it as the result', () => {
+    const room = new Room();
+    room.tap('lp', 'lk');
+    room.until(() => room.named('grab_connected').length === 1);
+    expect(room.model.frames).toMatchObject({ name: 'Test throw', result: 'grab' });
+    expect(marks(room.model)).toEqual([6]);
+    expect(room.model.combo).toMatchObject({ kind: 'live', hits: 1, damage: 100 });
+    expect(room.model.accepted).toEqual({ input: 'LP+LK', name: 'Test throw' });
+  });
+
+  it('fills the three meter bars one after the other', () => {
+    const room = new Room();
+    const player = room.state.fighters[PLAYER];
+    if (player) player.meter = 1250;
+    expect(room.model.player).toMatchObject({ meter: 1250, fullBars: 1, bars: [1, 0.25, 0] });
+    if (player) player.meter = 3000;
+    expect(room.model.player).toMatchObject({ fullBars: 3, bars: [1, 1, 1] });
+  });
+
+  it('names the motion and the move that the parser accepted', () => {
+    const room = new Room(40000);
+    expect(room.model.accepted).toBeNull();
+    room.qcf();
+    room.tap('lp');
+    expect(room.named('motion_read')[0]?.detail.motion).toBe('qcf');
+    expect(room.model.accepted).toEqual({ input: 'quarter circle forward + LP', name: 'Test shot' });
+  });
+});
+
+describe('the effects', () => {
+  it('starts a hit effect on the near side of the target', () => {
+    const room = new Room();
+    room.tap('lp');
+    room.until(() => room.named('hit').length === 1);
+    expect(room.effects.map((e) => e.kind)).toEqual(['hit']);
+    const [effect] = room.effects;
+    const dummy = room.state.fighters[DUMMY];
+    // The jab box is from 9000 to 12000, and the body is 5000 wide.
+    expect(effect?.at).toEqual({ x: (dummy?.pos.x ?? 0) - 2500, y: 10500, z: dummy?.pos.z });
+    expect(effect?.bornTick).toBe(room.state.tick);
+  });
+
+  it('keeps the place of a projectile that is gone', () => {
+    const room = new Room(40000);
+    room.qcf();
+    room.tap('lp');
+    room.until(() => room.named('projectile_ended').length === 1);
+    expect(room.state.projectiles).toEqual([]);
+    const end = room.effects.find((e) => e.kind === 'projectile_ended');
+    expect(end?.at.y).toBe(10000);
+    expect(Math.abs((end?.at.x ?? 0) - (room.state.fighters[DUMMY]?.pos.x ?? 0))).toBeLessThan(5000);
+  });
+
+  it('starts the freeze and the beam effects of a hyper, and the launch and the knockdown', () => {
+    const hyper = new Room(20000);
+    const player = hyper.state.fighters[PLAYER];
+    if (player) player.meter = 1000;
+    hyper.hold(0, 0, ['guard']);
+    for (const [x, z] of [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]] as const) hyper.hold(x, z, ['guard'], 2);
+    hyper.hold(0, 0, ['lp']);
+    hyper.until(() => hyper.named('beam_started').length === 1);
+    expect(hyper.effects.map((e) => e.kind)).toEqual(expect.arrayContaining(['freeze_started', 'beam_started']));
+
+    const launch = new Room();
+    launch.hold(1, 0, ['hp']);
+    launch.hold(0, 0);
+    launch.until(() => launch.named('knocked_down').length === 1);
+    expect(launch.effects.map((e) => e.kind)).toEqual(['launched', 'hit', 'knocked_down']);
+  });
+
+  it('lives for a fixed count of ticks', () => {
+    const effect: Effect = { kind: 'hit', at: { x: 0, y: 0, z: 0 }, size: 1, bornTick: 100 };
+    expect(effectAge(effect, 99)).toBeNull();
+    expect(effectAge(effect, 100)).toBe(0);
+    expect(effectAge(effect, 100 + EFFECT_TICKS.hit - 1)).not.toBeNull();
+    expect(effectAge(effect, 100 + EFFECT_TICKS.hit)).toBeNull();
+  });
+
+  it('removes each shape from the scene at the end of its life, and never changes the state', () => {
+    const scene = new THREE.Scene();
+    const effects = createEffects(scene, ctx);
+    const room = new Room();
+    room.tap('lp');
+    room.until(() => room.named('hit').length === 1);
+    const hash = hashState(room.state);
+    effects.note(room.events, room.state);
+    effects.draw(room.state.tick);
+    expect(scene.children).toHaveLength(1);
+    effects.draw(room.state.tick + EFFECT_TICKS.hit);
+    expect(scene.children).toHaveLength(0);
+    hudModel(room.state, room.memory, ctx);
+    expect(hashState(room.state)).toBe(hash);
+  });
+});
