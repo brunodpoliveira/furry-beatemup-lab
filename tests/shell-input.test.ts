@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { createGamepadReader, type PadSource } from '../src/shell/gamepad.ts';
 import { parseShellOptions } from '../src/shell/hook.ts';
-import { buttonBit, inputCommand, inputFromKeys, KEYMAP } from '../src/shell/input.ts';
+import {
+  buttonBit, gamepadLayoutText, inputCommand, inputFromGamepad, inputFromKeys, joinInputs, KEYMAP, PADMAP, type GamepadRecord,
+} from '../src/shell/input.ts';
 import { MAX_TICKS_PER_FRAME, TICK_MS, ticksDue } from '../src/shell/loop.ts';
-import { BUTTON_ORDER } from '../src/core/index.ts';
+import { BUTTON_ORDER, type InputState } from '../src/core/index.ts';
 
 describe('the keyboard mapping', () => {
   it('has one key for each stick direction and each button', () => {
@@ -29,6 +32,129 @@ describe('the keyboard mapping', () => {
     const a = inputFromKeys(new Set(['KeyD']));
     expect(inputCommand(0, a, a)).toBeNull();
     expect(inputCommand(0, { x: 0, z: 0, buttons: 0 }, a)).toEqual({ kind: 'input', fighter: 0, x: 1, z: 0, buttons: 0 });
+  });
+});
+
+/** A record of the standard mapping: 4 axes and 17 buttons. */
+function record(down: readonly number[] = [], axes: readonly number[] = [0, 0, 0, 0]): GamepadRecord {
+  return { axes, pressed: Array.from({ length: 17 }, (_, i) => down.includes(i)) };
+}
+
+const NONE: InputState = { x: 0, z: 0, buttons: 0 };
+
+describe('the gamepad mapping', () => {
+  it('has one button for each stick direction and each game button', () => {
+    const targets = PADMAP.map((p) => p.target);
+    expect(new Set(targets).size).toBe(targets.length);
+    expect(new Set(PADMAP.map((p) => p.index)).size).toBe(PADMAP.length);
+    expect(new Set(targets)).toEqual(new Set(Object.values(KEYMAP)));
+  });
+
+  it.each([
+    [2, 'lp'], [3, 'mp'], [5, 'hp'], [0, 'lk'], [1, 'mk'], [7, 'hk'], [4, 'jump'], [6, 'guard'],
+  ] as const)('maps the pad button %i to %s', (index, button) => {
+    expect(inputFromGamepad(record([index]))).toEqual({ x: 0, z: 0, buttons: buttonBit(button) });
+  });
+
+  it('gives the stick from the D-pad', () => {
+    expect(inputFromGamepad(record([12]))).toEqual({ x: 0, z: -1, buttons: 0 });
+    expect(inputFromGamepad(record([13, 15]))).toEqual({ x: 1, z: 1, buttons: 0 });
+    expect(inputFromGamepad(record([14]))).toEqual({ x: -1, z: 0, buttons: 0 });
+  });
+
+  it('gives the stick from the left stick, with a dead zone of 0.5', () => {
+    expect(inputFromGamepad(record([], [0.49, -0.49]))).toEqual(NONE);
+    expect(inputFromGamepad(record([], [0.5, -0.5]))).toEqual({ x: 1, z: -1, buttons: 0 });
+    expect(inputFromGamepad(record([], [-0.71, 0.71]))).toEqual({ x: -1, z: 1, buttons: 0 });
+  });
+
+  it('uses the D-pad when both the D-pad and the left stick are away from 0', () => {
+    expect(inputFromGamepad(record([14], [1, 1]))).toEqual({ x: -1, z: 0, buttons: 0 });
+  });
+
+  it('ignores the right stick and the buttons with no game function', () => {
+    expect(inputFromGamepad(record([8, 9, 10, 11, 16], [0, 0, 1, -1]))).toEqual(NONE);
+  });
+
+  it('gives no input for a record with no axes and no buttons', () => {
+    expect(inputFromGamepad({ axes: [], pressed: [] })).toEqual(NONE);
+  });
+
+  it('shows the layout of the map as text', () => {
+    expect(gamepadLayoutText()).toBe('move left stick or D-pad   punch X Y RB   kick A B RT\njump LB   guard + lock LT');
+  });
+});
+
+describe('the keyboard and the gamepad together', () => {
+  it('joins the buttons with OR', () => {
+    const joined = joinInputs(inputFromKeys(new Set(['KeyU'])), inputFromGamepad(record([2, 6])));
+    expect(joined.buttons).toBe(buttonBit('lp') | buttonBit('guard'));
+  });
+
+  it('takes the whole stick of the device that is not at 0, and the keyboard wins', () => {
+    const right = inputFromGamepad(record([15]));
+    expect(joinInputs(NONE, right)).toEqual({ x: 1, z: 0, buttons: 0 });
+    expect(joinInputs(inputFromKeys(new Set(['KeyA'])), right)).toEqual({ x: -1, z: 0, buttons: 0 });
+    expect(joinInputs(inputFromKeys(new Set(['KeyW'])), right)).toEqual({ x: 0, z: -1, buttons: 0 });
+  });
+
+  it('makes no command when a hold moves between the keyboard and the gamepad', () => {
+    const key = inputFromKeys(new Set(['KeyD', 'KeyU']));
+    const pad = inputFromGamepad(record([2, 15]));
+    const first = joinInputs(key, NONE);
+    expect(inputCommand(0, NONE, first)).not.toBeNull();
+    for (const next of [joinInputs(key, pad), joinInputs(NONE, pad)]) expect(inputCommand(0, first, next)).toBeNull();
+  });
+});
+
+describe('the gamepad reader', () => {
+  type Frame = readonly (PadSource | null)[];
+
+  function source(down: readonly number[], change: Partial<PadSource> = {}): PadSource {
+    const { axes, pressed } = record(down);
+    return { index: 0, id: 'pad', connected: true, mapping: 'standard', axes, buttons: pressed.map((p) => ({ pressed: p })), ...change };
+  }
+
+  /** One reading for each frame, all from one reader. */
+  function play(...frames: Frame[]) {
+    let now: Frame = [];
+    const read = createGamepadReader(() => now);
+    return frames.map((frame) => {
+      now = frame;
+      return read();
+    });
+  }
+
+  const lp = buttonBit('lp');
+
+  it('gives no input with no controller, also after a controller goes away in a hold', () => {
+    expect(play([null, null], [source([])], [source([2, 15])], [null])).toEqual([
+      { status: 'none', input: NONE },
+      { status: 'ready', input: NONE },
+      { status: 'ready', input: { x: 1, z: 0, buttons: lp } },
+      { status: 'none', input: NONE },
+    ]);
+  });
+
+  it('makes no press for a button that is down when the controller comes back, until its release', () => {
+    const readings = play([source([])], [source([2])], [null], [source([2])], [source([2, 3])], [source([])], [source([2])]);
+    expect(readings.map((r) => r.input.buttons)).toEqual([0, lp, 0, 0, buttonBit('mp'), 0, lp]);
+  });
+
+  it('makes no press when a second controller with a held button takes over', () => {
+    const second = (down: readonly number[]): PadSource => source(down, { index: 1 });
+    const readings = play([source([]), second([0])], [source([2]), second([0])], [null, second([0])], [null, second([])], [null, second([0])]);
+    expect(readings.map((r) => r.input.buttons)).toEqual([0, lp, 0, 0, buttonBit('lk')]);
+  });
+
+  it('does not play a controller with no standard mapping, and uses the next one', () => {
+    const other = source([2], { mapping: '' });
+    expect(play([other])).toEqual([{ status: 'unknown', input: NONE }]);
+    expect(play([other, source([15], { index: 1 })])).toEqual([{ status: 'ready', input: { x: 1, z: 0, buttons: 0 } }]);
+  });
+
+  it('ignores a controller that is not connected', () => {
+    expect(play([source([2], { connected: false })])).toEqual([{ status: 'none', input: NONE }]);
   });
 });
 

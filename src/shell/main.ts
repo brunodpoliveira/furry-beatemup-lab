@@ -1,12 +1,13 @@
-// The browser entry: the requestAnimationFrame loop, the keyboard and the test hook.
+// The browser entry: the requestAnimationFrame loop, the keyboard, the controller and the test hook.
 // The core steps at a fixed 60 Hz. A key change applies at the next tick.
 
 import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type DummyMode, type GameState, type InputState } from '../core/index.ts';
 import { loadContent } from './content.ts';
 import { createEffects } from './effects.ts';
+import { createGamepadReader, type PadReading } from './gamepad.ts';
 import { parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
-import { inputCommand, inputFromKeys, KEYMAP } from './input.ts';
+import { gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, KEYMAP } from './input.ts';
 import { ticksDue } from './loop.ts';
 import { createView } from './view.ts';
 
@@ -27,6 +28,23 @@ function showErrors(root: HTMLElement, lines: readonly string[]): void {
   root.appendChild(el);
 }
 
+/** The panel under the clock. It shows only while a controller is connected. */
+function createPadPanel(root: HTMLElement): (status: PadReading['status']) => void {
+  const el = document.createElement('div');
+  el.className = 'panel tc';
+  el.style.cssText = 'top: 52px; font-size: 12px; display: none;';
+  root.appendChild(el);
+  let shown: PadReading['status'] = 'none';
+  return (status) => {
+    if (status === shown) return;
+    shown = status;
+    el.style.display = status === 'none' ? 'none' : '';
+    el.textContent = status === 'ready'
+      ? `CONTROLLER (Xbox names)\n${gamepadLayoutText()}`
+      : 'CONTROLLER\nThis browser has no standard mapping for it. Use the keyboard.';
+  };
+}
+
 const loaded = loadContent();
 if (!loaded.bundle) {
   hook.errors.push(...loaded.problems.map((p) => `${p.file}: ${p.message}`));
@@ -41,6 +59,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const view = createView(view3d, ctx, { boxes: options.boxes });
   const hud = createHud(hudEl, ctx, options.hud);
   const effects = createEffects(view.scene, ctx);
+  const showPad = createPadPanel(hudEl);
+  const readPad = createGamepadReader();
 
   let state: GameState = createGame({ seed: options.seed }, ctx);
   let held: InputState = { x: 0, z: 0, buttons: 0 };
@@ -50,6 +70,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   let accMs = 0;
   let lastTime: number | null = null;
   const keys = new Set<string>();
+  let pad: PadReading = readPad();
 
   function tick(commands: readonly Command[]): void {
     const result = step(state, commands, ctx);
@@ -62,7 +83,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   for (let i = 0; i < options.skip; i++) tick([]);
 
   function oneTick(): void {
-    const now = inputFromKeys(keys);
+    const now = joinInputs(inputFromKeys(keys), pad.input);
     const change = inputCommand(PLAYER, held, now);
     held = now;
     const commands = change ? [...pending, change] : pending;
@@ -115,6 +136,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     const t0 = performance.now();
     const dt = lastTime === null ? 0 : time - lastTime;
     lastTime = time;
+    pad = readPad();
+    showPad(pad.status);
     if (!paused) {
       const due = ticksDue(accMs, dt);
       accMs = due.accMs;
