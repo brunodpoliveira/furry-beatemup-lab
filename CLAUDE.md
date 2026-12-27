@@ -20,7 +20,8 @@ The game is original. Arcade fighting games and beat-em-ups inspire its mechanic
 - `pnpm fb content-check` after a change in `content/`.
 - `pnpm fb hashes --write` only when a change alters the golden hashes on purpose (rule 6 below).
 - `tools/runner/run-next.sh status` shows the task queue. `queue/README.md` explains the overnight runner.
-- `pnpm fb shots` and `pnpm fb perf` come with the shell (M3). They take the browser lock. Wait for it.
+- `pnpm dev` serves the game page on port 5198. `docs/CONTRACT.md`, section 7, has the URL options.
+- `pnpm fb shots` and `pnpm fb perf` run the page in headless Chrome. They take the browser lock. Wait for it.
 - `pnpm lab` starts the art method test of 2026-12-26 on port 5173 (`README.md`).
 
 ## Architecture rules
@@ -39,7 +40,7 @@ The game is original. Arcade fighting games and beat-em-ups inspire its mechanic
 ## Ownership
 
 - Change only the paths in your task's `owns` list.
-- Lead-only paths: `src/core/contracts/`, the core skeleton (`game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` in `src/core/`), `src/content/`, `tests/helpers/`, `src/shell/hook.ts`, `index.html`, `tools/`, `eslint.config.js`, `docs/PROJECT.md`, `docs/CONTRACT.md`, `CLAUDE.md`, `README.md`, `.claude/agents/`, `lab/`, `art/`, `out/`. Write a request in your report for a change there.
+- Lead-only paths: `src/core/contracts/`, the core skeleton (`game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` in `src/core/`), `src/content/`, `tests/helpers/`, `src/shell/hook.ts`, `src/shell/loop.ts`, `src/shell/content.ts`, `index.html`, `vite.config.ts`, `tools/`, `eslint.config.js`, `docs/PROJECT.md`, `docs/CONTRACT.md`, `CLAUDE.md`, `README.md`, `.claude/agents/`, `lab/`, `art/`, `out/`. Write a request in your report for a change there.
 
 ## Git
 

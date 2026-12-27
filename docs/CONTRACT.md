@@ -31,7 +31,7 @@ content -> nothing
 
 Lint enforces these directions (M0). `tests/lint-boundaries.test.ts` proves it.
 
-The pure shell modules are `input.ts` and `hook.ts` in `src/shell/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does. M0 reserves the two names. M3 writes the files.
+The pure shell modules are `input.ts`, `hook.ts` and `loop.ts` in `src/shell/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does.
 
 ## 3. Events
 
@@ -90,7 +90,7 @@ The frame advantage in `hit` and `guarded` is the stun of the target minus the f
 | Budget | Limit | Checked by |
 |---|---|---|
 | Core step, 99th percentile of one run | 0.5 ms | `pnpm fb run <scenario>` (`stepMsP99` in `summary.json`). Not judged when the load average is above the core count. |
-| Shell frame time, 95th percentile | 16.7 ms | `pnpm fb perf` (M3) |
+| Shell frame time, 95th percentile | 16.7 ms | `pnpm fb perf`. Not judged when the load is above the core count. |
 | `verify` | 120 s | `pnpm verify` (`seconds` in `summary.json`). Not judged when the load at the start is above the core count. |
 | `verify --changed` | 30 s | `pnpm verify --changed` |
 
@@ -122,3 +122,52 @@ The frame advantage in `hit` and `guarded` is the stun of the target minus the f
 - Stick: x is -1 for left and 1 for right. z is -1 for up (away from the camera) and 1 for down (toward the camera).
 - Ids: kebab-case, for example `brawler` or `rising-knee`. Task ids: `0101-core-movement`.
 - The lab uses other axes for its models: a model from the 3D service faces +x, and the motion data faces +z (`README.md`). The shell converts. The core never knows a model.
+
+## 7. The shell
+
+The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab keeps its own page and server (`pnpm lab`).
+
+### Modules
+
+| File in `src/shell/` | Owner | Purpose |
+|---|---|---|
+| `hook.ts` | lead only | The URL options and the test hook. Pure. |
+| `loop.ts` | lead only | The fixed 60 Hz clock: `ticksDue`. Pure. |
+| `input.ts` | a task | The key layout, and the held input from a set of keys. Pure. |
+| `content.ts` | lead only | Imports the JSON files of `content/` and runs the content check. |
+| `main.ts` | a task | The frame loop, the key events and the training keys. |
+| `view.ts` | a task | The Three.js scene: room, fighters, boxes, projectiles and beams. |
+| `hud.ts` | a task | The training displays of GDD section 10. |
+
+### Rules
+
+- The shell steps the core only through `step`. A key change makes one `input` command at the next tick.
+- One frame steps at most 10 ticks. The shell drops the time above that.
+- The view reads the state and the content. It reads positions and boxes with the functions of `src/core/geometry.ts`, so the picture and the rules agree.
+- Core lengths are tenths of a millimetre. The view uses metres: 1 m is 10000.
+- Effects and displays start from core events. The shell never reads its own hook.
+- A DIRTY content check shows its problems on the page and in `errors` of the hook.
+
+### URL options
+
+| Option | Effect |
+|---|---|
+| `seed=N` | The seed of the game. Default 1. |
+| `skip=N` | Steps N ticks with no input before the first frame. |
+| `pause=1` | The clock stops after the skip. |
+| `boxes=1` | The boxes show at the start. |
+| `hud=0` | No training displays. |
+| `bot=1` | The training driver plays (after task 0108). |
+| `greybox=1` | Plain boxes for the fighters, and no model file. |
+
+### The test hook
+
+`window.__fb` has `ready`, `tick`, `statuses`, `frameMs` (the last 600 frame times) and `errors`. Tools only read it.
+
+### Browser tools
+
+- `pnpm fb shots` writes PNG files of the standard shots to a run folder. `--shot name 'query'` adds a shot.
+- `--play 'steps'` after a `--shot` plays real key events before the picture: `down:KeyD`, `up:KeyD`, `tap:KeyU`, `wait:30` (ticks).
+- `pnpm fb perf` runs the page in real time and judges the frame time.
+- Both tools take the machine lock `browser`. They use headless Chrome at `/usr/bin/google-chrome` (`FB_CHROME` overrides).
+- Usual times: `fb shots` with 2 shots takes about 10 s. `fb perf` takes its seconds plus about 10 s.

@@ -53,8 +53,8 @@ The intake answers. Every later document reads its values from here. The source 
 
 ## Process
 - Branch rule: commit and push only with Bruno's authorization (Bruno, 2026-12-08). When Bruno authorizes a commit, commit to main directly, and only the files of the task. The runner stops each task in `queue/review/`, and Bruno merges it with `pnpm runner merge <id>`. The runner merges a task itself only when the task has `merge: authorized`.
-- Push / PR / deploy: the repo has no remote (2026-12-27). No push, no pull request and no deploy unless Bruno asks.
-- Runner state: built and tested, but not on. The file `queue/PAUSE` exists, and the systemd timer is not installed. Bruno starts it with `rm queue/PAUSE` and `tools/runner/install-timer.sh`, or runs one tick by hand.
+- Push / PR / deploy: the remote is the public repo `github.com/brunodpoliveira/furry-beatemup-lab` (Bruno, 2026-12-27). Push only when Bruno says. No pull request and no deploy unless Bruno asks.
+- Runner state: started on 2026-12-27 at the word of Bruno, with `tools/runner/drain.sh`. The systemd timer is not installed. `touch queue/PAUSE` stops it after the current task.
 - Token limit: none. The runner records the token usage of each `claude -p` call in `runs/runner-tokens.jsonl`.
 - Report channel: `runs/NIGHT-REPORT.md` for the runner, and the agent's final report in chat.
 - Runner worktrees: `~/worktrees/furry-beatemup/`, outside MEGA, so MEGA does not sync them.
@@ -74,10 +74,10 @@ The agent files are in `.claude/agents/`. A session that starts in this repo loa
 ## Milestones
 | Id | Milestone | Status |
 |---|---|---|
-| M0 | Harness: pnpm, typecheck, lint with import rules, Vitest, `verify`, `fb run`, `fb replay`, `fb triage`, run folders, seeded RNG, empty core | done 2026-12-27, not committed |
-| M1 | Overnight runner and queue, ported from bottoms-up | done 2026-12-27, not committed. The fake self-test is CLEAN. The real self-test (it costs tokens) did not run. |
-| M2 | Core of the first slice: movement in the belt, inputs and motions, moves with frame data, hit boxes, hits, guard, cancels, hit stop, the dummy | The contract is done (2026-12-27, not committed): state version 2, commands, events, the move schema, module stubs, `rules.json`. The tasks 0101 to 0108 wait in `queue/todo/`. No task ran. |
-| M3 | Shell of the first slice: Three.js room, the fox model on the lab skeleton, keyboard and gamepad, training displays, `fb shots`, `fb perf` | not started |
+| M0 | Harness: pnpm, typecheck, lint with import rules, Vitest, `verify`, `fb run`, `fb replay`, `fb triage`, run folders, seeded RNG, empty core | done 2026-12-27 |
+| M1 | Overnight runner and queue, ported from bottoms-up | done 2026-12-27. The fake self-test is CLEAN. The real self-test (it costs tokens) did not run. |
+| M2 | Core of the first slice: movement in the belt, inputs and motions, moves with frame data, hit boxes, hits, guard, cancels, hit stop, the dummy | The contract is done (2026-12-27): state version 2, commands, events, the move schema, module stubs, `rules.json`. The tasks 0101 to 0108 wait in `queue/todo/`. No task ran. |
+| M3 | Shell of the first slice: Three.js room, the fox model on the lab skeleton, keyboard and gamepad, training displays, `fb shots`, `fb perf` | The contract and a greybox skeleton are done (2026-12-27): the page, the keyboard, the room, the boxes, text displays, `fb shots`, `fb perf`. The tasks 0201 to 0204 fill it in. |
 | M4 | Real-input driver, seed sweep and tuning (first slice done) | not started |
 
 ## Decided by agent

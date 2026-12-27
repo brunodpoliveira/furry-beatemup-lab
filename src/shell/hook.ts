@@ -1,0 +1,68 @@
+// Lead-only. The M3 shell contract: the URL options and the test hook that `fb shots` and `fb perf` read.
+// docs/CONTRACT.md, section 7, describes both.
+
+import type { FighterStatus } from '../core/index.ts';
+
+/** The options in the page URL. All are optional. */
+export interface ShellOptions {
+  /** The seed of the game. Default: 1. The training room has no random part yet. */
+  readonly seed: number;
+  /** `skip=N`: step N ticks at once before the first frame. */
+  readonly skip: number;
+  /** `pause=1`: the clock stops after the skip. The page shows one fixed state. */
+  readonly pause: boolean;
+  /** `boxes=1`: the hit boxes, the body boxes and the push boxes show at the start. */
+  readonly boxes: boolean;
+  /** `hud=0`: no training displays. */
+  readonly hud: boolean;
+  /** `bot=1`: the training driver plays instead of the keyboard (after task 0108). */
+  readonly bot: boolean;
+  /** `greybox=1`: plain boxes for the fighters, and no model file. */
+  readonly greybox: boolean;
+}
+
+const int = (v: string | null): number | null => (v !== null && /^\d{1,9}$/.test(v) ? Number(v) : null);
+
+export function parseShellOptions(search: string): ShellOptions {
+  const q = new URLSearchParams(search);
+  return {
+    seed: int(q.get('seed')) ?? 1,
+    skip: int(q.get('skip')) ?? 0,
+    pause: q.get('pause') === '1',
+    boxes: q.get('boxes') === '1',
+    hud: q.get('hud') !== '0',
+    bot: q.get('bot') === '1',
+    greybox: q.get('greybox') === '1',
+  };
+}
+
+/** The number of frame times that the hook keeps. */
+export const FRAME_SAMPLES = 600;
+
+/**
+ * The test hook on `window.__fb`. The shell writes it. Tools only read it.
+ * The shell never reads it back to change the game.
+ */
+export interface ShellHook {
+  /** True after the first frame with the URL options applied, and with the models loaded. Shots wait for it. */
+  ready: boolean;
+  tick: number;
+  /** The status of each fighter, for a check of a shot. */
+  statuses: FighterStatus[];
+  /** The work time of each frame in ms (input, steps and drawing), the last FRAME_SAMPLES frames. */
+  frameMs: number[];
+  /** Content problems or errors that the page shows. Empty when all is well. */
+  errors: string[];
+}
+
+declare global {
+  interface Window {
+    __fb?: ShellHook;
+  }
+}
+
+/** Adds one frame time and keeps the last FRAME_SAMPLES. */
+export function recordFrame(hook: ShellHook, ms: number): void {
+  hook.frameMs.push(ms);
+  if (hook.frameMs.length > FRAME_SAMPLES) hook.frameMs.splice(0, hook.frameMs.length - FRAME_SAMPLES);
+}
