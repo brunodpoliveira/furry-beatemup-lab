@@ -61,6 +61,11 @@ export const RulesSchema = z.strictObject({
     chargeTicks: pos,
     /** The number of input changes that a fighter keeps. */
     historySize: pos,
+    /**
+     * The other buttons of a move with two or more buttons can come this number of ticks after the first one.
+     * Then the move replaces the normal of the first button. 0: all the buttons must come on the same tick.
+     */
+    multiPressTicks: nat,
   }),
   hit: z.strictObject({
     /** Ticks that the attacker and the target freeze, by the strength of the move. */
@@ -141,7 +146,7 @@ export const MoveSchema = z.strictObject({
   /** The class for hit stop and meter gain. */
   strength: z.enum(STRENGTHS),
   stance: z.enum(['ground', 'air']),
-  /** All the buttons must be pressed on the same tick, after the motion. */
+  /** All the buttons must be pressed after the motion, inside `rules.input.multiPressTicks`. */
   input: z.strictObject({ motion: z.enum(MOTIONS), buttons: z.array(ButtonSchema).min(1) }),
   /** The place in the chain series, from 1. Only for the group "normal". */
   chainStep: pos.nullable(),

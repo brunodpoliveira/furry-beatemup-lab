@@ -318,6 +318,203 @@ describe('cancels', () => {
   });
 });
 
+describe('the window for the second button', () => {
+  const shin = testMove({ id: 't-shin', input: { motion: 'none', buttons: ['lk'] }, chainStep: 2, startup: 5, hits: [], cancels: [] });
+  const withShin = testContext({ moves: [...testMoves(), shin] });
+
+  /** The same moves with a different window. */
+  function withWindow(multiPressTicks: number): StepContext {
+    const { moves, rules } = withShin.content;
+    return testContext({ moves, rules: { ...rules, input: { ...rules.input, multiPressTicks } } });
+  }
+
+  /** Presses `first`, then `second` too, `ticks` ticks after it. */
+  function late(first: Button, second: Button, ticks: number, context: StepContext = withShin): Sim {
+    const sim = new Sim(1, context);
+    sim.press(first);
+    sim.tick(ticks - 1);
+    sim.press(first, second);
+    return sim;
+  }
+
+  it.each([1, 2, 3])('lk %i ticks after lp gives the throw on its frame 1', (ticks) => {
+    const sim = late('lp', 'lk', ticks);
+    expect(sim.started()).toEqual(['t-jab', 't-throw']);
+    expect(sim.move).toEqual({ moveId: 't-throw', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0 });
+    expect(sim.f.chainUsed).toEqual([]);
+    sim.tick(40);
+    expect(sim.started()).toEqual(['t-jab', 't-throw']);
+  });
+
+  it.each([1, 2, 3])('lp %i ticks after lk gives the throw', (ticks) => {
+    expect(late('lk', 'lp', ticks).started()).toEqual(['t-shin', 't-throw']);
+  });
+
+  it.each([['lp', 'lk', 't-jab'], ['lk', 'lp', 't-shin']] as const)('%s, then %s 4 ticks late, gives no throw', (first, second, id) => {
+    const sim = late(first, second, 4);
+    expect(sim.started()).toEqual([id]);
+    sim.tick(40);
+    expect(sim.started()).not.toContain('t-throw');
+  });
+
+  it('a short tap of the first button is enough', () => {
+    const sim = new Sim(1, withShin);
+    sim.press('lp');
+    sim.release();
+    sim.press('lk');
+    expect(sim.started()).toEqual(['t-jab', 't-throw']);
+  });
+
+  it('emits the end of the normal, then the start of the throw, on the tick of the second press', () => {
+    const sim = late('lp', 'lk', 2);
+    const time = sim.all('move_started')[0]!.time + 2;
+    expect(sim.events.filter((e) => e.time === time)).toEqual([
+      { time, name: 'move_ended', detail: { fighter: PLAYER, moveId: 't-jab', frames: 2, reason: 'replace' } },
+      { time, name: 'move_started', detail: { fighter: PLAYER, moveId: 't-throw', cancelOf: null } },
+    ]);
+    expect(sim.all('move_active')).toEqual([]);
+  });
+
+  it('the late throw connects', () => {
+    const sim = new Sim(1, withShin);
+    sim.f.pos.x = sim.state.fighters[1]!.pos.x - 5000;
+    sim.press('lp');
+    sim.tick(2);
+    sim.press('lp', 'lk');
+    sim.toEnd();
+    expect(sim.events.filter((e) => e.name === 'grab_connected')).toHaveLength(1);
+    expect(sim.events.filter((e) => e.name === 'hit')).toEqual([]);
+  });
+
+  it('a chain normal is not replaced', () => {
+    const sim = new Sim(1, withShin);
+    sim.press('lp');
+    sim.toFrame(5);
+    sim.move.result = 'hit';
+    sim.release();
+    sim.press('lk');
+    expect(sim.started()).toEqual(['t-jab', 't-shin']);
+    sim.press('lp', 'lk');
+    expect(sim.move).toMatchObject({ moveId: 't-shin', frame: 2 });
+    sim.tick(3);
+    expect(sim.started()).toEqual(['t-jab', 't-shin']);
+  });
+
+  it('a normal that starts after the end of another normal can be replaced', () => {
+    const sim = new Sim(1, withShin);
+    sim.press('lp');
+    sim.toEnd();
+    sim.release();
+    sim.press('lk');
+    sim.press('lp', 'lk');
+    expect(sim.started()).toEqual(['t-jab', 't-shin', 't-throw']);
+  });
+
+  it('a normal from a dash can be replaced, and the throw does not slide', () => {
+    const sim = new Sim(1, withShin);
+    sim.hold(1, 0);
+    sim.release();
+    sim.hold(1, 0);
+    expect(sim.f.status).toBe('dash');
+    sim.press('lp');
+    const at = { ...sim.f.pos };
+    sim.press('lp', 'lk');
+    expect(sim.started()).toEqual(['t-jab', 't-throw']);
+    expect(sim.f.vel).toEqual({ x: 0, y: 0, z: 0 });
+    expect(sim.f.pos).toEqual(at);
+  });
+
+  it('a normal that is past its startup is not replaced', () => {
+    // The content check refuses this startup. The core has its own guard.
+    const fast = testContext({ moves: testMoves().map((m) => (m.id === 't-jab' ? { ...m, startup: 1, hits: [] } : m)) });
+    expect(late('lp', 'lk', 1, fast).started()).toEqual(['t-jab', 't-throw']);
+    expect(late('lp', 'lk', 2, fast).started()).toEqual(['t-jab']);
+  });
+
+  it.each(['hit', 'guard'] as const)('a normal with the result %s is not replaced', (result) => {
+    const sim = new Sim(1, withShin);
+    sim.press('lp');
+    sim.move.result = result;
+    sim.press('lp', 'lk');
+    expect(sim.started()).toEqual(['t-jab']);
+  });
+
+  it('a special is not replaced', () => {
+    const sim = new Sim(1, withShin);
+    sim.qcf();
+    sim.press('lp');
+    sim.press('lp', 'lk');
+    sim.tick(5);
+    expect(sim.started()).toEqual(['t-shot']);
+  });
+
+  it('two buttons that no move uses together replace nothing', () => {
+    expect(late('lp', 'hp', 1).started()).toEqual(['t-jab']);
+    expect(late('hp', 'lk', 1).started()).toEqual(['t-hook']);
+  });
+
+  it('the speed of the normal stops, and the speed of a jump stays', () => {
+    const pair = testMove({ id: 't-air-pair', stance: 'air', input: { motion: 'none', buttons: ['lp', 'lk'] }, chainStep: 2, endsOnLanding: true });
+    const play = (vx: number | null): Sim => {
+      const selfMotion = vx === null ? [] : [{ fromFrame: 1, toFrame: 4, vx, vy: 0 }];
+      const moves = testMoves().map((m) => (m.id === 't-air' ? { ...m, selfMotion } : m));
+      const sim = new Sim(1, testContext({ moves: [...moves, pair] }));
+      sim.hold(1, 0, 'jump');
+      sim.press('lp');
+      sim.press('lp', 'lk');
+      expect(sim.started()).toEqual(['t-air', 't-air-pair']);
+      expect(sim.f.chainUsed).toEqual(['t-air-pair']);
+      return sim;
+    };
+    expect(play(null).f.vel.x).toBe(ctx.content.rules.movement.jumpSpeedX);
+    expect(play(900).f.vel.x).toBe(0);
+  });
+
+  it('needs the motion and the meter of the new move, and works for other buttons', () => {
+    const play = (fwd: Sign, meterCost: number): unknown[] => {
+      const pair = testMove({ id: 't-pair', group: 'command', input: { motion: 'forward', buttons: ['mp', 'hp'] }, chainStep: null, meterCost });
+      const sim = new Sim(1, testContext({ moves: [...testMoves(), pair] }));
+      sim.press('hp');
+      sim.hold(fwd, 0, 'hp', 'mp');
+      return sim.started();
+    };
+    expect(play(1, 0)).toEqual(['t-hook', 't-pair']);
+    expect(play(0, 0)).toEqual(['t-hook']);
+    expect(play(1, 500)).toEqual(['t-hook']);
+  });
+
+  it('needs a free place for the object of the new move', () => {
+    const shot = testMoves().find((m) => m.id === 't-shot')!;
+    const own = testContext({ moves: [...testMoves(), { ...shot, id: 't-two-shot', input: { motion: 'none', buttons: ['hp', 'hk'] } }] });
+    const play = (moveId: string): unknown[] => {
+      const sim = new Sim(1, own);
+      sim.state.projectiles.push({ id: 1, owner: PLAYER, moveId, pos: { x: 0, y: 0, z: 0 }, facing: 1, ticksLeft: 100 });
+      sim.press('hp');
+      sim.press('hp', 'hk');
+      return sim.started();
+    };
+    expect(play('t-shot')).toEqual(['t-hook', 't-two-shot']);
+    expect(play('t-two-shot')).toEqual(['t-hook']);
+  });
+
+  it.each([1, 2, 3])('with the window 0, a button %i ticks late gives no throw', (ticks) => {
+    const sim = late('lp', 'lk', ticks, withWindow(0));
+    expect(sim.started()).toEqual(['t-jab']);
+    expect(sim.all('move_ended')).toEqual([]);
+    const together = new Sim(1, withWindow(0));
+    together.press('lp', 'lk');
+    expect(together.started()).toEqual(['t-throw']);
+  });
+
+  it.each([['lp', 't-jab'], ['lk', 't-shin']] as const)('%s alone starts its normal on the tick of the press', (button, id) => {
+    const sim = new Sim(1, withShin);
+    sim.tick(3);
+    sim.press(button);
+    expect(sim.one('move_started')).toMatchObject({ time: 3, detail: { moveId: id } });
+    expect(sim.move.frame).toBe(1);
+  });
+});
+
 describe('hyper', () => {
   function flare(meter: number): Sim {
     const sim = new Sim();

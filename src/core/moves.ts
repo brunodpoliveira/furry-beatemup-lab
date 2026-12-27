@@ -1,7 +1,7 @@
 // Moves: selection from inputs, the frame counter, self motion, cancels and the chain rule (GDD, section 7).
 // The signatures are part of the M2 contract.
 
-import type { CancelTarget, Move } from '../content/schema.ts';
+import type { Button, CancelTarget, Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
 import { emit } from './emit.ts';
@@ -12,7 +12,8 @@ import { isFree, setStatus } from './status.ts';
 
 /**
  * Starts a move from the fresh presses of a fighter, when a rule permits it:
- * the fighter is free, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used).
+ * the fighter is free, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
+ * or the move replaces a normal that just started from one of its buttons (`canReplace`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
  */
 export function moveSelect(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
@@ -20,18 +21,55 @@ export function moveSelect(state: GameState, f: FighterState, ctx: StepContext, 
   if (fresh.length === 0) return;
   const next = (ctx.movesByStyle.get(f.styleId) ?? []).find((m) =>
     (m.stance === 'ground') === f.grounded
-    && m.input.buttons.every((b) => fresh.includes(b))
+    && buttonsToPress(f, m, ctx).every((b) => fresh.includes(b))
     && f.meter >= m.meterCost
     && hasObjectLeft(state, f, m)
-    && (isFree(f) || canCancelInto(f, m, ctx))
+    && (isFree(f) || canReplace(f, m, ctx) || canCancelInto(f, m, ctx))
     && motionDone(f.input, m.input.motion, state.tick, ctx));
   if (next) {
+    if (canReplace(f, next, ctx)) dropReplaced(state, f, ctx, events);
     startMove(state, f, next, events);
   } else if (f.grounded && fresh.includes('jump') && hasCancel(f, 'jump', ctx)) {
     endMove(state, f, 'cancel', events);
     usePresses(f.input, ['jump']);
     startJump(state, f, f.facing, ctx, events);
   }
+}
+
+/**
+ * The window for the second button (GDD, section 7). True: the normal that plays started from a free status at most
+ * `input.multiPressTicks` ticks ago, it is in its startup with no result, and `target` needs its buttons and more.
+ * The caller checks that the other buttons are fresh. The normal used its own button, so that one is not fresh.
+ */
+function canReplace(f: FighterState, target: Move, ctx: StepContext): boolean {
+  const { move } = f;
+  const from = currentMove(f, ctx);
+  if (!move || !from || f.status !== 'move' || from.group !== 'normal') return false;
+  return target.stance === from.stance
+    && target.input.buttons.length > from.input.buttons.length
+    && from.input.buttons.every((b) => target.input.buttons.includes(b))
+    && move.frame <= ctx.content.rules.input.multiPressTicks
+    && move.frame <= from.startup
+    && move.result === 'whiff'
+    // A cancel does not start the status again, so after it `statusTicks` is more than the frame.
+    && f.statusTicks === move.frame;
+}
+
+/** The buttons that must be fresh to start `target` now. */
+function buttonsToPress(f: FighterState, target: Move, ctx: StepContext): readonly Button[] {
+  const used = canReplace(f, target, ctx) ? (currentMove(f, ctx)?.input.buttons ?? []) : [];
+  return target.input.buttons.filter((b) => !used.includes(b));
+}
+
+/** Ends the normal that another move replaces, and takes back its place in the chain and its speed. */
+function dropReplaced(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const from = currentMove(f, ctx);
+  if (!from || !f.move) return;
+  const { frame } = f.move;
+  endMove(state, f, 'replace', events);
+  f.chainUsed = f.chainUsed.filter((id) => id !== from.id);
+  // `startMove` stops a fighter on the ground. In the air, the speed of the jump stays when the normal did not change it.
+  if (from.selfMotion.some((s) => s.fromFrame <= frame)) f.vel = { x: 0, y: 0, z: 0 };
 }
 
 /** False: the fighter has `projectile.max` objects of this move in the room. */
@@ -88,7 +126,7 @@ function startMove(state: GameState, f: FighterState, m: Move, events: GameEvent
 }
 
 /** Removes the move and emits `move_ended`. The caller sets the next status. */
-function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 'land', events: GameEvent[]): void {
+function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 'land' | 'replace', events: GameEvent[]): void {
   if (!f.move) return;
   emit(state, events, 'move_ended', { fighter: f.id, moveId: f.move.moveId, frames: f.move.frame, reason });
   f.move = null;

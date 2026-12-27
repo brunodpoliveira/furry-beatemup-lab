@@ -18,6 +18,8 @@ import { checkTraining } from './training.ts';
 const SEED_SALT = 0x4b45_0205;
 /** The human limit: a key stays down, and a stick step lasts, this many ticks or more. */
 export const MIN_HOLD_TICKS = 2;
+/** The second button of a two-button move comes at most this many ticks after the first one. */
+const MAX_LATE_TICKS = 2;
 /** The longest wait for one thing. After it the script goes on, and the check reports the wait. */
 const WAIT_CAP = 400;
 /** No normal wait of the script is this long. */
@@ -257,8 +259,13 @@ class TrainingFingers implements KeyPlayer {
 
     if (lock.length > 0) yield* this.hold(0, 0, lock, this.int(2, 4));
     for (const s of steps) yield* this.hold(s.x, s.z, lock, s.ticks);
-    const press = this.state.tick;
     const last = steps.at(-1);
+    if (m.input.buttons.length > 1) {
+      // Two fingers do not always come down on the same tick.
+      const early = keysDown(last?.x ?? 0, last?.z ?? 0, [...lock, ...m.input.buttons.slice(0, 1)]);
+      for (let late = this.int(0, MAX_LATE_TICKS); late > 0; late--) yield early;
+    }
+    const press = this.state.tick;
     yield* this.hold(last?.x ?? 0, last?.z ?? 0, [...lock, ...m.input.buttons], this.int(...(inCombo ? QUICK_TAP : TAP)));
     yield* this.rest(1);
     return Math.max(press, ready ?? press);
@@ -411,11 +418,16 @@ export function makeTrainingKeysDriver(seed: number): Driver {
 export function checkTrainingKeys(result: SimResult, moves: readonly Move[]): string[] {
   return [
     // Each move hits, the startup, the two combos, no rejected command, and both fighters free at the end.
-    ...checkTraining(result, moves),
+    ...checkTraining({ ...result, events: result.events.map(replaceAsCancel) }, moves),
     ...checkFacings(result.events, moves),
     ...checkFrameData(result.events, moves),
     ...checkStuck(result),
   ];
+}
+
+/** A replace cuts the startup of a normal, as a cancel does. `checkTraining` leaves out only the plays that a cancel cut. */
+function replaceAsCancel(e: GameEvent): GameEvent {
+  return e.name === 'move_ended' && e.detail.reason === 'replace' ? { ...e, detail: { ...e.detail, reason: 'cancel' } } : e;
 }
 
 /** Each motion of the style hits with the fighter facing right and facing left. */

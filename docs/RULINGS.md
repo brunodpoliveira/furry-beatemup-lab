@@ -78,3 +78,13 @@ Bruno's answer, in his words:
 | 6. Keyboard or gamepad to test | Keyboard |
 | 7. The title | None yet |
 | 8. Health and failure of the player | Skip for now |
+
+## Round 4 — the window for two-button presses (2026-12-27)
+
+Bruno's answer, in his words:
+
+> Then add the 3 tick window for two-button presses.
+
+| Question | Bruno's answer |
+|---|---|
+| The throw needs LP and LK on the same tick. The lead recommended a window of 3 ticks. | Accepted: a window of 3 ticks |

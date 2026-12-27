@@ -131,6 +131,20 @@ describe('the key driver', () => {
     expect(a).not.toEqual(b);
   });
 
+  it('presses the second button of the throw 0 to 2 ticks late, and the throw connects each time', () => {
+    const seen = new Set<number>();
+    for (const { events } of [first, run(2), run(3), run(4)]) {
+      const throws = events.filter((e) => e.name === 'move_started' && e.detail.moveId === 'scruff-toss');
+      expect(throws.length).toBeGreaterThanOrEqual(2);
+      expect(events.filter((e) => e.name === 'grab_connected')).toHaveLength(throws.length);
+      for (const { time } of throws) {
+        const replaced = events.find((e) => e.name === 'move_ended' && e.time === time && e.detail.reason === 'replace');
+        seen.add(replaced ? Number(replaced.detail.frames) : 0);
+      }
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2]);
+  });
+
   it('gives the page the same game as the scenario, and a replay gives the same hash', () => {
     expect(hashState(playKeys(1).final)).toBe(first.hash);
     expect(runScenario(scenario, 1, { ctx, replay: first.inputs }).hash).toBe(first.hash);
