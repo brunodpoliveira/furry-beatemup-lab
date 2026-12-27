@@ -6,6 +6,7 @@ owns:
   - tests/core-input.test.ts
 depends: []
 timeout_min: 75
+merge: authorized
 proof:
   - pnpm verify
   - pnpm exec vitest run tests/core-input.test.ts
@@ -43,3 +44,15 @@ Fill in `src/core/input.ts`. The core then knows what the player holds, which bu
 
 - Leave empty if none. If a question is open, the runner does not start this task.
 
+## Runner report (2026-12-27T17:00:57.980Z)
+
+- Result: REVIEW (not merged)
+- Reason: reviewed. The trial merge with main ad977e1 is CLEAN (CLEAN runs/20261227-140036-verify-310111 (21.0 s)). Not merged: the branch task/0101-core-input waits for Bruno (pnpm runner merge 0101-core-input).
+- Run folder: runs/task-0101-core-input/20261227-135542
+- Time: 5.3 min. Tokens: 0.88 M.
+
+## Runner report (2026-12-27T17:01:56.111Z)
+
+- Result: DONE (merged by Bruno)
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-140131-verify-310811 (24.0 s))
+- Run folder: runs/task-0101-core-input/20261227-140119-merge
