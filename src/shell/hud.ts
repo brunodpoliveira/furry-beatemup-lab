@@ -1,96 +1,447 @@
-// The training displays, as text panels over the 3D view (GDD, section 10).
-// Lead skeleton (M3): the status, the meter, the combo, the last move and its frame data, and the input history.
-// It reads the core state and the core events. It never writes the state.
+// The training displays of GDD section 10, as HTML panels over the 3D view.
+// The first part is pure: `noteHud` keeps what the events tell, and `hudModel` builds the text and the numbers.
+// `createHud` puts the model on the page. Nothing here writes the core state.
 
-import { BUTTON_ORDER, DUMMY, PLAYER, type GameEvent, type GameState, type InputSample, type StepContext } from '../core/index.ts';
+import type { Button, Motion, Move } from '../content/schema.ts';
+import {
+  BUTTON_ORDER, DUMMY, PLAYER,
+  type DummyMode, type FighterStatus, type GameEvent, type GameState, type InputSample, type StepContext,
+} from '../core/index.ts';
 
-/** The frame data of the last move of the player, from the move events. */
-interface MoveReadout {
-  name: string;
-  startup: number;
-  active: number;
-  recovery: number;
-  /** The advantage on hit or on guard, or null. */
-  advantage: number | null;
-  result: string;
+// --- the model (pure) -------------------------------------------------------------------------------------------
+
+/** The number of entries in the input history display. */
+export const HISTORY_ROWS = 20;
+/** A longer hold shows as this number. */
+export const MAX_HELD = 999;
+
+export type Contact = 'hit' | 'guard' | 'grab';
+/** air: a move that ends on landing is past its active frames and did not land yet. */
+export type Phase = 'startup' | 'active' | 'air' | 'recovery';
+
+/** What the events told about the last move of the player. */
+export interface MoveRecord {
+  readonly moveId: string;
+  /** The last frame that played. */
+  readonly frame: number;
+  /** The tick when the move ended, or null while it plays. */
+  readonly endedTick: number | null;
+  /** The first recovery frame, from `move_recovery`, or null before it. */
+  readonly recoveryFrom: number | null;
+  /** The last contact, also of a projectile that hits after the move ended. */
+  readonly contact: Contact | null;
+  readonly advantage: number | null;
+  /** The frames of this move with a contact. */
+  readonly marks: readonly { readonly frame: number; readonly contact: Contact }[];
 }
 
-export interface Hud {
-  /** Takes the events of the ticks of this frame. */
-  note(events: readonly GameEvent[]): void;
-  draw(state: GameState, boxes: boolean, paused: boolean): void;
+/** What the parser accepted last. `input` is the motion with the buttons, `name` is the move or the dash. */
+export interface Accepted {
+  readonly input: string;
+  readonly name: string;
 }
 
-const ARROWS: Record<string, string> = {
+/** The part of the display that the state does not hold. */
+export interface HudMemory {
+  readonly last: MoveRecord | null;
+  /** The totals of the last combo that ended. */
+  readonly ended: { readonly hits: number; readonly damage: number } | null;
+  readonly accepted: Accepted | null;
+}
+
+export const EMPTY_MEMORY: HudMemory = { last: null, ended: null, accepted: null };
+
+export interface FrameCell {
+  readonly phase: Phase;
+  /** False: the move did not reach this frame yet, or a cancel cut it. */
+  readonly played: boolean;
+  readonly mark: Contact | null;
+}
+
+export interface HudModel {
+  readonly player: {
+    readonly status: FighterStatus;
+    readonly meter: number;
+    readonly fullBars: number;
+    /** The fill of each bar, from 0 to 1. */
+    readonly bars: readonly number[];
+  };
+  readonly dummy: {
+    readonly status: FighterStatus;
+    readonly health: number;
+    readonly healthMax: number;
+    readonly mode: string;
+    readonly meterMode: string;
+  };
+  /** The newest entry is first. */
+  readonly inputs: readonly { readonly held: number; readonly arrow: string; readonly buttons: string }[];
+  readonly frames: {
+    readonly name: string;
+    readonly startup: number;
+    readonly active: number;
+    readonly recovery: number;
+    readonly result: string;
+    readonly cells: readonly FrameCell[];
+  } | null;
+  readonly combo: {
+    /** live: a combo runs. ended: the totals of the last combo. none: no combo yet. */
+    readonly kind: 'live' | 'ended' | 'none';
+    readonly hits: number;
+    readonly damage: number;
+    readonly nextScalePercent: number;
+  };
+  readonly accepted: Accepted | null;
+}
+
+const ARROWS: Readonly<Record<string, string>> = {
   '0,0': '·', '1,0': '→', '-1,0': '←', '0,-1': '↑', '0,1': '↓', '1,-1': '↗', '1,1': '↘', '-1,-1': '↖', '-1,1': '↙',
 };
 
-function sampleText(s: InputSample): string {
-  const names = BUTTON_ORDER.filter((_, i) => (s.buttons & (1 << i)) !== 0).map((b) => b.toUpperCase());
-  return `${ARROWS[`${s.x},${s.z}`] ?? '?'} ${names.join('+')}`.trimEnd();
+/** The button names of GDD section 4. */
+const BUTTON_NAMES: Readonly<Record<Button, string>> = {
+  lp: 'LP', mp: 'MP', hp: 'HP', lk: 'LK', mk: 'MK', hk: 'HK', jump: 'JMP', guard: 'GRD',
+};
+
+const MOTION_NAMES: Readonly<Record<Motion, string>> = {
+  none: '', forward: 'forward', qcf: 'quarter circle forward', qcb: 'quarter circle back', rise: 'rising motion',
+  'qcf-qcf': 'double quarter circle forward', charge: 'charge back, forward',
+};
+
+const DUMMY_MODE_NAMES: Readonly<Record<DummyMode, string>> = {
+  stand: 'stand', jump: 'jump', 'guard-all': 'guard all', 'guard-after-first': 'guard after hit 1',
+};
+
+function inputName(move: Move): string {
+  const buttons = move.input.buttons.map((b) => BUTTON_NAMES[b]).join('+');
+  const motion = MOTION_NAMES[move.input.motion];
+  return motion ? `${motion} + ${buttons}` : buttons;
 }
 
-function panel(root: HTMLElement, place: string): HTMLElement {
-  const el = document.createElement('div');
-  el.className = `panel ${place}`;
-  root.appendChild(el);
+/** Takes the events of one tick. `state` is the state after that tick. */
+export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: GameState, ctx: StepContext): HudMemory {
+  let { last, ended, accepted } = memory;
+  let contact: Contact | null = null; // The contact of the last move on this tick.
+
+  const touch = (e: GameEvent, kind: Contact): void => {
+    // A projectile can hit during a later move. That hit is not a result of the later move.
+    if (e.detail.attacker !== PLAYER || !last || e.detail.moveId !== last.moveId) return;
+    last = { ...last, contact: kind, advantage: typeof e.detail.advantage === 'number' ? e.detail.advantage : null };
+    // A projectile that hits after the end of its move has no frame to mark.
+    if (last.endedTick === null || last.endedTick === e.time) contact = kind;
+  };
+
+  for (const e of events) {
+    const d = e.detail;
+    switch (e.name) {
+      case 'move_started': {
+        const move = ctx.moveById.get(String(d.moveId));
+        if (d.fighter !== PLAYER || !move) break;
+        last = { moveId: move.id, frame: 0, endedTick: null, recoveryFrom: null, contact: null, advantage: null, marks: [] };
+        accepted = { input: inputName(move), name: move.name };
+        break;
+      }
+      case 'dash_started':
+        if (d.fighter !== PLAYER) break;
+        accepted = d.back === true ? { input: 'GRD + double tap back', name: 'Back dash' } : { input: 'double tap forward', name: 'Dash' };
+        break;
+      case 'move_recovery':
+        if (d.fighter === PLAYER && last) last = { ...last, recoveryFrom: Number(d.frame) };
+        break;
+      case 'move_ended':
+        if (d.fighter === PLAYER && last) last = { ...last, frame: Number(d.frames), endedTick: e.time };
+        break;
+      case 'hit':
+        touch(e, 'hit');
+        break;
+      case 'guarded':
+        touch(e, 'guard');
+        break;
+      case 'grab_connected':
+        touch(e, 'grab');
+        break;
+      case 'combo_ended':
+        if (d.target === DUMMY) ended = { hits: Number(d.hits), damage: Number(d.damage) };
+        break;
+      case 'training_reset':
+        // The reset command stops a move and a combo with no `move_ended` and no `combo_ended`.
+        if (d.cause !== 'command') break;
+        ended = null;
+        if (last && last.endedTick === null) last = { ...last, endedTick: e.time };
+        break;
+      default:
+    }
+  }
+
+  const playing = state.fighters[PLAYER]?.move;
+  if (last && last.endedTick === null && playing?.moveId === last.moveId) last = { ...last, frame: playing.frame };
+  if (last && contact) last = { ...last, marks: [...last.marks, { frame: last.frame, contact }] };
+  return { last, ended, accepted };
+}
+
+/** One cell for each frame of the move. A move that ends on landing gets its landing frame from the play. */
+export function frameCells(move: Move, record: MoveRecord): FrameCell[] {
+  const planned = move.startup + move.active;
+  const airborne = move.endsOnLanding ? Math.max(planned, record.frame) : planned;
+  const before = record.recoveryFrom === null ? airborne : record.recoveryFrom - 1;
+  const phaseOf = (frame: number): Phase => {
+    if (frame > before) return 'recovery';
+    if (frame <= move.startup) return 'startup';
+    return frame <= planned ? 'active' : 'air';
+  };
+  return Array.from({ length: before + move.recovery }, (_, i) => ({
+    phase: phaseOf(i + 1),
+    played: i + 1 <= record.frame,
+    mark: record.marks.find((m) => m.frame === i + 1)?.contact ?? null,
+  }));
+}
+
+function resultText({ contact, advantage }: MoveRecord): string {
+  if (contact === null) return 'no hit';
+  if (contact === 'grab') return 'grab';
+  const name = contact === 'hit' ? 'on hit' : 'on guard';
+  return advantage === null ? `${name}: no advantage value` : `${name}: ${advantage > 0 ? '+' : ''}${advantage}`;
+}
+
+function inputRows(history: readonly InputSample[], tick: number): HudModel['inputs'] {
+  const rows = history.map((s, i) => ({
+    held: Math.min((history[i + 1]?.tick ?? tick) - s.tick, MAX_HELD),
+    arrow: ARROWS[`${s.x},${s.z}`] ?? '?',
+    buttons: BUTTON_ORDER.filter((_, bit) => (s.buttons & (1 << bit)) !== 0).map((b) => BUTTON_NAMES[b]).join('+'),
+  }));
+  return rows.slice(-HISTORY_ROWS).reverse();
+}
+
+/** The whole display, from the state and the memory. */
+export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext): HudModel | null {
+  const player = state.fighters[PLAYER];
+  const dummy = state.fighters[DUMMY];
+  if (!player || !dummy) return null;
+  const { barPoints, bars } = ctx.content.rules.meter;
+  const move = memory.last ? ctx.moveById.get(memory.last.moveId) : undefined;
+  const live = dummy.combo.hits > 0;
+  const combo = live ? dummy.combo : memory.ended;
+  return {
+    player: {
+      status: player.status,
+      meter: player.meter,
+      fullBars: Math.floor(player.meter / barPoints),
+      bars: Array.from({ length: bars }, (_, i) => Math.min(Math.max(player.meter / barPoints - i, 0), 1)),
+    },
+    dummy: {
+      status: dummy.status,
+      health: dummy.health,
+      healthMax: ctx.fighterById.get(dummy.fighterId)?.health ?? dummy.health,
+      mode: DUMMY_MODE_NAMES[state.training.dummyMode],
+      meterMode: state.training.meterMode,
+    },
+    inputs: inputRows(player.input.history, state.tick),
+    frames: memory.last && move ? {
+      name: move.name, startup: move.startup, active: move.active, recovery: move.recovery,
+      result: resultText(memory.last), cells: frameCells(move, memory.last),
+    } : null,
+    combo: {
+      kind: live ? 'live' : memory.ended ? 'ended' : 'none',
+      hits: combo?.hits ?? 0,
+      damage: combo?.damage ?? 0,
+      nextScalePercent: dummy.combo.scalePermille / 10,
+    },
+    accepted: memory.accepted,
+  };
+}
+
+// --- the page ---------------------------------------------------------------------------------------------------
+
+export interface Hud {
+  /** Takes the events of one tick, and the state after it. */
+  note(events: readonly GameEvent[], state: GameState): void;
+  draw(state: GameState, boxes: boolean, paused: boolean): void;
+}
+
+const KEY_LINES = [
+  'move W A S D   punch U I O   kick J K L   jump Space   guard + lock Left Shift',
+  'B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1',
+].join('\n');
+
+/** The inner width of the frame bar in px. A long move gets thin cells. */
+const BAR_WIDTH = 880;
+
+const CSS = `
+#hud .panel { font-size: 13px; }
+#hud .left, #hud .right { position: absolute; top: 10px; display: flex; flex-direction: column; gap: 8px; }
+#hud .left { left: 10px; width: 210px; }
+#hud .right { right: 10px; width: 270px; }
+#hud .left .panel, #hud .right .panel { position: static; }
+#hud .bc { bottom: 62px; left: 50%; transform: translateX(-50%); width: ${BAR_WIDTH}px; }
+#hud .keys { bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; text-align: center; color: #b4bac8; padding: 5px 10px; }
+#hud .title { color: #9aa2b4; font-size: 11px; letter-spacing: 0.08em; }
+#hud .bars { display: flex; gap: 4px; margin: 5px 0; }
+#hud .track { flex: 1; height: 10px; background: #2b303c; border-radius: 2px; overflow: hidden; }
+#hud .fill { height: 100%; width: 0; background: #d28e05; }
+#hud .fill.full { background: #ffd257; }
+#hud .health .track { height: 14px; }
+#hud .health .fill { background: #0aac23; }
+#hud .big { font-size: 24px; line-height: 1.2; }
+#hud .wrap { white-space: normal; }
+#hud .row { display: flex; line-height: 16px; height: 16px; }
+#hud .row :nth-child(1) { width: 34px; text-align: right; color: #9aa2b4; }
+#hud .row :nth-child(2) { width: 34px; text-align: center; }
+#hud .row.new { background: rgba(255, 255, 255, 0.1); }
+#hud .legend { display: flex; gap: 16px; }
+#hud .legend .result { margin-left: auto; }
+#hud .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; }
+#hud .cells { display: flex; margin-top: 4px; height: 32px; }
+#hud .cell { position: relative; box-sizing: border-box; height: 18px; margin-top: 14px; border-right: 1px solid #0c0e14; opacity: 0.35; }
+#hud .cell.played { opacity: 1; }
+#hud .cell::before { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); font-size: 11px; line-height: 14px; }
+#hud .cell.hit::before, #hud .cell.grab::before { content: '▼'; }
+#hud .cell.guard::before { content: '▽'; }
+#hud .startup { background: #338ced; }
+#hud .active { background: #e76624; }
+#hud .recovery { background: #00a888; }
+#hud .air { background: #6b7385; }
+`;
+
+function add(parent: HTMLElement, className: string, text = '', tag = 'div'): HTMLElement {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.textContent = text;
+  parent.appendChild(el);
   return el;
+}
+
+// Each setter writes only a change, so a frame with no news costs no layout.
+function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}
+function setClass(el: HTMLElement, name: string): void {
+  if (el.className !== name) el.className = name;
+}
+function setWidth(el: HTMLElement, width: string): void {
+  if (el.style.width !== width) el.style.width = width;
+}
+function setShown(el: HTMLElement, shown: boolean): void {
+  const display = shown ? '' : 'none';
+  if (el.style.display !== display) el.style.display = display;
+}
+
+/** A color swatch with a text. */
+function legendItem(parent: HTMLElement, phase: Phase, label: string): { item: HTMLElement; text: HTMLElement } {
+  const item = add(parent, '', '', 'span');
+  add(item, phase, '', 'i');
+  return { item, text: add(item, '', label, 'span') };
 }
 
 export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud {
   root.style.display = on ? 'block' : 'none';
-  const left = panel(root, 'tl');
-  const right = panel(root, 'tr');
-  const centre = panel(root, 'tc');
-  const keys = panel(root, 'bl');
-  const inputs = panel(root, 'br');
-  keys.textContent = 'move W A S D   punch U I O   kick J K L\njump Space   guard + lock Left Shift\nB boxes   P pause   N one tick   R reset   1-4 dummy   M meter';
+  add(root, '', CSS, 'style');
+  const left = add(root, 'left');
+  const right = add(root, 'right');
 
-  let last: MoveReadout | null = null;
-  let combo = { hits: 0, damage: 0, age: 0 };
-  let motion = '';
+  const playerBox = add(left, 'panel');
+  const playerText = add(playerBox, '');
+  const meterBars = add(playerBox, 'bars');
+  const meterFills = Array.from({ length: ctx.content.rules.meter.bars }, () => add(add(meterBars, 'track'), 'fill'));
+  const meterText = add(playerBox, '');
 
-  function note(events: readonly GameEvent[]): void {
-    for (const e of events) {
-      const d = e.detail;
-      if (e.name === 'move_started' && d.fighter === PLAYER) {
-        const move = ctx.moveById.get(String(d.moveId));
-        if (move) last = { name: move.name, startup: move.startup, active: move.active, recovery: move.recovery, advantage: null, result: 'whiff' };
-      } else if ((e.name === 'hit' || e.name === 'guarded') && d.attacker === PLAYER && last) {
-        last.result = e.name === 'hit' ? 'hit' : 'guard';
-        last.advantage = typeof d.advantage === 'number' ? d.advantage : null;
-        if (e.name === 'hit') combo = { hits: Number(d.comboHits ?? 0), damage: combo.age > 0 ? Number(d.damage ?? 0) : combo.damage + Number(d.damage ?? 0), age: 0 };
-      } else if (e.name === 'combo_ended' && d.target === DUMMY) {
-        combo = { hits: Number(d.hits ?? 0), damage: Number(d.damage ?? 0), age: 1 };
-      } else if (e.name === 'motion_read' && d.fighter === PLAYER) {
-        motion = String(d.motion);
-      }
-    }
+  const inputBox = add(left, 'panel');
+  add(inputBox, 'title', 'INPUTS (ticks held)');
+  const rows = Array.from({ length: HISTORY_ROWS }, () => {
+    const row = add(inputBox, 'row');
+    return { row, held: add(row, '', '', 'span'), arrow: add(row, '', '', 'span'), buttons: add(row, '', '', 'span') };
+  });
+
+  const dummyBox = add(right, 'panel health');
+  const dummyText = add(dummyBox, '');
+  const healthFill = add(add(add(dummyBox, 'bars'), 'track'), 'fill');
+  const dummyInfo = add(dummyBox, '');
+
+  const comboBox = add(right, 'panel');
+  const comboTitle = add(comboBox, 'title');
+  const comboHits = add(comboBox, 'big');
+  const comboText = add(comboBox, '');
+
+  const motionBox = add(right, 'panel wrap');
+  add(motionBox, 'title', 'MOTION');
+  const acceptedName = add(motionBox, '');
+  const acceptedInput = add(motionBox, '');
+
+  const clock = add(root, 'panel tc');
+
+  const frameBox = add(root, 'panel bc');
+  const legend = add(frameBox, 'legend');
+  const moveName = add(legend, '', '', 'span');
+  const startup = legendItem(legend, 'startup', 'startup');
+  const active = legendItem(legend, 'active', 'active');
+  const air = legendItem(legend, 'air', 'in the air');
+  const recovery = legendItem(legend, 'recovery', 'recovery');
+  const result = add(legend, 'result', '', 'span');
+  const cellBox = add(frameBox, 'cells');
+  const cells: HTMLElement[] = [];
+
+  add(root, 'panel keys', KEY_LINES);
+
+  let memory = EMPTY_MEMORY;
+
+  function drawFrames(frames: HudModel['frames']): void {
+    const list = frames?.cells ?? [];
+    setText(moveName, frames?.name ?? 'no move yet');
+    setText(startup.text, `startup ${frames?.startup ?? ''}`);
+    setText(active.text, `active ${frames?.active ?? ''}`);
+    setText(recovery.text, `recovery ${frames?.recovery ?? ''}`);
+    setText(result, frames?.result ?? '');
+    setShown(air.item, list.some((c) => c.phase === 'air'));
+    while (cells.length < list.length) cells.push(add(cellBox, 'cell'));
+    const width = `${Math.min(14, Math.max(2, Math.floor(BAR_WIDTH / Math.max(list.length, 1))))}px`;
+    cells.forEach((el, i) => {
+      const cell = list[i];
+      setShown(el, cell !== undefined);
+      if (!cell) return;
+      setWidth(el, width);
+      setClass(el, `cell ${cell.phase}${cell.played ? ' played' : ''}${cell.mark ? ` ${cell.mark}` : ''}`);
+    });
   }
 
   function draw(state: GameState, boxes: boolean, paused: boolean): void {
     if (!on) return;
-    const player = state.fighters[PLAYER];
-    const dummy = state.fighters[DUMMY];
-    if (!player || !dummy) return;
-    const { barPoints, bars } = ctx.content.rules.meter;
-    const full = Math.floor(player.meter / barPoints);
-    const part = Math.floor(((player.meter % barPoints) / barPoints) * 10);
-    const meter = `${'■'.repeat(full)}${full < bars ? `[${'='.repeat(part)}${' '.repeat(10 - part)}]` : ''}`;
-    const data = last
-      ? `${last.name}\nstartup ${last.startup}  active ${last.active}  recovery ${last.recovery}\n${last.result}${last.advantage === null ? '' : `  advantage ${last.advantage > 0 ? '+' : ''}${last.advantage}`}`
-      : 'no move yet';
-    left.textContent = `PLAYER  ${player.status}${player.move ? ` f${player.move.frame}` : ''}\nmeter ${full}/${bars} ${meter}\n\n${data}${motion ? `\nmotion ${motion}` : ''}`;
-    right.textContent = `DUMMY  ${dummy.status}\nhealth ${dummy.health}\nmode ${state.training.dummyMode}   meter ${state.training.meterMode}`;
-    const live = dummy.combo.hits > 0 ? `${dummy.combo.hits} hits  ${dummy.combo.damage} damage  next ${dummy.combo.scalePermille / 10}%` : '';
-    const done = combo.hits > 1 && combo.age > 0 ? `last combo: ${combo.hits} hits  ${combo.damage} damage` : '';
-    centre.textContent = `tick ${state.tick}${paused ? '  PAUSED' : ''}${boxes ? '  boxes on' : ''}${state.freeze > 0 ? '  FREEZE' : ''}\n${live || done}`;
-    inputs.textContent = player.input.history.slice(-12).map((s, i, list) => {
-      const next = list[i + 1];
-      const held = (next ? next.tick : state.tick) - s.tick;
-      return `${String(held).padStart(3)}  ${sampleText(s)}`;
-    }).join('\n') || 'no input yet';
+    const model = hudModel(state, memory, ctx);
+    if (!model) return;
+    const { player, dummy, combo, accepted } = model;
+
+    setText(playerText, `PLAYER  ${player.status}`);
+    meterFills.forEach((el, i) => {
+      const part = player.bars[i] ?? 0;
+      setWidth(el, `${part * 100}%`);
+      setClass(el, part >= 1 ? 'fill full' : 'fill');
+    });
+    setText(meterText, `meter ${player.fullBars} / ${player.bars.length}   ${player.meter} pt`);
+
+    rows.forEach(({ row, held, arrow, buttons }, i) => {
+      const entry = model.inputs[i];
+      setClass(row, i === 0 && entry ? 'row new' : 'row');
+      setText(held, entry ? String(entry.held) : '');
+      setText(arrow, entry?.arrow ?? '');
+      setText(buttons, entry?.buttons ?? '');
+    });
+
+    setText(dummyText, `DUMMY  ${dummy.status}`);
+    setWidth(healthFill, `${(dummy.health / Math.max(dummy.healthMax, 1)) * 100}%`);
+    setText(dummyInfo, `health ${dummy.health} / ${dummy.healthMax}\nmode ${dummy.mode}\nmeter mode ${dummy.meterMode}`);
+
+    setText(comboTitle, combo.kind === 'ended' ? 'LAST COMBO' : 'COMBO');
+    setText(comboHits, combo.kind === 'none' ? '-' : `${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'}`);
+    setText(comboText, `damage ${combo.damage}\n${combo.kind === 'ended' ? 'ended' : `next hit ${combo.nextScalePercent}%`}`);
+
+    setText(acceptedName, accepted?.name ?? '-');
+    setText(acceptedInput, accepted?.input ?? '');
+
+    setText(clock, `tick ${state.tick}${paused ? '  PAUSED' : ''}${boxes ? '  boxes on' : ''}${state.freeze > 0 ? '  FREEZE' : ''}`);
+    drawFrames(model.frames);
   }
 
-  return { note, draw };
+  return {
+    note(events, state) {
+      memory = noteHud(memory, events, state, ctx);
+    },
+    draw,
+  };
 }

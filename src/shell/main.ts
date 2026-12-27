@@ -1,8 +1,9 @@
 // The browser entry: the requestAnimationFrame loop, the keyboard and the test hook.
 // The core steps at a fixed 60 Hz. A key change applies at the next tick.
 
-import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type DummyMode, type GameEvent, type GameState, type InputState } from '../core/index.ts';
+import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type DummyMode, type GameState, type InputState } from '../core/index.ts';
 import { loadContent } from './content.ts';
+import { createEffects } from './effects.ts';
 import { parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
 import { inputCommand, inputFromKeys, KEYMAP } from './input.ts';
@@ -39,6 +40,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const ctx = makeContext(bundle);
   const view = createView(view3d, ctx, { boxes: options.boxes });
   const hud = createHud(hudEl, ctx, options.hud);
+  const effects = createEffects(view.scene, ctx);
 
   let state: GameState = createGame({ seed: options.seed }, ctx);
   let held: InputState = { x: 0, z: 0, buttons: 0 };
@@ -49,14 +51,15 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   let lastTime: number | null = null;
   const keys = new Set<string>();
 
-  function tick(commands: readonly Command[]): readonly GameEvent[] {
+  function tick(commands: readonly Command[]): void {
     const result = step(state, commands, ctx);
     state = result.state;
-    return result.events;
+    hud.note(result.events, state);
+    effects.note(result.events, state);
   }
 
   // The URL option `skip=N`: N ticks with no input before the first frame.
-  for (let i = 0; i < options.skip; i++) hud.note(tick([]));
+  for (let i = 0; i < options.skip; i++) tick([]);
 
   function oneTick(): void {
     const now = inputFromKeys(keys);
@@ -64,7 +67,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     held = now;
     const commands = change ? [...pending, change] : pending;
     pending = [];
-    hud.note(tick(commands));
+    tick(commands);
   }
 
   /** Keys of the training room that are not game inputs. */
@@ -73,7 +76,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
       case 'KeyB': boxes = !boxes; view.setBoxes(boxes); return true;
       case 'KeyP': paused = !paused; return true;
       case 'KeyN': if (paused) oneTick(); return true;
-      case 'KeyR': pending.push({ kind: 'training-reset', dummyPlace: state.training.dummyPlace === 'center' && keys.has('ShiftLeft') ? 'wall' : 'center' }); return true;
+      case 'KeyR': pending.push({ kind: 'training-reset', dummyPlace: keys.has('ShiftLeft') ? 'wall' : 'center' }); return true;
       case 'KeyM': pending.push({ kind: 'set-meter-mode', mode: state.training.meterMode === 'normal' ? 'refill' : 'normal' }); return true;
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': {
         const mode = DUMMY_MODES[Number(code.slice(5)) - 1];
@@ -119,6 +122,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     } else {
       accMs = 0;
     }
+    effects.draw(state.tick);
     view.draw(state);
     hud.draw(state, boxes, paused);
     recordFrame(hook, performance.now() - t0);
