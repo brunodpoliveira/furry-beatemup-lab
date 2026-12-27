@@ -1,15 +1,37 @@
 // The 3D view of the training room: a greybox room, the fighters, the boxes of the rules, projectiles and beams.
-// It reads the core state and never writes it. Lead skeleton (M3): the fighters are plain boxes here.
-// A later task puts the fox model of the lab on top.
+// It reads the core state and never writes it. The fighters are the fox model of the lab.
+// With `greybox=1`, or when the model does not load, they are plain boxes.
 
 import * as THREE from 'three';
 import {
-  bodyScale, currentMove, hurtBox, placeBox, pushBox,
+  bodyScale, currentMove, hurtBox, placeBox, PLAYER, pushBox,
   type FighterState, type GameState, type StepContext, type WorldBox,
 } from '../core/index.ts';
+import { parseShellOptions } from './hook.ts';
+import { loadFighterModel, type FighterModelSource } from './rig/model.ts';
+import { STAND } from './rig/poses.ts';
+import { sample } from './rig/sampler.ts';
+import { BODIES } from './rig/skeleton.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
+
+const MODEL_URL = new URL('../../art/model3d/fox_rigged.glb', import.meta.url).href;
+
+function modelError(e: unknown): string {
+  return `the fox model did not load: ${e instanceof Error ? e.message : String(e)}`;
+}
+
+async function loadModel(): Promise<FighterModelSource | string | null> {
+  if (parseShellOptions(window.location.search).greybox) return null;
+  return loadFighterModel(MODEL_URL).catch(modelError);
+}
+
+/**
+ * The model, or the error text, or null for the greybox view.
+ * This module waits for the file. Thus `main.ts` starts the game, and sets `ready`, only after the model is here.
+ */
+const model = await loadModel();
 
 const COLORS = {
   floor: 0x2a2f3a, floorLine: 0x4a5264, depthLine: 0x39404e, wall: 0x1f232c,
@@ -22,6 +44,8 @@ interface FighterView {
   readonly body: THREE.Mesh;
   readonly nose: THREE.Mesh;
   readonly shadow: THREE.Mesh;
+  /** Holds the fox model. Its x scale is the facing. Null in the greybox view. */
+  readonly figure: THREE.Group | null;
 }
 
 export interface View {
@@ -29,7 +53,7 @@ export interface View {
   draw(state: GameState): void;
   resize(width: number, height: number): void;
   setBoxes(on: boolean): void;
-  /** The group of a fighter. A model task adds its mesh here and hides the greybox body. */
+  /** The group of a fighter, at its `pos`. It holds the model, or the greybox body. */
   fighterGroup(id: number): THREE.Group | undefined;
   readonly scene: THREE.Scene;
 }
@@ -70,15 +94,27 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   scene.add(lines(lanes, COLORS.depthLine));
 }
 
-function buildFighter(scene: THREE.Scene, color: number): FighterView {
+/** The fox model in the standing pose, as high as the standing hurt box. The dummy has one flat color. */
+function buildFigure(source: FighterModelSource, f: FighterState, ctx: StepContext): THREE.Group {
+  const box = hurtBox({ ...f, grounded: true }, ctx);
+  const body = BODIES[f.bodyType];
+  const fighter = source.create({ body, height: (box.y1 - box.y0) * M, ...(f.id === PLAYER ? {} : { color: COLORS.dummy }) });
+  fighter.pose(sample(STAND, 0, body));
+  const figure = new THREE.Group();
+  figure.add(fighter.object);
+  return figure;
+}
+
+function buildFighter(scene: THREE.Scene, color: number, figure: THREE.Group | null): FighterView {
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color }));
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: COLORS.nose }));
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }));
   shadow.rotation.x = -Math.PI / 2;
-  group.add(body, nose);
+  if (figure) group.add(figure);
+  else group.add(body, nose);
   scene.add(group, shadow);
-  return { group, body, nose, shadow };
+  return { group, body, nose, shadow, figure };
 }
 
 /** The 12 edges of a box, as line segment points. */
@@ -152,10 +188,25 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     }
   }
 
+  const reportError = (text: string): void => {
+    window.__fb?.errors.push(text);
+  };
+  if (typeof model === 'string') reportError(model);
+
+  function figureOf(f: FighterState): THREE.Group | null {
+    if (model === null || typeof model === 'string') return null;
+    try {
+      return buildFigure(model, f, ctx);
+    } catch (e) {
+      reportError(modelError(e));
+      return null;
+    }
+  }
+
   function draw(state: GameState): void {
     const depth = ctx.content.rules.room.depthTmm * M;
-    while (fighters.length < state.fighters.length) {
-      fighters.push(buildFighter(scene, fighters.length === 0 ? COLORS.player : COLORS.dummy));
+    for (const f of state.fighters.slice(fighters.length)) {
+      fighters.push(buildFighter(scene, f.id === PLAYER ? COLORS.player : COLORS.dummy, figureOf(f)));
     }
     const hurt: WorldBox[] = [];
     const hit: WorldBox[] = [];
@@ -169,7 +220,9 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const d = (box.z1 - box.z0) * M;
       const lying = f.status === 'knockdown';
       view.group.position.set(f.pos.x * M, f.pos.y * M, f.pos.z * M);
-      // A fighter on the floor shows as a low, long box.
+      // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
+      view.figure?.scale.set(f.facing, 1, 1);
+      // Greybox: a fighter on the floor shows as a low, long box.
       view.body.scale.set(lying ? h : w, lying ? w * 0.6 : h, d);
       view.body.position.set(0, (lying ? w * 0.6 : h) / 2, 0);
       view.nose.scale.set(0.16, 0.12, 0.2);
