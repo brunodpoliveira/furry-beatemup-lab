@@ -1,5 +1,5 @@
 // Hits: strikes against hurt boxes, guard, hit stop, stun, launch, knockdown, the combo, the damage scale, meter gain, grabs
-// (GDD, sections 6 and 7). The signatures are part of the M2 contract. Task 0105 adds the grabs.
+// (GDD, sections 6 and 7). The signatures are part of the M2 contract.
 
 import type { Hit, Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
@@ -27,7 +27,7 @@ export function applyHit(
   state: GameState, attacker: FighterState, target: FighterState, move: Move, hit: HitData,
   from: { x: number; attackerStops: boolean }, ctx: StepContext, events: GameEvent[],
 ): HitResult {
-  if (isSafe(target, ctx)) return 'miss';
+  if (isSafe(target, 'strike', ctx)) return 'miss';
   const { rules } = ctx.content;
   // At the same x, the push goes toward the facing of the attacker.
   const away = Math.sign(target.pos.x - from.x) || attacker.facing;
@@ -63,8 +63,13 @@ export function applyHit(
   return 'hit';
 }
 
-/** True: no strike, projectile or beam touches the fighter now. */
-function isSafe(f: FighterState, ctx: StepContext): boolean {
+/** Keeps the best result of a move. */
+export function raiseResult(active: ActiveMove, result: ActiveMove['result']): void {
+  if (RESULT_ORDER.indexOf(result) > RESULT_ORDER.indexOf(active.result)) active.result = result;
+}
+
+/** True: nothing of this kind touches the fighter now. strike: a strike, a projectile or a beam. throw: a grab. */
+function isSafe(f: FighterState, against: 'strike' | 'throw', ctx: StepContext): boolean {
   switch (f.status) {
     case 'knockdown':
     case 'getup':
@@ -77,7 +82,7 @@ function isSafe(f: FighterState, ctx: StepContext): boolean {
       return f.statusTicks <= ctx.content.rules.movement.backdashSafeTicks;
     default: {
       const frame = f.move?.frame ?? 0;
-      return currentMove(f, ctx)?.safe.some((s) => s.against !== 'throw' && frame >= s.fromFrame && frame <= s.toFrame) ?? false;
+      return currentMove(f, ctx)?.safe.some((s) => (s.against === 'all' || s.against === against) && frame >= s.fromFrame && frame <= s.toFrame) ?? false;
     }
   }
 }
@@ -101,18 +106,11 @@ function addToCombo(state: GameState, target: FighterState, damage: number, ctx:
 /** What a hit with no guard does to the body of the target: the end of its move, then the launch, the knockdown or the stun. */
 function react(state: GameState, target: FighterState, hit: HitData, away: number, ctx: StepContext, events: GameEvent[]): void {
   const rules = ctx.content.rules.hit;
-  if (target.move) {
-    emit(state, events, 'move_ended', { fighter: target.id, moveId: target.move.moveId, frames: target.move.frame, reason: 'hit' });
-    target.move = null;
-  }
+  breakMove(state, target, events);
   if (!target.grounded || hit.launch) {
     if (!target.grounded) target.combo.gravityPermille += rules.gravityStepPermille;
     const { vx, vy } = hit.launch ?? { vx: hit.push, vy: rules.airHitSpeedY };
-    target.vel = { x: away * vx || 0, y: vy, z: 0 };
-    target.grounded = false;
-    target.knockdownOnLanding = true;
-    setStatus(state, target, 'launched', 0, events);
-    emit(state, events, 'launched', { target: target.id, vx: target.vel.x, vy });
+    launch(state, target, away * vx || 0, vy, events);
     return;
   }
   target.vel = { x: away * hit.push || 0, y: 0, z: 0 };
@@ -122,6 +120,22 @@ function react(state: GameState, target: FighterState, hit: HitData, away: numbe
   } else {
     setStatus(state, target, 'hitstun', hit.hitStun, events);
   }
+}
+
+/** Ends the move of a target that a hit or a grab touched. */
+function breakMove(state: GameState, target: FighterState, events: GameEvent[]): void {
+  if (!target.move) return;
+  emit(state, events, 'move_ended', { fighter: target.id, moveId: target.move.moveId, frames: target.move.frame, reason: 'hit' });
+  target.move = null;
+}
+
+/** Puts the target in the air. It lies when it lands. */
+function launch(state: GameState, target: FighterState, vx: number, vy: number, events: GameEvent[]): void {
+  target.vel = { x: vx, y: vy, z: 0 };
+  target.grounded = false;
+  target.knockdownOnLanding = true;
+  setStatus(state, target, 'launched', 0, events);
+  emit(state, events, 'launched', { target: target.id, vx, vy });
 }
 
 function gainMeter(state: GameState, f: FighterState, points: number, cause: 'hit' | 'guard', ctx: StepContext, events: GameEvent[]): void {
@@ -182,7 +196,7 @@ function fallTicks(f: FighterState, ctx: StepContext): number {
   return ticks;
 }
 
-/** The timers of hitstun, blockstun, knockdown and getup of one fighter, the landing of a launched fighter, and the end of the combo on it. */
+/** The timers of hitstun, blockstun, thrown, knockdown and getup of one fighter, the landing of a launched fighter, and the end of the combo on it. */
 export function stunTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const rules = ctx.content.rules.hit;
   // A stun of n ticks holds the fighter for n full ticks. It is free on the tick after them.
@@ -212,7 +226,15 @@ export function stunTick(state: GameState, f: FighterState, ctx: StepContext, ev
         emit(state, events, 'got_up', { target: f.id });
       }
       break;
-    default: // Task 0105: the timer of `thrown`.
+    case 'thrown':
+      if (f.ticksLeft > 0) {
+        f.ticksLeft -= 1;
+      } else {
+        f.heldBy = -1;
+        launch(state, f, f.vel.x, f.vel.y, events); // `connectGrab` put the throw speed in `vel`.
+      }
+      break;
+    default:
   }
   endCombo(state, f, events);
 }
@@ -234,9 +256,50 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
     const result = applyHit(state, attacker, target, move, hit, { x: attacker.pos.x, attackerStops: true }, ctx, events);
     if (result === 'miss') continue;
     active.hitLog.push({ hit: index, target: target.id });
-    if (RESULT_ORDER.indexOf(result) > RESULT_ORDER.indexOf(active.result)) active.result = result;
+    raiseResult(active, result);
   }
-  // Task 0105: grabs.
+  // The strikes come first: a hit on a fighter ends its grab on this tick.
+  for (const attacker of state.fighters) grabTick(state, attacker, ctx, events);
+}
+
+/** Resolves the grab of a fighter on the first active frame of its move. */
+function grabTick(state: GameState, attacker: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const move = currentMove(attacker, ctx);
+  const active = attacker.move;
+  if (!move?.grab || !active || active.frame !== move.startup + 1 || !isActiveFrame(attacker, ctx)) return;
+  const { grab } = move;
+  const ahead = (f: FighterState): number => attacker.facing * (f.pos.x - attacker.pos.x);
+  const target = state.fighters
+    .filter((f) => f !== attacker && canBeGrabbed(f, ctx)
+      && ahead(f) >= 0 && ahead(f) <= grab.rangeTmm && Math.abs(f.pos.z - attacker.pos.z) <= grab.depthTmm)
+    .sort((a, b) => ahead(a) - ahead(b))[0];
+  if (!target) {
+    emit(state, events, 'grab_missed', { attacker: attacker.id, moveId: move.id });
+    return;
+  }
+  connectGrab(state, attacker, target, move.id, grab, ctx, events);
+  raiseResult(active, 'hit');
+}
+
+/** The guard does not stop a grab. */
+function canBeGrabbed(f: FighterState, ctx: StepContext): boolean {
+  return f.grounded && f.status !== 'hitstun' && f.status !== 'blockstun' && !isSafe(f, 'throw', ctx);
+}
+
+function connectGrab(
+  state: GameState, attacker: FighterState, target: FighterState, moveId: string, grab: NonNullable<Move['grab']>,
+  ctx: StepContext, events: GameEvent[],
+): void {
+  emit(state, events, 'grab_connected', { attacker: attacker.id, target: target.id, moveId });
+  breakMove(state, target, events);
+  const damage = mulPermille(grab.damage, target.combo.scalePermille);
+  target.health = Math.max(target.health - damage, 0);
+  addToCombo(state, target, damage, ctx);
+  // Nothing moves a thrown fighter, so `vel` keeps the throw speed until `stunTick` lets it go.
+  // The throw does not need the move of the attacker, which can end before the hold.
+  target.vel = { x: attacker.facing * grab.throw.vx || 0, y: grab.throw.vy, z: 0 };
+  target.heldBy = attacker.id;
+  setStatus(state, target, 'thrown', grab.holdTicks, events);
 }
 
 interface StrikeOverlap {
