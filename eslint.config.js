@@ -12,7 +12,7 @@ const CORE_GLOBALS = ['window', 'document', 'navigator', 'performance', 'localSt
 ].map((name) => ({ name, message: 'The core has no DOM, no clock, no network and no process access (CLAUDE.md, rule 1).' }));
 
 /** Shell modules with no DOM. The real-input driver (M4) plays through them. */
-const PURE_SHELL = ['input.ts', 'hook.ts', 'loop.ts', 'rig/math.ts', 'rig/skeleton.ts', 'rig/sampler.ts', 'rig/poses.ts',
+const PURE_SHELL = ['input.ts', 'hook.ts', 'loop.ts', 'feel.ts', 'sound-cues.ts', 'rig/math.ts', 'rig/skeleton.ts', 'rig/sampler.ts', 'rig/poses.ts',
   'anim/animate.ts', 'anim/clip.ts', 'anim/ground.ts', 'anim/moves.ts', 'anim/pose.ts', 'anim/statuses.ts'];
 const PURE_GLOBALS = ['window', 'document', 'navigator', 'performance', 'localStorage', 'sessionStorage', 'fetch',
   'requestAnimationFrame', 'setTimeout', 'setInterval', 'Date',

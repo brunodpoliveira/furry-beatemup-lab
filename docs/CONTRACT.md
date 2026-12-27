@@ -31,7 +31,7 @@ content -> nothing
 
 Lint enforces these directions (M0). `tests/lint-boundaries.test.ts` proves it.
 
-The pure shell modules are `input.ts`, `hook.ts` and `loop.ts` in `src/shell/`, `math.ts`, `skeleton.ts`, `sampler.ts` and `poses.ts` in `src/shell/rig/`, and all files of `src/shell/anim/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does.
+The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `sound-cues.ts` in `src/shell/`, `math.ts`, `skeleton.ts`, `sampler.ts` and `poses.ts` in `src/shell/rig/`, and all files of `src/shell/anim/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does.
 
 ## 3. Events
 

@@ -78,7 +78,7 @@ The agent files are in `.claude/agents/`. A session that starts in this repo loa
 | M1 | Overnight runner and queue, ported from bottoms-up | done 2026-12-27. The fake self-test is CLEAN. The real self-test (it costs tokens) did not run. |
 | M2 | Core of the first slice: movement in the belt, inputs and motions, moves with frame data, hit boxes, hits, guard, cancels, hit stop, the dummy | done 2026-12-27. The tasks 0101 to 0108 are in `main`. A structural bot does each move and two combos on 10 seeds (`runs/20261227-151126-sweep-345645`). |
 | M3 | Shell of the first slice: Three.js room, the fox model on the lab skeleton, keyboard and gamepad, training displays, `fb shots`, `fb perf` | done 2026-12-27. The tasks 0201 to 0204 are in `main`. Open: the tail of the fox has no lag, and no real controller tested the gamepad. |
-| M4 | Real-input driver, seed sweep and tuning (first slice done) | The driver is done 2026-12-27 (task 0205): 20 of 20 seeds are clean, 30 of 30 moves hit, and each measured frame count is equal to its data (`runs/20261227-161234-sweep-375497`). Open: Bruno plays it, then the tuning. |
+| M4 | Real-input driver, seed sweep and tuning (first slice done) | The driver is done 2026-12-27 (task 0205). Bruno played the room two times. The feel pass is built (tasks 0301 and 0304 to 0307): the two-button window, the air combo rules, hit feedback and synth sounds. The bot does an air combo with a spike and a bounce on 20 of 20 seeds. Open: Bruno judges the feel and the sound levels. |
 
 ## Decided by agent
 - The stack: Bruno said "we can use whatever will help". The agent recommended TypeScript with Three.js on 2026-12-26, and the lab used it.

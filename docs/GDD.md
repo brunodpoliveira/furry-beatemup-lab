@@ -246,7 +246,7 @@ A playtest must tune every number in this section.
 
 - The fighter is the fox model of the lab, with the toon shader and the outline. The dummy is the same model in one flat color.
 - The room is greybox: a floor grid with depth lines, and a back wall.
-- The camera is fixed, at the side, a little above the floor. It follows the midpoint of the two fighters along the stage.
+- The camera is at the side, a little above the floor. It follows the midpoint of the two fighters along the stage, and their height in an air combo. It moves in a smooth way: at most 0.2 m in one tick. It shakes on a hit by the strength of the hit, and it moves in a little for a launcher, a spike and a hyper (round 6).
 - Each move needs key poses for the sampler of the lab: about 30 moves, from 4 to 8 key poses each.
 - Hit effects are plain shapes. The fox fire and the beam are plain glowing shapes.
 - The slice has placeholder synth sounds (round 6). The code makes them from basic waves and noise.
