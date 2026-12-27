@@ -1,9 +1,13 @@
 // The scenario table. `pnpm fb run <name>` runs one of these headless.
 
-import { TICK_HZ } from '../core/index.ts';
+import movesJson from '../../content/moves.json';
+import stylesJson from '../../content/styles.json';
+import { CONTENT_FILES, type Move } from '../content/schema.ts';
+import { PLAYER, TICK_HZ } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import type { SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
+import { checkTraining, makeTrainingDriver } from './training.ts';
 
 export interface Scenario {
   readonly name: string;
@@ -21,12 +25,28 @@ export interface Scenario {
   readonly check?: (result: SimResult) => readonly string[];
 }
 
+/** The moves of the player of a run. `check` gets no step context, so the scenario table reads the content itself. */
+function playerMoves(result: SimResult): readonly Move[] {
+  const styleId = result.finalState.fighters[PLAYER]?.styleId;
+  const ids = CONTENT_FILES.styles.parse(stylesJson).find((s) => s.id === styleId)?.moves ?? [];
+  return CONTENT_FILES.moves.parse(movesJson).filter((m) => ids.includes(m.id));
+}
+
 export const SCENARIOS: readonly Scenario[] = [
   {
     name: 'idle',
     description: 'M0: the empty core runs 10 s with no commands. Proves the harness.',
     ticks: 10 * TICK_HZ,
     driver: idleDriver,
+  },
+  {
+    name: 'training',
+    description: 'M2: a structural bot does every move of the style on the dummy, a full ground combo and an air combo.',
+    // The script takes about 5000 ticks. After it, the driver sends nothing.
+    ticks: 100 * TICK_HZ,
+    driver: makeTrainingDriver(1),
+    makeDriver: makeTrainingDriver,
+    check: (result) => checkTraining(result, playerMoves(result)),
   },
 ];
 
