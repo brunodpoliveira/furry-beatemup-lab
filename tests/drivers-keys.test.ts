@@ -4,6 +4,7 @@ import {
   createGame, hashState, isActiveFrame, PLAYER, step,
   type Command, type GameEvent, type GameState, type InputState,
 } from '../src/core/index.ts';
+import { AIR_RHYTHM } from '../src/drivers/keys.ts';
 import {
   checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS, runScenario,
   trainingKeyCommand, type KeyFrame, type SimResult,
@@ -145,6 +146,25 @@ describe('the key driver', () => {
     expect([...seen].sort()).toEqual([0, 1, 2]);
   });
 
+  it('does the air combo of 7 hits with each press 0 to 3 ticks after the first possible tick', () => {
+    const late = new Set<number>();
+    for (const { events } of [first, run(2), run(3), run(4)]) {
+      const from = events.findIndex((e) => e.name === 'jumped' && e.detail.kind === 'follow');
+      const combo = events.slice(from, events.findIndex((e, i) => i > from && e.name === 'combo_ended'));
+      expect(combo.filter((e) => e.name === 'hit').map((e) => e.detail.comboHits)).toEqual([2, 3, 4, 5, 6, 7]);
+      expect(combo.filter((e) => e.name === 'jumped').map((e) => e.detail.kind)).toEqual(['follow', 'air']);
+      let possible = 0;
+      for (const { name, time, detail } of combo) {
+        if (name === 'hit') possible = time + Number(detail.hitStop) + 1;
+        if ((name === 'jumped' || name === 'move_started') && possible > 0) late.add(time - possible);
+        if (name === 'jumped') possible = time + 1;
+      }
+    }
+    expect(Math.min(...late)).toBe(0);
+    expect(Math.max(...late)).toBe(AIR_RHYTHM[1]);
+    expect(AIR_RHYTHM[1]).toBe(3);
+  });
+
   it('gives the page the same game as the scenario, and a replay gives the same hash', () => {
     expect(hashState(playKeys(1).final)).toBe(first.hash);
     expect(runScenario(scenario, 1, { ctx, replay: first.inputs }).hash).toBe(first.hash);
@@ -169,7 +189,10 @@ describe('the training keys', () => {
 describe('the frame data', () => {
   it('has the active frames of the data for each move, also for a move that ends on landing', () => {
     // No event tells the end of the active frames in the air, so this test counts them in the states.
-    expect(Object.fromEntries(playKeys(1).active)).toEqual(Object.fromEntries(moves.map((m) => [m.id, m.active])));
+    // A late press can put the landing inside the active frames, so one run does not always have a full play of each air move.
+    const active = new Map<string, number>();
+    for (const [id, count] of [1, 2, 3, 4].flatMap((seed) => [...playKeys(seed).active])) active.set(id, Math.max(active.get(id) ?? 0, count));
+    expect(Object.fromEntries(active)).toEqual(Object.fromEntries(moves.map((m) => [m.id, m.active])));
   });
 
   it('measures each phase of each move from the events', () => {
@@ -208,6 +231,15 @@ describe('the check of the scenario', () => {
     const failures = check(edited((e) => (e.name === 'combo_ended' ? { ...e, detail: { ...e.detail, hits: 2 } } : e)));
     expect(failures).toMatch(/no combo with a chain of 3 normals, a special and the hyper/);
     expect(failures).toMatch(/no combo with the launcher, a jump and 2 air normals/);
+  });
+
+  it('finds an air combo without its follow jump, its double jump or its last hit', () => {
+    const missing = /no combo with the launcher, the follow jump, 4 air normals, the double jump and 2 air normals has 7 hits or more/;
+    for (const kind of ['follow', 'air']) {
+      expect(check(edited((e) => (e.name === 'jumped' && e.detail.kind === kind ? { ...e, detail: { ...e.detail, kind: 'ground' } } : e)))).toMatch(missing);
+    }
+    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 7 ? { ...e, detail: { ...e.detail, hits: 6 } } : e)))).toMatch(missing);
+    expect(check(first)).toBe('');
   });
 
   it('finds a stuck fighter, a long wait and a script that did not end', () => {

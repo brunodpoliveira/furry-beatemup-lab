@@ -12,12 +12,15 @@ export function testRules(): Rules {
     movement: {
       walkSpeedX: 400, walkSpeedZ: 267, lockWalkPermille: 600, dashTapTicks: 12, dashSpeed: 917, dashTicks: 18,
       backdashSpeed: 800, backdashTicks: 14, backdashSafeTicks: 6, jumpSpeedY: 1188, jumpSpeedX: 400, gravity: 54, friction: 60,
+      airJumps: 1,
+      followJump: { ticks: 10, gapTmm: 3500, belowTmm: 2000, minSpeedY: 1250, maxSpeedY: 1900, maxSpeedX: 1200 },
     },
     input: { bufferTicks: 6, motionStepTicks: 10, motionButtonTicks: 10, chargeTicks: 40, historySize: 32, multiPressTicks: 3 },
     hit: {
       hitStop: { light: 6, medium: 9, heavy: 12, special: 9, hyper: 16 },
       knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300,
       gravityStepPermille: 80, chipPermille: 100, guardPushPermille: 500, airHitSpeedY: 500,
+      hang: { speedY: 250, ticks: 16, gravityPermille: 500, carryXPermille: 1000 },
     },
     meter: { barPoints: 1000, bars: 3, gain: { light: 30, medium: 50, heavy: 70, special: 80, hyper: 0 }, guardGainPermille: 500 },
     training: { resetTicks: 60, startGapTmm: 20000, wallGapTmm: 8000, dummyJumpGapTicks: 20 },

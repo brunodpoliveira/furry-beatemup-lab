@@ -79,6 +79,17 @@ describe('content check', () => {
     expect(problemsOf(withWindow(5)).join(' ')).toMatch(/"t-jab" has 4/);
   });
 
+  it('refuses a follow jump that is not higher than a normal jump, and takes one that is off', () => {
+    const withFollow = (change: Partial<ContentBundle['rules']['movement']['followJump']>): Partial<ContentBundle> => {
+      const rules = testRules();
+      Object.assign(rules.movement.followJump, change);
+      return { rules };
+    };
+    expect(problemsOf(withFollow({ minSpeedY: 1188 })).join(' ')).toMatch(/rules.json: movement.followJump.minSpeedY must be more than movement.jumpSpeedY/);
+    expect(problemsOf(withFollow({ maxSpeedY: 1249 })).join(' ')).toMatch(/maxSpeedY must not be less than minSpeedY/);
+    expect(problemsOf(withFollow({ ticks: 0, gapTmm: 0, belowTmm: 0, minSpeedY: 0, maxSpeedY: 0, maxSpeedX: 0 }))).toEqual([]);
+  });
+
   it('refuses a cancel into a group that the style does not have', () => {
     const moves = testMoves().filter((m) => m.group !== 'hyper');
     expect(problemsOf({ moves }).join(' ')).toMatch(/cancels into "hyper"/);

@@ -185,7 +185,7 @@ describe('jump', () => {
     expect(ticks).toBeLessThanOrEqual(45);
     expect(sim.f.pos).toEqual({ x: start.x + rules.jumpSpeedX * ticks, y: 0, z: start.z });
     expect(sim.f).toMatchObject({ status: 'neutral', vel: { x: 0, y: 0, z: 0 } });
-    expect(details(sim, 'jumped')).toEqual([{ fighter: PLAYER, vx: rules.jumpSpeedX }]);
+    expect(details(sim, 'jumped')).toEqual([{ fighter: PLAYER, vx: rules.jumpSpeedX, kind: 'ground' }]);
     expect(details(sim, 'landed')).toEqual([{ fighter: PLAYER }]);
     tick(sim, 10);
     expect(sim.f.grounded).toBe(true); // One press is one jump.

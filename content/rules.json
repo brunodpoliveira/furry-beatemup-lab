@@ -13,6 +13,8 @@
     "backdashSafeTicks": 6,
     "jumpSpeedY": 1188,
     "jumpSpeedX": 400,
+    "airJumps": 1,
+    "followJump": { "ticks": 10, "gapTmm": 3500, "belowTmm": 2000, "minSpeedY": 1250, "maxSpeedY": 1900, "maxSpeedX": 1200 },
     "gravity": 54,
     "friction": 60
   },
@@ -34,7 +36,8 @@
     "gravityStepPermille": 80,
     "chipPermille": 100,
     "guardPushPermille": 500,
-    "airHitSpeedY": 500
+    "airHitSpeedY": 500,
+    "hang": { "speedY": 250, "ticks": 16, "gravityPermille": 500, "carryXPermille": 1000 }
   },
   "meter": {
     "barPoints": 1000,

@@ -46,6 +46,14 @@ export const RulesSchema = z.strictObject({
     backdashSafeTicks: nat,
     jumpSpeedY: pos,
     jumpSpeedX: nat,
+    /** The jumps that a fighter has in the air, with the speeds of a normal jump. A landing gives them back. 0: no jump in the air. */
+    airJumps: nat,
+    /**
+     * The jump cancel of a move that launched its target. The core sets its speed one time, at its start: after `ticks`
+     * ticks, the fighter is `gapTmm` from the target along the stage and `belowTmm` under it. Nothing steers it after that.
+     * `ticks` 0: this jump is off, and the cancel gives a normal jump.
+     */
+    followJump: z.strictObject({ ticks: nat, gapTmm: nat, belowTmm: int, minSpeedY: nat, maxSpeedY: nat, maxSpeedX: nat }),
     /** Subtracted from the y speed on each tick in the air. */
     gravity: pos,
     /** Subtracted from the size of the x speed on each tick on the ground, when no walk, dash or move sets the speed. */
@@ -84,6 +92,12 @@ export const RulesSchema = z.strictObject({
     guardPushPermille: permille,
     /** The y speed of a target that takes a hit in the air from a hit with no launch. */
     airHitSpeedY: nat,
+    /**
+     * What a fighter in the air gets when its strike hits a target in the air with no guard. `speedY` replaces its y speed.
+     * It takes the part `carryXPermille` of the new x speed of the target. For `ticks` ticks, the part `gravityPermille`
+     * of the gravity pulls it. `ticks` 0: no hang, and the speeds stay.
+     */
+    hang: z.strictObject({ speedY: int, ticks: nat, gravityPermille: permille, carryXPermille: permille }),
   }),
   meter: z.strictObject({
     barPoints: pos,

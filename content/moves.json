@@ -104,7 +104,8 @@
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
-      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 5, "toFrame": 44 }
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 5, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 5, "toFrame": 44 }
     ],
     "projectile": null, "beam": null, "grab": null
   },
@@ -117,7 +118,8 @@
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
-      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 6, "toFrame": 44 }
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 6, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 6, "toFrame": 44 }
     ],
     "projectile": null, "beam": null, "grab": null
   },
@@ -130,7 +132,8 @@
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
-      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 7, "toFrame": 44 }
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 7, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 7, "toFrame": 44 }
     ],
     "projectile": null, "beam": null, "grab": null
   },
@@ -143,7 +146,8 @@
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
-      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 8, "toFrame": 44 }
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 8, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 8, "toFrame": 44 }
     ],
     "projectile": null, "beam": null, "grab": null
   },
@@ -156,7 +160,8 @@
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
-      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 9, "toFrame": 44 }
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 9, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 9, "toFrame": 44 }
     ],
     "projectile": null, "beam": null, "grab": null
   },
@@ -169,7 +174,8 @@
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
-      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 10, "toFrame": 44 }
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 10, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 10, "toFrame": 44 }
     ],
     "projectile": null, "beam": null, "grab": null
   },

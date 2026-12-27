@@ -125,6 +125,10 @@ export interface FighterState {
   health: number;
   meter: number;
   move: ActiveMove | null;
+  /** Ticks left of the hang after an air hit: the fall uses `rules.hit.hang.gravityPermille`. 0: no hang. */
+  hangTicks: number;
+  /** The jumps in the air since the last time on the ground. `rules.movement.airJumps` is the limit. */
+  airJumpsUsed: number;
   /** The ids of the normals that this ground chain or this jump used. */
   chainUsed: string[];
   /** A knockdown hit touched it in the air: it lies when it lands. */
@@ -167,7 +171,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 2;
+  version: 3;
   seed: number;
   tick: number;
   rng: RngState;
