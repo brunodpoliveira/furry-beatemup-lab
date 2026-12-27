@@ -6,7 +6,7 @@ import {
   BUTTON_ORDER, DUMMY, PLAYER,
   type Command, type DummyPlace, type FighterState, type GameState, type StepContext, type Vec3,
 } from './contracts/types.ts';
-import { emit } from './emit.ts';
+import { emit, reject } from './emit.ts';
 import { startJump } from './movement.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -21,7 +21,7 @@ export function startPoint(fighter: number, place: DummyPlace, ctx: StepContext)
   return { x: fighter === PLAYER ? dummyX - training.startGapTmm : dummyX, y: 0, z };
 }
 
-/** The commands `training-reset`, `set-dummy-mode` and `set-meter-mode`. */
+/** The commands of the training room: the reset, the two settings and the fighter selection. */
 export function trainingCommand(state: GameState, command: TrainingCommand, ctx: StepContext, events: GameEvent[]): void {
   switch (command.kind) {
     case 'training-reset':
@@ -37,7 +37,24 @@ export function trainingCommand(state: GameState, command: TrainingCommand, ctx:
       state.training.meterMode = command.mode;
       emit(state, events, 'training_setting_changed', { setting: 'meter-mode', value: command.mode });
       refillMeter(state, ctx, events);
+      return;
+    case 'select-fighter':
+      return selectFighter(state, command.fighter, command.fighterId, ctx, events);
   }
+}
+
+/** Puts another fighter in this place, then starts the room again. The held input, the two modes and the dummy place stay. */
+function selectFighter(state: GameState, index: number, fighterId: string, ctx: StepContext, events: GameEvent[]): void {
+  const f = state.fighters[index];
+  if (!f) return reject(state, events, 'select-fighter', 'no_such_fighter');
+  const def = ctx.fighterById.get(fighterId);
+  if (!def) return reject(state, events, 'select-fighter', 'unknown_fighter_id');
+  const from = f.fighterId;
+  f.fighterId = def.id;
+  f.styleId = def.styleId;
+  f.bodyType = def.bodyType;
+  emit(state, events, 'fighter_changed', { fighter: f.id, from, to: def.id });
+  resetRoom(state, state.training.dummyPlace, ctx, events);
 }
 
 /** Each tick: the dummy resets after a combo, the meter fills again in the "refill" mode, and the dummy acts by its mode. */

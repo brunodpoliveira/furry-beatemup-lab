@@ -3,6 +3,7 @@
 
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, InputSample, Sign, StepContext } from './contracts/types.ts';
+import { movementOf } from './context.ts';
 import { emit } from './emit.ts';
 import { clamp, mulPermille, overlap, pushBox } from './geometry.ts';
 import { freshPresses, isHeld, usePresses } from './input.ts';
@@ -26,7 +27,7 @@ export function movementTick(state: GameState, f: FighterState, ctx: StepContext
 
 /** The held input of a free fighter on the ground: guard, turn, jump, dash, then the walk speed. */
 function freeTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
-  const rules = ctx.content.rules.movement;
+  const rules = movementOf(f, ctx);
   const { held } = f.input;
   const guard = isHeld(f.input, 'guard');
   setStatus(state, f, guard ? 'guard' : 'neutral', 0, events);
@@ -64,7 +65,7 @@ function doubleTap(history: readonly InputSample[], fwd: Sign, tick: number, max
 }
 
 function startDash(state: GameState, f: FighterState, back: boolean, ctx: StepContext, events: GameEvent[]): void {
-  const rules = ctx.content.rules.movement;
+  const rules = movementOf(f, ctx);
   setStatus(state, f, back ? 'backdash' : 'dash', back ? rules.backdashTicks : rules.dashTicks, events);
   f.vel.x = back ? -f.facing * rules.backdashSpeed : f.facing * rules.dashSpeed;
   f.vel.z = 0;
@@ -77,7 +78,7 @@ function groundTick(state: GameState, f: FighterState, ctx: StepContext, events:
   f.pos.x += f.vel.x;
   f.pos.z += f.vel.z;
   if (slides) {
-    f.vel.x = slowDown(f.vel.x, ctx.content.rules.movement.friction);
+    f.vel.x = slowDown(f.vel.x, movementOf(f, ctx).friction);
   } else if (f.status === 'dash' || f.status === 'backdash') {
     // The tick that starts the dash is the first of its ticks.
     f.ticksLeft -= 1;
@@ -95,9 +96,9 @@ function slowDown(speed: number, friction: number): number {
 
 /** The y speed that a fighter in the air loses on one tick. `hangTicks` are the ticks left of its hang at that tick. */
 export function fallSpeed(f: FighterState, hangTicks: number, ctx: StepContext): number {
-  const { hit, movement } = ctx.content.rules;
-  if (f.status === 'launched') return mulPermille(movement.gravity, f.combo.gravityPermille);
-  return hangTicks > 0 ? mulPermille(movement.gravity, hit.hang.gravityPermille) : movement.gravity;
+  const { gravity } = movementOf(f, ctx);
+  if (f.status === 'launched') return mulPermille(gravity, f.combo.gravityPermille);
+  return hangTicks > 0 ? mulPermille(gravity, ctx.content.rules.hit.hang.gravityPermille) : gravity;
 }
 
 /** Gravity, the speed and the landing. The depth does not change in the air. */
@@ -141,18 +142,18 @@ function bounce(state: GameState, f: FighterState, events: GameEvent[]): void {
  * movementTick uses it for the jump button. moves.ts uses it for a jump cancel. training.ts uses it for the dummy.
  */
 export function startJump(state: GameState, f: FighterState, dirX: Sign, ctx: StepContext, events: GameEvent[]): void {
-  const rules = ctx.content.rules.movement;
+  const rules = movementOf(f, ctx);
   takeOff(state, f, dirX * rules.jumpSpeedX, rules.jumpSpeedY, 'ground', events);
 }
 
 /** True: the fighter is in the air and has a jump left there. */
 export function canAirJump(f: FighterState, ctx: StepContext): boolean {
-  return !f.grounded && f.airJumpsUsed < ctx.content.rules.movement.airJumps;
+  return !f.grounded && f.airJumpsUsed < movementOf(f, ctx).airJumps;
 }
 
 /** Uses one jump in the air and the jump press. The held stick gives the direction. The caller checks `canAirJump`. */
 export function startAirJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
-  const rules = ctx.content.rules.movement;
+  const rules = movementOf(f, ctx);
   usePresses(f.input, ['jump']);
   f.airJumpsUsed += 1;
   takeOff(state, f, f.input.held.x * rules.jumpSpeedX, rules.jumpSpeedY, 'air', events);
@@ -163,7 +164,8 @@ export function startAirJump(state: GameState, f: FighterState, ctx: StepContext
  * The speed comes from the arc of the target, one time. Both arcs use the steps of `airTick`.
  */
 export function startFollowJump(state: GameState, f: FighterState, target: FighterState, ctx: StepContext, events: GameEvent[]): void {
-  const { movement, room } = ctx.content.rules;
+  const { room } = ctx.content.rules;
+  const movement = movementOf(f, ctx);
   const { ticks, gapTmm, belowTmm, minSpeedY, maxSpeedY, maxSpeedX } = movement.followJump;
   const halfW = target.pos.x - pushBox(target, ctx).x0;
   const targetX = clamp(target.pos.x + ticks * target.vel.x, halfW, room.lengthTmm - halfW);

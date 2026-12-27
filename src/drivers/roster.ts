@@ -1,0 +1,204 @@
+// The structural driver of the roster (task 0401) and the check of its scenario.
+// For each pair of a player fighter and a dummy fighter, the player walks, dashes, jumps and guards.
+// A player with moves also does its chain and its launcher on the dummy, and hits the guard of the dummy.
+
+import type { Button, FighterDef, Move, Style } from '../content/schema.ts';
+import { DUMMY, PLAYER, type GameEvent, type Sign } from '../core/index.ts';
+import { movementOf } from '../core/context.ts';
+import type { Driver } from './driver.ts';
+import { checkStuck } from './keys.ts';
+import type { SimResult } from './sim.ts';
+import { bothFree, contactOf, hasLaunch, TrainingBot, type Script } from './training.ts';
+
+/** The normals of the ground, one for each step of the chain series. */
+function chainOf(moves: readonly Move[]): readonly Move[] {
+  return moves
+    .filter((m) => m.group === 'normal' && m.stance === 'ground')
+    .sort((a, b) => (a.chainStep ?? 0) - (b.chainStep ?? 0));
+}
+
+class RosterBot extends TrainingBot {
+  override readonly name = 'roster';
+
+  protected override *run(): Script {
+    const ids = this.ctx.content.fighters.map((f) => f.id);
+    const pairs = ids.flatMap((player) => ids.map((dummy) => [player, dummy] as const));
+    for (const [player, dummy] of this.shuffle(pairs)) {
+      yield [
+        { kind: 'select-fighter', fighter: PLAYER, fighterId: player },
+        { kind: 'select-fighter', fighter: DUMMY, fighterId: dummy },
+      ];
+      for (const part of [this.walkPart(), this.dashPart(), this.jumpPart(), this.guardPart(), ...this.hitParts()]) {
+        yield* part;
+        yield* this.settle();
+      }
+    }
+  }
+
+  /** Away from the dummy, around in the depth, then into the push box of the dummy. */
+  private *walkPart(): Script {
+    const away = this.pick<Sign>([-1, 1]);
+    yield* this.hold(-1, 0, [], this.int(10, 20));
+    yield* this.hold(0, away, [], this.int(8, 15));
+    yield* this.hold(0, -away as Sign, [], this.int(8, 15));
+    yield* this.hold(1, 0, []);
+    yield* this.until(() => this.dummy.pos.x - this.player.pos.x <= contactOf(this.state, this.ctx).x);
+    // The bodies touch here, so this part of the walk pushes the dummy.
+    yield* this.wait(this.int(5, 10));
+    yield* this.hold(0, 0, []);
+  }
+
+  /** The back dash with the lock, then the dash. The two fighters do not touch before it. */
+  private *dashPart(): Script {
+    yield* this.reset();
+    yield* this.doubleTap(-1, ['guard']);
+    yield* this.until(() => this.player.status === 'backdash');
+    yield* this.hold(0, 0, []);
+    yield* this.settle();
+    yield* this.doubleTap(1, []);
+    yield* this.until(() => this.player.status === 'dash');
+    yield* this.hold(0, 0, []);
+  }
+
+  private *doubleTap(forward: Sign, buttons: readonly Button[]): Script {
+    const x = (forward * this.player.facing) as Sign;
+    yield* this.hold(0, 0, buttons, movementOf(this.player, this.ctx).dashTapTicks);
+    yield* this.hold(x, 0, buttons, 2);
+    yield* this.hold(0, 0, buttons, 2);
+    yield* this.hold(x, 0, buttons);
+  }
+
+  /** A jump toward the dummy and a jump in the air. */
+  private *jumpPart(): Script {
+    yield* this.reset();
+    yield* this.hold(1, 0, ['jump'], 2);
+    yield* this.hold(1, 0, [], this.int(12, 20));
+    yield* this.hold(0, 0, ['jump'], 2);
+    yield* this.hold(0, 0, []);
+  }
+
+  private *guardPart(): Script {
+    yield* this.hold(0, 0, ['guard'], this.int(10, 20));
+    yield* this.hold(-1, 0, ['guard'], this.int(5, 10));
+    yield* this.hold(0, 0, []);
+  }
+
+  private hitParts(): Script[] {
+    const moves = this.moves();
+    const chain = chainOf(moves);
+    const launcher = moves.find(hasLaunch);
+    return [
+      ...(chain.length > 0 ? [this.chainPart(chain, 'stand'), this.chainPart(chain, 'guard-all')] : []),
+      ...(launcher ? [this.launchPart(launcher)] : []),
+    ];
+  }
+
+  /** The whole chain, from near contact. A guard does not stop the chain. */
+  private *chainPart(chain: readonly Move[], mode: 'stand' | 'guard-all'): Script {
+    yield* this.reset();
+    yield [{ kind: 'set-dummy-mode', mode }];
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
+    const result = mode === 'stand' ? 'hit' : 'guard';
+    for (const [i, m] of chain.entries()) {
+      if (i > 0) yield* this.untilCancel();
+      yield* this.press(m.input.buttons);
+      yield* this.until(() => this.player.move?.moveId === m.id && this.player.move.result === result);
+    }
+    yield* this.settle();
+    yield [{ kind: 'set-dummy-mode', mode: 'stand' }];
+  }
+
+  private *launchPart(launcher: Move): Script {
+    yield* this.reset();
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(300, 1500));
+    yield* this.input(launcher);
+  }
+}
+
+/** A new bot for one run. */
+export function makeRosterDriver(seed: number): Driver {
+  return new RosterBot(seed);
+}
+
+// --- the check of the scenario ----------------------------------------------------------------------------------
+
+/** The content that the check needs. */
+export interface RosterContent {
+  readonly fighters: readonly FighterDef[];
+  readonly styles: readonly Style[];
+  readonly moves: readonly Move[];
+}
+
+/** What one pair did. */
+interface PairPlay {
+  readonly player: string;
+  readonly dummy: string;
+  readonly events: GameEvent[];
+}
+
+/** The events of each pair. A pair starts when the player changes and the dummy changes on one tick. */
+function pairPlays(events: readonly GameEvent[]): PairPlay[] {
+  const plays: PairPlay[] = [];
+  let player = '';
+  for (const e of events) {
+    if (e.name === 'fighter_changed') {
+      if (e.detail.fighter === PLAYER) player = String(e.detail.to);
+      else plays.push({ player, dummy: String(e.detail.to), events: [] });
+    } else {
+      plays.at(-1)?.events.push(e);
+    }
+  }
+  return plays;
+}
+
+/** The failures of one finished roster run. */
+export function checkRoster(result: SimResult, content: RosterContent): string[] {
+  const failures: string[] = [];
+  const plays = pairPlays(result.events);
+  const moveById = new Map(content.moves.map((m) => [m.id, m]));
+  for (const player of content.fighters) {
+    const ids = content.styles.find((s) => s.id === player.styleId)?.moves ?? [];
+    const moves = ids.map((id) => moveById.get(id)).filter((m) => m !== undefined);
+    for (const dummy of content.fighters) {
+      const mine = plays.filter((p) => p.player === player.id && p.dummy === dummy.id);
+      if (mine.length !== 1) failures.push(`${player.id} against ${dummy.id}: ${mine.length} plays, and not 1`);
+      for (const p of mine) failures.push(...checkPair(p, moves).map((f) => `${player.id} against ${dummy.id}: ${f}`));
+    }
+  }
+  const rejected = result.events.filter((e) => e.name === 'command_rejected');
+  if (rejected.length > 0) failures.push(`${rejected.length} command_rejected events, the first at tick ${rejected[0]?.time}`);
+  if (!bothFree(result.finalState)) failures.push(`the run ends with the fighters in ${result.finalState.fighters.map((f) => f.status).join(' and ')}`);
+  return [...failures, ...checkStuck(result)];
+}
+
+function checkPair({ events }: PairPlay, moves: readonly Move[]): string[] {
+  const failures: string[] = [];
+  const need = (ok: boolean, what: string): void => {
+    if (!ok) failures.push(what);
+  };
+  const has = (name: GameEvent['name'], detail: Readonly<Record<string, unknown>>): boolean =>
+    events.some((e) => e.name === name && Object.entries(detail).every(([k, v]) => e.detail[k] === v));
+
+  // The walk away from the dummy turns the player, and the walk back turns it again.
+  need(has('facing_changed', { fighter: PLAYER, facing: -1 }) && has('facing_changed', { fighter: PLAYER, facing: 1 }), 'the player did not walk both ways');
+  need(has('dash_started', { fighter: PLAYER, back: false }), 'no dash');
+  need(has('dash_started', { fighter: PLAYER, back: true }), 'no back dash');
+  need(has('jumped', { fighter: PLAYER, kind: 'ground' }) && has('landed', { fighter: PLAYER }), 'no jump with a landing');
+  need(has('jumped', { fighter: PLAYER, kind: 'air' }), 'no jump in the air');
+  need(has('status_changed', { fighter: PLAYER, to: 'guard' }), 'no guard');
+
+  const chain = chainOf(moves);
+  if (chain.length > 0) {
+    need(has('combo_ended', { target: DUMMY, hits: chain.length }), `no combo of the full chain, ${chain.length} hits`);
+    for (const m of chain) {
+      need(has('hit', { attacker: PLAYER, moveId: m.id }), `${m.id} did not hit`);
+      need(has('guarded', { attacker: PLAYER, moveId: m.id }), `the dummy did not guard ${m.id}`);
+    }
+  }
+  const launcher = moves.find(hasLaunch);
+  if (launcher) {
+    need(has('hit', { attacker: PLAYER, moveId: launcher.id }), `${launcher.id} did not hit`);
+    for (const name of ['launched', 'knocked_down', 'got_up'] as const) need(has(name, { target: DUMMY }), `no ${name} of the dummy`);
+  }
+  return failures;
+}

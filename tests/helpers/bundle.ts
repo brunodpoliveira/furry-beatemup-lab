@@ -135,7 +135,7 @@ export function testMoves(): Move[] {
 
 export function testFighter(id: string, overrides: Partial<FighterDef> = {}): FighterDef {
   return {
-    id, name: id, species: 'fox', bodyType: 'normal', styleId: 'brawler', health: 1000,
+    id, name: id, species: 'fox', bodyType: 'normal', bodyPlan: 'biped', styleId: 'brawler', health: 1000,
     boxes: { stand: { w: 5000, h: 17000, depth: 2500 }, air: { w: 5000, h: 12000, depth: 2500 }, push: { w: 4500, depth: 2500 } },
     ...overrides,
   };

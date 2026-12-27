@@ -3,7 +3,7 @@
 
 import {
   createGame, hashState, runFinished, runStarted, step,
-  type GameEvent, type GameState, type StepContext, type TimedCommand,
+  type GameConfig, type GameEvent, type GameState, type StepContext, type TimedCommand,
 } from '../core/index.ts';
 import type { Scenario } from './scenarios.ts';
 
@@ -19,7 +19,10 @@ export interface SimResult {
   readonly stepMs: readonly number[];
 }
 
-export interface SimOptions {
+/** The two fighters of a run, as ids of fighters.json. A missing one is the default of `createGame`. */
+export type FighterChoice = Pick<GameConfig, 'playerFighter' | 'dummyFighter'>;
+
+export interface SimOptions extends FighterChoice {
   /** The checked content. Tools load it from content/ (drivers never read files). */
   readonly ctx: StepContext;
   readonly now?: () => number;
@@ -28,7 +31,8 @@ export interface SimOptions {
 }
 
 export function runScenario(scenario: Scenario, seed: number, options: SimOptions): SimResult {
-  let state = createGame({ seed }, options.ctx);
+  const { playerFighter, dummyFighter } = { ...scenario.fighters, ...options };
+  let state = createGame({ seed, ...(playerFighter ? { playerFighter } : {}), ...(dummyFighter ? { dummyFighter } : {}) }, options.ctx);
   const events: GameEvent[] = [runStarted(state, scenario.name)];
   const inputs: TimedCommand[] = [];
   const stepMs: number[] = [];

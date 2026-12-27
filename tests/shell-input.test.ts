@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createGamepadReader, type PadSource } from '../src/shell/gamepad.ts';
-import { parseShellOptions } from '../src/shell/hook.ts';
+import { FIGHTER_KEYS, fighterKeyCommand, trainingKeyCommand } from '../src/drivers/index.ts';
+import { fighterErrors, parseShellOptions } from '../src/shell/hook.ts';
 import {
   buttonBit, gamepadLayoutText, inputCommand, inputFromGamepad, inputFromKeys, joinInputs, KEYMAP, PADMAP, type GamepadRecord,
 } from '../src/shell/input.ts';
 import { MAX_TICKS_PER_FRAME, TICK_MS, ticksDue } from '../src/shell/loop.ts';
-import { BUTTON_ORDER, type InputState } from '../src/core/index.ts';
+import { BUTTON_ORDER, createGame, DUMMY, PLAYER, type InputState } from '../src/core/index.ts';
+import { testContext, testFighter } from './helpers/bundle.ts';
 
 describe('the keyboard mapping', () => {
   it('has one key for each stick direction and each button', () => {
@@ -160,12 +162,12 @@ describe('the gamepad reader', () => {
 
 describe('the URL options', () => {
   it('has defaults', () => {
-    expect(parseShellOptions('')).toEqual({ seed: 1, skip: 0, pause: false, boxes: false, hud: true, bot: false, greybox: false, shake: 100, sound: true, volume: 70 });
+    expect(parseShellOptions('')).toEqual({ seed: 1, skip: 0, pause: false, boxes: false, hud: true, bot: false, greybox: false, shake: 100, sound: true, volume: 70, p1: 'fox', p2: 'dummy' });
   });
 
   it('reads each option', () => {
-    expect(parseShellOptions('?seed=7&skip=120&pause=1&boxes=1&hud=0&bot=1&greybox=1&shake=50&sound=0&volume=35'))
-      .toEqual({ seed: 7, skip: 120, pause: true, boxes: true, hud: false, bot: true, greybox: true, shake: 50, sound: false, volume: 35 });
+    expect(parseShellOptions('?seed=7&skip=120&pause=1&boxes=1&hud=0&bot=1&greybox=1&shake=50&sound=0&volume=35&p1=slime&p2=quad'))
+      .toEqual({ seed: 7, skip: 120, pause: true, boxes: true, hud: false, bot: true, greybox: true, shake: 50, sound: false, volume: 35, p1: 'slime', p2: 'quad' });
   });
 
   it('ignores a value that is not a number', () => {
@@ -185,6 +187,33 @@ describe('the URL options', () => {
     expect(parseShellOptions('?volume=0').volume).toBe(0);
     expect(parseShellOptions('?volume=900').volume).toBe(100);
     expect(parseShellOptions('?volume=loud').volume).toBe(70);
+  });
+
+  it('gives an error for each fighter id that does not exist, with the ids that exist', () => {
+    const ids = ['fox', 'dummy', 'slime'];
+    expect(fighterErrors({ p1: 'slime', p2: 'fox' }, ids)).toEqual([]);
+    expect(fighterErrors({ p1: 'nobody', p2: 'dummy' }, ids)).toEqual(['p1=nobody: there is no fighter with this id. Use one of: fox, dummy, slime']);
+    expect(fighterErrors({ p1: '', p2: 'Slime' }, ids).map((e) => e.split(':')[0])).toEqual(['p1=', 'p2=Slime']);
+  });
+});
+
+describe('the fighter keys', () => {
+  const ctx = testContext({ fighters: [testFighter('fox'), testFighter('dummy'), testFighter('third')] });
+  const state = createGame({ seed: 1 }, ctx);
+
+  it('are free: no game key and no other training key uses them', () => {
+    for (const code of Object.keys(FIGHTER_KEYS)) {
+      expect(KEYMAP).not.toHaveProperty(code);
+      expect(trainingKeyCommand(code, new Set([code]), state)).toBeNull();
+    }
+    expect(fighterKeyCommand('Digit1', state, ctx)).toBeNull();
+  });
+
+  it('take the next fighter for their own place, and the first one after the last one', () => {
+    expect(fighterKeyCommand('Digit5', state, ctx)).toEqual({ kind: 'select-fighter', fighter: PLAYER, fighterId: 'dummy' });
+    expect(fighterKeyCommand('Digit6', state, ctx)).toEqual({ kind: 'select-fighter', fighter: DUMMY, fighterId: 'third' });
+    const last = createGame({ seed: 1, playerFighter: 'third' }, ctx);
+    expect(fighterKeyCommand('Digit5', last, ctx)).toEqual({ kind: 'select-fighter', fighter: PLAYER, fighterId: 'fox' });
   });
 });
 

@@ -38,6 +38,7 @@ export const EVENT_NAMES = [
   // M2: training
   'training_reset',
   'training_setting_changed',
+  'fighter_changed',
 ] as const;
 
 export type EventName = (typeof EVENT_NAMES)[number];

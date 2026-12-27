@@ -68,6 +68,7 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `grab_missed` | attacker, moveId | core: hits |
 | `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
 | `training_setting_changed` | setting (dummy-mode, meter-mode), value | core: training |
+| `fighter_changed` | fighter (the place), from, to (fighter ids). A `training_reset` with the cause `command` follows on the same tick. | core: training |
 
 Add an event here before code emits it. The M2 contract of 2026-12-27 added the rows from `motion_read` down.
 
@@ -118,6 +119,8 @@ The frame advantage in `hit` and `guarded` is the stun of the target minus the f
 - Parts and chances: integer permille. `mulPermille` in `src/core/geometry.ts` is the one rounding rule: toward zero.
 - Never floats in core state. The state hash refuses a float.
 - A box of a move: `x` is the near edge from the fighter toward its facing, `y` is the bottom edge from the feet, `depth` is the half width in z. `placeBox` puts it in the room.
+- `reachDown` of a hit moves the bottom edge of its box down. `hitBox` in `src/core/geometry.ts` gives the box that touches a body. The spark stays at the height of `box`.
+- A fighter can replace some values of `rules.movement`. Core code reads each movement value through `movementOf` in `src/core/context.ts`, and never from the rules.
 - A frame of a move counts from 1. Frame 1 is the first tick of the move. The first active frame is `startup + 1`.
 - Buttons in a mask: bit 0 to bit 7 are lp, mp, hp, lk, mk, hk, jump, guard.
 - Stick: x is -1 for left and 1 for right. z is -1 for up (away from the camera) and 1 for down (toward the camera).
@@ -158,13 +161,17 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 - A sound starts from the feel cues and the core events of the same tick. A skipped tick has no sound.
 - The browser blocks sound before the first key press or button press. The page drops the cues before that.
 - The V key turns the sound off and on.
-- A DIRTY content check shows its problems on the page and in `errors` of the hook.
+- A DIRTY content check shows its problems on the page and in `errors` of the hook. A wrong fighter id in the address does the same, and the game does not start.
+- The 5 key changes the fighter of the player to the next one of `content/fighters.json`. The 6 key does the same for the dummy. Each change starts the room again. The keys do nothing with `bot=1`.
+- A body plan with no model shows as a plain body. It has the size of the body box, its own color and the name of the fighter above it. `MODEL_PLANS` in `view.ts` lists the plans that have a model.
 
 ### URL options
 
 | Option | Effect |
 |---|---|
 | `seed=N` | The seed of the game. Default 1. |
+| `p1=<fighter id>` | The fighter of the player, an id of `content/fighters.json`. Default `fox`. A wrong id shows an error on the page and in the hook. |
+| `p2=<fighter id>` | The fighter that is the dummy. Default `dummy`. A wrong id shows an error in the same way. |
 | `skip=N` | Steps N ticks before the first frame. With no bot, the ticks have no input. With `bot=1`, the driver plays them. |
 | `pause=1` | The clock stops after the skip. |
 | `boxes=1` | The boxes show at the start. |

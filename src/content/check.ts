@@ -2,7 +2,7 @@
 // Pure: it takes the parsed JSON of each file. tools/content.ts reads the files.
 
 import { z } from 'zod';
-import { CONTENT_FILES, type ContentBundle, type ContentKind, type Move } from './schema.ts';
+import { CONTENT_FILES, type ContentBundle, type ContentKind, type FighterDef, type Move, type Movement } from './schema.ts';
 
 export interface ContentProblem {
   readonly file: string;
@@ -54,6 +54,18 @@ function checkMove(m: Move, at: (message: string) => void): void {
   if (m.group === 'throw' && m.type !== 'grab') at('the group "throw" needs the type "grab"');
   if (new Set(m.input.buttons).size !== m.input.buttons.length) at('input.buttons names a button two times');
   if (m.input.buttons.includes('jump') || m.input.buttons.includes('guard')) at('a move uses attack buttons only');
+}
+
+/** The rules between two movement values must stay true with the values of the fighter. */
+function checkFighterMovement(own: NonNullable<FighterDef['movement']>, shared: Movement, at: (message: string) => void): void {
+  const { ticks, minSpeedY } = shared.followJump;
+  const jumpSpeedY = own.jumpSpeedY ?? shared.jumpSpeedY;
+  if (ticks > 0 && jumpSpeedY >= minSpeedY) {
+    at(`movement.jumpSpeedY ${jumpSpeedY} must be less than movement.followJump.minSpeedY ${minSpeedY} of the rules`);
+  }
+  const safe = own.backdashSafeTicks ?? shared.backdashSafeTicks;
+  const ticksOfBackdash = own.backdashTicks ?? shared.backdashTicks;
+  if (safe > ticksOfBackdash) at(`movement.backdashSafeTicks ${safe} must not be more than backdashTicks ${ticksOfBackdash}`);
 }
 
 export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): ContentResult {
@@ -114,7 +126,11 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
   }
 
   for (const f of bundle.fighters) {
-    if (!styles.has(f.styleId)) problems.push({ file: 'fighters.json', message: `${f.id}: unknown style "${f.styleId}"` });
+    const at = (message: string): void => {
+      problems.push({ file: 'fighters.json', message: `${f.id}: ${message}` });
+    };
+    if (!styles.has(f.styleId)) at(`unknown style "${f.styleId}"`);
+    if (f.movement) checkFighterMovement(f.movement, bundle.rules.movement, at);
   }
   for (const need of REQUIRED_FIGHTERS) {
     if (!bundle.fighters.some((f) => f.id === need)) problems.push({ file: 'fighters.json', message: `the fighter "${need}" is missing` });

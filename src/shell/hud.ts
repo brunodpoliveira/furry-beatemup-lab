@@ -60,6 +60,8 @@ export interface FrameCell {
 
 export interface HudModel {
   readonly player: {
+    /** The name of the fighter. */
+    readonly name: string;
     readonly status: FighterStatus;
     readonly meter: number;
     readonly fullBars: number;
@@ -67,6 +69,7 @@ export interface HudModel {
     readonly bars: readonly number[];
   };
   readonly dummy: {
+    readonly name: string;
     readonly status: FighterStatus;
     readonly health: number;
     readonly healthMax: number;
@@ -168,6 +171,12 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
         ended = null;
         if (last && last.endedTick === null) last = { ...last, endedTick: e.time };
         break;
+      case 'fighter_changed':
+        // The frame data and the motion belong to the fighter that is gone.
+        if (d.fighter !== PLAYER) break;
+        last = null;
+        accepted = null;
+        break;
       default:
     }
   }
@@ -220,14 +229,17 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
   const move = memory.last ? ctx.moveById.get(memory.last.moveId) : undefined;
   const live = dummy.combo.hits > 0;
   const combo = live ? dummy.combo : memory.ended;
+  const nameOf = (id: string): string => ctx.fighterById.get(id)?.name ?? id;
   return {
     player: {
+      name: nameOf(player.fighterId),
       status: player.status,
       meter: player.meter,
       fullBars: Math.floor(player.meter / barPoints),
       bars: Array.from({ length: bars }, (_, i) => Math.min(Math.max(player.meter / barPoints - i, 0), 1)),
     },
     dummy: {
+      name: nameOf(dummy.fighterId),
       status: dummy.status,
       health: dummy.health,
       healthMax: ctx.fighterById.get(dummy.fighterId)?.health ?? dummy.health,
@@ -263,8 +275,9 @@ export interface Hud {
   draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus): void;
 }
 
-const keyLines = (soundOn: boolean): string => [
-  'move W A S D   punch U I O   kick J K L   jump Space   guard + lock Left Shift',
+/** The key line. The keys 5 and 6 are `FIGHTER_KEYS` of the key driver. */
+export const keyLines = (soundOn: boolean, player: string, dummy: string): string => [
+  `move W A S D   punch U I O   kick J K L   jump Space   guard + lock Left Shift   next fighter: 5 player (${player})  6 dummy (${dummy})`,
   `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
 ].join('\n');
 
@@ -413,7 +426,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     if (!model) return;
     const { player, dummy, combo, accepted } = model;
 
-    setText(playerText, `PLAYER  ${player.status}`);
+    setText(playerText, `PLAYER  ${player.name}\n${player.status}`);
     meterFills.forEach((el, i) => {
       const part = player.bars[i] ?? 0;
       setWidth(el, `${part * 100}%`);
@@ -429,7 +442,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
       setText(buttons, entry?.buttons ?? '');
     });
 
-    setText(dummyText, `DUMMY  ${dummy.status}`);
+    setText(dummyText, `DUMMY  ${dummy.name}\n${dummy.status}`);
     setWidth(healthFill, `${(dummy.health / Math.max(dummy.healthMax, 1)) * 100}%`);
     setText(dummyInfo, `health ${dummy.health} / ${dummy.healthMax}\nmode ${dummy.mode}\nmeter mode ${dummy.meterMode}`);
 
@@ -441,7 +454,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     setText(acceptedInput, accepted?.input ?? '');
 
     setText(clock, `tick ${state.tick}${paused ? '  PAUSED' : ''}${boxes ? `  boxes on  sounds ${sound.played}` : ''}${state.freeze > 0 ? '  FREEZE' : ''}`);
-    setText(keyBox, keyLines(sound.on));
+    setText(keyBox, keyLines(sound.on, player.name, dummy.name));
     drawFrames(model.frames);
   }
 

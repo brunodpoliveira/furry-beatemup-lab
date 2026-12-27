@@ -25,6 +25,10 @@ export interface ShellOptions {
   readonly sound: boolean;
   /** `volume=N`: the volume of the sound in percent, from 0 to 100. Default: 70. */
   readonly volume: number;
+  /** `p1=<fighter id>`: the fighter of the player, an id of fighters.json. Default: fox. */
+  readonly p1: string;
+  /** `p2=<fighter id>`: the fighter that is the dummy. Default: dummy. */
+  readonly p2: string;
 }
 
 /** The largest value of the option `shake`. */
@@ -47,7 +51,16 @@ export function parseShellOptions(search: string): ShellOptions {
     shake: Math.min(int(q.get('shake')) ?? 100, MAX_SHAKE_PERCENT),
     sound: q.get('sound') !== '0',
     volume: Math.min(int(q.get('volume')) ?? 70, MAX_VOLUME_PERCENT),
+    p1: q.get('p1') ?? 'fox',
+    p2: q.get('p2') ?? 'dummy',
   };
+}
+
+/** The errors of the options `p1` and `p2`. `ids` are the ids of fighters.json. Empty: both are right. */
+export function fighterErrors({ p1, p2 }: Pick<ShellOptions, 'p1' | 'p2'>, ids: readonly string[]): string[] {
+  return Object.entries({ p1, p2 })
+    .filter(([, id]) => !ids.includes(id))
+    .map(([name, id]) => `${name}=${id}: there is no fighter with this id. Use one of: ${ids.join(', ')}`);
 }
 
 /** The number of frame times that the hook keeps. */

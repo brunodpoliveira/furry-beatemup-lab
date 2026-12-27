@@ -2,9 +2,10 @@
 export { idleDriver } from './idle.ts';
 export type { Driver } from './driver.ts';
 export {
-  checkTrainingKeys, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS, trainingKeyCommand,
-  type KeyFrame, type KeyPlayer, type MeasuredMove,
+  checkTrainingKeys, FIGHTER_KEYS, fighterKeyCommand, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS,
+  trainingKeyCommand, type KeyFrame, type KeyPlayer, type MeasuredMove,
 } from './keys.ts';
+export { checkRoster, makeRosterDriver, type RosterContent } from './roster.ts';
 export { findScenario, SCENARIOS, type Scenario } from './scenarios.ts';
-export { runScenario, type SimOptions, type SimResult } from './sim.ts';
+export { runScenario, type FighterChoice, type SimOptions, type SimResult } from './sim.ts';
 export { checkTraining, makeTrainingDriver } from './training.ts';

@@ -1,12 +1,15 @@
 // The 3D view of the training room: a greybox room, the fighters, the boxes of the rules, projectiles and beams.
-// It reads the core state and never writes it. The fighters are the fox model of the lab.
-// With `greybox=1`, or when the model does not load, they are plain boxes.
+// It reads the core state and never writes it. The bipeds are the fox model of the lab.
+// A fighter with no model is a plain body: a box of the size of its body box, with its name over it.
+// With `greybox=1`, or when the model does not load, all fighters are plain bodies.
 
 import * as THREE from 'three';
 import {
   bodyScale, currentMove, hurtBox, placeBox, PLAYER, pushBox,
   type FighterState, type GameState, type StepContext, type WorldBox,
 } from '../core/index.ts';
+import type { BodyPlan } from '../content/schema.ts';
+import { hitBox } from '../core/geometry.ts';
 import { poseOf } from './anim/animate.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
@@ -40,6 +43,12 @@ const COLORS = {
   hurt: 0x39d98a, hit: 0xff4d4d, push: 0x4d9bff, projectile: 0xffc247, beam: 0xfff0a8,
 };
 
+/** The color of a plain body, by the body plan. The dummy has a darker one, so two equal fighters are not the same. */
+const PLAN_COLORS: Readonly<Record<BodyPlan, number>> = { biped: COLORS.player, quad: 0xc4532b, slime: 0x4bbf3a, tentacle: 0x9a63d0 };
+const DUMMY_SHADE = 0.6;
+/** The body plans that the model of this module fits. The other fighters show as plain bodies. */
+const MODEL_PLANS: ReadonlySet<BodyPlan> = new Set(['biped']);
+
 /** The color of the body that takes a hit. */
 const FLASHES: Readonly<Record<Flash, Tint>> = {
   hit: { color: 0xffffff, amount: 0.92 },
@@ -47,7 +56,10 @@ const FLASHES: Readonly<Record<Flash, Tint>> = {
 };
 
 interface FighterView {
+  readonly fighterId: string;
   readonly group: THREE.Group;
+  /** The name over a plain body. Null for a fighter with a model. */
+  readonly label: THREE.Sprite | null;
   readonly body: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
   readonly nose: THREE.Mesh;
   readonly shadow: THREE.Mesh;
@@ -118,16 +130,65 @@ function buildFigure(source: FighterModelSource, f: FighterState, ctx: StepConte
   return { figure, pose: fighter.pose, setTint: fighter.setTint };
 }
 
-function buildFighter(scene: THREE.Scene, color: number, { figure, pose, setTint }: Figure): FighterView {
+/** The shadow circle fits a body box of this width and depth, in metres. A larger body gets a larger shadow. */
+const SHADOW_BODY = 0.5;
+/** The height of the name over a plain body, in metres. */
+const LABEL_HEIGHT = 0.2;
+
+function buildLabel(text: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  const font = 'bold 44px ui-monospace, Menlo, Consolas, monospace';
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error('the browser gives no 2D canvas for the name of a fighter');
+  g.font = font;
+  canvas.width = Math.ceil(g.measureText(text).width) + 24;
+  canvas.height = 64;
+  // A new size clears the canvas and its settings.
+  g.font = font;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 8;
+  g.strokeStyle = '#0c0e14';
+  g.fillStyle = '#e8eaf0';
+  g.strokeText(text, canvas.width / 2, canvas.height / 2);
+  g.fillText(text, canvas.width / 2, canvas.height / 2);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }));
+  label.scale.set((LABEL_HEIGHT * canvas.width) / canvas.height, LABEL_HEIGHT, 1);
+  label.renderOrder = 11;
+  return label;
+}
+
+/** Takes a fighter that the player replaced out of the scene. The model file keeps its shared parts. */
+function removeFighter(scene: THREE.Scene, view: FighterView): void {
+  scene.remove(view.group, view.shadow);
+  view.body.geometry.dispose();
+  view.body.material.dispose();
+  view.label?.material.map?.dispose();
+  view.label?.material.dispose();
+  view.figure?.traverse((o) => {
+    if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+  });
+}
+
+function buildFighter(scene: THREE.Scene, f: FighterState, { figure, pose, setTint }: Figure, ctx: StepContext): FighterView {
+  const def = ctx.fighterById.get(f.fighterId);
+  if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
+  // The greybox view of the biped keeps its two colors.
+  const color = new THREE.Color(def.bodyPlan === 'biped' && f.id !== PLAYER ? COLORS.dummy : PLAN_COLORS[def.bodyPlan]);
+  if (def.bodyPlan !== 'biped' && f.id !== PLAYER) color.multiplyScalar(DUMMY_SHADE);
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color }));
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: COLORS.nose }));
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }));
   shadow.rotation.x = -Math.PI / 2;
+  const label = figure ? null : buildLabel(def.name);
   if (figure) group.add(figure);
   else group.add(body, nose);
+  if (label) group.add(label);
   scene.add(group, shadow);
-  return { group, body, nose, shadow, figure, pose, setTint };
+  return { fighterId: f.fighterId, group, label, body, nose, shadow, figure, pose, setTint };
 }
 
 /** The 12 edges of a box, as line segment points. */
@@ -158,7 +219,7 @@ function activeHitBoxes(f: FighterState, ctx: StepContext): WorldBox[] {
   const move = currentMove(f, ctx);
   if (!move || !f.move) return [];
   const frame = f.move.frame;
-  return move.hits.filter((h) => frame >= h.fromFrame && frame <= h.toFrame).map((h) => placeBox(h.box, f.pos, f.facing, bodyScale(f, ctx)));
+  return move.hits.filter((h) => frame >= h.fromFrame && frame <= h.toFrame).map((h) => hitBox(h.box, h, f.pos, f.facing, bodyScale(f, ctx)));
 }
 
 export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options: { boxes: boolean }): View {
@@ -208,7 +269,8 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
 
   function figureOf(f: FighterState): Figure {
     const none: Figure = { figure: null, pose: null, setTint: null };
-    if (model === null || typeof model === 'string') return none;
+    const plan = ctx.fighterById.get(f.fighterId)?.bodyPlan;
+    if (model === null || typeof model === 'string' || !plan || !MODEL_PLANS.has(plan)) return none;
     try {
       return buildFigure(model, f, ctx);
     } catch (e) {
@@ -218,8 +280,11 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   }
 
   function draw(state: GameState, feel: Pick<Feel, 'camera' | 'body'>): void {
-    for (const f of state.fighters.slice(fighters.length)) {
-      fighters.push(buildFighter(scene, f.id === PLAYER ? COLORS.player : COLORS.dummy, figureOf(f)));
+    for (const f of state.fighters) {
+      const old = fighters[f.id];
+      if (old?.fighterId === f.fighterId) continue;
+      if (old) removeFighter(scene, old);
+      fighters[f.id] = buildFighter(scene, f, figureOf(f), ctx);
     }
     const hurt: WorldBox[] = [];
     const hit: WorldBox[] = [];
@@ -241,15 +306,18 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
       view.figure?.scale.set(f.facing, 1, 1);
       view.pose?.(poseOf(f, ctx));
-      // Greybox: a fighter on the floor shows as a low, long box.
-      view.body.scale.set(lying ? h : w, lying ? w * 0.6 : h, d);
-      view.body.position.set(0, (lying ? w * 0.6 : h) / 2, 0);
+      // A plain body on the floor shows as a low, long box: its long side lies, and its short side is lower.
+      const bodyW = lying ? Math.max(w, h) : w;
+      const bodyH = lying ? Math.min(w, h) * 0.6 : h;
+      view.body.scale.set(bodyW, bodyH, d);
+      view.body.position.set(0, bodyH / 2, 0);
       view.nose.scale.set(0.16, 0.12, 0.2);
-      view.nose.position.set(f.facing * (w / 2 + 0.08), lying ? w * 0.3 : h * 0.86, 0);
+      view.nose.position.set(f.facing * (w / 2 + 0.08), h * 0.86, 0);
       view.nose.visible = !lying;
+      view.label?.position.set(0, bodyH + LABEL_HEIGHT, 0);
       view.shadow.position.set(f.pos.x * M, 0.004, f.pos.z * M);
       const shrink = 1 / (1 + f.pos.y * M);
-      view.shadow.scale.set(shrink, shrink, shrink);
+      view.shadow.scale.set((shrink * w) / SHADOW_BODY, (shrink * d) / SHADOW_BODY, 1);
       hurt.push(box);
       hit.push(...activeHitBoxes(f, ctx));
       if (f.grounded) push.push(pushBox(f, ctx));
@@ -259,7 +327,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     for (const p of state.projectiles) {
       projectileMeshes.get(p.id)?.position.set(p.pos.x * M, p.pos.y * M, p.pos.z * M);
       const move = ctx.moveById.get(p.moveId);
-      if (move?.projectile) hit.push(placeBox(move.projectile.hit.box, p.pos, p.facing, 1000));
+      if (move?.projectile) hit.push(hitBox(move.projectile.hit.box, move.projectile.hit, p.pos, p.facing, 1000));
     }
     sync(beamMeshes, state.beams.map((b) => b.id), () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), beamMaterial));
     for (const b of state.beams) {
@@ -270,7 +338,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const box = placeBox(move.beam.box, owner.pos, owner.facing, bodyScale(owner, ctx));
       mesh.scale.set((box.x1 - box.x0) * M, (box.y1 - box.y0) * M * 0.6, 0.3);
       mesh.position.set(((box.x0 + box.x1) / 2) * M, ((box.y0 + box.y1) / 2) * M, owner.pos.z * M);
-      hit.push(box);
+      hit.push(hitBox(move.beam.box, move.beam.hit, owner.pos, owner.facing, bodyScale(owner, ctx)));
     }
 
     for (const layer of Object.values(layers)) layer.object.visible = boxesOn;

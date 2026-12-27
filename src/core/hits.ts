@@ -4,8 +4,9 @@
 import type { Hit, Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { ActiveMove, FighterState, GameState, StepContext } from './contracts/types.ts';
+import { movementOf } from './context.ts';
 import { emit } from './emit.ts';
-import { bodyScale, hurtBox, mulPermille, overlap, placeBox } from './geometry.ts';
+import { bodyScale, hitBox, hurtBox, mulPermille, overlap } from './geometry.ts';
 import { isHeld } from './input.ts';
 import { fallSpeed } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
@@ -80,7 +81,7 @@ function isSafe(f: FighterState, against: 'strike' | 'throw', ctx: StepContext):
       return f.grounded; // It landed on this tick. The next `stunTick` gives it the status `knockdown`.
     case 'backdash':
       // `step` counts the tick that starts the back dash before the hits of that tick.
-      return f.statusTicks <= ctx.content.rules.movement.backdashSafeTicks;
+      return f.statusTicks <= movementOf(f, ctx).backdashSafeTicks;
     default: {
       const frame = f.move?.frame ?? 0;
       return currentMove(f, ctx)?.safe.some((s) => (s.against === 'all' || s.against === against) && frame >= s.fromFrame && frame <= s.toFrame) ?? false;
@@ -369,7 +370,7 @@ function strikeOverlaps(state: GameState, attacker: FighterState, ctx: StepConte
   if (!move || !active || !isActiveFrame(attacker, ctx)) return [];
   return move.hits.flatMap((hit, index) => {
     if (active.frame < hit.fromFrame || active.frame > hit.toFrame) return [];
-    const box = placeBox(hit.box, attacker.pos, attacker.facing, bodyScale(attacker, ctx));
+    const box = hitBox(hit.box, hit, attacker.pos, attacker.facing, bodyScale(attacker, ctx));
     return state.fighters
       .filter((target) => target !== attacker
         && !active.hitLog.some((l) => l.hit === index && l.target === target.id)

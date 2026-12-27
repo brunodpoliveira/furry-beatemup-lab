@@ -8,7 +8,7 @@ import {
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
-import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, MAX_HELD, noteHud, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
 import { testContext, testMove } from './helpers/bundle.ts';
 
 const ctx = testContext();
@@ -234,6 +234,32 @@ describe('the combo, health, meter and motion displays', () => {
     room.tap('lp');
     expect(room.named('motion_read')[0]?.detail.motion).toBe('qcf');
     expect(room.model.accepted).toEqual({ input: 'quarter circle forward + LP', name: 'Test shot' });
+  });
+});
+
+describe('the names of the fighters', () => {
+  it('shows the name of each fighter, and the new name after a change', () => {
+    const room = new Room();
+    expect([room.model.player.name, room.model.dummy.name]).toEqual(['fox', 'dummy']);
+    room.tick([{ kind: 'select-fighter', fighter: DUMMY, fighterId: 'fox' }]);
+    expect([room.model.player.name, room.model.dummy.name]).toEqual(['fox', 'fox']);
+  });
+
+  it('has both names in the key line, with the keys that change them', () => {
+    const [first] = keyLines(true, 'Bracken', 'Dollop').split('\n');
+    expect(first).toContain('next fighter: 5 player (Bracken)  6 dummy (Dollop)');
+  });
+
+  it('clears the frame data and the motion when the player changes, and keeps them when the dummy changes', () => {
+    const room = new Room();
+    room.tap('lp');
+    room.until(() => room.named('move_ended').length === 1);
+    room.tick([{ kind: 'select-fighter', fighter: DUMMY, fighterId: 'fox' }]);
+    expect(room.model.frames?.name).toBe('Test jab');
+    expect(room.model.accepted?.name).toBe('Test jab');
+    room.tick([{ kind: 'select-fighter', fighter: PLAYER, fighterId: 'dummy' }]);
+    expect(room.model.frames).toBeNull();
+    expect(room.model.accepted).toBeNull();
   });
 });
 
