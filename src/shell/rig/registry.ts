@@ -1,0 +1,67 @@
+// The one table of the rigs, by body plan. The view selects the rig of a fighter here.
+// A body plan with no rig keeps the plain body of the view. To add a rig, add its row to PLAN_RIGS.
+
+import type * as THREE from 'three';
+import type { BodyPlan } from '../../content/schema.ts';
+import type { FighterState, StepContext } from '../../core/index.ts';
+import { poseOf } from '../anim/animate.ts';
+import { quadPoseOf } from '../anim/quad-animate.ts';
+import { loadFighterModel } from './model.ts';
+import { loadQuadModel } from './quad-model.ts';
+import type { Body } from './skeleton.ts';
+import type { ToonLook } from './toon.ts';
+
+/** Core lengths are tenths of a millimetre. The view uses metres. */
+const M = 1 / 10000;
+
+export interface FigureLook {
+  readonly body: Body;
+  /** The standing box of the fighter, in metres. The model fits it. */
+  readonly width: number;
+  readonly height: number;
+  /** One flat color in place of the texture. */
+  readonly color?: number;
+}
+
+/** A fighter in the scene. */
+export interface Figure {
+  /** The feet of the standing pose are at the origin, and the model faces +x. */
+  readonly object: THREE.Object3D;
+  /** Shows the pose of a core state. */
+  show(f: FighterState, ctx: StepContext): void;
+  /** One flat color over the body, or null for the normal look. */
+  setTint: ToonLook['setTint'];
+}
+
+/** Makes the figures of one body plan. They share the geometry and the textures. */
+export type FigureMaker = (look: FigureLook) => Figure;
+
+export interface PlanRig {
+  /** The name of the model in an error text. */
+  readonly name: string;
+  /** Loads the files of the model. The view calls it one time. */
+  load(): Promise<FigureMaker>;
+}
+
+export const PLAN_RIGS: Readonly<Partial<Record<BodyPlan, PlanRig>>> = {
+  biped: {
+    name: 'fox',
+    async load() {
+      const source = await loadFighterModel(new URL('../../../art/model3d/fox_rigged.glb', import.meta.url).href);
+      return (look) => {
+        const model = source.create(look);
+        return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(poseOf(f, ctx)) };
+      };
+    },
+  },
+  quad: {
+    name: 'quadruped',
+    async load() {
+      const source = await loadQuadModel(new URL('../../../art/plans/quad.glb', import.meta.url).href);
+      return (look) => {
+        const model = source.create(look);
+        return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(quadPoseOf(f, ctx), f.grounded ? null : f.pos.y * M) };
+      };
+    },
+  },
+};

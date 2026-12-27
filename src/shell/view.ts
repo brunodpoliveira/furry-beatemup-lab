@@ -1,7 +1,7 @@
 // The 3D view of the training room: a greybox room, the fighters, the boxes of the rules, projectiles and beams.
-// It reads the core state and never writes it. The bipeds are the fox model of the lab.
+// It reads the core state and never writes it. The body plan of a fighter selects its model (`rig/registry.ts`).
 // A fighter with no model is a plain body: a box of the size of its body box, with its name over it.
-// With `greybox=1`, or when the model does not load, all fighters are plain bodies.
+// With `greybox=1`, all fighters are plain bodies. When a model does not load, its fighters are plain bodies.
 
 import * as THREE from 'three';
 import {
@@ -10,32 +10,39 @@ import {
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
 import { hitBox } from '../core/geometry.ts';
-import { poseOf } from './anim/animate.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
-import { loadFighterModel, type FighterModel, type FighterModelSource } from './rig/model.ts';
+import { PLAN_RIGS, type Figure, type FigureMaker } from './rig/registry.ts';
 import { BODIES } from './rig/skeleton.ts';
 import type { Tint } from './rig/toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
 
-const MODEL_URL = new URL('../../art/model3d/fox_rigged.glb', import.meta.url).href;
-
-function modelError(e: unknown): string {
-  return `the fox model did not load: ${e instanceof Error ? e.message : String(e)}`;
+interface LoadedRigs {
+  readonly makers: ReadonlyMap<BodyPlan, FigureMaker>;
+  readonly errors: readonly string[];
 }
 
-async function loadModel(): Promise<FighterModelSource | string | null> {
-  if (parseShellOptions(window.location.search).greybox) return null;
-  return loadFighterModel(MODEL_URL).catch(modelError);
+const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** Loads the model of each body plan one time. The keys 5 and 6 can put any fighter in the room, so all of them load. */
+async function loadRigs(): Promise<LoadedRigs> {
+  const makers = new Map<BodyPlan, FigureMaker>();
+  const errors: string[] = [];
+  if (parseShellOptions(window.location.search).greybox) return { makers, errors };
+  await Promise.all(Object.entries(PLAN_RIGS).map(async ([plan, rig]) => {
+    try {
+      makers.set(plan as BodyPlan, await rig.load());
+    } catch (e) {
+      errors.push(`the ${rig.name} model did not load: ${errorText(e)}`);
+    }
+  }));
+  return { makers, errors };
 }
 
-/**
- * The model, or the error text, or null for the greybox view.
- * This module waits for the file. Thus `main.ts` starts the game, and sets `ready`, only after the model is here.
- */
-const model = await loadModel();
+/** This module waits for the files. Thus `main.ts` starts the game, and sets `ready`, only after the models are here. */
+const rigs = await loadRigs();
 
 const COLORS = {
   floor: 0x2a2f3a, floorLine: 0x4a5264, depthLine: 0x39404e, wall: 0x1f232c,
@@ -46,8 +53,6 @@ const COLORS = {
 /** The color of a plain body, by the body plan. The dummy has a darker one, so two equal fighters are not the same. */
 const PLAN_COLORS: Readonly<Record<BodyPlan, number>> = { biped: COLORS.player, quad: 0xc4532b, slime: 0x4bbf3a, tentacle: 0x9a63d0 };
 const DUMMY_SHADE = 0.6;
-/** The body plans that the model of this module fits. The other fighters show as plain bodies. */
-const MODEL_PLANS: ReadonlySet<BodyPlan> = new Set(['biped']);
 
 /** The color of the body that takes a hit. */
 const FLASHES: Readonly<Record<Flash, Tint>> = {
@@ -63,15 +68,11 @@ interface FighterView {
   readonly body: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
   readonly nose: THREE.Mesh;
   readonly shadow: THREE.Mesh;
-  /** Holds the fox model. Its x scale is the facing. Null in the greybox view. */
-  readonly figure: THREE.Group | null;
-  /** Sets the pose of the fox model. Null in the greybox view. */
-  readonly pose: FighterModel['pose'] | null;
-  /** Sets the flash of the fox model. Null in the greybox view. */
-  readonly setTint: FighterModel['setTint'] | null;
+  /** Holds the model. Its x scale is the facing. Null for a plain body. */
+  readonly holder: THREE.Group | null;
+  /** The model. Null for a plain body. */
+  readonly figure: Figure | null;
 }
-
-type Figure = Pick<FighterView, 'figure' | 'pose' | 'setTint'>;
 
 export interface View {
   /** Draws one frame from the state. `feel` gives the camera, the flash and the shake of each body. */
@@ -120,14 +121,13 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   scene.add(lines(lanes, COLORS.depthLine));
 }
 
-/** The fox model. Its standing pose is as high as the standing hurt box. The dummy has one flat color. */
-function buildFigure(source: FighterModelSource, f: FighterState, ctx: StepContext): Figure {
+/** The model of a fighter, in the size of its standing hurt box. The dummy has one flat color. */
+function buildFigure(make: FigureMaker, f: FighterState, ctx: StepContext): Figure {
   const box = hurtBox({ ...f, grounded: true }, ctx);
-  const body = BODIES[f.bodyType];
-  const fighter = source.create({ body, height: (box.y1 - box.y0) * M, ...(f.id === PLAYER ? {} : { color: COLORS.dummy }) });
-  const figure = new THREE.Group();
-  figure.add(fighter.object);
-  return { figure, pose: fighter.pose, setTint: fighter.setTint };
+  return make({
+    body: BODIES[f.bodyType], width: (box.x1 - box.x0) * M, height: (box.y1 - box.y0) * M,
+    ...(f.id === PLAYER ? {} : { color: COLORS.dummy }),
+  });
 }
 
 /** The shadow circle fits a body box of this width and depth, in metres. A larger body gets a larger shadow. */
@@ -167,12 +167,12 @@ function removeFighter(scene: THREE.Scene, view: FighterView): void {
   view.body.material.dispose();
   view.label?.material.map?.dispose();
   view.label?.material.dispose();
-  view.figure?.traverse((o) => {
+  view.holder?.traverse((o) => {
     if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
   });
 }
 
-function buildFighter(scene: THREE.Scene, f: FighterState, { figure, pose, setTint }: Figure, ctx: StepContext): FighterView {
+function buildFighter(scene: THREE.Scene, f: FighterState, figure: Figure | null, ctx: StepContext): FighterView {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
   // The greybox view of the biped keeps its two colors.
@@ -184,11 +184,12 @@ function buildFighter(scene: THREE.Scene, f: FighterState, { figure, pose, setTi
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }));
   shadow.rotation.x = -Math.PI / 2;
   const label = figure ? null : buildLabel(def.name);
-  if (figure) group.add(figure);
+  const holder = figure ? new THREE.Group().add(figure.object) : null;
+  if (holder) group.add(holder);
   else group.add(body, nose);
   if (label) group.add(label);
   scene.add(group, shadow);
-  return { fighterId: f.fighterId, group, label, body, nose, shadow, figure, pose, setTint };
+  return { fighterId: f.fighterId, group, label, body, nose, shadow, holder, figure };
 }
 
 /** The 12 edges of a box, as line segment points. */
@@ -265,17 +266,17 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   const reportError = (text: string): void => {
     window.__fb?.errors.push(text);
   };
-  if (typeof model === 'string') reportError(model);
+  rigs.errors.forEach(reportError);
 
-  function figureOf(f: FighterState): Figure {
-    const none: Figure = { figure: null, pose: null, setTint: null };
+  function figureOf(f: FighterState): Figure | null {
     const plan = ctx.fighterById.get(f.fighterId)?.bodyPlan;
-    if (model === null || typeof model === 'string' || !plan || !MODEL_PLANS.has(plan)) return none;
+    const make = plan && rigs.makers.get(plan);
+    if (!make) return null;
     try {
-      return buildFigure(model, f, ctx);
+      return buildFigure(make, f, ctx);
     } catch (e) {
-      reportError(modelError(e));
-      return none;
+      reportError(`the model of "${f.fighterId}" did not start: ${errorText(e)}`);
+      return null;
     }
   }
 
@@ -300,12 +301,12 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       // The shake moves the picture of the body only. The boxes and the shadow stay at the core position.
       const { flash, shakeX } = feel.body(f.id);
       const tint = flash ? FLASHES[flash] : null;
-      view.setTint?.(tint);
+      view.figure?.setTint(tint);
       view.body.material.emissive.set(tint?.color ?? 0x000000).multiplyScalar(tint?.amount ?? 0);
       view.group.position.set(f.pos.x * M + shakeX, f.pos.y * M, f.pos.z * M);
       // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
-      view.figure?.scale.set(f.facing, 1, 1);
-      view.pose?.(poseOf(f, ctx));
+      view.holder?.scale.set(f.facing, 1, 1);
+      view.figure?.show(f, ctx);
       // A plain body on the floor shows as a low, long box: its long side lies, and its short side is lower.
       const bodyW = lying ? Math.max(w, h) : w;
       const bodyH = lying ? Math.min(w, h) * 0.6 : h;

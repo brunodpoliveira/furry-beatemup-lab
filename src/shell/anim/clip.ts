@@ -3,7 +3,8 @@
 // so a change of the frame data keeps the pose in time with the rules (CLAUDE.md, rule 9).
 
 import type { Move } from '../../content/schema.ts';
-import type { Key, Motion } from '../rig/sampler.ts';
+import type { FighterStatus } from '../../core/index.ts';
+import type { Key, Motion, Pose } from '../rig/sampler.ts';
 
 /** A key pose at a part of the way through its phase: 0 is the start, 1 is the end. */
 export interface PartKey extends Omit<Key, 'f'> {
@@ -40,28 +41,36 @@ const FALL_TICKS = 10;
  */
 export type Clock = 'loop' | 'elapsed' | 'span' | 'left' | 'flight';
 
-export interface StatusClip {
+export interface StatusClip<P = Pose> {
   readonly clock: Clock;
-  readonly motion: Motion;
+  readonly motion: Motion<P>;
 }
 
-export const lastFrame = (motion: Motion): number => motion.keys.at(-1)?.f ?? 0;
+/** The clips that every body plan has: one for each status, and one for each walk. */
+export interface ClipSet<P = Pose> {
+  readonly status: Readonly<Record<FighterStatus, StatusClip<P>>>;
+  readonly walk: StatusClip<P>;
+  readonly guardWalk: StatusClip<P>;
+  readonly guardWalkBack: StatusClip<P>;
+}
+
+export const lastFrame = <P>(motion: Motion<P>): number => motion.keys.at(-1)?.f ?? 0;
 
 /** A frame of a loop. The loop plays from its second round, so the tail also has frames before frame 0. */
-export function loopFrame(motion: Motion, ticks: number): number {
+export function loopFrame<P>(motion: Motion<P>, ticks: number): number {
   const length = lastFrame(motion) / 2;
   return length > 0 ? length + (ticks % length) : 0;
 }
 
 /** Makes a loop from the keys of one round. The last key is equal to the first key. */
-export function loop(name: string, keys: Motion['keys']): Motion {
+export function loop<P>(name: string, keys: Motion<P>['keys']): Motion<P> {
   const length = keys.at(-1)?.f ?? 0;
   const again = keys.slice(1).map((k) => ({ ...k, f: k.f + length }));
   return { name, keys: [...keys, ...again] };
 }
 
 /** The same loop, back in time. */
-export function reversed(name: string, motion: Motion): Motion {
+export function reversed<P>(name: string, motion: Motion<P>): Motion<P> {
   const end = lastFrame(motion);
   const [first, ...rest] = [...motion.keys].reverse().map((k) => ({ ...k, f: end - k.f }));
   if (!first) throw new Error(`the motion "${motion.name}" has no key`);
