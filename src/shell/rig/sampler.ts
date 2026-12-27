@@ -18,19 +18,20 @@ export type Pose =
 
 export type Ease = 'lin' | 'io' | 'out' | 'in';
 
-export interface Key {
+/** `P` is the pose of the body plan. Default: the biped. */
+export interface Key<P = Pose> {
   readonly f: number;
   /** The curve from the key before to this key. Default: `io`. */
   readonly e?: Ease;
   /** x and y move the hips, in metres of the normal body. yaw is in degrees: 0 faces the camera, 90 faces along x. */
   readonly root: { readonly x: number; readonly y: number; readonly yaw: number };
-  readonly pose: Pose;
+  readonly pose: P;
 }
 
-export interface Motion {
+export interface Motion<P = Pose> {
   readonly name: string;
   /** At least one key, with rising frame numbers. */
-  readonly keys: readonly [Key, ...Key[]];
+  readonly keys: readonly [Key<P>, ...Key<P>[]];
 }
 
 export interface Sample {
@@ -51,10 +52,10 @@ const TAIL_DRAG = 5;
 
 const LIMB_REST = LIMBS.map((limb) => ({ ...limb, rest: restDirection(limb) }));
 
-const turns = (steps: Turns | undefined): Quat => (steps ?? []).reduce((q, [axis, deg]) => multiply(q, axisAngle(axis, deg)), IDENTITY);
+export const turns = (steps: Turns | undefined): Quat => (steps ?? []).reduce((q, [axis, deg]) => multiply(q, axisAngle(axis, deg)), IDENTITY);
 
 /** The two keys around a frame, and the eased part of the way between them. */
-function keysAt(motion: Motion, f: number): { a: Key; b: Key; e: number } {
+export function keysAt<P>(motion: Motion<P>, f: number): { a: Key<P>; b: Key<P>; e: number } {
   const { keys } = motion;
   let a = keys[0];
   let b = keys[0];

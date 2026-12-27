@@ -2,10 +2,11 @@
 // It keeps no time of its own. In hit stop and in a freeze the counters of the core stand still, so the pose holds.
 
 import type { Move } from '../../content/schema.ts';
+import { movementOf } from '../../core/context.ts';
 import { currentMove, type FighterState, type StepContext } from '../../core/index.ts';
 import { sample, type Motion, type Sample } from '../rig/sampler.ts';
 import { BODIES } from '../rig/skeleton.ts';
-import { lastFrame, loopFrame, moveMotions, type MoveMotions, type StatusClip } from './clip.ts';
+import { lastFrame, loopFrame, moveMotions, type ClipSet, type MoveMotions, type StatusClip } from './clip.ts';
 import { inAir, onGround } from './ground.ts';
 import { MOVE_CLIPS } from './moves.ts';
 import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
@@ -38,18 +39,21 @@ export function moveFrame(f: FighterState, move: Move): MotionFrame | null {
   return { motion: motions.main, frame };
 }
 
+const BIPED_CLIPS: ClipSet = { status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK };
+
 /** A walk has the clip of its direction. All other states have the clip of their status. */
-function statusClip(f: FighterState): StatusClip {
+export function statusClip<P>(f: FighterState, clips: ClipSet<P>): StatusClip<P> {
   if (f.vel.x !== 0 || f.vel.z !== 0) {
-    if (f.status === 'neutral') return WALK;
-    if (f.status === 'guard') return f.vel.x * f.facing < 0 ? GUARD_WALK_BACK : GUARD_WALK;
+    if (f.status === 'neutral') return clips.walk;
+    if (f.status === 'guard') return f.vel.x * f.facing < 0 ? clips.guardWalkBack : clips.guardWalk;
   }
-  return STATUS_CLIPS[f.status];
+  return clips.status[f.status];
 }
 
 /** The full time of a status with a fixed time in the rules, or null. */
 function fullTicks(f: FighterState, ctx: StepContext): number | null {
-  const { movement, hit } = ctx.content.rules;
+  const { hit } = ctx.content.rules;
+  const movement = movementOf(f, ctx);
   switch (f.status) {
     case 'dash': return movement.dashTicks;
     case 'backdash': return movement.backdashTicks;
@@ -59,7 +63,8 @@ function fullTicks(f: FighterState, ctx: StepContext): number | null {
   }
 }
 
-function clockFrame({ clock, motion }: StatusClip, f: FighterState, ctx: StepContext): number {
+/** The frame of a status clip now. Every body plan uses it. */
+export function clockFrame<P>({ clock, motion }: StatusClip<P>, f: FighterState, ctx: StepContext): number {
   const end = lastFrame(motion);
   switch (clock) {
     case 'loop': return loopFrame(motion, f.statusTicks);
@@ -70,7 +75,7 @@ function clockFrame({ clock, motion }: StatusClip, f: FighterState, ctx: StepCon
       return full ? Math.max(0, end * (1 - f.ticksLeft / full)) : f.statusTicks;
     }
     case 'flight': {
-      const { jumpSpeedY } = ctx.content.rules.movement;
+      const { jumpSpeedY } = movementOf(f, ctx);
       return Math.max(0, (end / 2) * (1 - f.vel.y / jumpSpeedY));
     }
   }
@@ -81,7 +86,7 @@ export function motionFrame(f: FighterState, ctx: StepContext): MotionFrame {
   const move = currentMove(f, ctx);
   const playing = move ? moveFrame(f, move) : null;
   if (playing) return playing;
-  const clip = statusClip(f);
+  const clip = statusClip(f, BIPED_CLIPS);
   return { motion: clip.motion, frame: clockFrame(clip, f, ctx) };
 }
 
