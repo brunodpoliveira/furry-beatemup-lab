@@ -1,7 +1,8 @@
 // The browser entry: the requestAnimationFrame loop, the keyboard, the controller and the test hook.
 // The core steps at a fixed 60 Hz. A key change applies at the next tick.
 
-import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type DummyMode, type GameState, type InputState } from '../core/index.ts';
+import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameState, type InputState } from '../core/index.ts';
+import { keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
 import { loadContent } from './content.ts';
 import { createEffects } from './effects.ts';
 import { createGamepadReader, type PadReading } from './gamepad.ts';
@@ -18,8 +19,6 @@ window.__fb = hook;
 const canvas = document.querySelector<HTMLCanvasElement>('#view');
 const hudRoot = document.querySelector<HTMLElement>('#hud');
 if (!canvas || !hudRoot) throw new Error('the page has no #view canvas or no #hud element');
-
-const DUMMY_MODES: readonly DummyMode[] = ['stand', 'jump', 'guard-all', 'guard-after-first'];
 
 function showErrors(root: HTMLElement, lines: readonly string[]): void {
   const el = document.createElement('div');
@@ -71,6 +70,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   let lastTime: number | null = null;
   const keys = new Set<string>();
   let pad: PadReading = readPad();
+  /** The URL option `bot=1`: the real-input driver plays in place of the keyboard. */
+  const bot = options.bot ? makeKeyPlayer(options.seed) : null;
 
   function tick(commands: readonly Command[]): void {
     const result = step(state, commands, ctx);
@@ -79,10 +80,21 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     effects.note(result.events, state);
   }
 
-  // The URL option `skip=N`: N ticks with no input before the first frame.
-  for (let i = 0; i < options.skip; i++) tick([]);
+  // The URL option `skip=N`: N ticks before the first frame. With `bot=1` the bot plays them. Without it, they have no input.
+  for (let i = 0; i < options.skip; i++) {
+    if (bot) botTick(bot);
+    else tick([]);
+  }
+
+  /** One tick with the keys of the bot. The keyboard and the controller do not count, so a run is the same each time. */
+  function botTick(player: KeyPlayer): void {
+    const next = keyFrameCommands(player.next(state, ctx), held, state);
+    held = next.held;
+    tick(next.commands);
+  }
 
   function oneTick(): void {
+    if (bot) return botTick(bot);
     const now = joinInputs(inputFromKeys(keys), pad.input);
     const change = inputCommand(PLAYER, held, now);
     held = now;
@@ -97,14 +109,12 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
       case 'KeyB': boxes = !boxes; view.setBoxes(boxes); return true;
       case 'KeyP': paused = !paused; return true;
       case 'KeyN': if (paused) oneTick(); return true;
-      case 'KeyR': pending.push({ kind: 'training-reset', dummyPlace: keys.has('ShiftLeft') ? 'wall' : 'center' }); return true;
-      case 'KeyM': pending.push({ kind: 'set-meter-mode', mode: state.training.meterMode === 'normal' ? 'refill' : 'normal' }); return true;
-      case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': {
-        const mode = DUMMY_MODES[Number(code.slice(5)) - 1];
-        if (mode) pending.push({ kind: 'set-dummy-mode', mode });
-        return true;
+      default: {
+        const command = trainingKeyCommand(code, keys, state);
+        // The bot has its own training keys. One more command would break its script.
+        if (command && !bot) pending.push(command);
+        return command !== null;
       }
-      default: return false;
     }
   }
 

@@ -7,6 +7,7 @@ import { PLAYER, TICK_HZ } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import type { SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
+import { checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
 import { checkTraining, makeTrainingDriver } from './training.ts';
 
 export interface Scenario {
@@ -47,6 +48,15 @@ export const SCENARIOS: readonly Scenario[] = [
     driver: makeTrainingDriver(1),
     makeDriver: makeTrainingDriver,
     check: (result) => checkTraining(result, playerMoves(result)),
+  },
+  {
+    name: 'training-keys',
+    description: 'M4: real inputs. The script of the training room through the key layout of the shell, with human limits.',
+    // The script takes about 5600 ticks. After it, the driver holds no key.
+    ticks: 110 * TICK_HZ,
+    driver: makeTrainingKeysDriver(1),
+    makeDriver: makeTrainingKeysDriver,
+    check: (result) => checkTrainingKeys(result, playerMoves(result)),
   },
 ];
 
