@@ -109,7 +109,8 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | cancels | The list of moves or move groups that can cancel this move, and the window |
 | input | The buttons, and the motion if any |
 | meter | Meter gain on hit, on guard and on whiff. Meter cost for a hyper. |
-| type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: range, the throw result. |
+| only from (optional) | `run`: the move starts only from a run (see "The run" below) |
+| type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
 
 The animation is a second record with the same id: a list of key poses for the sampler of the lab. The shell reads it. The core does not.
 
@@ -143,6 +144,62 @@ The animation is a second record with the same id: a list of key poses for the s
   - The two heavy air normals have a spike: 1,500 down, 40 along the stage and 1,500 up for the bounce. The values are in `content/moves.json`.
 
 The air combo that these rules must connect: the launcher, the follow jump, four air normals, the double jump, two air normals. That is 7 hits. It connects when each press comes from 0 to 3 ticks after the first possible tick. A heavy air normal then spikes the target (hit 8), and a ground normal hits it in the bounce (hit 9).
+
+### The run
+
+A fighter can have a run in place of the dash. The data is `movement.run` of the fighter. The back dash stays.
+
+- Two taps forward start the run. It goes on while forward is held. Its speed is `dashSpeed`, and `dashTicks` has no use.
+- It ends on a release, a turn, a jump or a move. After a release or a turn, the fighter is free on the same tick.
+- The guard button does not end it. The player releases forward first.
+- A jump from the run has the speed `run.jumpSpeedX` along the stage, and the height of a normal jump.
+- A move with `onlyFrom: "run"` starts only from the run. It can have the same buttons as a standing move, and then it wins in the run.
+- In a run, forward is always held. So a normal of the run also wins over a command normal with forward.
+- No cancel goes into a move of the run. The window for the second button works for it, when the first normal started from the run.
+
+### Grabs
+
+Each grab uses the same data, in `grab` of the move. The status of the target is `thrown` for the whole hold.
+
+| Field | Meaning |
+|---|---|
+| `rangeTmm`, `depthTmm` | The far edge and the half width of the grab box, to the position of the target |
+| `nearTmm` (optional) | The near edge of the grab box. Default: 0. |
+| `height` (optional) | The low edge and the size of the grab box. The body box of the target must touch it. A grab for the air needs it. |
+| `targets` (optional) | `ground`, `air` or `both`. Default: `ground`. |
+| `damage` | The damage of the connection. With 0, the connection is no hit of the combo. |
+| `holdTicks` | The length of the hold |
+| `attackerWaits` (optional) | The move of the attacker stands still for the hold. Its recovery comes after the hold. |
+| `pull` (optional) | The target gets to the hold point (`x`, `y`) in `ticks` ticks. Then it stays with the attacker. |
+| `holdHits` (optional) | `count` hits of `damage`. The first one is on hold tick `firstTick`. The next ones come every `gapTicks`. |
+| `hide` (optional) | The target has no body box in the hold, and the shell does not show it. This is the devour. |
+| `throw`, `slam`, `release` or `pin` | The end of the hold. A grab has exactly one of them. |
+
+The four ends:
+
+- **Throw** (`vx`, `vy`): the target flies, and it lies when it lands.
+- **Slam** (`vx`, `speedDown`, `bounceSpeed`): the target goes to the floor and bounces. It counts as the one bounce of the combo (see "Spike").
+- **Release** (`stunTicks`): the target is free at the hold point after this hit stun. Over the floor, it falls with no stun.
+- **Pin**: the target lies on the floor at the place of the attacker. The two bodies do not push until the target gets up.
+
+A release and a pin need a pull.
+
+The rules of all grabs:
+
+- A throw beats the guard, and no cancel goes into a move of the type `grab`. This is true in each group, so a special grab does not come from a chain.
+- A target in hit stun or block stun on the ground is safe. A launched target in the air is not safe from a grab for the air.
+- A grab in the air adds 8% to the fall speed of the target, as a hit does.
+- Each hold hit is a hit of the combo. It uses the damage scale, and it gives meter. It has no hit stop, so the gap is exact.
+- A hit on an attacker that waits breaks the hold. The target is then free where it is.
+- An attacker that does not wait can lose its move, and the throw goes on. The brawler throw works in this way.
+- An attacker that waits cannot act or cancel before the end of the hold. A miss has only the normal recovery.
+
+**On hit, grab.** A strike or a rush can have grab data and a hit window with `grabs: true`. A hit with no guard then starts the hold.
+
+- It is a strike first: the guard stops it, and it can come from a chain.
+- The hit box finds the target, so this grab has no range of its own. It needs `attackerWaits`.
+- The hold starts after the hit stop. The other active frames of the move do not play.
+- When two fighters hit each other on one tick, nobody grabs.
 
 ### Cancels (the chain series of the brawler)
 
@@ -306,7 +363,7 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Fighter | Walk (stage, depth) | Dash | Back dash | Jump (up, along the stage) |
 |---|---|---|---|---|
 | Fox | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
-| Bracken | 500, 320 | 1,150 for 18 ticks | 950 for 14 ticks | 1,100, 560 |
+| Bracken | 500, 320 | a run of 1,150 (section 7). A jump from it has 900 along the stage. | 950 for 14 ticks | 1,100, 560 |
 | Dollop | 260, 180 | 650 for 20 ticks | 560 for 16 ticks | 1,000, 280 |
 | Sargasso | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
 

@@ -2,7 +2,7 @@
 // M2 contract, 2026-12-27: the training room (GDD draft 0.2).
 // Units: lengths are integer tenths of a millimetre, speeds are tenths of a millimetre for each tick, times are ticks.
 
-import type { BodyType, Button, ContentBundle, FighterDef, Move, Movement, Style } from '../../content/schema.ts';
+import type { BodyType, Button, ContentBundle, FighterDef, FighterMovement, Move, Style } from '../../content/schema.ts';
 import type { GameEvent } from './events.ts';
 
 /** The core runs at a fixed 60 ticks for each second. One tick is one frame of frame data. */
@@ -72,6 +72,7 @@ export interface FighterInput {
 
 /**
  * neutral: on the ground, free (it stands or walks). air: in a jump, free. guard: guard is held on the ground.
+ * dash: a dash, or the run of a fighter with `movement.run`.
  * move: a move plays (`move` is set). launched: in the air after a hit, not free. thrown: a grab holds it.
  */
 export type FighterStatus =
@@ -118,13 +119,17 @@ export interface FighterState {
    * For a move that started from a free status, it is equal to `move.frame` when `moveSelect` runs.
    */
   statusTicks: number;
-  /** Ticks left of hitstun, blockstun, knockdown, getup, dash, backdash or thrown. */
+  /** Ticks left of hitstun, blockstun, knockdown, getup, dash, backdash or thrown. A run has no time limit: 0. */
   ticksLeft: number;
   /** Ticks left of the hit stop. A fighter in hit stop does not move and its move frame does not advance. */
   hitStop: number;
   health: number;
   meter: number;
   move: ActiveMove | null;
+  /** 1: the move of now, or the first move before its cancels, started from a run. */
+  moveFromRun: 0 | 1;
+  /** Above 0: the move waits for the hold of its grab (`grab.attackerWaits`). It plays on when this goes down to 0. */
+  waitTicks: number;
   /** Ticks left of the hang after an air hit: the fall uses `rules.hit.hang.gravityPermille`. 0: no hang. */
   hangTicks: number;
   /** The jumps in the air since the last time on the ground. `rules.movement.airJumps` is the limit. */
@@ -139,8 +144,10 @@ export interface FighterState {
   bounceBy: number;
   /** The spikes that it took in the combo of now. Only the first one gives a bounce. */
   spikesTaken: number;
-  /** The fighter that holds it in a grab, or -1. */
+  /** The fighter that holds it in a grab, or -1. After a pin, it stays until the target gets up: the two bodies do not push. */
   heldBy: number;
+  /** The index in `content.moves` of the move that holds it, or -1. */
+  heldMove: number;
   combo: ComboState;
   input: FighterInput;
 }
@@ -177,7 +184,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 4;
+  version: 5;
   seed: number;
   tick: number;
   rng: RngState;
@@ -215,7 +222,7 @@ export interface StepContext {
   readonly styleById: ReadonlyMap<string, Style>;
   readonly fighterById: ReadonlyMap<string, FighterDef>;
   /** `rules.movement` with the values that each fighter replaces. Read it with `movementOf` (src/core/context.ts). */
-  readonly movementByFighter: ReadonlyMap<string, Movement>;
+  readonly movementByFighter: ReadonlyMap<string, FighterMovement>;
   /** The moves of each style, in the order of the input priority: hyper, special, throw, command, normal (GDD, section 7). */
   readonly movesByStyle: ReadonlyMap<string, readonly Move[]>;
 }

@@ -28,7 +28,7 @@ class RosterBot extends TrainingBot {
         { kind: 'select-fighter', fighter: PLAYER, fighterId: player },
         { kind: 'select-fighter', fighter: DUMMY, fighterId: dummy },
       ];
-      for (const part of [this.walkPart(), this.dashPart(), this.jumpPart(), this.guardPart(), ...this.hitParts()]) {
+      for (const part of [this.walkPart(), this.dashPart(), this.jumpPart(), this.guardPart(), ...this.runParts(), ...this.hitParts()]) {
         yield* part;
         yield* this.settle();
       }
@@ -80,6 +80,21 @@ class RosterBot extends TrainingBot {
   private *guardPart(): Script {
     yield* this.hold(0, 0, ['guard'], this.int(10, 20));
     yield* this.hold(-1, 0, ['guard'], this.int(5, 10));
+    yield* this.hold(0, 0, []);
+  }
+
+  private runParts(): Script[] {
+    return movementOf(this.player, this.ctx).run ? [this.runPart()] : [];
+  }
+
+  /** A run that is longer than a dash, then a jump from it. */
+  private *runPart(): Script {
+    const { dashTicks } = movementOf(this.player, this.ctx);
+    yield* this.reset();
+    yield* this.doubleTap(1, []);
+    yield* this.until(() => this.player.status === 'dash');
+    yield* this.wait(dashTicks + this.int(2, 8));
+    yield* this.hold(this.player.facing, 0, ['jump'], 2);
     yield* this.hold(0, 0, []);
   }
 
@@ -162,13 +177,22 @@ export function checkRoster(result: SimResult, content: RosterContent): string[]
     for (const dummy of content.fighters) {
       const mine = plays.filter((p) => p.player === player.id && p.dummy === dummy.id);
       if (mine.length !== 1) failures.push(`${player.id} against ${dummy.id}: ${mine.length} plays, and not 1`);
-      for (const p of mine) failures.push(...checkPair(p, moves).map((f) => `${player.id} against ${dummy.id}: ${f}`));
+      for (const p of mine) failures.push(...[...checkPair(p, moves), ...(player.movement?.run ? checkRun(p) : [])].map((f) => `${player.id} against ${dummy.id}: ${f}`));
     }
   }
   const rejected = result.events.filter((e) => e.name === 'command_rejected');
   if (rejected.length > 0) failures.push(`${rejected.length} command_rejected events, the first at tick ${rejected[0]?.time}`);
   if (!bothFree(result.finalState)) failures.push(`the run ends with the fighters in ${result.finalState.fighters.map((f) => f.status).join(' and ')}`);
   return [...failures, ...checkStuck(result)];
+}
+
+/** A fighter with a run did it, and jumped from it. */
+function checkRun({ events }: PairPlay): string[] {
+  const mine = events.filter((e) => e.detail.fighter === PLAYER);
+  return [
+    ...(mine.some((e) => e.name === 'dash_started' && e.detail.run === true) ? [] : ['no run']),
+    ...(mine.some((e) => e.name === 'jumped' && e.detail.kind === 'run') ? [] : ['no jump from a run']),
+  ];
 }
 
 function checkPair({ events }: PairPlay, moves: readonly Move[]): string[] {

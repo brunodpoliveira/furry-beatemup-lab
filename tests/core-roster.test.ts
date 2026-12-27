@@ -108,7 +108,9 @@ describe('the movement values of each fighter', () => {
 
   it.each(IDS)('set the speed and the time of the dash and the back dash of %s', (id) => {
     const m = movementOf({ fighterId: id }, ctx);
-    for (const [dir, status, speed, ticks] of [[1, 'dash', m.dashSpeed, m.dashTicks], [-1, 'backdash', m.backdashSpeed, m.backdashTicks]] as const) {
+    // A run has no time of its own. It ends on the tick of the release, which is the tick after the start here.
+    const dashTicks = m.run ? 2 : m.dashTicks;
+    for (const [dir, status, speed, ticks] of [[1, 'dash', m.dashSpeed, dashTicks],[-1, 'backdash', m.backdashSpeed, m.backdashTicks]] as const) {
       const room = new Room(id, 'dummy').gap(50000);
       // Guard locks the facing, so the tap back does not turn the fighter.
       const buttons: Button[] = dir < 0 ? ['guard'] : [];

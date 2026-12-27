@@ -284,8 +284,10 @@ describe('safe frames', () => {
   it('a thrown target takes no hit', () => {
     const sim = new Sim();
     sim.dummy.status = 'thrown';
+    sim.dummy.ticksLeft = 20; // The hold is longer than the jab.
     sim.press('lp');
     sim.tick(10);
+    expect(sim.dummy.status).toBe('thrown');
     expect(sim.all('hit')).toEqual([]);
   });
 

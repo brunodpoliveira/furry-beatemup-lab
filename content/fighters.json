@@ -43,7 +43,8 @@
     "movement": {
       "walkSpeedX": 500, "walkSpeedZ": 320,
       "dashSpeed": 1150, "backdashSpeed": 950,
-      "jumpSpeedY": 1100, "jumpSpeedX": 560
+      "jumpSpeedY": 1100, "jumpSpeedX": 560,
+      "run": { "jumpSpeedX": 900 }
     }
   },
   {

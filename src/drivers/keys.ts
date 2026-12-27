@@ -398,7 +398,7 @@ class TrainingFingers implements KeyPlayer {
     const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
     const near = contactOf(this.state, this.ctx).x + 300;
     const box = m.hits[0]?.box;
-    const reach = m.grab ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
+    const reach = m.grab?.rangeTmm ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
     return this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
   }
 

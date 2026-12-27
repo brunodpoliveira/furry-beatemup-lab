@@ -155,6 +155,53 @@ export const HitSchema = z.strictObject({
    * A target on the ground takes a normal hit.
    */
   spike: z.strictObject({ vx: int, speedDown: pos, bounceSpeed: nat }).optional(),
+  /** True: a hit with no guard starts the `grab` of the move on the target ("on hit, grab"). Only for a strike or a rush. */
+  grabs: z.boolean().optional(),
+});
+
+/** Which targets a grab takes. */
+export const GRAB_TARGETS = ['ground', 'air', 'both'] as const;
+
+/**
+ * A grab. A move of the type "grab" looks for its target at its first active frame, and it beats the guard.
+ * A strike or a rush starts its grab with a hit window that has `grabs`: the guard stops it, and it has no reach of its own.
+ * Hold tick 1 is the first tick after the grab connects. Hold tick `holdTicks` is the last one, and the end comes after it.
+ */
+export const GrabSchema = z.strictObject({
+  /** The far edge and the half width of the grab box, measured to the position of the target. Only for the type "grab". */
+  rangeTmm: pos.optional(),
+  depthTmm: pos.optional(),
+  /** The near edge of the grab box. Default: 0, the position of the attacker. */
+  nearTmm: nat.optional(),
+  /** The low edge of the grab box from the feet, and its size. The body box of the target must touch it. Default: any height. */
+  height: z.strictObject({ y: int, h: pos }).optional(),
+  /** Default: "ground". */
+  targets: z.enum(GRAB_TARGETS).optional(),
+  /** The damage when the grab connects. 0: the connection does not count as a hit of the combo. */
+  damage: nat,
+  /** Ticks that the target stays in the hold before the end. */
+  holdTicks: nat,
+  /**
+   * True: the move of the attacker stands still for the hold, and the attacker does not act. Its recovery comes after the hold.
+   * Then the recovery of a miss does not need the time of the hold. A hit on the attacker breaks this hold.
+   * False: the move plays on, and the hold does not need it.
+   */
+  attackerWaits: z.boolean().optional(),
+  /** The target gets to the hold point in this number of ticks. Then it stays there. x is toward the facing, y is from the feet. */
+  pull: z.strictObject({ ticks: pos, x: int, y: nat }).optional(),
+  /** Hits during the hold: the first one on hold tick `firstTick`, then one every `gapTicks`. Each one does `damage`. */
+  holdHits: z.strictObject({ count: pos, firstTick: pos, gapTicks: pos, damage: nat }).optional(),
+  /** True: the target has no body box in the hold, and the shell does not show it. */
+  hide: z.boolean().optional(),
+  // The end of the hold. A grab has exactly one of these four.
+  /** The target flies. vx is toward the facing of the attacker. */
+  throw: z.strictObject({ vx: int, vy: pos }).optional(),
+  /** The target goes down to the floor, and the floor sends it up. It counts as the one bounce of the combo. */
+  slam: z.strictObject({ vx: int, speedDown: pos, bounceSpeed: pos }).optional(),
+  /** The target is free at the hold point after this hit stun. Over the floor, it falls with no stun. */
+  release: z.strictObject({ stunTicks: nat }).optional(),
+  /** The target lies on the floor at the place of the attacker. */
+  pin: z.strictObject({}).optional(),
 });
 
 export const CancelSchema = z.strictObject({
@@ -173,6 +220,8 @@ export const MoveSchema = z.strictObject({
   /** The class for hit stop and meter gain. */
   strength: z.enum(STRENGTHS),
   stance: z.enum(['ground', 'air']),
+  /** "run": the move starts only from a run of the fighter (`movement.run`). It wins over a normal and a command normal. */
+  onlyFrom: z.enum(['run']).optional(),
   /** All the buttons must be pressed after the motion, inside `rules.input.multiPressTicks`. */
   input: z.strictObject({ motion: z.enum(MOTIONS), buttons: z.array(ButtonSchema).min(1) }),
   /** The place in the chain series, from 1. Only for the group "normal". */
@@ -199,23 +248,16 @@ export const MoveSchema = z.strictObject({
     lifeTicks: pos,
     /** The most objects of this move that one fighter has in the room. */
     max: pos,
-    hit: HitSchema.omit({ fromFrame: true, toFrame: true }),
+    hit: HitSchema.omit({ fromFrame: true, toFrame: true, grabs: true }),
   }).nullable(),
   /** Type "beam": the beam starts at the first active frame and lasts for the active frames. It hits every `hitEveryTicks`. */
   beam: z.strictObject({
     box: BoxSchema,
     hitEveryTicks: pos,
-    hit: HitSchema.omit({ fromFrame: true, toFrame: true, box: true }),
+    hit: HitSchema.omit({ fromFrame: true, toFrame: true, box: true, grabs: true }),
   }).nullable(),
-  /** Type "grab": it takes a target on the ground inside the range at the first active frame. It beats the guard. */
-  grab: z.strictObject({
-    rangeTmm: pos,
-    depthTmm: pos,
-    damage: nat,
-    /** Ticks that both fighters stay in the throw before the target flies. */
-    holdTicks: nat,
-    throw: z.strictObject({ vx: int, vy: pos }),
-  }).nullable(),
+  /** The type "grab" needs it. A strike or a rush can have it, for its hit windows with `grabs`. */
+  grab: GrabSchema.nullable(),
 });
 
 // --- styles.json and fighters.json -----------------------------------------------------------------------------
@@ -232,6 +274,12 @@ export const FighterMovementSchema = MovementSchema.pick({
   walkSpeedX: true, walkSpeedZ: true, lockWalkPermille: true,
   dashSpeed: true, dashTicks: true, backdashSpeed: true, backdashTicks: true, backdashSafeTicks: true,
   jumpSpeedY: true, jumpSpeedX: true,
+}).extend({
+  /**
+   * A run in place of the dash. Two taps forward start it, and it goes on while forward is held. Its speed is `dashSpeed`.
+   * `jumpSpeedX` is the x speed of a jump from the run.
+   */
+  run: z.strictObject({ jumpSpeedX: pos }),
 }).partial();
 
 export const FighterSchema = z.strictObject({
@@ -273,9 +321,12 @@ export type CancelTarget = (typeof CANCEL_TARGETS)[number];
 export type CancelCause = (typeof CANCEL_CAUSES)[number];
 export type Rules = z.infer<typeof RulesSchema>;
 export type Movement = z.infer<typeof MovementSchema>;
+/** The movement of one fighter: the shared values with its own ones on top. */
+export type FighterMovement = Movement & Pick<z.infer<typeof FighterMovementSchema>, 'run'>;
 export type Box = z.infer<typeof BoxSchema>;
 export type Hit = z.infer<typeof HitSchema>;
 export type Cancel = z.infer<typeof CancelSchema>;
+export type Grab = z.infer<typeof GrabSchema>;
 export type Move = z.infer<typeof MoveSchema>;
 export type Style = z.infer<typeof StyleSchema>;
 export type FighterDef = z.infer<typeof FighterSchema>;

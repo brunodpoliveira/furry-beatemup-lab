@@ -35,6 +35,7 @@ export const EVENT_NAMES = [
   'beam_ended',
   'grab_connected',
   'grab_missed',
+  'grab_ended',
   // M2: training
   'training_reset',
   'training_setting_changed',
