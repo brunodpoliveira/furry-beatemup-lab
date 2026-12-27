@@ -249,7 +249,10 @@ A playtest must tune every number in this section.
 - The camera is fixed, at the side, a little above the floor. It follows the midpoint of the two fighters along the stage.
 - Each move needs key poses for the sampler of the lab: about 30 moves, from 4 to 8 key poses each.
 - Hit effects are plain shapes. The fox fire and the beam are plain glowing shapes.
-- The slice has no sound. Later: own samples in Furnace, and no samples from arcade ROMs.
+- The slice has placeholder synth sounds (round 6). The code makes them from basic waves and noise.
+- These have a sound: hits, guards, whiffs, jumps, landings, dashes, knockdowns, floor bounces, throws, the fox fire, the beam and the freeze of the hyper.
+- A stronger hit is lower and longer. The place on the stage sets the stereo position.
+- Later: Bruno's own samples from Furnace replace the synth sounds. The game never uses samples from arcade ROMs.
 
 ## 12. What the slice must show
 

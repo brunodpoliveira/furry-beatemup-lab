@@ -160,12 +160,12 @@ describe('the gamepad reader', () => {
 
 describe('the URL options', () => {
   it('has defaults', () => {
-    expect(parseShellOptions('')).toEqual({ seed: 1, skip: 0, pause: false, boxes: false, hud: true, bot: false, greybox: false, shake: 100 });
+    expect(parseShellOptions('')).toEqual({ seed: 1, skip: 0, pause: false, boxes: false, hud: true, bot: false, greybox: false, shake: 100, sound: true, volume: 70 });
   });
 
   it('reads each option', () => {
-    expect(parseShellOptions('?seed=7&skip=120&pause=1&boxes=1&hud=0&bot=1&greybox=1&shake=50'))
-      .toEqual({ seed: 7, skip: 120, pause: true, boxes: true, hud: false, bot: true, greybox: true, shake: 50 });
+    expect(parseShellOptions('?seed=7&skip=120&pause=1&boxes=1&hud=0&bot=1&greybox=1&shake=50&sound=0&volume=35'))
+      .toEqual({ seed: 7, skip: 120, pause: true, boxes: true, hud: false, bot: true, greybox: true, shake: 50, sound: false, volume: 35 });
   });
 
   it('ignores a value that is not a number', () => {
@@ -179,6 +179,12 @@ describe('the URL options', () => {
     expect(parseShellOptions('?shake=0').shake).toBe(0);
     expect(parseShellOptions('?shake=200').shake).toBe(200);
     expect(parseShellOptions('?shake=900').shake).toBe(200);
+  });
+
+  it('keeps the volume from 0 to 100 percent', () => {
+    expect(parseShellOptions('?volume=0').volume).toBe(0);
+    expect(parseShellOptions('?volume=900').volume).toBe(100);
+    expect(parseShellOptions('?volume=loud').volume).toBe(70);
   });
 });
 
