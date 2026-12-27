@@ -1,0 +1,471 @@
+// The structural driver of the training room (milestone M2) and the check of its scenario.
+// The bot reads the whole state to time its inputs, but it sends only `input` and training commands.
+// It finds its moves in the content data, so a new move of the style gets its turn with no change here.
+
+import type { Button, Motion, Move } from '../content/schema.ts';
+import {
+  BUTTON_ORDER, createRng, DUMMY, nextInt, PLAYER,
+  type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext,
+} from '../core/index.ts';
+import type { Driver } from './driver.ts';
+import type { SimResult } from './sim.ts';
+
+/** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
+const SEED_SALT = 0x7a41_0108;
+/** The longest wait for one thing. After it the bot goes on, and the check of the scenario finds what is missing. */
+const WAIT_CAP = 400;
+/** The player stands this far inside the reach of a move. */
+const REACH_MARGIN = 1500;
+/** The farthest start of a projectile or a beam. The walk to it is longer than the time of a double tap. */
+const FAR_START = 14000;
+
+type Range = readonly [min: number, max: number];
+/** One script step gives the commands of one tick. The bot sees the next state after each `yield`. */
+type Script<T = void> = Generator<readonly Command[], T, void>;
+
+interface MotionPlan {
+  /** Stick directions relative to the facing: [forward, depth]. */
+  readonly steps: readonly (readonly [Sign, Sign])[];
+  /** Ticks for each step, for a fighter that is free. A slow double forward does not start a dash. */
+  readonly gap: Range;
+  /** Hold guard: the facing stays, and the walk is slow. */
+  readonly lock?: boolean;
+}
+
+const MOTION_PLANS: Readonly<Record<Motion, MotionPlan>> = {
+  none: { steps: [], gap: [1, 1] },
+  forward: { steps: [[1, 0]], gap: [1, 3] },
+  qcf: { steps: [[0, 1], [1, 1], [1, 0]], gap: [2, 4] },
+  qcb: { steps: [[0, 1], [-1, 1], [-1, 0]], gap: [2, 4], lock: true },
+  rise: { steps: [[1, 0], [0, 1], [1, 1]], gap: [7, 8] },
+  // With the lock, no dash can start, and the slow walk does not go around the dummy in the depth.
+  'qcf-qcf': { steps: [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]], gap: [2, 4], lock: true },
+  charge: { steps: [[-1, 0], [1, 0]], gap: [41, 44], lock: true },
+};
+/** Ticks for each step of a motion inside a combo. No dash can start there. */
+const COMBO_GAP: Range = [2, 3];
+
+function mask(buttons: readonly Button[]): number {
+  return buttons.reduce((bits, b) => bits | (1 << BUTTON_ORDER.indexOf(b)), 0);
+}
+
+function hasLaunch(m: Move): boolean {
+  return m.cancels.some((c) => c.into === 'jump');
+}
+
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`the training driver needs ${what}`);
+  return value;
+}
+
+class TrainingBot implements Driver {
+  readonly name = 'training';
+  readonly structural = true;
+  private readonly rng: RngState;
+  private script: Script | null = null;
+  private state!: GameState;
+  private ctx!: StepContext;
+
+  constructor(seed: number) {
+    this.rng = createRng((seed ^ SEED_SALT) >>> 0);
+  }
+
+  commands(state: GameState, ctx: StepContext): readonly Command[] {
+    this.state = state;
+    this.ctx = ctx;
+    this.script ??= this.run();
+    const next = this.script.next();
+    return next.done ? [] : next.value;
+  }
+
+  // --- the script ---------------------------------------------------------------------------------------------
+
+  private *run(): Script {
+    const moves = this.moves();
+    const parts: (() => Script)[] = [
+      ...moves.map((m) => () => this.soloPart(m)),
+      () => this.leftPart(this.pick(moves.filter((m) => m.type === 'projectile'))),
+      () => this.leftPart(this.pick(moves.filter((m) => m.input.motion === 'qcb'))),
+      () => this.guardThrowPart(),
+      () => this.groundComboPart(),
+      () => this.airComboPart(),
+    ];
+    for (const part of this.shuffle(parts)) {
+      yield* part();
+      yield* this.settle();
+    }
+  }
+
+  /** One move on the standing dummy, from the start points. */
+  private *soloPart(m: Move): Script {
+    yield* this.reset();
+    if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'refill' }];
+    yield* this.walkTo(this.startDistance(m));
+    yield* this.solo(m);
+    if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'normal' }];
+  }
+
+  /** One move from the other side of the dummy, so the fighter faces left. */
+  private *leftPart(m: Move): Script {
+    yield* this.reset();
+    const distance = this.startDistance(m);
+    // The push boxes stop a walk through the dummy, so the bot goes around it in the depth.
+    const { depth } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes.push;
+    const away = this.pick<Sign>([-1, 1]);
+    yield* this.hold(0, away, []);
+    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) > 2 * depth + 500);
+    yield* this.hold(1, 0, []);
+    yield* this.until(() => this.player.pos.x - this.dummy.pos.x >= distance);
+    yield* this.hold(0, -away as Sign, []);
+    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) < this.ctx.content.rules.movement.walkSpeedZ);
+    yield* this.hold(-1, 0, [], 2);
+    // The turn is a tap. The motion must not make a double tap with it.
+    yield* this.hold(0, 0, [], this.ctx.content.rules.movement.dashTapTicks + this.int(1, 4));
+    yield* this.solo(m);
+  }
+
+  /** The throw beats the guard. */
+  private *guardThrowPart(): Script {
+    const m = must(this.moves().find((x) => x.type === 'grab'), 'a throw');
+    yield* this.reset();
+    yield [{ kind: 'set-dummy-mode', mode: 'guard-all' }];
+    yield* this.walkTo(this.startDistance(m));
+    yield* this.solo(m);
+    yield [{ kind: 'set-dummy-mode', mode: 'stand' }];
+  }
+
+  /** A chain of 3 or 4 normals, a special, then the hyper. */
+  private *groundComboPart(): Script {
+    const moves = this.moves();
+    const normals = this.normals('ground');
+    const early = normals.filter((m) => m.strength !== 'heavy');
+    const special = this.pick(moves.filter((m) => m.group === 'special' && (m.type === 'projectile' || m.input.motion === 'qcb')));
+    // The slow projectile needs the long hit stun of a heavy normal. The tail needs the short push of the others.
+    const chain = special.type === 'projectile'
+      ? [...this.pickInOrder(early, 2), this.pick(normals.filter((m) => m.strength === 'heavy'))]
+      : this.pickInOrder(early, this.int(3, early.length));
+
+    yield* this.reset();
+    yield [{ kind: 'set-meter-mode', mode: 'refill' }];
+    yield* this.walkTo(this.int(4700, 5200));
+    for (const [i, m] of chain.entries()) {
+      if (i > 0) yield* this.untilCancel();
+      yield* this.press(m.input.buttons);
+      yield* this.untilHit(m);
+    }
+    yield* this.input(special, { gap: COMBO_GAP, ready: () => this.untilCancel() });
+    // A projectile gives no hit stop to its owner, so the motion of the hyper starts before the hit.
+    if (special.type !== 'projectile') yield* this.untilHit(special);
+    yield* this.input(this.pick(moves.filter((m) => m.group === 'hyper')), { gap: COMBO_GAP, ready: () => this.untilHit(special) });
+    yield* this.settle();
+    yield [{ kind: 'set-meter-mode', mode: 'normal' }];
+  }
+
+  /** The launcher, a jump cancel, then 2 or 3 air normals. */
+  private *airComboPart(): Script {
+    const launcher = must(this.moves().find(hasLaunch), 'a launcher');
+    const jumpFrom = must(launcher.cancels.find((c) => c.into === 'jump'), 'a jump cancel').fromFrame;
+    const air = this.normals('air').filter((m) => m.strength !== 'heavy');
+    const chain = this.pickInOrder(air, this.int(2, 3));
+
+    yield* this.reset();
+    yield* this.walkTo(this.int(5000, 6500));
+    yield* this.input(launcher);
+    yield* this.untilHit(launcher);
+    const early = this.int(0, 4);
+    yield* this.until(() => (this.player.move?.frame ?? jumpFrom) >= jumpFrom - early && this.player.hitStop === 0);
+    yield* this.press(['jump']);
+    yield* this.until(() => this.player.status === 'air');
+    for (const [i, m] of chain.entries()) {
+      if (i > 0) yield* this.untilCancel();
+      yield* this.press(m.input.buttons);
+      yield* this.untilHit(m);
+    }
+  }
+
+  // --- the inputs ---------------------------------------------------------------------------------------------
+
+  /** Both fighters go to the start points. */
+  private *reset(): Script {
+    yield [{ kind: 'training-reset', dummyPlace: 'center' }];
+    yield* this.wait(this.int(1, 6));
+  }
+
+  /** Walks toward the dummy to this distance, then stops. */
+  private *walkTo(distance: number): Script {
+    yield* this.hold(this.player.facing, 0, []);
+    yield* this.until(() => Math.abs(this.dummy.pos.x - this.player.pos.x) <= distance);
+    yield* this.hold(0, 0, [], this.int(3, 8));
+  }
+
+  /** One move with no combo. An air move gets its jump first. The part ends when the result of the move ends. */
+  private *solo(m: Move): Script {
+    if (m.stance === 'air') {
+      yield* this.press(['jump']);
+      const fall = this.int(24, 30);
+      yield* this.until(() => this.player.status === 'air' && this.player.statusTicks >= fall);
+    }
+    yield* this.input(m);
+    yield* this.settle();
+  }
+
+  /** The motion and the buttons of a move. `ready` waits for the tick of the buttons. */
+  private *input(m: Move, options: { gap?: Range; ready?: () => Script } = {}): Script {
+    const plan = MOTION_PLANS[m.input.motion];
+    const gap = options.gap ?? plan.gap;
+    const lock: readonly Button[] = plan.lock ? ['guard'] : [];
+    let x: Sign = 0;
+    let z: Sign = 0;
+    if (plan.lock) yield* this.hold(0, 0, lock, this.int(2, 4));
+    for (const [i, [forward, depth]] of plan.steps.entries()) {
+      x = (forward * this.player.facing || 0) as Sign; // Never -0.
+      z = depth;
+      const last = i === plan.steps.length - 1;
+      yield* this.hold(x, z, lock, last ? this.int(1, 3) : this.int(...gap));
+    }
+    if (options.ready) yield* options.ready();
+    yield* this.hold(x, z, [...lock, ...m.input.buttons], this.int(1, 2));
+    yield* this.hold(0, 0, []);
+  }
+
+  /** Taps buttons with the stick in the middle. */
+  private *press(buttons: readonly Button[]): Script {
+    yield* this.hold(0, 0, buttons, this.int(1, 2));
+    yield* this.hold(0, 0, []);
+  }
+
+  /** Holds this input for `ticks` ticks. The input stays held after them. */
+  private *hold(x: Sign, z: Sign, buttons: readonly Button[], ticks = 1): Script {
+    yield [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask(buttons) }];
+    yield* this.wait(ticks - 1);
+  }
+
+  private *wait(ticks: number): Script {
+    for (let i = 0; i < ticks; i++) yield [];
+  }
+
+  private *until(done: () => boolean): Script {
+    for (let i = 0; i < WAIT_CAP && !done(); i++) yield [];
+  }
+
+  /** Until the move plays and has a hit. */
+  private *untilHit(m: Move): Script {
+    yield* this.until(() => this.player.move?.moveId === m.id && this.player.move.result === 'hit');
+  }
+
+  /** Until a press can stay in the buffer for the rest of the hit stop. */
+  private *untilCancel(): Script {
+    const early = this.int(0, this.ctx.content.rules.input.bufferTicks - 2);
+    yield* this.until(() => this.player.hitStop <= early);
+  }
+
+  /** Until both fighters are free on the ground, and no object and no combo is left. */
+  private *settle(): Script {
+    yield* this.until(() => bothFree(this.state) && this.state.freeze === 0
+      && this.state.projectiles.length === 0 && this.state.beams.length === 0 && this.dummy.combo.hits === 0);
+    yield* this.wait(this.int(2, 8));
+  }
+
+  // --- what the bot reads -------------------------------------------------------------------------------------
+
+  private get player(): FighterState {
+    return must(this.state.fighters[PLAYER], 'a player');
+  }
+
+  private get dummy(): FighterState {
+    return must(this.state.fighters[DUMMY], 'a dummy');
+  }
+
+  private moves(): readonly Move[] {
+    return must(this.ctx.movesByStyle.get(this.player.styleId), 'a style');
+  }
+
+  /** The normals of a stance, in the order of the chain. */
+  private normals(stance: Move['stance']): readonly Move[] {
+    return this.moves()
+      .filter((m) => m.group === 'normal' && m.stance === stance)
+      .sort((a, b) => (a.chainStep ?? 0) - (b.chainStep ?? 0));
+  }
+
+  /** A distance to the dummy where the first hit of the move reaches it. */
+  private startDistance(m: Move): number {
+    const { stand, push } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
+    const near = push.w + 300;
+    const box = m.hits[0]?.box;
+    const reach = m.grab ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
+    return this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
+  }
+
+  // --- the seed -----------------------------------------------------------------------------------------------
+
+  private int(min: number, max: number): number {
+    return nextInt(this.rng, min, max);
+  }
+
+  private pick<T>(list: readonly T[]): T {
+    return must(list[this.int(0, list.length - 1)], 'a move for each part');
+  }
+
+  /** `count` items of the list, in the order of the list. */
+  private pickInOrder<T>(list: readonly T[], count: number): T[] {
+    const chosen = new Set(this.shuffle(list).slice(0, count));
+    return list.filter((item) => chosen.has(item));
+  }
+
+  private shuffle<T>(list: readonly T[]): T[] {
+    const left = [...list];
+    const out: T[] = [];
+    while (left.length > 0) out.push(...left.splice(this.int(0, left.length - 1), 1));
+    return out;
+  }
+}
+
+function bothFree(state: GameState): boolean {
+  return state.fighters.every((f) => f.grounded && (f.status === 'neutral' || f.status === 'guard'));
+}
+
+/** A new bot for one run. */
+export function makeTrainingDriver(seed: number): Driver {
+  return new TrainingBot(seed);
+}
+
+// --- the check of the scenario ----------------------------------------------------------------------------------
+
+/** One hit or one grab of the player, with the facing of the player when that move started. */
+interface PlayerHit {
+  readonly move: Move;
+  readonly facing: number;
+  readonly dummyMode: string;
+}
+
+interface Combo {
+  readonly hits: number;
+  readonly moves: readonly Move[];
+  /** True: the player jumped after the first hit. */
+  readonly jumped: boolean;
+}
+
+/** The failures of one finished training run, from its events and its final state. `moves` are the moves of the style. */
+export function checkTraining(result: SimResult, moves: readonly Move[]): string[] {
+  const { events } = result;
+  const failures: string[] = [];
+  const { hits, combos } = readFight(events, moves);
+
+  for (const m of moves) {
+    if (!events.some((e) => e.name === 'move_started' && isPlayerMove(e, m))) failures.push(`${m.id} did not start`);
+    if (!hits.some((h) => h.move === m)) failures.push(`${m.id} did not ${m.grab ? 'grab' : 'hit'}`);
+  }
+  failures.push(...checkStartup(events, moves));
+
+  if (!combos.some(isGroundCombo)) failures.push('no combo with a chain of 3 normals, a special and the hyper has 5 hits or more');
+  if (!combos.some(isAirCombo)) failures.push('no combo with the launcher, a jump and 2 air normals has 3 hits or more');
+  if (!hits.some((h) => h.facing === -1 && h.move.type === 'projectile')) failures.push('no projectile hit with the fighter facing left');
+  if (!hits.some((h) => h.facing === -1 && h.move.input.motion === 'qcb')) failures.push('no back motion hit with the fighter facing left');
+  if (!hits.some((h) => h.move.grab && h.dummyMode === 'guard-all')) failures.push('no throw of a dummy that guards');
+
+  const rejected = events.filter((e) => e.name === 'command_rejected');
+  if (rejected.length > 0) failures.push(`${rejected.length} command_rejected events, the first at tick ${rejected[0]?.time}`);
+  if (!bothFree(result.finalState)) {
+    failures.push(`the run ends with the fighters in ${result.finalState.fighters.map((f) => f.status).join(' and ')}`);
+  }
+  return failures;
+}
+
+function isPlayerMove(e: GameEvent, m: Move): boolean {
+  return e.detail.fighter === PLAYER && e.detail.moveId === m.id;
+}
+
+/** The hits and the combos of the player. The reset by command drops a combo with no event, so it starts a new one here too. */
+function readFight(events: readonly GameEvent[], moves: readonly Move[]): { hits: PlayerHit[]; combos: Combo[] } {
+  const byId = new Map(moves.map((m) => [m.id, m]));
+  const hits: PlayerHit[] = [];
+  const combos: Combo[] = [];
+  const startFacing = new Map<unknown, number>();
+  let facing = 1;
+  let dummyMode = 'stand';
+  let open: Move[] = [];
+  let jumped = false;
+  for (const { name, detail } of events) {
+    switch (name) {
+      case 'facing_changed':
+        if (detail.fighter === PLAYER) facing = Number(detail.facing);
+        break;
+      case 'training_setting_changed':
+        if (detail.setting === 'dummy-mode') dummyMode = String(detail.value);
+        break;
+      case 'training_reset':
+        if (detail.cause !== 'command') break;
+        facing = 1;
+        open = [];
+        jumped = false;
+        break;
+      case 'move_started':
+        if (detail.fighter === PLAYER) startFacing.set(detail.moveId, facing);
+        break;
+      case 'jumped':
+        if (detail.fighter === PLAYER && open.length > 0) jumped = true;
+        break;
+      case 'hit':
+      case 'grab_connected': {
+        const move = byId.get(String(detail.moveId));
+        if (detail.attacker !== PLAYER || !move) break;
+        hits.push({ move, facing: startFacing.get(move.id) ?? facing, dummyMode });
+        open.push(move);
+        break;
+      }
+      case 'combo_ended':
+        if (detail.target !== DUMMY) break;
+        combos.push({ hits: Number(detail.hits), moves: open, jumped });
+        open = [];
+        jumped = false;
+        break;
+      default:
+    }
+  }
+  return { hits, combos };
+}
+
+/** Only normals of the ground, 3 or more different ones, then only specials, then only the hyper. */
+function isGroundCombo(c: Combo): boolean {
+  const order = c.moves.map((m) => (m.group === 'normal' && m.stance === 'ground' ? 'n' : m.group === 'special' ? 's' : m.group === 'hyper' ? 'h' : 'x')).join('');
+  const normals = new Set(c.moves.filter((m) => m.group === 'normal'));
+  return c.hits >= 5 && normals.size >= 3 && /^n+s+h+$/.test(order);
+}
+
+function isAirCombo(c: Combo): boolean {
+  const [first, ...rest] = c.moves;
+  return c.hits >= 3 && c.jumped && first !== undefined && hasLaunch(first)
+    && rest.filter((m) => m.group === 'normal' && m.stance === 'air').length >= 2;
+}
+
+/**
+ * The measured startup of each ground move with a fixed length equals its data.
+ * A move that got a cancel does not count, and a move with a freeze or a hit stop before its active frames does not count.
+ */
+function checkStartup(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  const failures: string[] = [];
+  for (const m of moves) {
+    if (m.stance !== 'ground' || m.endsOnLanding) continue;
+    let measured = 0;
+    for (const [i, start] of events.entries()) {
+      if (start.name !== 'move_started' || !isPlayerMove(start, m)) continue;
+      const after = events.slice(i + 1);
+      const end = after.findIndex((e) => e.name === 'move_ended' && isPlayerMove(e, m));
+      if (end >= 0 && after[end]?.detail.reason === 'cancel') continue;
+      const active = (end >= 0 ? after.slice(0, end) : after).find((e) => e.name === 'move_active' && isPlayerMove(e, m));
+      const until = active?.time ?? start.time + m.startup;
+      // A hit of this move before its active frames is no excuse: it is a fault.
+      const stopped = events.some((e) => e.time >= start.time && e.time < until
+        && (e.name === 'freeze_started' || ((e.name === 'hit' || e.name === 'guarded') && e.detail.moveId !== m.id)));
+      if (stopped) continue;
+      measured += 1;
+      const ticks = active ? active.time - start.time : null;
+      if (ticks !== m.startup) {
+        failures.push(`${m.id} at tick ${start.time}: ${ticks === null ? 'no active frame' : `the startup is ${ticks} ticks`}, the data has ${m.startup}`);
+      }
+    }
+    // The screen freeze of a hyper is always before its active frames, so nobody can measure that one here.
+    if (measured === 0 && m.freezeTicks === 0) failures.push(`${m.id}: no start without a cancel, so nothing measured its startup`);
+  }
+  return failures;
+}
