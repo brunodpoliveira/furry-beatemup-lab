@@ -95,14 +95,20 @@ function refillMeter(state: GameState, ctx: StepContext, events: GameEvent[]): v
   if (player.meter !== from) emit(state, events, 'meter_changed', { fighter: player.id, from, to: player.meter, cause: 'refill' });
 }
 
-/** Resets the dummy when its last combo ended `resetTicks` ago or more, and it is free on the ground. */
+/**
+ * Gives the dummy full health when its last combo ended `resetTicks` ago or more, and it is free on the ground.
+ * The dummy stays where it is. A jump back to its start point moved the camera and pushed the player
+ * (Bruno, 2026-12-27: "the main character keeps teleporting around"). Only the reset command moves a fighter.
+ */
 function resetAfterCombo(state: GameState, dummy: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const { training } = state;
   // A new combo stops the reset. hits.ts sets the tick again when that combo ends.
   if (dummy.combo.hits > 0) training.comboEndedTick = -1;
   if (training.comboEndedTick < 0 || state.tick - training.comboEndedTick < ctx.content.rules.training.resetTicks) return;
   if (!dummy.grounded || !isFree(dummy)) return;
-  toStart(dummy, training.dummyPlace, ctx);
+  const def = ctx.fighterById.get(dummy.fighterId);
+  if (!def) throw new Error(`unknown fighter "${dummy.fighterId}"`);
+  dummy.health = def.health;
   training.comboEndedTick = -1;
   emit(state, events, 'training_reset', { cause: 'combo_ended', dummyPlace: training.dummyPlace });
   refillMeter(state, ctx, events);

@@ -88,3 +88,15 @@ Bruno's answer, in his words:
 | Question | Bruno's answer |
 |---|---|
 | The throw needs LP and LK on the same tick. The lead recommended a window of 3 ticks. | Accepted: a window of 3 ticks |
+
+## Round 5 — the dummy stays in place after a combo (2026-12-27)
+
+Bruno's report after his first test, in his words:
+
+> ok, the main character keeps teleporting around for some reason
+
+> usually after combos
+
+| Finding | Decision |
+|---|---|
+| The dummy went back to its start point 60 ticks after each combo. The camera follows the midpoint of the two fighters, so the picture moved up to 1 m in one tick. The dummy also pushed the player when it came back at the place of the player. | The lead changed the rule of draft 0.2: after a combo, only the health of the dummy resets. The reset button is the only thing that moves a fighter. Bruno did not confirm the new rule yet. |

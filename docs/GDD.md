@@ -194,7 +194,7 @@ A playtest must tune every number in this section.
 ## 9. The training dummy
 
 - The dummy is a fighter with the normal body and no inputs. It has 1,000 health.
-- Its health and its position reset 60 ticks after a combo ends.
+- Its health resets 60 ticks after a combo ends. The dummy stays where it is: only the reset button moves a fighter.
 - Settings: stand, jump again and again, guard all, or guard after the first hit.
 - A reset button puts both fighters at the start points. A second setting puts the dummy near a wall.
 

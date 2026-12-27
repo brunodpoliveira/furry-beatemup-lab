@@ -120,14 +120,26 @@ describe('training-reset', () => {
     expect(bodies(sim.state)).toEqual(bodies(newGame()));
   });
 
-  it('puts the dummy near the wall, and the reset after a combo keeps that place', () => {
+  it('puts the dummy near the wall, and the reset after a combo keeps that setting', () => {
     const sim = new Sim();
     sim.reset('wall');
     const starts = [PLAYER, DUMMY].map((id) => startPoint(id, 'wall', ctx));
     expect(sim.state.fighters.map((f) => f.pos)).toEqual(starts);
     sim.near().jab();
     expect(sim.untilEvent('training_reset', 2).detail).toEqual({ cause: 'combo_ended', dummyPlace: 'wall' });
-    expect(sim.dummy.pos).toEqual(starts[DUMMY]);
+    expect(sim.state.training.dummyPlace).toBe('wall');
+  });
+
+  it('never moves a fighter far in one tick after a combo (no jump of the camera)', () => {
+    const sim = new Sim().near();
+    sim.jab();
+    const { time } = sim.untilEvent('combo_ended');
+    sim.until(() => sim.state.tick === time + resetTicks, 'the tick before the reset');
+    const before = sim.state.fighters.map((f) => f.pos.x);
+    sim.tick();
+    expect(sim.all('training_reset')).toHaveLength(1);
+    const after = sim.state.fighters.map((f) => f.pos.x);
+    expect(after).toEqual(before);
   });
 
   it('drops a buffered press and keeps the held stick', () => {
@@ -274,16 +286,17 @@ describe('the dummy modes', () => {
 });
 
 describe('the reset after a combo', () => {
-  it('gives the dummy full health at its start point after resetTicks', () => {
+  it('gives the dummy full health after resetTicks, and the dummy stays where it is', () => {
     const sim = new Sim().near();
     const player = sim.f.pos.x;
     sim.jab();
     const { time } = sim.untilEvent('combo_ended');
     sim.until(() => sim.state.tick === time + resetTicks, 'the tick before the reset');
     expect(sim.dummy.health).toBe(970);
-    expect(sim.dummy.pos).not.toEqual(startPoint(DUMMY, 'center', ctx));
+    const place = { ...sim.dummy.pos };
+    expect(place).not.toEqual(startPoint(DUMMY, 'center', ctx));
     sim.tick();
-    expect(sim.dummy).toMatchObject({ health: 1000, pos: startPoint(DUMMY, 'center', ctx), vel: { x: 0, y: 0, z: 0 } });
+    expect(sim.dummy).toMatchObject({ health: 1000, pos: place, vel: { x: 0, y: 0, z: 0 } });
     expect(sim.state.training.comboEndedTick).toBe(-1);
     expect(sim.f.pos.x).toBe(player);
     expect(sim.f.meter).toBe(30); // The normal mode does not fill it.
@@ -325,6 +338,6 @@ describe('the reset after a combo', () => {
     const landed = sim.all('landed').at(-1)!.time;
     expect(landed).toBeGreaterThan(ended + resetTicks);
     expect(reset).toBe(landed + 1);
-    expect(sim.dummy.pos).toEqual(startPoint(DUMMY, 'center', ctx));
+    expect(sim.dummy.health).toBe(1000);
   });
 });
