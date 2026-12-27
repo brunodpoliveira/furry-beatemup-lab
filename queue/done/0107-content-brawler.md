@@ -7,6 +7,7 @@ owns:
   - tests/content-brawler.test.ts
 depends: []
 timeout_min: 90
+merge: authorized
 proof:
   - pnpm fb content-check
   - pnpm verify
@@ -45,3 +46,9 @@ Write the move list of GDD section 8 as data: 6 normals, 6 air normals, 2 comman
 
 - Leave empty if none. If a question is open, the runner does not start this task.
 
+## Runner report (2026-12-27T17:09:48.697Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-140922-verify-313163 (25.8 s))
+- Run folder: runs/task-0107-content-brawler/20261227-140100
+- Time: 8.8 min. Tokens: 1.81 M.
