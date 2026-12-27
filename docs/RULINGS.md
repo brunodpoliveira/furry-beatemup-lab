@@ -100,3 +100,21 @@ Bruno's report after his first test, in his words:
 | Finding | Decision |
 |---|---|
 | The dummy went back to its start point 60 ticks after each combo. The camera follows the midpoint of the two fighters, so the picture moved up to 1 m in one tick. The dummy also pushed the player when it came back at the place of the player. | The lead changed the rule of draft 0.2: after a combo, only the health of the dummy resets. The reset button is the only thing that moves a fighter. Bruno did not confirm the new rule yet. |
+
+## Round 6 — the feel pass (2026-12-27)
+
+Bruno's notes after his second test, in his words:
+
+> nothing feels wrong per se, just incomplete; like i feel that the air juggling is not as tight as it should be, the impacts are not as satisfying as they need to be, (hit feedback) etc. all of this stems from this being a prototype.
+
+His answer to the question about the air combo rules, in his words:
+
+> all of those actually
+
+| Question | Bruno's answer |
+|---|---|
+| What to build next | "Feel pass now": first make hits and air combos feel right in the training room, then build enemies and stages |
+| Rules for a tight air combo | All four: the attacker hangs on an air hit, the launcher follow jump, the air finisher spike, the double jump |
+| Sound in the feel pass | "Synth sounds in code": placeholder sounds made by code with WebAudio. His Furnace samples replace them later. |
+
+The tasks 0304 to 0307 build these answers. The design document said that the slice has no sound: this round replaces that line.
