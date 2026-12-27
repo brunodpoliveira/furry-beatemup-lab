@@ -102,7 +102,9 @@ describe('a grab', () => {
       status: 'thrown', heldBy: PLAYER, health: 900, ticksLeft: grab.holdTicks, combo: { hits: 1, damage: 100 },
     });
     expect(sim.f.move?.result).toBe('hit');
-    sim.tick(200);
+    sim.tick(80); // After the end of the combo, and before the dummy resets.
+    sim.one('combo_ended');
+    expect(sim.all('training_reset')).toEqual([]);
     sim.one('grab_connected');
     expect(sim.all('grab_missed')).toEqual([]);
     expect(sim.all('guarded')).toEqual([]);

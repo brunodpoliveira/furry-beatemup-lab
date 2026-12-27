@@ -1,9 +1,14 @@
 // The training room: the start points, the reset, the dummy modes and the meter mode (GDD, section 9).
-// Task 0106 fills in trainingCommand and trainingTick. startPoint is lead-owned: createGame uses it.
+// startPoint is lead-owned: createGame uses it.
 
 import type { GameEvent } from './contracts/events.ts';
-import { PLAYER, type Command, type DummyPlace, type GameState, type StepContext, type Vec3 } from './contracts/types.ts';
-import { reject } from './emit.ts';
+import {
+  BUTTON_ORDER, DUMMY, PLAYER,
+  type Command, type DummyPlace, type FighterState, type GameState, type StepContext, type Vec3,
+} from './contracts/types.ts';
+import { emit } from './emit.ts';
+import { startJump } from './movement.ts';
+import { isFree, setStatus } from './status.ts';
 
 type TrainingCommand = Exclude<Command, { kind: 'noop' } | { kind: 'input' }>;
 
@@ -17,11 +22,114 @@ export function startPoint(fighter: number, place: DummyPlace, ctx: StepContext)
 }
 
 /** The commands `training-reset`, `set-dummy-mode` and `set-meter-mode`. */
-export function trainingCommand(state: GameState, command: TrainingCommand, _ctx: StepContext, events: GameEvent[]): void {
-  reject(state, events, command.kind, 'not_built_yet'); // Task 0106.
+export function trainingCommand(state: GameState, command: TrainingCommand, ctx: StepContext, events: GameEvent[]): void {
+  switch (command.kind) {
+    case 'training-reset':
+      return resetRoom(state, command.dummyPlace, ctx, events);
+    case 'set-dummy-mode': {
+      state.training.dummyMode = command.mode;
+      const dummy = state.fighters[DUMMY];
+      if (dummy?.control === 'dummy') dummy.input.held = { x: 0, z: 0, buttons: 0 };
+      emit(state, events, 'training_setting_changed', { setting: 'dummy-mode', value: command.mode });
+      return;
+    }
+    case 'set-meter-mode':
+      state.training.meterMode = command.mode;
+      emit(state, events, 'training_setting_changed', { setting: 'meter-mode', value: command.mode });
+      refillMeter(state, ctx, events);
+  }
 }
 
-/** Each tick: the dummy acts by its mode, the dummy resets after a combo, and the meter fills again in the "refill" mode. */
-export function trainingTick(_state: GameState, _ctx: StepContext, _events: GameEvent[]): void {
-  // Task 0106.
+/** Each tick: the dummy resets after a combo, the meter fills again in the "refill" mode, and the dummy acts by its mode. */
+export function trainingTick(state: GameState, ctx: StepContext, events: GameEvent[]): void {
+  const dummy = state.fighters[DUMMY];
+  if (dummy?.control !== 'dummy') return;
+  resetAfterCombo(state, dummy, ctx, events);
+  dummyAct(state, dummy, ctx, events);
+}
+
+/** Puts the whole room back: both fighters, the objects, the freeze and the meter. The two modes stay. */
+function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events: GameEvent[]): void {
+  state.training.dummyPlace = place;
+  state.training.comboEndedTick = -1;
+  state.projectiles = [];
+  state.beams = [];
+  state.freeze = 0;
+  for (const f of state.fighters) {
+    toStart(f, place, ctx);
+    f.facing = f.id === PLAYER ? 1 : -1;
+    f.grounded = true;
+    setStatus(state, f, 'neutral', 0, events);
+    f.statusTicks = 0;
+    f.hitStop = 0;
+    f.meter = 0;
+    f.move = null;
+    f.chainUsed = [];
+    f.knockdownOnLanding = false;
+    f.heldBy = -1;
+    f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 };
+    // The shell sends the held input only when it changes, so `held` stays.
+    // A buffered press goes: it would start a move right after the reset.
+    f.input.presses = [];
+  }
+  emit(state, events, 'training_reset', { cause: 'command', dummyPlace: place });
+  refillMeter(state, ctx, events);
+}
+
+/** The start point, speed 0 and full health. */
+function toStart(f: FighterState, place: DummyPlace, ctx: StepContext): void {
+  const def = ctx.fighterById.get(f.fighterId);
+  if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
+  f.pos = startPoint(f.id, place, ctx);
+  f.vel = { x: 0, y: 0, z: 0 };
+  f.health = def.health;
+}
+
+/** In the "refill" mode, the meter of the player becomes full. */
+function refillMeter(state: GameState, ctx: StepContext, events: GameEvent[]): void {
+  const player = state.fighters[PLAYER];
+  if (!player || state.training.meterMode !== 'refill') return;
+  const { bars, barPoints } = ctx.content.rules.meter;
+  const from = player.meter;
+  player.meter = bars * barPoints;
+  if (player.meter !== from) emit(state, events, 'meter_changed', { fighter: player.id, from, to: player.meter, cause: 'refill' });
+}
+
+/** Resets the dummy when its last combo ended `resetTicks` ago or more, and it is free on the ground. */
+function resetAfterCombo(state: GameState, dummy: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const { training } = state;
+  // A new combo stops the reset. hits.ts sets the tick again when that combo ends.
+  if (dummy.combo.hits > 0) training.comboEndedTick = -1;
+  if (training.comboEndedTick < 0 || state.tick - training.comboEndedTick < ctx.content.rules.training.resetTicks) return;
+  if (!dummy.grounded || !isFree(dummy)) return;
+  toStart(dummy, training.dummyPlace, ctx);
+  training.comboEndedTick = -1;
+  emit(state, events, 'training_reset', { cause: 'combo_ended', dummyPlace: training.dummyPlace });
+  refillMeter(state, ctx, events);
+}
+
+/** What the dummy does on this tick. */
+function dummyAct(state: GameState, dummy: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const { dummyJumpGapTicks, resetTicks } = ctx.content.rules.training;
+  const { dummyMode, comboEndedTick } = state.training;
+  switch (dummyMode) {
+    case 'stand':
+      // It holds nothing: `set-dummy-mode` cleared its input, and `step` refuses input commands for the dummy.
+      return;
+    case 'jump':
+      // Nothing moves in a freeze, so no jump starts in it.
+      if (state.freeze === 0 && dummy.grounded && dummy.status === 'neutral' && dummy.statusTicks >= dummyJumpGapTicks) {
+        startJump(state, dummy, 0, ctx, events);
+      }
+      return;
+    case 'guard-all':
+      return holdGuard(dummy, true);
+    case 'guard-after-first':
+      return holdGuard(dummy, dummy.combo.hits > 0 || (comboEndedTick >= 0 && state.tick - comboEndedTick < resetTicks));
+  }
+}
+
+/** movement.ts reads the held button and gives the status `guard`. */
+function holdGuard(dummy: FighterState, on: boolean): void {
+  dummy.input.held.buttons = on ? 1 << BUTTON_ORDER.indexOf('guard') : 0;
 }
