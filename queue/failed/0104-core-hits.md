@@ -7,6 +7,7 @@ owns:
   - tests/golden/hashes.json
 depends: [0103-core-moves]
 timeout_min: 90
+merge: authorized
 proof:
   - pnpm verify
   - pnpm exec vitest run tests/core-hits.test.ts
@@ -65,3 +66,10 @@ Tests (each one plays real inputs through `step` with the test bundle, after it 
 
 - Leave empty if none. If a question is open, the runner does not start this task.
 
+## Runner report (2026-12-27T17:28:16.674Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: blocked
+- Run folder: runs/task-0104-core-hits/20261227-142123
+- Time: 6.9 min. Tokens: 1.82 M.
+- The branch task/0104-core-hits stays for review.
