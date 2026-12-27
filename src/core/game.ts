@@ -40,6 +40,9 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     airJumpsUsed: 0,
     chainUsed: [],
     knockdownOnLanding: false,
+    bounceSpeed: 0,
+    bounceBy: -1,
+    spikesTaken: 0,
     heldBy: -1,
     combo: { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 },
     input: { held: { x: 0, z: 0, buttons: 0 }, history: [], presses: [] },
@@ -48,7 +51,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
 
 export function createGame(config: GameConfig, ctx: StepContext): GameState {
   return {
-    version: 3,
+    version: 4,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),

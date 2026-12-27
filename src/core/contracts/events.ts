@@ -23,6 +23,7 @@ export const EVENT_NAMES = [
   'hit',
   'guarded',
   'launched',
+  'bounced',
   'knocked_down',
   'got_up',
   'combo_ended',

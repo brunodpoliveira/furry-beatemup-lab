@@ -133,6 +133,12 @@ export interface FighterState {
   chainUsed: string[];
   /** A knockdown hit touched it in the air: it lies when it lands. */
   knockdownOnLanding: boolean;
+  /** The up speed that the floor gives at the next landing, after a spike. 0: no bounce. */
+  bounceSpeed: number;
+  /** The fighter whose spike gave `bounceSpeed`, or -1. */
+  bounceBy: number;
+  /** The spikes that it took in the combo of now. Only the first one gives a bounce. */
+  spikesTaken: number;
   /** The fighter that holds it in a grab, or -1. */
   heldBy: number;
   combo: ComboState;
@@ -171,7 +177,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 3;
+  version: 4;
   seed: number;
   tick: number;
   rng: RngState;

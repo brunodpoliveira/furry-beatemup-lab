@@ -111,6 +111,10 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
   if (f.pos.y > 0 || f.vel.y >= 0) return;
 
   f.pos.y = 0;
+  if (f.bounceSpeed > 0) {
+    bounce(state, f, events);
+    return;
+  }
   f.vel.y = 0;
   f.grounded = true;
   f.hangTicks = 0;
@@ -122,6 +126,14 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
   } else if (f.status === 'move' && f.move) {
     f.move.landedAtFrame = f.move.frame;
   }
+}
+
+/** The floor sends a spiked fighter up one time. It stays in the air, so it keeps its status and a hit can touch it. */
+function bounce(state: GameState, f: FighterState, events: GameEvent[]): void {
+  f.vel.y = f.bounceSpeed;
+  emit(state, events, 'bounced', { fighter: f.id, by: f.bounceBy, speed: f.bounceSpeed });
+  f.bounceSpeed = 0;
+  f.bounceBy = -1;
 }
 
 /**

@@ -146,15 +146,20 @@ describe('the key driver', () => {
     expect([...seen].sort()).toEqual([0, 1, 2]);
   });
 
-  it('does the air combo of 7 hits with each press 0 to 3 ticks after the first possible tick', () => {
+  it('does the air combo of 7 hits and the spike with each press 0 to 3 ticks after the first possible tick, then hits the bounce', () => {
     const late = new Set<number>();
     for (const { events } of [first, run(2), run(3), run(4)]) {
       const from = events.findIndex((e) => e.name === 'jumped' && e.detail.kind === 'follow');
       const combo = events.slice(from, events.findIndex((e, i) => i > from && e.name === 'combo_ended'));
-      expect(combo.filter((e) => e.name === 'hit').map((e) => e.detail.comboHits)).toEqual([2, 3, 4, 5, 6, 7]);
+      expect(combo.filter((e) => e.name === 'hit').map((e) => e.detail.comboHits)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
       expect(combo.filter((e) => e.name === 'jumped').map((e) => e.detail.kind)).toEqual(['follow', 'air']);
+      const bounce = combo.findIndex((e) => e.name === 'bounced');
+      expect(combo.slice(0, bounce).filter((e) => e.name === 'hit')).toHaveLength(7);
+      expect(['hammer-fist', 'drop-kick']).toContain(combo.slice(0, bounce).findLast((e) => e.name === 'hit')!.detail.moveId);
+      expect(combo.slice(bounce).filter((e) => e.name === 'hit').map((e) => moves.find((m) => m.id === e.detail.moveId)?.stance)).toEqual(['ground']);
       let possible = 0;
-      for (const { name, time, detail } of combo) {
+      // The hit in the bounce waits for the body, so it has no first possible tick.
+      for (const { name, time, detail } of combo.slice(0, bounce)) {
         if (name === 'hit') possible = time + Number(detail.hitStop) + 1;
         if ((name === 'jumped' || name === 'move_started') && possible > 0) late.add(time - possible);
         if (name === 'jumped') possible = time + 1;
@@ -233,12 +238,14 @@ describe('the check of the scenario', () => {
     expect(failures).toMatch(/no combo with the launcher, a jump and 2 air normals/);
   });
 
-  it('finds an air combo without its follow jump, its double jump or its last hit', () => {
-    const missing = /no combo with the launcher, the follow jump, 4 air normals, the double jump and 2 air normals has 7 hits or more/;
+  it('finds an air combo without its follow jump, its double jump, its bounce or its last hit', () => {
+    const missing = /no combo with the launcher, the follow jump, 4 air normals, the double jump, 2 air normals, the spike, the bounce and a ground normal has 9 hits or more/;
+    expect(check(edited((e) => (e.name === 'bounced' ? null : e)))).toMatch(missing);
+    expect(check(edited((e) => (e.name === 'hit' && e.detail.comboHits === 9 ? null : e)))).toMatch(missing);
     for (const kind of ['follow', 'air']) {
       expect(check(edited((e) => (e.name === 'jumped' && e.detail.kind === kind ? { ...e, detail: { ...e.detail, kind: 'ground' } } : e)))).toMatch(missing);
     }
-    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 7 ? { ...e, detail: { ...e.detail, hits: 6 } } : e)))).toMatch(missing);
+    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 9 ? { ...e, detail: { ...e.detail, hits: 8 } } : e)))).toMatch(missing);
     expect(check(first)).toBe('');
   });
 
