@@ -7,10 +7,9 @@ import {
   bodyScale, currentMove, hurtBox, placeBox, PLAYER, pushBox,
   type FighterState, type GameState, type StepContext, type WorldBox,
 } from '../core/index.ts';
+import { poseOf } from './anim/animate.ts';
 import { parseShellOptions } from './hook.ts';
-import { loadFighterModel, type FighterModelSource } from './rig/model.ts';
-import { STAND } from './rig/poses.ts';
-import { sample } from './rig/sampler.ts';
+import { loadFighterModel, type FighterModel, type FighterModelSource } from './rig/model.ts';
 import { BODIES } from './rig/skeleton.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
@@ -46,7 +45,11 @@ interface FighterView {
   readonly shadow: THREE.Mesh;
   /** Holds the fox model. Its x scale is the facing. Null in the greybox view. */
   readonly figure: THREE.Group | null;
+  /** Sets the pose of the fox model. Null in the greybox view. */
+  readonly pose: FighterModel['pose'] | null;
 }
+
+type Figure = Pick<FighterView, 'figure' | 'pose'>;
 
 export interface View {
   /** Draws one frame from the state. */
@@ -94,18 +97,17 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   scene.add(lines(lanes, COLORS.depthLine));
 }
 
-/** The fox model in the standing pose, as high as the standing hurt box. The dummy has one flat color. */
-function buildFigure(source: FighterModelSource, f: FighterState, ctx: StepContext): THREE.Group {
+/** The fox model. Its standing pose is as high as the standing hurt box. The dummy has one flat color. */
+function buildFigure(source: FighterModelSource, f: FighterState, ctx: StepContext): Figure {
   const box = hurtBox({ ...f, grounded: true }, ctx);
   const body = BODIES[f.bodyType];
   const fighter = source.create({ body, height: (box.y1 - box.y0) * M, ...(f.id === PLAYER ? {} : { color: COLORS.dummy }) });
-  fighter.pose(sample(STAND, 0, body));
   const figure = new THREE.Group();
   figure.add(fighter.object);
-  return figure;
+  return { figure, pose: fighter.pose };
 }
 
-function buildFighter(scene: THREE.Scene, color: number, figure: THREE.Group | null): FighterView {
+function buildFighter(scene: THREE.Scene, color: number, { figure, pose }: Figure): FighterView {
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color }));
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: COLORS.nose }));
@@ -114,7 +116,7 @@ function buildFighter(scene: THREE.Scene, color: number, figure: THREE.Group | n
   if (figure) group.add(figure);
   else group.add(body, nose);
   scene.add(group, shadow);
-  return { group, body, nose, shadow, figure };
+  return { group, body, nose, shadow, figure, pose };
 }
 
 /** The 12 edges of a box, as line segment points. */
@@ -193,13 +195,14 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   };
   if (typeof model === 'string') reportError(model);
 
-  function figureOf(f: FighterState): THREE.Group | null {
-    if (model === null || typeof model === 'string') return null;
+  function figureOf(f: FighterState): Figure {
+    const none: Figure = { figure: null, pose: null };
+    if (model === null || typeof model === 'string') return none;
     try {
       return buildFigure(model, f, ctx);
     } catch (e) {
       reportError(modelError(e));
-      return null;
+      return none;
     }
   }
 
@@ -222,6 +225,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       view.group.position.set(f.pos.x * M, f.pos.y * M, f.pos.z * M);
       // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
       view.figure?.scale.set(f.facing, 1, 1);
+      view.pose?.(poseOf(f, ctx));
       // Greybox: a fighter on the floor shows as a low, long box.
       view.body.scale.set(lying ? h : w, lying ? w * 0.6 : h, d);
       view.body.position.set(0, (lying ? w * 0.6 : h) / 2, 0);
