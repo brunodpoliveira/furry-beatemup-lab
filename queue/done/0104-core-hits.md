@@ -4,6 +4,8 @@ title: Core hits - strikes, guard, hit stop, stun, launch, knockdown, combo, dam
 owns:
   - src/core/hits.ts
   - tests/core-hits.test.ts
+  - tests/core-moves.test.ts
+  - tests/core-movement.test.ts
   - tests/golden/hashes.json
 depends: [0103-core-moves]
 timeout_min: 90
@@ -61,15 +63,23 @@ Tests (each one plays real inputs through `step` with the test bundle, after it 
 - GDD sections 6 and 7 ("Body boxes", "Hits"). Grabs come in task 0105, which also owns this file after this task.
 - Change a status only through `setStatus`.
 - If the idle golden hashes change, write them with `pnpm fb hashes --write` and give the reason in the commit message.
+- This is run 2 of this task. Run 1 wrote the code and 32 tests, but one old test failed and the work was lost with the worktree.
+- The cause: with hits, a move of an old test now reaches the dummy, and the hit stop adds ticks. The case `t-rush` in `tests/core-moves.test.ts` got 35 ticks, not 26.
+- The fix: in such an old test, put the dummy out of line before the move: `sim.state.fighters[1]!.pos.z = 2500;`. This task owns the two old test files for this reason. Change an old test only in this way, and say each change in the report.
+- The lead accepts these choices of run 1. Use them and cover each one with a test:
+  - A launched fighter is safe on the tick that it lands, before it gets the status `knockdown`.
+  - For a knockdown on the ground, the advantage counts `knockdownTicks + getupTicks` as the stun.
+  - For an air move, the advantage counts the fall and the landing recovery. The advantage is null when the attacker's move ends on landing and the attacker is still on the ground.
+  - When two fighters hit each other on one tick, the longer hit stop counts.
+- Commit on the task branch only with a CLEAN `pnpm verify`.
 
 ## Open questions
 
 - Leave empty if none. If a question is open, the runner does not start this task.
 
-## Runner report (2026-12-27T17:28:16.674Z)
+## Runner report (2026-12-27T17:44:00.139Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: blocked
-- Run folder: runs/task-0104-core-hits/20261227-142123
-- Time: 6.9 min. Tokens: 1.82 M.
-- The branch task/0104-core-hits stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261227-144342-verify-334131 (17.7 s))
+- Run folder: runs/task-0104-core-hits/20261227-143659
+- Time: 7.0 min. Tokens: 1.84 M.
