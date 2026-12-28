@@ -58,14 +58,17 @@ The acceptance items, from the design text:
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- This is run 2. Run 1 passed its three proof commands and the critic. Then the verify of the trial merge did not start: the free disk was under the limit of 10 GB, and verify printed `REFUSED`. No check found a fault in the work of run 1.
+- The work of run 1 is one commit. The lead saved it as a patch: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0705-content-easy-schema/run1-7584fd1.patch`. It applies to `main`. Apply it first with `git apply` and that path. If the permission system refuses `git apply`, read the patch and make the same changes with the edit tool. Then compare each of the six files with the patch.
+- Read the report of run 1 first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0705-content-easy-schema/20261228-190032/builder-report.md`. Do not design the schema again. Run the proof commands, commit, and write the report with the facts of run 1 and of run 2.
+- If `pnpm verify` prints `REFUSED`, the disk or the RAM is under a limit of the PC. Wait 5 minutes and run it again, three times at most. Then report `blocked` with the line that verify printed. Do not change a limit.
 - The tasks 0621 and 0625 are in `main`. The note of section 7.1 about a stack is old: start from `main`.
 
 ## Open questions
 
-## Runner report (2026-12-28T22:18:52.754Z)
+## Runner report (2026-12-28T22:55:52.142Z)
 
-- Result: FAILED
-- Reason: verify of the trial merge was DIRTY, see merge-verify.log. main did not change.
-- Run folder: runs/task-0705-content-easy-schema/20261228-190032
-- Time: 18.3 min. Tokens: 2.04 M.
-- The branch task/0705-content-easy-schema stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-195233-verify-631576 (197.9 s, 301.3 CPU s))
+- Run folder: runs/task-0705-content-easy-schema/20261228-194332
+- Time: 12.3 min. Tokens: 2.08 M.
