@@ -392,6 +392,8 @@ class Sim {
 
 const groundIds = listed.filter((id) => move(id).stance === 'ground');
 const dummies = fighters.map((f) => f.id);
+/** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
+const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
 
 describe.each([1, -1] as const)('feral in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
@@ -458,7 +460,19 @@ describe('feral in play: guard and combos', () => {
     }
   });
 
-  it.each(dummies)('chain, pounce: the chain goes into the hold on %s', (dummy) => {
+  it('chain, pounce: armor breaks the combo of the chain, and the pounce still takes the large body', () => {
+    const sim = new Sim({ dummy: 'large' });
+    for (const [id, , button] of GROUND.slice(0, 3)) {
+      sim.hold(0, 0, [button]);
+      sim.hold(0, 0, []);
+      sim.until(() => sim.f.move?.moveId === id && sim.f.move.result === 'hit', id);
+    }
+    sim.input(move('pinning-pounce-l'));
+    sim.settle();
+    expect(sim.all('combo_ended').map((e) => e.detail.hits)).toEqual([1, 1, 1, 1 + 2]);
+  });
+
+  it.each(soft)('chain, pounce: the chain goes into the hold on %s', (dummy) => {
     const sim = new Sim({ dummy });
     for (const [id, , button] of GROUND.slice(0, 3)) {
       sim.hold(0, 0, [button]);
@@ -496,7 +510,7 @@ describe('feral in play: guard and combos', () => {
     return sim;
   }
 
-  it.each(dummies)('the air combo of round 6 has 8 hits on %s, with the spike and the bounce', (dummy) => {
+  it.each(soft)('the air combo of round 6 has 8 hits on %s, with the spike and the bounce', (dummy) => {
     for (const finisher of ['hp', 'hk'] as const) {
       for (const late of [0, 1, 2, 3]) {
         const sim = airCombo(dummy, finisher, late);

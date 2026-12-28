@@ -1,19 +1,54 @@
 // The structural driver of the roster (task 0401) and the check of its scenario.
-// For each pair of a player fighter and a dummy fighter, the player walks, dashes, jumps and guards.
+// For each pair of a player kind and a dummy kind (`kindsOf`), the player walks, dashes, jumps and guards.
 // A player with moves also does its chain and its launcher on the dummy, and hits the guard of the dummy.
 
-import type { Button, FighterDef, Move, Style } from '../content/schema.ts';
-import { DUMMY, PLAYER, type GameEvent, type Sign } from '../core/index.ts';
+import type { Button, FighterDef, Move, Rules, Style } from '../content/schema.ts';
+import { DUMMY, mulPermille, PLAYER, type GameEvent, type Sign } from '../core/index.ts';
 import { movementOf } from '../core/context.ts';
+import { stableStringify } from '../core/hash.ts';
 import type { Driver } from './driver.ts';
 import { checkStuck } from './keys.ts';
 import type { SimResult } from './sim.ts';
 import { bothFree, contactOf, hasLaunch, TrainingBot, type Script } from './training.ts';
 
-/** The normals of the ground, one for each step of the chain series. */
-function chainOf(moves: readonly Move[]): readonly Move[] {
+/** The fighters that stand for all fighters of a content. */
+export interface FighterKinds {
+  readonly players: readonly FighterDef[];
+  readonly dummies: readonly FighterDef[];
+}
+
+/**
+ * The first fighter of each kind, in the order of the content. A player kind is the style, the body plan, the body type,
+ * the boxes and the movement of a fighter. A dummy kind is the body plan, the body type and the boxes.
+ */
+export function kindsOf(fighters: readonly FighterDef[]): FighterKinds {
+  const firsts = (kindOf: (f: FighterDef) => unknown): FighterDef[] => {
+    const kinds = new Map<string, FighterDef>();
+    for (const f of fighters) {
+      const key = stableStringify(kindOf(f));
+      if (!kinds.has(key)) kinds.set(key, f);
+    }
+    return [...kinds.values()];
+  };
+  return {
+    players: firsts(({ styleId, bodyPlan, bodyType, boxes, movement = {} }) => ({ styleId, bodyPlan, bodyType, boxes, movement })),
+    dummies: firsts(({ bodyPlan, bodyType, boxes }) => ({ bodyPlan, bodyType, boxes })),
+  };
+}
+
+/**
+ * True: each hit box of a ground strike is over the standing body of the target, so the strike cannot touch it.
+ * The body type of the attacker scales the low edge of the box, and `reachDown` too. The core uses the same rounding.
+ */
+export function goesOver(m: Move, attacker: FighterDef, target: FighterDef, { bodyScalePermille }: Rules): boolean {
+  const top = mulPermille(target.boxes.stand.h, bodyScalePermille[target.bodyType]);
+  return m.hits.every((h) => mulPermille(h.box.y - (h.reachDown ?? 0), bodyScalePermille[attacker.bodyType]) >= top);
+}
+
+/** The normals of the ground that the data lets touch the target, in the order of the chain series. */
+function chainOf(moves: readonly Move[], attacker: FighterDef, target: FighterDef, rules: Rules): readonly Move[] {
   return moves
-    .filter((m) => m.group === 'normal' && m.stance === 'ground')
+    .filter((m) => m.group === 'normal' && m.stance === 'ground' && !goesOver(m, attacker, target, rules))
     .sort((a, b) => (a.chainStep ?? 0) - (b.chainStep ?? 0));
 }
 
@@ -21,8 +56,8 @@ class RosterBot extends TrainingBot {
   override readonly name = 'roster';
 
   protected override *run(): Script {
-    const ids = this.ctx.content.fighters.map((f) => f.id);
-    const pairs = ids.flatMap((player) => ids.map((dummy) => [player, dummy] as const));
+    const { players, dummies } = kindsOf(this.ctx.content.fighters);
+    const pairs = players.flatMap((player) => dummies.map((dummy) => [player.id, dummy.id] as const));
     for (const [player, dummy] of this.shuffle(pairs)) {
       yield [
         { kind: 'select-fighter', fighter: PLAYER, fighterId: player },
@@ -100,7 +135,12 @@ class RosterBot extends TrainingBot {
 
   private hitParts(): Script[] {
     const moves = this.moves();
-    const chain = chainOf(moves);
+    const def = (id: string): FighterDef => {
+      const found = this.ctx.fighterById.get(id);
+      if (!found) throw new Error(`unknown fighter "${id}"`);
+      return found;
+    };
+    const chain = chainOf(moves, def(this.player.fighterId), def(this.dummy.fighterId), this.ctx.content.rules);
     const launcher = moves.find(hasLaunch);
     return [
       ...(chain.length > 0 ? [this.chainPart(chain, 'stand'), this.chainPart(chain, 'guard-all')] : []),
@@ -139,6 +179,7 @@ export function makeRosterDriver(seed: number): Driver {
 
 /** The content that the check needs. */
 export interface RosterContent {
+  readonly rules: Rules;
   readonly fighters: readonly FighterDef[];
   readonly styles: readonly Style[];
   readonly moves: readonly Move[];
@@ -171,13 +212,16 @@ export function checkRoster(result: SimResult, content: RosterContent): string[]
   const failures: string[] = [];
   const plays = pairPlays(result.events);
   const moveById = new Map(content.moves.map((m) => [m.id, m]));
-  for (const player of content.fighters) {
+  const { players, dummies } = kindsOf(content.fighters);
+  for (const player of players) {
     const ids = content.styles.find((s) => s.id === player.styleId)?.moves ?? [];
     const moves = ids.map((id) => moveById.get(id)).filter((m) => m !== undefined);
-    for (const dummy of content.fighters) {
+    for (const dummy of dummies) {
+      const armored = (m: Move): boolean => content.rules.hit.armor[dummy.bodyType].includes(m.strength);
+      const chain = chainOf(moves, player, dummy, content.rules);
       const mine = plays.filter((p) => p.player === player.id && p.dummy === dummy.id);
       if (mine.length !== 1) failures.push(`${player.id} against ${dummy.id}: ${mine.length} plays, and not 1`);
-      for (const p of mine) failures.push(...[...checkPair(p, moves), ...(player.movement?.run ? checkRun(p) : [])].map((f) => `${player.id} against ${dummy.id}: ${f}`));
+      for (const p of mine) failures.push(...[...checkPair(p, chain, moves.find(hasLaunch), armored), ...(player.movement?.run ? checkRun(p) : [])].map((f) => `${player.id} against ${dummy.id}: ${f}`));
     }
   }
   const rejected = result.events.filter((e) => e.name === 'command_rejected');
@@ -195,7 +239,7 @@ function checkRun({ events }: PairPlay): string[] {
   ];
 }
 
-function checkPair({ events }: PairPlay, moves: readonly Move[]): string[] {
+function checkPair({ events }: PairPlay, chain: readonly Move[], launcher: Move | undefined, armored: (m: Move) => boolean): string[] {
   const failures: string[] = [];
   const need = (ok: boolean, what: string): void => {
     if (!ok) failures.push(what);
@@ -211,17 +255,21 @@ function checkPair({ events }: PairPlay, moves: readonly Move[]): string[] {
   need(has('jumped', { fighter: PLAYER, kind: 'air' }), 'no jump in the air');
   need(has('status_changed', { fighter: PLAYER, to: 'guard' }), 'no guard');
 
-  const chain = chainOf(moves);
   if (chain.length > 0) {
-    need(has('combo_ended', { target: DUMMY, hits: chain.length }), `no combo of the full chain, ${chain.length} hits`);
+    // An armored hit gives no stun, so a new combo starts after it. Without armor, this is the full chain.
+    const rest = chain.length - 1 - chain.findLastIndex(armored);
+    const what = rest === chain.length ? 'the full chain' : 'the chain after the armor';
+    need(rest === 0 || has('combo_ended', { target: DUMMY, hits: rest }), `no combo of ${what}, ${rest} hits`);
     for (const m of chain) {
       need(has('hit', { attacker: PLAYER, moveId: m.id }), `${m.id} did not hit`);
+      need(!events.some((e) => e.name === 'hit' && e.detail.moveId === m.id && (e.detail.armor === true) !== armored(m)),
+        `the armor ${armored(m) ? 'did not take' : 'took'} ${m.id}`);
       need(has('guarded', { attacker: PLAYER, moveId: m.id }), `the dummy did not guard ${m.id}`);
     }
   }
-  const launcher = moves.find(hasLaunch);
   if (launcher) {
     need(has('hit', { attacker: PLAYER, moveId: launcher.id }), `${launcher.id} did not hit`);
+    if (armored(launcher)) return failures;
     for (const name of ['launched', 'knocked_down', 'got_up'] as const) need(has(name, { target: DUMMY }), `no ${name} of the dummy`);
   }
   return failures;

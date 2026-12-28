@@ -96,12 +96,13 @@ export const SCENARIOS: readonly Scenario[] = [
   trainingKeysOf('tentacle', 110 * TICK_HZ),
   {
     name: 'roster',
-    description: 'Task 0401: each fighter as the player against each fighter as the dummy. Walk, dash, jump, guard, the full chain and the launcher.',
-    // The script plays 25 pairs in about 21,400 ticks. After it, the driver sends nothing.
-    ticks: 390 * TICK_HZ,
+    description: 'Task 0401: each kind of player against each kind of dummy (`kindsOf`). Walk, dash, jump, guard, the full chain and the launcher.',
+    // The script plays 25 pairs in about 21,000 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+    ticks: 360 * TICK_HZ,
     driver: makeRosterDriver(1),
     makeDriver: makeRosterDriver,
     check: (result) => checkRoster(result, {
+      rules: CONTENT_FILES.rules.parse(rulesJson),
       fighters: CONTENT_FILES.fighters.parse(fightersJson),
       styles: CONTENT_FILES.styles.parse(stylesJson),
       moves: CONTENT_FILES.moves.parse(movesJson),

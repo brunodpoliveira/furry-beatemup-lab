@@ -79,5 +79,19 @@
       "air": { "w": 6000, "h": 10000, "depth": 3000 },
       "push": { "w": 5500, "depth": 3000 }
     }
+  },
+  {
+    "id": "large",
+    "name": "Tussock",
+    "species": "fox",
+    "bodyType": "large",
+    "bodyPlan": "biped",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
   }
 ]

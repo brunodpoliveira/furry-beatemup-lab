@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { ContentBundle, FighterDef } from '../src/content/schema.ts';
+import { goesOver } from '../src/drivers/roster.ts';
 import { loadContext } from '../tools/content.ts';
 import { testBundle, testFighter, testHit, testMoves } from './helpers/bundle.ts';
 
@@ -69,10 +70,12 @@ describe('the schema of a fighter', () => {
 });
 
 describe('the roster', () => {
-  it('has a fighter for each body plan, with its own name and its own style', () => {
+  it('has a fighter for each body plan and a large one, each with its own name', () => {
     expect(content.fighters.map((f) => [f.id, f.bodyPlan, f.styleId])).toEqual([
       ['fox', 'biped', 'brawler'], ['dummy', 'biped', 'brawler'], ['quad', 'quad', 'feral'], ['slime', 'slime', 'ooze'], ['tentacle', 'tentacle', 'tendril'],
+      ['large', 'biped', 'brawler'],
     ]);
+    expect(content.fighters.filter((f) => f.bodyType !== 'normal').map((f) => [f.id, f.bodyType])).toEqual([['large', 'large']]);
     expect(new Set(content.fighters.map((f) => f.name)).size).toBe(content.fighters.length);
   });
 
@@ -110,5 +113,34 @@ describe('the roster', () => {
       }
     }
     expect(missed).toEqual([]);
+  });
+
+  it('has one known gap with the scale of the bodies: high strikes of the large body go over the slime', () => {
+    // `reachDown` scales with the body, so a larger fighter does not reach down to the same height. The roster scenario
+    // leaves these normals out. When the data or the box rule closes the gap, this list gets empty.
+    const over = content.fighters.flatMap((attacker) => (movesByStyle.get(attacker.styleId) ?? [])
+      .filter((m) => m.stance === 'ground' && m.hits.length > 0)
+      .flatMap((m) => content.fighters.filter((target) => goesOver(m, attacker, target, content.rules)).map((target) => `${attacker.id} ${m.id} ${target.id}`)));
+    expect(over.sort()).toEqual([
+      'cross', 'dash-kicks-h', 'dash-kicks-l', 'dash-kicks-m', 'hook', 'jab', 'roundhouse', 'side-kick',
+    ].map((id) => `large ${id} slime`));
+  });
+});
+
+describe('the armor in the rules', () => {
+  const withArmor = (armor: object): string => {
+    const { rules } = testBundle();
+    return problemsOf({ rules: { ...rules, hit: { ...rules.hit, armor: armor as typeof rules.hit.armor } } });
+  };
+
+  it('is light and medium for the large body, and nothing for the others', () => {
+    expect(content.rules.hit.armor).toEqual({ cub: [], normal: [], large: ['light', 'medium'] });
+  });
+
+  it('refuses an unknown strength, a missing body type and a strength that comes two times', () => {
+    expect(withArmor({ cub: ['light'], normal: [], large: ['heavy'] })).toBe('');
+    expect(withArmor({ cub: [], normal: [], large: ['huge'] })).toMatch(/rules.json: .*armor/s);
+    expect(withArmor({ cub: [], large: [] })).toMatch(/rules.json: .*normal/s);
+    expect(withArmor({ cub: [], normal: [], large: ['light', 'light'] })).toBe('rules.json: hit.armor.large names a strength two times');
   });
 });

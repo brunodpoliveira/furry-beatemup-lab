@@ -145,6 +145,24 @@ The animation is a second record with the same id: a list of key poses for the s
 
 The air combo that these rules must connect: the launcher, the follow jump, four air normals, the double jump, two air normals. That is 7 hits. It connects when each press comes from 0 to 3 ticks after the first possible tick. A heavy air normal then spikes the target (hit 8), and a ground normal hits it in the bounce (hit 9).
 
+### Armor
+
+**Proposal, not confirmed by Bruno.** The idea is from Bruno (2026-12-27): "large characters stagger when hit (i.e the hit registers but it doesn't interrupt anim/attack)". The strengths are a proposal of the lead.
+
+- The large body type has armor against light and medium hits. The other body types have no armor.
+- An armored hit does its damage, and the combo counts it. It uses the damage scale and gives meter as a normal hit does. Both fighters get the hit stop.
+- The target goes on with what it does. It keeps its status, its move and its frame. It gets no hit stun, no push, no launch and no knockdown.
+- The attacker gets the push. It slides away as far as a target would. A projectile and a beam give no push to their owner.
+- A heavy hit, a special and a hyper interrupt as before. A grab and the guard work as before.
+- The armor works in each state where a hit connects. In hit stun or in the air after a heavy hit, a weak hit does not change the stun or the fall.
+- The target is free after an armored hit, so the combo ends after the hit stop. The next hit starts a new combo.
+- The attacker can cancel an armored hit as each other hit. So a chain into a heavy normal breaks through.
+- The light and medium air normals do not juggle a large body. So the 8-hit air combo of "Hits" does not work on it.
+- A strike of "on hit, grab" with an armored strength starts no hold. No move has this now.
+- The body flinches one time and does not flash. The sound is a dull thud.
+
+The strengths for each body type are in `hit.armor` of `content/rules.json`. An empty list is no armor.
+
 ### The run
 
 A fighter can have a run in place of the dash. The data is `movement.run` of the fighter. The back dash stays.
@@ -331,6 +349,8 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 - A protogen science hero with beam attacks and a beam hyper.
 - Body plans with their own movesets: slimes devour opponents, quadrupeds use a feral moveset, tentacle creatures grab opponents.
 - Slimes start at cub size. They eat to get mass. More mass gives a larger body and more moves, and it costs speed.
+- A manual mode and an easy mode for combos.
+- Game speeds: normal, turbo and turbo 2.
 
 ## 15. Open for Bruno
 
@@ -340,7 +360,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 
 ## 16. The roster
 
-The training room has four fighters, one for each body plan. The training dummy is a fifth record with the body of the fox. The names and the numbers are first proposals.
+The training room has four fighters, one for each body plan, and one fighter with the large body type. The training dummy is a sixth record with the body of the fox. The names and the numbers are first proposals.
 
 ### The bodies
 
@@ -352,8 +372,10 @@ Sizes are in metres. The width is along the stage. The depth is the full depth i
 | Bracken | `quad` | quad | feral | 1.20 x 1.05 x 0.40 | 1.20 x 0.80 x 0.40 | 0.90 x 0.40 |
 | Dollop | `slime` | slime | ooze | 0.88 x 0.78 x 0.88 | 0.75 x 0.78 x 0.76 | 0.80 x 0.80 |
 | Sargasso | `tentacle` | tentacle | tendril | 0.60 x 1.16 x 0.60 | 0.60 x 1.00 x 0.60 | 0.55 x 0.60 |
+| Tussock | `large` | biped | brawler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 
 - The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
+- Tussock has the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. It has the armor of section 7.
 - Each fighter has 1,000 health.
 
 ### The movement
@@ -366,11 +388,13 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Bracken | 500, 320 | a run of 1,150 (section 7). A jump from it has 900 along the stage. | 950 for 14 ticks | 1,100, 560 |
 | Dollop | 260, 180 | 650 for 20 ticks | 560 for 16 ticks | 1,000, 280 |
 | Sargasso | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
+| Tussock | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
 
 ### The rules
 
 - Bracken has the move list of section 17, Dollop has the move list of section 18, and Sargasso has the move list of section 19.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
+- One gap is open. The scale of the large body lifts the low edge of its strikes, and the reach down does not make up for it. So five normals and the dash kicks of Tussock go over Dollop. The shin kick, the launcher, the tail sweep and the other specials touch it.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
 

@@ -9,7 +9,7 @@ import type { CueKind, FeelCue } from './feel.ts';
 // --- the cues ---------------------------------------------------------------------------------------------------
 
 export const SOUND_NAMES = [
-  'hit-light', 'hit-medium', 'hit-heavy', 'guard', 'whiff', 'jump', 'land', 'dash', 'fall', 'bounce', 'throw',
+  'hit-light', 'hit-medium', 'hit-heavy', 'hit-armor', 'guard', 'whiff', 'jump', 'land', 'dash', 'fall', 'bounce', 'throw',
   'fire', 'fire-hit', 'beam', 'beam-hit', 'freeze',
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
@@ -59,7 +59,7 @@ export function soundCues(
     // A launched body lies on the next tick. The fall is its sound.
     if (c.kind === 'land' && state.fighters[c.fighter]?.status === 'launched') continue;
     const move = c.kind === 'hit' && c.moveId !== null ? ctx.moveById.get(c.moveId) : undefined;
-    const name = move ? hitSound(move) : FEEL_SOUNDS[c.kind];
+    const name = c.armor ? 'hit-armor' : move ? hitSound(move) : FEEL_SOUNDS[c.kind];
     if (name) cues.push({ name, strength: Math.round(c.power * (c.repeat ? REPEAT_PART : 1)), pan: panAt(c.at.x, ctx) });
   }
   for (const { name, detail } of events) {
@@ -145,6 +145,11 @@ export const RECIPES: Readonly<Record<SoundName, readonly Layer[]>> = {
     { source: 'noise', from: 3200, to: 1200, q: 0.7, peak: 0.45, attack: 0.001, decay: 0.04 },
     { source: 'noise', filter: 'lowpass', from: 900, to: 160, peak: 0.8, attack: 0.001, decay: 0.2 },
     { source: 'sine', from: 160, to: 42, peak: 1, attack: 0.002, decay: 0.34 },
+  ],
+  // A dull thud on a thick body: low, short and with no crack.
+  'hit-armor': [
+    { source: 'noise', filter: 'lowpass', from: 380, to: 140, peak: 0.7, attack: 0.004, decay: 0.1 },
+    { source: 'sine', from: 98, to: 62, peak: 0.8, attack: 0.004, decay: 0.12 },
   ],
   // A hard, hollow knock with two pitches that do not fit.
   guard: [

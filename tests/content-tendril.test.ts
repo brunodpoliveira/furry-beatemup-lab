@@ -407,6 +407,8 @@ class Sim {
 
 const groundIds = listed.filter((id) => move(id).stance === 'ground');
 const dummies = fighters.map((f) => f.id);
+/** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
+const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
 
 describe.each([1, -1] as const)('tendril in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
@@ -466,7 +468,7 @@ describe('tendril in play: the grab at range', () => {
     }
   });
 
-  it.each(dummies)('light line, then the full chain, is one combo on %s', (dummy) => {
+  it.each(soft)('light line, then the full chain, is one combo on %s', (dummy) => {
     for (const late of [0, 1, 2]) {
       const sim = new Sim({ dummy, slack: 12000 });
       sim.input(move('undertow-line-l'));
@@ -546,14 +548,21 @@ describe('tendril in play: position, guard and combos', () => {
     expect(sim.all('guarded').length).toBeGreaterThan(0);
   });
 
-  it.each(dummies)('the full chain is one combo of 6 hits on %s', (dummy) => {
+  it.each(soft)('the full chain is one combo of 6 hits on %s', (dummy) => {
     const sim = new Sim({ dummy });
     sim.chain(GROUND.length);
     sim.settle();
     expect(sim.combos()).toEqual([6]);
   });
 
-  it.each(dummies)('chain, eddy wheel, hyper is one combo on %s', (dummy) => {
+  it('the full chain on the large body: armor takes four hits, and the two heavy ones are a combo', () => {
+    const sim = new Sim({ dummy: 'large' });
+    sim.chain(GROUND.length);
+    sim.settle();
+    expect(sim.combos()).toEqual([1, 1, 1, 1, 2]);
+  });
+
+  it.each(soft)('chain, eddy wheel, hyper is one combo on %s', (dummy) => {
     const sim = new Sim({ dummy }).fill();
     sim.chain(3);
     sim.input(move('eddy-wheel-l'));
@@ -590,7 +599,7 @@ describe('tendril in play: position, guard and combos', () => {
     return sim;
   }
 
-  it.each(dummies)('the air combo of round 6 has 8 hits on %s, with the spike and the bounce', (dummy) => {
+  it.each(soft)('the air combo of round 6 has 8 hits on %s, with the spike and the bounce', (dummy) => {
     for (const finisher of ['hp', 'hk'] as const) {
       for (const late of [0, 1, 2, 3]) {
         const sim = airCombo(dummy, finisher, late);
@@ -602,7 +611,7 @@ describe('tendril in play: position, guard and combos', () => {
     }
   });
 
-  it.each(dummies)('a medium ground normal hits %s in the bounce', (dummy) => {
+  it.each(soft)('a medium ground normal hits %s in the bounce', (dummy) => {
     for (const finisher of ['hp', 'hk'] as const) {
       for (const button of ['mp', 'mk'] as const) {
         const sim = airCombo(dummy, finisher, 0);

@@ -37,7 +37,8 @@
     "chipPermille": 100,
     "guardPushPermille": 500,
     "airHitSpeedY": 500,
-    "hang": { "speedY": 250, "ticks": 16, "gravityPermille": 500, "carryXPermille": 1000 }
+    "hang": { "speedY": 250, "ticks": 16, "gravityPermille": 500, "carryXPermille": 1000 },
+    "armor": { "cub": [], "normal": [], "large": ["light", "medium"] }
   },
   "meter": {
     "barPoints": 1000,

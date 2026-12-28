@@ -193,6 +193,9 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
   if (r.training.startGapTmm >= r.room.lengthTmm) atRules('training.startGapTmm must be less than room.lengthTmm');
   if (r.training.wallGapTmm >= r.room.lengthTmm) atRules('training.wallGapTmm must be less than room.lengthTmm');
   if (r.hit.scaleMinPermille === 0) atRules('hit.scaleMinPermille must be above 0, or a long combo does no damage');
+  for (const [bodyType, strengths] of Object.entries(r.hit.armor)) {
+    if (new Set(strengths).size !== strengths.length) atRules(`hit.armor.${bodyType} names a strength two times`);
+  }
   if (r.input.historySize < 8) atRules('input.historySize must hold the longest motion: at least 8 changes');
   const { followJump, jumpSpeedY } = r.movement;
   if (followJump.ticks > 0) {

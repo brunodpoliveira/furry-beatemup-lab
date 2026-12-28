@@ -21,6 +21,7 @@ export function testRules(): Rules {
       knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300,
       gravityStepPermille: 80, chipPermille: 100, guardPushPermille: 500, airHitSpeedY: 500,
       hang: { speedY: 250, ticks: 16, gravityPermille: 500, carryXPermille: 1000 },
+      armor: { cub: [], normal: [], large: ['light', 'medium'] },
     },
     meter: { barPoints: 1000, bars: 3, gain: { light: 30, medium: 50, heavy: 70, special: 80, hyper: 0 }, guardGainPermille: 500 },
     training: { resetTicks: 60, startGapTmm: 20000, wallGapTmm: 8000, dummyJumpGapTicks: 20 },
