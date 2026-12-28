@@ -1,7 +1,7 @@
 // The browser entry: the requestAnimationFrame loop, the keyboard, the controller and the test hook.
 // The core steps at a fixed 60 Hz. A key change applies at the next tick.
 
-import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameState, type InputState } from '../core/index.ts';
+import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameConfig, type GameState, type InputState } from '../core/index.ts';
 import { fighterKeyCommand, keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
 import { withOpponent } from '../drivers/signature.ts';
 import { loadContent } from './content.ts';
@@ -69,9 +69,9 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const showPad = createPadPanel(hudEl);
   const readPad = createGamepadReader();
 
-  const first = createGame({ seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2 }, ctx);
+  const config: GameConfig = { seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2 };
   // The bot plays the dummy too, when the style of `p1` needs an opponent that attacks.
-  let state: GameState = options.bot ? withOpponent(first, ctx) : first;
+  let state: GameState = createGame(options.bot ? withOpponent(config, ctx) : config, ctx);
   const feel = createFeel(ctx, state, options.shake);
   const sound = createSound({ on: options.sound, volume: options.volume });
   /** True for the ticks of the URL option `skip`. They play no sound. */

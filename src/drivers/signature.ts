@@ -3,8 +3,9 @@
 // No function knows a move, a style or a fighter.
 
 import type { FighterMovement, Move, Rules, Strength } from '../content/schema.ts';
-import { DUMMY, PLAYER, type GameEvent, type GameState, type StepContext, type TimedCommand } from '../core/index.ts';
-import { movementOf } from '../core/context.ts';
+import {
+  DUMMY, movementOf, PLAYER, type GameConfig, type GameEvent, type GameState, type StepContext, type TimedCommand,
+} from '../core/index.ts';
 
 /** The armor frames of a move are of use when they last this long or longer. Shorter ones take a hit on 1 to 3 ticks only. */
 const ARMOR_FRAMES = 10;
@@ -52,14 +53,16 @@ export function needsOpponent(moves: readonly Move[]): boolean {
   return armoredMoves(moves).length + warpsThrough(moves).length + healingMoves(moves).length > 0;
 }
 
+/** The player of `createGame` when the config names none. */
+const DEFAULT_PLAYER = 'fox';
+
 /**
- * The start state of a game with the key driver. When the style of the player needs an opponent that attacks, the dummy takes
- * inputs, and the key driver gives them. The rules of the core do not change. The dummy of `createGame` refuses each input.
+ * The config of a game with the key driver, for `createGame`. When the style of the player needs an opponent that attacks,
+ * the dummy takes inputs, and the key driver gives them. If not, the config does not change.
  */
-export function withOpponent(start: GameState, ctx: StepContext): GameState {
-  const player = start.fighters[PLAYER];
-  if (!needsOpponent(ctx.movesByStyle.get(player?.styleId ?? '') ?? [])) return start;
-  return { ...start, fighters: start.fighters.map((f) => (f.id === DUMMY ? { ...f, control: 'player' as const } : f)) };
+export function withOpponent(config: GameConfig, ctx: StepContext): GameConfig {
+  const player = ctx.fighterById.get(config.playerFighter ?? DEFAULT_PLAYER);
+  return needsOpponent(ctx.movesByStyle.get(player?.styleId ?? '') ?? []) ? { ...config, dummyControl: 'player' } : config;
 }
 
 /** A heavy normal of the opponent that only the armor of the move takes, not the armor of the body. */

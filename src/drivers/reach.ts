@@ -2,8 +2,7 @@
 // All of it reads the content data with the box rules and the arc of the core. The key driver picks its place with it.
 
 import type { Box, Hit, Move } from '../content/schema.ts';
-import { mulPermille } from '../core/index.ts';
-import { motionOn } from '../core/movement.ts';
+import { motionOn, mulPermille } from '../core/index.ts';
 
 /** A range of distances, from the position of the attacker to the position of the target. */
 export interface Span {

@@ -132,7 +132,7 @@ A move can need one full turn of the stick before its button. The parser looks f
 export const MOTIONS = ['none', 'forward', 'qcf', 'qcb', 'rise', 'qcf-qcf', 'charge', 'full'] as const;
 
 // rules.json, `input`
-circleStepTicks: pos.default(12),   // ticks from one main direction of the turn to the next. PROPOSED: 12
+circleStepTicks: pos,   // ticks from one main direction of the turn to the next. PROPOSED: 12
 ```
 
 `content/rules.json` does not have the value yet, because task 0617 did not own that file. The schema gives 12 until then.

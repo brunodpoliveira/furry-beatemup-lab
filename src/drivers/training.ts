@@ -4,10 +4,9 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, createRng, DUMMY, nextInt, PLAYER, pushBox,
+  BUTTON_ORDER, createRng, DUMMY, movementOf, nextInt, PLAYER, pushBox,
   type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext, type WorldBox,
 } from '../core/index.ts';
-import { movementOf } from '../core/context.ts';
 import type { Driver } from './driver.ts';
 import { CHAIN, chainEnds, comboHypers, fullFormFits, shortForm } from './combos.ts';
 import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, LONG_CHAIN, need, SHORT_HYPER, type CannotDo } from './holds.ts';

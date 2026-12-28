@@ -2,9 +2,7 @@
 // It keeps no time of its own. In hit stop and in a freeze the counters of the core stand still, so the pose holds.
 
 import type { Move } from '../../content/schema.ts';
-import { flightOf } from '../../core/buff.ts';
-import { holdOf, movementOf } from '../../core/context.ts';
-import { currentMove, type FighterState, type StepContext } from '../../core/index.ts';
+import { currentMove, flightOf, holdOf, movementOf, type FighterState, type StepContext } from '../../core/index.ts';
 import { lerp } from '../rig/math.ts';
 import { keysAt, sample, type Motion, type Pose, type Sample } from '../rig/sampler.ts';
 import { BODIES } from '../rig/skeleton.ts';

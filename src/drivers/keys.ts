@@ -8,11 +8,10 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, createRng, DUMMY, isFree, mulPermille, nextInt, PLAYER,
+  BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, PLAYER,
   type Command, type DummyMode, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
   type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
-import { movementOf } from '../core/context.ts';
 import { inputCommand, inputFromKeys, KEYMAP, type StickKey } from '../shell/input.ts';
 import { cancelTicks, CHAIN, chainEnds, comboHypers, fullFormFits, linkSpecials, shortForm, type ShortForm } from './combos.ts';
 import type { Driver } from './driver.ts';

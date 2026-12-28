@@ -6,13 +6,10 @@
 
 import * as THREE from 'three';
 import {
-  bodyScale, currentMove, hurtBox, placeBox, PLAYER, pushBox,
+  bodyScale, currentMove, flightOf, hasBody, hitBox, hurtBox, placeBox, PLAYER, pushBox,
   type FighterState, type GameState, type ProjectileState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
-import { flightOf } from '../core/buff.ts';
-import { hasBody } from '../core/context.ts';
-import { hitBox } from '../core/geometry.ts';
 import { shotAngle, shotLook, type ShotLook } from './anim/shot-looks.ts';
 import { flameGeometry } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';

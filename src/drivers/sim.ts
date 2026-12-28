@@ -33,8 +33,8 @@ export interface SimOptions extends FighterChoice {
 
 export function runScenario(scenario: Scenario, seed: number, options: SimOptions): SimResult {
   const { playerFighter, dummyFighter } = { ...scenario.fighters, ...options };
-  const start = createGame({ seed, ...(playerFighter ? { playerFighter } : {}), ...(dummyFighter ? { dummyFighter } : {}) }, options.ctx);
-  let state = scenario.opponent ? withOpponent(start, options.ctx) : start;
+  const config: GameConfig = { seed, ...(playerFighter ? { playerFighter } : {}), ...(dummyFighter ? { dummyFighter } : {}) };
+  let state = createGame(scenario.opponent ? withOpponent(config, options.ctx) : config, options.ctx);
   const events: GameEvent[] = [runStarted(state, scenario.name)];
   const inputs: TimedCommand[] = [];
   const stepMs: number[] = [];
