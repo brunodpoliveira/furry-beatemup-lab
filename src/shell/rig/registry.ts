@@ -3,8 +3,9 @@
 
 import type * as THREE from 'three';
 import type { BodyPlan } from '../../content/schema.ts';
-import type { FighterState, StepContext } from '../../core/index.ts';
+import type { FighterState, GameState, StepContext } from '../../core/index.ts';
 import { poseOf } from '../anim/animate.ts';
+import { hiddenTarget } from '../anim/hidden-target.ts';
 import { quadPoseOf } from '../anim/quad-animate.ts';
 import { slimePoseOf } from '../anim/slime-animate.ts';
 import { tentaclePoseOf } from '../anim/tentacle-animate.ts';
@@ -31,8 +32,10 @@ export interface FigureLook {
 export interface Figure {
   /** The feet of the standing pose are at the origin, and the model faces +x. */
   readonly object: THREE.Object3D;
-  /** Shows the pose of a core state. */
-  show(f: FighterState, ctx: StepContext): void;
+  /** Shows the pose of a core state. `state` has the other fighters, for a body that holds one of them inside. */
+  show(f: FighterState, ctx: StepContext, state: GameState): void;
+  /** True: the body itself is the beam of its moves, so the view draws no beam. */
+  readonly drawsBeam?: boolean;
   /** One flat color over the body, or null for the normal look. */
   setTint: ToonLook['setTint'];
 }
@@ -74,7 +77,10 @@ export const PLAN_RIGS: Readonly<Partial<Record<BodyPlan, PlanRig>>> = {
       const source = await loadSlimeModel(new URL('../../../art/plans/slime.glb', import.meta.url).href);
       return (look) => {
         const model = source.create(look);
-        return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(slimePoseOf(f, ctx), f.grounded ? null : f.pos.y * M) };
+        return {
+          object: model.object, setTint: model.setTint, drawsBeam: true,
+          show: (f, ctx, state) => model.pose(slimePoseOf(f, ctx, hiddenTarget(f, state, ctx)), f.grounded ? null : f.pos.y * M),
+        };
       };
     },
   },

@@ -1,12 +1,18 @@
 // The clips of the slime (task 0404): a pose for each status, the crawl, and the pose for a core state.
 import { describe, expect, it } from 'vitest';
-import { movementOf } from '../src/core/context.ts';
-import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameState } from '../src/core/index.ts';
+import type { Move } from '../src/content/schema.ts';
+import { hasBody, movementOf } from '../src/core/context.ts';
+import {
+  createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState,
+} from '../src/core/index.ts';
 import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
+import { hiddenTarget } from '../src/shell/anim/hidden-target.ts';
 import { slimeMotionFrame, slimePoseOf } from '../src/shell/anim/slime-animate.ts';
+import { SLIME_MOVE_CLIPS } from '../src/shell/anim/slime-moves.ts';
 import { SLIME_CLIPS } from '../src/shell/anim/slime-statuses.ts';
-import { SLIME_SWAY_FRAMES } from '../src/shell/rig/slime-sampler.ts';
+import { BODIES } from '../src/shell/rig/skeleton.ts';
+import { sampleSlime, SLIME_SWAY_FRAMES } from '../src/shell/rig/slime-sampler.ts';
 import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
@@ -30,7 +36,7 @@ const leanOf = ({ points }: ReturnType<typeof slimePoseOf>): number => (points.a
 describe('the clips of the slime', () => {
   it('cover each fighter status, with a pose of its own', () => {
     expect(Object.keys(SLIME_CLIPS.status).sort()).toEqual([...STATUSES].sort());
-    // A later task adds the clips of the moves. Until then, a move shows the stand.
+    // The status `move` with no move shows the stand. `shell-anim.test.ts` checks the clips of the moves.
     const poses = STATUSES.filter((s) => s !== 'move').map((status) => JSON.stringify(pose({ status, statusTicks: 8, ticksLeft: 8 })));
     expect(new Set(poses).size).toBe(STATUSES.length - 1);
   });
@@ -137,5 +143,90 @@ describe('the pose of the slime for a core state', () => {
     }
     expect(holds).toBeGreaterThan(10);
     expect([...seen]).toEqual(expect.arrayContaining(['neutral', 'hitstun', 'launched', 'knockdown', 'getup']));
+  });
+});
+
+describe('the devour', () => {
+  const devours = (ctx.content.styles.find((s) => s.id === 'ooze')?.moves ?? [])
+    .map((id) => ctx.moveById.get(id)).filter((m) => m !== undefined).filter((m) => m.grab?.hide);
+  const player = (s: GameState): FighterState => s.fighters[PLAYER] as FighterState;
+  const target = (s: GameState): FighterState => s.fighters[DUMMY] as FighterState;
+
+  /** Plays a move from the tick before its first active frame, with the target in reach, to the end of the move. */
+  function playHold(m: Move, dummyFighter: string, facing: 1 | -1 = 1): { states: GameState[]; events: GameEvent[] } {
+    let state = createGame({ seed: 1, playerFighter: 'slime', dummyFighter }, ctx);
+    const [me, dummy] = state.fighters;
+    if (!me || !dummy) throw new Error('no fighters');
+    me.pos.x = 60000;
+    me.facing = facing;
+    dummy.pos.x = me.pos.x + 9000 * facing;
+    me.status = 'move';
+    me.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    const states: GameState[] = [];
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 200 && state.fighters[PLAYER]?.status === 'move'; i++) {
+      const next = step(state, [], ctx);
+      state = next.state;
+      states.push(state);
+      events.push(...next.events);
+    }
+    return { states, events };
+  }
+
+  it('is a rule of the data: the style has moves that hide the target', () => {
+    expect(devours.length).toBeGreaterThan(1);
+  });
+
+  it.each(devours.map((m) => [m.id, m] as const))('%s: holds the target inside from the grab to the throw, and no longer', (_, m) => {
+    for (const facing of [1, -1] as const) {
+      const { states, events } = playHold(m, 'dummy', facing);
+      const grabbed = events.find((e) => e.name === 'grab_connected');
+      const ended = events.find((e) => e.name === 'grab_ended');
+      if (!grabbed || !ended) throw new Error(`${m.id} took no target`);
+      for (const s of states) {
+        // An event has the tick before the step, and the state after the step has the next one.
+        const held = s.tick > grabbed.time && s.tick <= ended.time;
+        const inside = hiddenTarget(player(s), s, ctx);
+        expect(inside !== null, `${m.id} tick ${s.tick}`).toBe(held);
+        expect(hasBody(target(s), ctx)).toBe(!held);
+        if (!inside) continue;
+        // The place goes from the front of the slime into its middle, for both facings.
+        expect(inside.x).toBeGreaterThanOrEqual(0);
+        if (inside.pulled === 1) expect(inside.x).toBeCloseTo(0, 9);
+        else expect(slimePoseOf(player(s), ctx, inside).pod?.points.at(-1)?.x).toBeCloseTo(inside.x, 9);
+        expect(hiddenTarget(target(s), s, ctx)).toBeNull();
+      }
+    }
+  });
+
+  it.each(devours.map((m) => [m.id, m] as const))('%s: presses the target on the tick of each hit', (_, m) => {
+    const { states, events } = playHold(m, 'dummy');
+    const hold = SLIME_MOVE_CLIPS[m.id]?.hold;
+    if (!hold || !m.grab?.holdHits) throw new Error(`no hold for ${m.id}`);
+    const presses = events.filter((e) => e.name === 'hit' && e.detail.hold === true);
+    expect(presses).toHaveLength(m.grab.holdHits.count);
+    presses.forEach((e, i) => {
+      const at = states.find((s) => s.tick === e.time + 1);
+      const strike = hold.hits[i % hold.hits.length]?.strike;
+      if (!at || !strike) throw new Error('no strike pose');
+      const want = sampleSlime({ name: 'key', keys: [{ f: 0, root: strike.root, pose: strike.pose }] }, 0, BODIES.normal);
+      const have = slimePoseOf(player(at), ctx);
+      expect(have.long, `${m.id} hit ${i}`).toBeCloseTo(want.long, 9);
+      have.points.forEach((p, k) => expect(p.x, `${m.id} hit ${i}`).toBeCloseTo(want.points[k]?.x ?? NaN, 9));
+    });
+    // The recovery starts from the last pose of the hold.
+    const [end, active] = [hold.end.at(-1), SLIME_MOVE_CLIPS[m.id]?.active.at(-1)];
+    expect([end?.root, end?.pose]).toEqual([active?.root, active?.pose]);
+  });
+
+  it('gives each target a ball with the volume of its standing box', () => {
+    const m = devours[0];
+    if (!m) throw new Error('no devour');
+    for (const { id, boxes: { stand } } of ctx.content.fighters) {
+      const inside = playHold(m, id).states.map((s) => hiddenTarget(player(s), s, ctx)).find((x) => x?.pulled === 1);
+      if (!inside) throw new Error(`no hold on ${id}`);
+      // The depth of a box is half of its size along z.
+      expect((4 / 3) * Math.PI * inside.radius ** 3, id).toBeCloseTo((stand.w * stand.h * stand.depth * 2) / 1e12, 6);
+    }
   });
 });

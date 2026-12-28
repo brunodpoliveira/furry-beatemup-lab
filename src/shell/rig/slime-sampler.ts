@@ -5,6 +5,7 @@ import { solveChain, type ChainPose, type HipsAt } from './chain.ts';
 import { add, axisAngle, lerp, multiply, rotate, slerp, type Quat, type Vec } from './math.ts';
 import { keysAt, turns, type Key, type Motion, type Turns } from './sampler.ts';
 import { bodyLength, type Body } from './skeleton.ts';
+import { samplePod, type PodSample, type SlimePod } from './slime-pod.ts';
 import { SLIME_BASE, SLIME_BODY, SLIME_HEIGHT } from './slime-skeleton.ts';
 
 export interface SlimePose {
@@ -22,6 +23,8 @@ export interface SlimePose {
   readonly top?: number;
   /** The height of the lowest part over the floor, for a fighter on the ground. Default 0. */
   readonly lift?: number;
+  /** The part that the body pushes out. Default: none. */
+  readonly pod?: SlimePod;
 }
 /** The root y moves the body in the air only. On the ground, the lowest part is `lift` over the floor. */
 export type SlimeKey = Key<SlimePose>;
@@ -37,6 +40,8 @@ export interface SlimeSample {
   /** The metres across the body for one metre of the skeleton, at each point. */
   readonly wide: readonly number[];
   readonly lift: number;
+  /** Null: nothing comes out of the body. */
+  readonly pod: PodSample | null;
 }
 
 /** The body sways one time in this number of frames. The length of a loop must be a multiple of it, or its sway must be 0. */
@@ -76,5 +81,8 @@ export function sampleSlime(motion: SlimeMotion, f: number, body: Body): SlimeSa
   const across = size * Math.sqrt(body.thick);
   const [fat, base, top] = [lerp(from.fat, to.fat, e), lerp(from.base, to.base, e), lerp(from.top, to.top, e)];
   const wide = points.map((_, k) => across * (k === 0 ? base : fat * lerp(1, top, k / SLIME_BODY.segments)));
-  return { points, rot: root.rot, long, wide, lift: lerp(a.pose.lift ?? 0, b.pose.lift ?? 0, e) * size };
+  return {
+    points, rot: root.rot, long, wide, lift: lerp(a.pose.lift ?? 0, b.pose.lift ?? 0, e) * size,
+    pod: samplePod(a.pose.pod, b.pose.pod, e, f, size),
+  };
 }
