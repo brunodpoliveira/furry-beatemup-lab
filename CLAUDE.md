@@ -58,7 +58,8 @@ The game is original. Arcade fighting games and beat-em-ups inspire its mechanic
 - Never kill a process that you did not start.
 - Paid art (RFab) needs Bruno's word for each job. Read the balance first (`rfab balance`).
 - Know the usual time of each long job. At 2 times that time, check whether it is hung (Bruno's global rule).
-  The usual times (measured 2026-12-27, 4 cores, empty core): `pnpm verify` 20 to 30 s, `pnpm verify --changed` about 25 s, `fb run` one seed under 2 s, the fake runner self-test about 4 min.
+  The usual times: `pnpm verify` takes 5 to 9 minutes and 330 to 350 CPU seconds at a load of 11 to 18, and about 2.5 minutes at a load of 6 (measured 2026-12-28). `fb run` one seed under 2 s, the fake runner self-test about 4 min (2026-12-27).
+  `pnpm verify` judges CPU seconds, not wall time: its budget is 519 CPU s, and 130 CPU s with `--changed`. It kills a step only when the step is hung or runs for 15 minutes (`docs/CONTRACT.md`, section 4).
 
 ## Evidence
 

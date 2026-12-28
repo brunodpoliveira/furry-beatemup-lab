@@ -189,3 +189,84 @@ Notes of the lead:
 - The faster copy of the game state is in `main` now, in the commit of the cabinet.
 - Each name, look and rule of the roster stays PROPOSED until Bruno confirms it.
 
+## Round 10 — the first hand test, and the next work (2026-12-28)
+
+Bruno played the game by hand. He wrote at about 15:37:
+
+> how are we so far? i don't see any devour for the slimes so they can grow larger, and grapples for the grappler archetype. i also don't see the tech/science archetype, nor the easy mode (the reason being i can't seem to trigger the hypers), and turbo speed, nor the build mode. research: iron man moveset in marvel vs, shuma gorath. i also need a gunslinger archetype, gunkatas? the pistols don't use projectiles, but a large muzzle flash indicates the range instead. i was thinking kinda like being flowy, kinka like the kung fu master in virtua fighter 4? (lei fei afaik). research them as well. i also think the style is very weak; it'll do well for prototyping. finally, selecting the hypers: each will have acess to three hypers, some are beatdowns (rush towards an enemy, it stops if don't connect/blocked, and if success and execute a flurry of attacks) some are grabs (functionally same as beatwodn) others are massive beam attacks, some are martial hypers (i don't know how to explain it, but basically a ken's shoryuu reppa, hulk's gamma crush, gambit's royal flush etc), and so on
+> also a way to remap the controls: i feel that arrow keys + asd zxc are more intuitive to me
+
+He wrote at about 15:43:
+
+> add a service menu if you haven't done so so i may alter configurations without needing a rebuild
+
+| Point | Status |
+|---|---|
+| The devour, the grabs, the tech style | They are in `main`: the style Ooze has two devour moves, the style Grappler has seven grabs, and the style Beamtech is the tech style. The game shows no move list, so Bruno did not find them. To build: a move list on the screen. |
+| The slime grows when it eats | To build. It is the slime mass rule of GDD section 14. |
+| Easy mode | To build now. The cause: Bruno could not trigger the hypers. The round of the armor had it as a later idea. |
+| Turbo speed | To build now. |
+| Build mode | To build. It is the character creator. |
+| Research | The tech fighter and the tentacle fighter of an arcade series that Bruno named, the kung fu fighter with stances of a 3D fighting game, and the gun kata. The game takes mechanics only (the rule Originality). |
+| Gunslinger style | To build. The pistols make no projectile. A large muzzle flash shows the range. The moves flow from one to the next. |
+| Three hypers for each fighter | To build. Each style has one hyper now. The kinds: a beatdown, a grab, a large beam, and a martial hyper. |
+| A beatdown hyper | The fighter runs at the enemy. The run stops when it does not connect or when the enemy guards. When it connects, a series of fast hits follows. A grab hyper works the same way after its grab. |
+| Remap of the controls | To build. Bruno wants the arrow keys with `A S D` and `Z X C`. |
+| Service menu | It exists on the cabinet page (key `F2`), with seven rows. It has no game settings. To build: settings that change with no rebuild. |
+| "the style is very weak" | No task now. Bruno accepts it for the prototype. |
+
+Notes of the lead:
+
+- The lead reads "the style is very weak" as the look of the game, not as one fighting style. This is an interpretation of the lead.
+- The lead reads "selecting the hypers" as this: each style has three hypers, and the build mode can let the player choose among hypers later. This is an interpretation of the lead.
+- The lead reads "martial hyper" as a hyper that does a fixed series of strong moves by itself: a series of rising strikes, a leap and a crash, or a volley.
+- These messages say nothing about merges. The tasks 0621 and 0625 and each new task wait for Bruno's word.
+
+## Round 11 — the merges of the new work, and the tests under load (2026-12-28)
+
+The lead asked at 15:55: "Do you authorize this for the tasks 24 and 25 and for each task of your list of today: when a task passes its checks, the merge into `main` and a push of `main` to GitHub?" At 16:24 the lead wrote that the question about the merges was still open, and that verify is too slow for this PC by day.
+
+Bruno wrote at about 16:26:
+
+> merge them; and keep going with the tests, since this project is for my free time, therefore it'll always have load even at tnight
+
+| Point | Status |
+|---|---|
+| The merge of the tasks 0621 and 0625 | Authorized. Each one goes to `main` when its checks pass. |
+| The merge of each task of the list of round 10 | Authorized: the keys and the remap, the move list, easy mode, the speeds, the service settings, the three hypers, the slime growth, the gunslinger, the tech and tentacle moves, and the build mode. Each task gets the merge marker. |
+| A push | Not said in this message. The dialog below decides it. |
+| The tests | The lead continues the work on the test time. The PC has load at each hour, so a quiet PC is not a condition that the work can wait for. |
+| The time rules of verify (the 120 s budget, the 180 s limit of a step) | Not said in this message. The lead changes no limit without a word of Bruno that names it. The dialog below decides it. |
+
+At about 16:30 the lead asked three questions in a dialog. Bruno chose the first option of each one:
+
+| Question of the lead | Choice of Bruno |
+|---|---|
+| "Verify fails good runs when the PC has load: it kills each step after 180 s, and it judges a 120 s budget on wall time. Your PC always has load. Which change of these two time rules do you authorize?" | "Hang rule + CPU budget": "A step dies only when it is hung: less than 2 s of CPU in 60 s (your own hung-job rule), with a hard cap of 15 minutes. The budget counts CPU seconds, not wall seconds: the use of today's main plus 50 percent. I write both changes with tests and commit them to main." |
+| "The speed tasks for the tests change test files only, and no limit. They are not in your list of today. Do they merge into main like the feature tasks when they pass their checks?" | "Yes, merge them" |
+| "You wrote 'merge them'. Do I also push main to GitHub after the merges?" | "Push after each merge" |
+
+Notes of the lead:
+
+- The tasks 0621 and 0625 are in `main` since 16:54, each with a new verify of its merge (CLEAN). The roster has its 25 tasks in `main`.
+- The CPU budget of the full verify is 519 CPU s: the highest of three measures of `main` on 2026-12-28 (329.7, 327.6 and 345.8 CPU s), plus 50 percent. The PC had a load of 11 to 18 in the measures.
+- "The use of today's main" can be the lowest, the middle or the highest measure. The lead took the highest one. The three differ by 6 percent, so the choice changes the budget by 28 CPU s at most.
+- The three runs took 5 to 9 minutes of wall time. The runner stops the verify of a trial merge after 10 minutes (`MERGE_VERIFY_TIMEOUT_MIN`). That limit did not change.
+- The budget of `verify --changed` was one quarter of the full budget (30 s and 120 s). It stays one quarter. This ratio is a choice of the lead.
+- The load rule of the old budget is gone: verify judges the CPU budget at each load.
+- The step budget of the core (0.5 ms) and the frame budget of the page (16.7 ms) did not change. They still use wall time, and they are not judged above a load of 4.
+
+## Round 12 — a worker for the look of the game (2026-12-28)
+
+Bruno wrote at about 16:46:
+
+> create a paralel worker to study the style: it is too sauceless; i want something that emulates the high-energy marvel vs sprites; bold colors, shadows, etc. it is necessary for it to grab screencaps for style reference; i'm aware we'll need story, title etc. those will be briefed to it as well
+
+| Point | Status |
+|---|---|
+| "The style" | It is the look of the game. This confirms the reading of round 10. |
+| The worker | Started at 16:50 as the look room. It writes into `runs/design/look/`. |
+| The reference | The sprite art of the arcade tag fighting series that Bruno named: bold colors and hard shadows. The game takes the energy of that look, with its own characters (the rule Originality). |
+| Screen pictures for reference | The worker collects them from the web for study. They stay in `runs/`, which git ignores. No reference picture goes into the game, a commit or a paid job. |
+| The title and the story | Bruno gives them later. The worker leaves places for them and lists the facts that it needs. |
+

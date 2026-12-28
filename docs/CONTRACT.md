@@ -134,8 +134,13 @@ PROPOSED (task 0624): Bruno did not confirm this rule.
 |---|---|---|
 | Core step, 99th percentile of one run | 0.5 ms | `pnpm fb run <scenario>` (`stepMsP99` in `summary.json`). Not judged when the load average is above the core count. |
 | Shell frame time, 95th percentile | 16.7 ms | `pnpm fb perf`. Not judged when the load is above the core count. |
-| `verify` | 120 s | `pnpm verify` (`seconds` in `summary.json`). Not judged when the load at the start is above the core count. |
-| `verify --changed` | 30 s | `pnpm verify --changed` |
+| `verify` | 519 CPU s | `pnpm verify` (`cpuS` in `summary.json`). The budget counts CPU seconds, not wall time, and verify judges it at each load. |
+| `verify --changed` | 130 CPU s | `pnpm verify --changed`. It is one quarter of the full budget. |
+| One step of `verify` | hung, or 15 minutes | `pnpm verify` kills a step that used less than 2 s of CPU in the last 60 s, and a step that runs for 15 minutes (`HANG_RULE` in `tools/lib/step.ts`). No other time limit stops a step. |
+
+Bruno decided the two rules of verify on 2026-12-28 (`docs/RULINGS.md`, round 11). This PC always has other jobs, and they make each step slower. So wall time judges no verify run.
+The full budget is the use of `main` on that day plus 50 percent. Three runs used 329.7, 327.6 and 345.8 CPU s at a load of 11 to 18, and the budget is the highest of them times 1.5.
+A change that makes verify use more CPU time than the budget needs faster tests, or the word of Bruno for a new budget.
 
 ## 5. Machine budget
 

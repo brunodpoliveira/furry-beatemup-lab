@@ -10,16 +10,24 @@ import { SCENARIOS } from '../src/drivers/index.ts';
 import { loadAndCheckContent } from './content.ts';
 import { applyGates } from './lib/gate.ts';
 import { makeRunFolder, writeJson } from './lib/runfolder.ts';
-import { runAndRecord, timingJudged } from './lib/scenario-run.ts';
+import { runAndRecord } from './lib/scenario-run.ts';
+import { budgetFailure, runStep, selfCpuS } from './lib/step.ts';
 
-const VERIFY_BUDGET_S = { full: 120, changed: 30 };
-/** A step that runs longer than this is hung. It is killed and counts as a failure. */
-const STEP_TIMEOUT_MS = 180_000;
+/**
+ * The CPU seconds that one run can use. Wall time does not judge a run: this PC always has other jobs, and they make
+ * each step slower (Bruno, 2026-12-28). `full` is the use of `main` on 2026-12-28 plus 50 percent: three runs used
+ * 329.7, 327.6 and 345.8 CPU s, and the budget is the highest of them times 1.5. `changed` is one quarter of `full`,
+ * as the two budgets were before (120 s and 30 s of wall time).
+ * A step is killed only when it is hung or at the hard cap: see `HANG_RULE` in `lib/step.ts`.
+ */
+const VERIFY_CPU_BUDGET_S = { full: 519, changed: 130 };
 
 interface StepOutcome {
   name: string;
   ok: boolean;
   ms: number;
+  /** The CPU seconds of the step. null when the PC has no `/proc`. */
+  cpuS: number | null;
   detail: string;
 }
 
@@ -27,33 +35,34 @@ const changedMode = process.argv.includes('--changed');
 applyGates('verify');
 const dir = makeRunFolder(changedMode ? 'verify-changed' : 'verify');
 const steps: StepOutcome[] = [];
-// Read the load before the first step. Verify uses every core, so a read after it is always above the core count,
-// and the budget is then never judged.
-const budgetJudged = timingJudged();
+// The load is in the summary as a fact about the run. It judges nothing.
 const loadAtStart = Number(loadavg()[0]?.toFixed(2));
+const cpuAtStart = selfCpuS();
 const t0 = performance.now();
 
-function exec(name: string, cmd: string, args: string[]): void {
-  const start = performance.now();
-  const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: STEP_TIMEOUT_MS, env: { ...process.env, FORCE_COLOR: '0' } });
-  const log = `${r.stdout ?? ''}${r.stderr ?? ''}`;
-  writeFileSync(join(dir, `${name}.log`), log);
-  const timedOut = r.error?.message.includes('ETIMEDOUT') ?? false;
+const cpuText = (cpuS: number | null): string => (cpuS === null ? '' : `, ${cpuS.toFixed(1)} CPU s`);
+
+async function exec(name: string, cmd: string, args: string[]): Promise<void> {
+  const r = await runStep(cmd, args, { env: { ...process.env, FORCE_COLOR: '0' } });
+  writeFileSync(join(dir, `${name}.log`), r.log);
   const ok = r.status === 0;
-  const detail = timedOut ? `killed after ${STEP_TIMEOUT_MS / 1000} s` : ok ? '' : `exit ${r.status}, see ${name}.log`;
-  steps.push({ name, ok, ms: Math.round(performance.now() - start), detail });
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${Math.round(performance.now() - start)} ms)${detail ? `: ${detail}` : ''}`);
+  const detail = r.killed ? r.why : ok ? '' : `exit ${r.status}, see ${name}.log`;
+  steps.push({ name, ok, ms: r.ms, cpuS: r.cpuS, detail });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${r.ms} ms${cpuText(r.cpuS)})${detail ? `: ${detail}` : ''}`);
 }
 
 function inline(name: string, fn: () => string | null): void {
   const start = performance.now();
+  const cpuBefore = selfCpuS();
   let detail: string | null;
   try {
     detail = fn();
   } catch (err) {
     detail = `error: ${(err as Error).message}`;
   }
-  steps.push({ name, ok: detail === null, ms: Math.round(performance.now() - start), detail: detail ?? '' });
+  const cpuAfter = selfCpuS();
+  const cpuS = cpuBefore === null || cpuAfter === null ? null : Number((cpuAfter - cpuBefore).toFixed(2));
+  steps.push({ name, ok: detail === null, ms: Math.round(performance.now() - start), cpuS, detail: detail ?? '' });
   console.log(`${detail === null ? 'ok  ' : 'FAIL'} ${name} (${Math.round(performance.now() - start)} ms)${detail ? `: ${detail}` : ''}`);
 }
 
@@ -72,14 +81,14 @@ function changedFiles(base: string): string[] {
 
 const bin = (name: string): string => join('node_modules', '.bin', name);
 
-exec('typecheck', bin('tsc'), ['--noEmit']);
+await exec('typecheck', bin('tsc'), ['--noEmit']);
 
 if (changedMode) {
   const files = changedFiles(changedBase());
-  if (files.length > 0) exec('lint', bin('eslint'), ['--max-warnings', '0', ...files]);
-  else steps.push({ name: 'lint', ok: true, ms: 0, detail: 'no changed files' });
+  if (files.length > 0) await exec('lint', bin('eslint'), ['--max-warnings', '0', ...files]);
+  else steps.push({ name: 'lint', ok: true, ms: 0, cpuS: 0, detail: 'no changed files' });
 } else {
-  exec('lint', bin('eslint'), ['--max-warnings', '0', '.']);
+  await exec('lint', bin('eslint'), ['--max-warnings', '0', '.']);
 }
 
 inline('content-check', () => {
@@ -87,7 +96,7 @@ inline('content-check', () => {
   return problems.length === 0 ? null : problems.map((p) => `${p.file}: ${p.message}`).join(' | ');
 });
 
-exec('unit-tests', bin('vitest'), changedMode ? ['run', '--changed', changedBase()] : ['run']);
+await exec('unit-tests', bin('vitest'), changedMode ? ['run', '--changed', changedBase()] : ['run']);
 
 const scenarioRuns: string[] = [];
 for (const scenario of SCENARIOS) {
@@ -99,14 +108,19 @@ for (const scenario of SCENARIOS) {
 }
 
 const totalS = (performance.now() - t0) / 1000;
-const budget = changedMode ? VERIFY_BUDGET_S.changed : VERIFY_BUDGET_S.full;
+const cpuNow = selfCpuS();
+// The CPU seconds of this process and of each step that it waited for. null on a PC with no `/proc`: the budget is then not judged.
+const cpuS = cpuAtStart === null || cpuNow === null ? null : Number((cpuNow - cpuAtStart).toFixed(1));
+const budget = changedMode ? VERIFY_CPU_BUDGET_S.changed : VERIFY_CPU_BUDGET_S.full;
+const budgetJudged = cpuS !== null;
 const failures = steps.filter((s) => !s.ok).map((s) => `${s.name}: ${s.detail}`);
-if (budgetJudged && totalS > budget) failures.push(`verify took ${totalS.toFixed(1)} s, over the ${budget} s budget`);
+const overBudget = budgetFailure(cpuS, budget);
+if (overBudget) failures.push(overBudget);
 const clean = failures.length === 0;
 
 writeJson(join(dir, 'summary.json'), {
   clean, mode: changedMode ? 'verify-changed' : 'verify', seconds: Number(totalS.toFixed(1)),
-  budgetS: budget, budgetJudged, loadAtStart, steps, scenarioRuns, failures,
+  cpuS, budgetCpuS: budget, budgetJudged, loadAtStart, steps, scenarioRuns, failures,
 });
-console.log(`${clean ? 'CLEAN' : 'DIRTY'} ${dir} (${totalS.toFixed(1)} s)`);
+console.log(`${clean ? 'CLEAN' : 'DIRTY'} ${dir} (${totalS.toFixed(1)} s${cpuText(cpuS)})`);
 process.exitCode = clean ? 0 : 1;
