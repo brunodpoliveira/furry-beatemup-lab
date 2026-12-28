@@ -14,6 +14,8 @@ import { QUAD_MOVE_CLIPS } from '../src/shell/anim/quad-moves.ts';
 import { slimeMoveFrame } from '../src/shell/anim/slime-animate.ts';
 import { SLIME_MOVE_CLIPS } from '../src/shell/anim/slime-moves.ts';
 import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
+import { tentacleMoveFrame } from '../src/shell/anim/tentacle-animate.ts';
+import { TENTACLE_CALM, TENTACLE_MOVE_CLIPS } from '../src/shell/anim/tentacle-moves.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import { rotate, type Vec } from '../src/shell/rig/math.ts';
 import { STAND } from '../src/shell/rig/poses.ts';
@@ -23,10 +25,12 @@ import { sample, type Key, type Motion, type Sample } from '../src/shell/rig/sam
 import { BODIES, type Joint } from '../src/shell/rig/skeleton.ts';
 import { SLIME_STAND } from '../src/shell/rig/slime-poses.ts';
 import { sampleSlime } from '../src/shell/rig/slime-sampler.ts';
+import { TENTACLE_STAND } from '../src/shell/rig/tentacle-poses.ts';
+import { sampleTentacle } from '../src/shell/rig/tentacle-sampler.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
-const STYLES_WITH_CLIPS = ['brawler', 'feral', 'ooze'] as const;
+const STYLES_WITH_CLIPS = ['brawler', 'feral', 'ooze', 'tendril'] as const;
 
 const ctx = loadContext();
 const BODY = BODIES.normal;
@@ -101,8 +105,8 @@ function styleRig<P>(clips: MoveClips<P>, frameOf: MoveFrame<P>, stand: Key<P>, 
       return [startup, active, between, last, fall, recovery].flatMap((p) => p ?? []).map((k) => JSON.stringify([k.root, k.pose]));
     },
     motionsOf(move) {
-      const { main, landing, hold } = moveMotions(clipOf(move.id), move);
-      return [main, landing, hold].filter((m) => m !== null);
+      const { main, landing, hold, after } = moveMotions(clipOf(move.id), move);
+      return [main, landing, hold, after].filter((m) => m !== null);
     },
     firstActive(move) {
       const { root, pose } = clipOf(move.id).active[0];
@@ -130,6 +134,14 @@ const RIGS: Readonly<Record<(typeof STYLES_WITH_CLIPS)[number], StyleRig>> = {
     const s = sampleSlime(motion, frame, BODY);
     const [foot, hand] = [s.points[0], s.points.at(-1)];
     if (!foot || !hand) throw new Error('the slime has no points');
+    const rounded = JSON.parse(JSON.stringify(s, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0 : v))) as Record<string, unknown>;
+    return { rot: rounded, pos: { handL: hand, footR: foot } };
+  }),
+  // The whole sample is the pose: the core and the six chains. The stand of a move has arms with no sway, because the sway has its own clock.
+  tendril: styleRig(TENTACLE_MOVE_CLIPS, tentacleMoveFrame, { ...TENTACLE_STAND.keys[0], pose: TENTACLE_CALM }, (motion, frame) => {
+    const s = sampleTentacle(motion, frame, BODY);
+    const [foot, hand] = [s.chains.legFR.points.at(-1), s.chains.armL.points.at(-1)];
+    if (!foot || !hand) throw new Error('the tentacle has no points');
     const rounded = JSON.parse(JSON.stringify(s, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0 : v))) as Record<string, unknown>;
     return { rot: rounded, pos: { handL: hand, footR: foot } };
   }),
@@ -232,6 +244,7 @@ describe('the active pose', () => {
 
   it('puts a hand, a foot or the tail in the hit box on each active frame', () => {
     // `shell-rig-quad.test.ts` and `shell-rig-slime.test.ts` check the styles `feral` and `ooze` in the same way, on the vertices of the models.
+    // `shell-anim-tentacle.test.ts` checks the style `tendril` on the points of the chains.
     const misses: string[] = [];
     for (const m of movesOf('brawler')) {
       for (const { fromFrame, toFrame, box } of m.hits) {

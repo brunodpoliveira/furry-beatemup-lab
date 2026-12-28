@@ -4,20 +4,28 @@ import { hurtBox, type FighterState, type StepContext } from '../../core/index.t
 import { BODIES } from '../rig/skeleton.ts';
 import { sampleTentacle, type TentaclePose, type TentacleSample } from '../rig/tentacle-sampler.ts';
 import { tentacleHeight } from '../rig/tentacle-skeleton.ts';
-import { planFrame, type MotionFrame } from './animate.ts';
+import { moveFrames, planFrame, type MotionFrame } from './animate.ts';
+import type { HeldTarget } from './held-target.ts';
+import { TENTACLE_MOVE_CLIPS } from './tentacle-moves.ts';
 import { TENTACLE_CLIPS } from './tentacle-statuses.ts';
 
-/** The motion and the frame that a tentacle creature shows now. Its moves have no clips yet: they show the clip of the status. */
-export const tentacleMotionFrame = (f: FighterState, ctx: StepContext): MotionFrame<TentaclePose> => planFrame(f, ctx, TENTACLE_CLIPS);
+/** The frame map of the moves of the tentacle creature. */
+export const tentacleMoveFrame = moveFrames(TENTACLE_MOVE_CLIPS);
 
-/** The height of the floor in the pose frame. The model has the size of the standing box, so this height has the same scale. */
-function floorOf(f: FighterState, ctx: StepContext): number {
-  if (f.grounded) return 0;
+/** The motion and the frame that a tentacle creature shows now. */
+export const tentacleMotionFrame = (f: FighterState, ctx: StepContext): MotionFrame<TentaclePose> => planFrame(f, ctx, TENTACLE_CLIPS, tentacleMoveFrame);
+
+/** The length in the pose frame for one metre of the room. The model has the size of the standing box. */
+function poseScale(f: FighterState, ctx: StepContext): number {
   const box = hurtBox({ ...f, grounded: true }, ctx);
-  return (-f.pos.y * tentacleHeight(BODIES[f.bodyType])) / (box.y1 - box.y0);
+  return tentacleHeight(BODIES[f.bodyType]) / ((box.y1 - box.y0) / 10000);
 }
 
-export function tentaclePoseOf(f: FighterState, ctx: StepContext): TentacleSample {
+/** `held` is the target that the creature holds in a grab, or null. */
+export function tentaclePoseOf(f: FighterState, ctx: StepContext, held: HeldTarget | null = null): TentacleSample {
   const { motion, frame } = tentacleMotionFrame(f, ctx);
-  return sampleTentacle(motion, frame, BODIES[f.bodyType], floorOf(f, ctx));
+  const k = poseScale(f, ctx);
+  const floor = f.grounded ? 0 : (-f.pos.y / 10000) * k;
+  const body = held && { at: { x: held.x * k, y: held.y * k, z: held.z * k }, radius: held.radius * k };
+  return sampleTentacle(motion, frame, BODIES[f.bodyType], floor, body);
 }
