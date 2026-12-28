@@ -10,7 +10,7 @@ import { createFeel } from './feel.ts';
 import { createGamepadReader, type PadReading } from './gamepad.ts';
 import { fighterErrors, parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
-import { gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, KEYMAP } from './input.ts';
+import { DEFAULT_LAYOUT, gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, LAYOUTS, nextLayout, type PresetId } from './input.ts';
 import { ticksDue } from './loop.ts';
 import { beamPan, soundCues } from './sound-cues.ts';
 import { createSound } from './sound.ts';
@@ -85,6 +85,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   /** True until the models of the two first fighters are there, or did not load. The clock stands until then. */
   let starting = true;
   const keys = new Set<string>();
+  /** The key layout of now. The bot plays with the keys of `classic`, so the key line shows them. */
+  let layout: PresetId = options.bot ? 'classic' : DEFAULT_LAYOUT;
   let pad: PadReading = readPad();
   /** The URL option `bot=1`: the real-input driver plays in place of the keyboard. It reads its script from the style of `p1`. */
   const bot = options.bot ? makeKeyPlayer(options.seed) : null;
@@ -114,7 +116,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
 
   function oneTick(): void {
     if (bot) return botTick(bot);
-    const now = joinInputs(inputFromKeys(keys), pad.input);
+    const now = joinInputs(inputFromKeys(keys, LAYOUTS[layout]), pad.input);
     const change = inputCommand(PLAYER, held, now);
     held = now;
     const commands = change ? [...pending, change] : pending;
@@ -122,15 +124,23 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     tick(commands);
   }
 
-  /** Keys of the training room that are not game inputs. */
-  function trainingKey(code: string): boolean {
+  /** A held key can have another input in the new layout. So each held key stops, and it counts again after a new press. */
+  function changeLayout(): void {
+    layout = nextLayout(layout);
+    keys.clear();
+  }
+
+  /** Keys of the training room that are not game inputs. `shift` is true while a Shift key is down. */
+  function trainingKey(code: string, shift: boolean): boolean {
     switch (code) {
       case 'KeyB': boxes = !boxes; view.setBoxes(boxes); return true;
       case 'KeyP': paused = !paused; return true;
       case 'KeyN': if (paused) oneTick(); return true;
       case 'KeyV': sound.toggle(); return true;
+      case 'Digit0': if (!bot) changeLayout(); return true;
       default: {
-        const command = trainingKeyCommand(code, keys, state) ?? fighterKeyCommand(code, state, ctx);
+        // Shift+R does not depend on the guard key of the layout.
+        const command = trainingKeyCommand(code, new Set(shift ? ['ShiftLeft'] : []), state) ?? fighterKeyCommand(code, state, ctx);
         // The bot has its own training keys. One more command would break its script.
         if (command && !bot) pending.push(command);
         return command !== null;
@@ -139,15 +149,16 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   }
 
   window.addEventListener('keydown', (e) => {
+    const isInput = LAYOUTS[layout][e.code] !== undefined;
     if (e.repeat) {
-      if (KEYMAP[e.code] !== undefined) e.preventDefault();
+      if (isInput) e.preventDefault();
       return;
     }
     sound.wake();
-    if (KEYMAP[e.code] !== undefined) {
+    if (isInput) {
       keys.add(e.code);
       e.preventDefault();
-    } else if (trainingKey(e.code)) {
+    } else if (trainingKey(e.code, e.shiftKey)) {
       e.preventDefault();
     }
   });
@@ -182,7 +193,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     view.draw(state, feel);
     if (!view.loading()) starting = false;
     hook.sounds = sound.played;
-    hud.draw(state, boxes, paused, sound);
+    hud.draw(state, boxes, paused, sound, LAYOUTS[layout]);
     recordFrame(hook, performance.now() - t0);
     hook.tick = state.tick;
     hook.statuses = [state.fighters[PLAYER]?.status ?? 'neutral', state.fighters[DUMMY]?.status ?? 'neutral'];

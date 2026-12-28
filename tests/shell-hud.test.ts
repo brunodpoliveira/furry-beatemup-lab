@@ -9,6 +9,7 @@ import {
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
 import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from '../tools/content.ts';
 import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
 
@@ -343,6 +344,13 @@ describe('the names of the fighters', () => {
   it('has both names in the key line, with the keys that change them', () => {
     const [first] = keyLines(true, 'Bracken', 'Dollop').split('\n');
     expect(first).toContain('next fighter: 5 player (Bracken)  6 dummy (Dollop)');
+  });
+
+  it.each([
+    ['arrows', 'move ↑ ← ↓ →   punch A S D   kick Z X C   jump SPACE   guard + lock SHIFT   0 next key layout'],
+    ['classic', 'move W A S D   punch U I O   kick J K L   jump SPACE   guard + lock SHIFT   0 next key layout'],
+  ] as const)('names each key of the layout %s, and the key that changes the layout', (id, text) => {
+    expect(keyLines(true, 'Bracken', 'Dollop', LAYOUTS[id])).toContain(text);
   });
 
   it('clears the frame data and the motion when the player changes, and keeps them when the dummy changes', () => {

@@ -6,25 +6,80 @@ import { BUTTON_ORDER, type Command, type InputState, type Sign } from '../core/
 
 export type StickKey = 'left' | 'right' | 'up' | 'down';
 
-/** The keyboard layout of GDD section 4, by `KeyboardEvent.code`. */
-export const KEYMAP: Readonly<Record<string, StickKey | Button>> = {
+/** A map from a key (`KeyboardEvent.code`) to an input. */
+export type KeyLayout = Readonly<Record<string, StickKey | Button>>;
+
+/** The preset `classic` of GDD section 4. The bots play with it, so `inputFromKeys` uses it when it gets no layout. */
+export const KEYMAP: KeyLayout = {
   KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
   KeyU: 'lp', KeyI: 'mp', KeyO: 'hp',
   KeyJ: 'lk', KeyK: 'mk', KeyL: 'hk',
   Space: 'jump', ShiftLeft: 'guard',
 };
 
+export type PresetId = 'arrows' | 'classic';
+
+/** The layouts that come with the game. */
+export const LAYOUTS: Readonly<Record<PresetId, KeyLayout>> = {
+  arrows: {
+    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+    KeyA: 'lp', KeyS: 'mp', KeyD: 'hp',
+    KeyZ: 'lk', KeyX: 'mk', KeyC: 'hk',
+    Space: 'jump', ShiftLeft: 'guard',
+  },
+  classic: KEYMAP,
+};
+
+/** The layout of a page at its start. */
+export const DEFAULT_LAYOUT: PresetId = 'arrows';
+
+/** The preset that comes after this one. After the last one, the first one comes again. */
+export function nextLayout(id: PresetId): PresetId {
+  return id === 'arrows' ? 'classic' : 'arrows';
+}
+
+/** The keys that a layout cannot have: the pages, the browser or the system use them. */
+export const RESERVED_KEYS: ReadonlySet<string> = new Set([
+  'Enter', 'KeyP', 'KeyN', 'KeyV', 'KeyB', 'KeyR', 'KeyM', 'Minus', 'Equal',
+  ...Array.from({ length: 10 }, (_, i) => `Digit${i}`),
+  ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  'Escape', 'Tab', 'MetaLeft', 'MetaRight', 'ContextMenu',
+  'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight',
+  'CapsLock', 'NumLock', 'ScrollLock',
+]);
+
+const KEY_LABELS: Readonly<Record<string, string>> = {
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'SPACE', ShiftLeft: 'SHIFT', ShiftRight: 'R SHIFT',
+};
+
+/** The name of a key on a screen. It is the name of the key place on a US keyboard. */
+export function keyLabel(code: string): string {
+  const named = KEY_LABELS[code];
+  if (named !== undefined) return named;
+  const [, kind, name] = /^(Key|Digit|Numpad)([A-Z]|\d)$/.exec(code) ?? [];
+  if (name === undefined) return code.toUpperCase().slice(0, 7);
+  return kind === 'Numpad' ? `NUM ${name}` : name;
+}
+
+/** The names of the keys of some inputs, with a space between them. */
+export function keyNames(layout: KeyLayout, ...targets: readonly (StickKey | Button)[]): string {
+  return targets.map((target) => {
+    const code = Object.keys(layout).find((key) => layout[key] === target);
+    return code === undefined ? '?' : keyLabel(code);
+  }).join(' ');
+}
+
 export function buttonBit(button: Button): number {
   return 1 << BUTTON_ORDER.indexOf(button);
 }
 
 /** The held input for a set of key codes. Left and right together give 0, and so do up and down. */
-export function inputFromKeys(codes: ReadonlySet<string>): InputState {
+export function inputFromKeys(codes: ReadonlySet<string>, layout: KeyLayout = KEYMAP): InputState {
   let x = 0;
   let z = 0;
   let buttons = 0;
   for (const code of codes) {
-    const key = KEYMAP[code];
+    const key = layout[code];
     if (key === undefined) continue;
     if (key === 'left') x -= 1;
     else if (key === 'right') x += 1;

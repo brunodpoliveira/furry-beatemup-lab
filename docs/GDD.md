@@ -30,17 +30,30 @@ The slice has no character creator. Sections 13 and 14 list what comes later. Se
 
 Eight buttons and one stick or eight directions. Guard and facing lock are one button (Bruno, round 3). Bruno tests with the keyboard, so the keyboard layout comes first.
 
-| Action | Name in this document | Keyboard (proposal) | Gamepad (proposal, Xbox names) |
-|---|---|---|---|
-| Move | stick | W A S D | left stick or D-pad |
-| Light, medium, heavy punch | LP, MP, HP | U, I, O | X, Y, RB |
-| Light, medium, heavy kick | LK, MK, HK | J, K, L | A, B, RT |
-| Jump | JMP | Space | LB |
-| Guard and facing lock | GRD | Left Shift | LT |
+| Action | Name in this document | Keyboard, layout `arrows` | Keyboard, layout `classic` (proposal) | Gamepad (proposal, Xbox names) |
+|---|---|---|---|---|
+| Move | stick | arrow keys | W A S D | left stick or D-pad |
+| Light, medium, heavy punch | LP, MP, HP | A, S, D | U, I, O | X, Y, RB |
+| Light, medium, heavy kick | LK, MK, HK | Z, X, C | J, K, L | A, B, RT |
+| Jump | JMP | Space (proposal) | Space | LB |
+| Guard and facing lock | GRD | Left Shift (proposal) | Left Shift | LT |
 
 - Left and right move along the stage. Up and down move in the depth of the belt.
 - A motion input uses the stick directions relative to the facing: forward, back, and the two depth directions.
 - In a motion, "down" is the direction toward the camera. A quarter circle forward is: down, down-forward, forward.
+
+### The key layouts
+
+**Proposal, not confirmed by Bruno.** The keys for the stick, the punches and the kicks of `arrows` are from Bruno (2026-12-28): "i feel that arrow keys + asd zxc are more intuitive to me". Each other rule of this section is PROPOSED.
+
+- The training room starts with the layout `arrows`. The key 0 changes the layout: `arrows`, then `classic`, then `arrows` again.
+- The page does not store the choice.
+- A change of the layout stops each held key. The key counts again after a new press.
+- The key line shows the key names of the layout of now. A name is the name of the key place on a US keyboard.
+- The bots play with `classic`. With the URL option `bot=1`, the key 0 does nothing.
+- Each layout has one key for each of the 12 inputs.
+- A layout cannot have a key that the pages, the browser or the system use. `RESERVED_KEYS` in `src/shell/input.ts` holds the list.
+- Shift with R gives the reset at the wall in each layout, with each of the two Shift keys.
 
 ## 5. Movement
 
@@ -560,7 +573,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 
 1. **The title.** The game has no name yet (round 3).
 2. **Health and failure.** The training room has no life bar for the player. The stage fight needs one. Bruno skipped this for now (round 3).
-3. **Key layout.** Section 4 proposes W A S D with U I O and J K L. Bruno tests it when the shell works.
+3. **Key layout.** Bruno chose the arrow keys with A S D and Z X C (2026-12-28). The keys for jump and guard are open: section 4 proposes Space and Left Shift.
 
 ## 16. The roster
 
