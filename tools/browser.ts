@@ -148,12 +148,17 @@ export async function cmdShots(args: string[]): Promise<number> {
   return clean ? 0 : 1;
 }
 
-/** `pnpm fb perf [--seconds N]`: the page runs in real time. The frame time p95 must stay under 16.7 ms. */
+/**
+ * `pnpm fb perf [--seconds N] [--query 'p1=slime&p2=slime']`: the page runs in real time. The frame time p95 must stay under 16.7 ms.
+ * `--query` replaces the query of the page, for a run with other fighters on the screen.
+ */
 export async function cmdPerf(args: string[]): Promise<number> {
   const i = args.indexOf('--seconds');
   const seconds = i >= 0 ? Number(args[i + 1]) : 20;
   if (!Number.isInteger(seconds) || seconds < 5 || seconds > 120) throw new Error('--seconds wants an integer from 5 to 120');
-  const query = 'seed=1&bot=1&boxes=1';
+  const q = args.indexOf('--query');
+  const query = q >= 0 ? args[q + 1] : 'seed=1&bot=1&boxes=1';
+  if (query === undefined || query === '' || query.startsWith('--')) throw new Error("--query wants a query such as 'p1=slime&p2=slime&seed=1'");
   applyGates('fb perf');
   const dir = makeRunFolder('perf');
   const result = await withShell(async (open) => {

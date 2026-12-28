@@ -6,9 +6,11 @@ import type { BodyPlan } from '../../content/schema.ts';
 import type { FighterState, StepContext } from '../../core/index.ts';
 import { poseOf } from '../anim/animate.ts';
 import { quadPoseOf } from '../anim/quad-animate.ts';
+import { slimePoseOf } from '../anim/slime-animate.ts';
 import { loadFighterModel } from './model.ts';
 import { loadQuadModel } from './quad-model.ts';
 import type { Body } from './skeleton.ts';
+import { loadSlimeModel } from './slime-model.ts';
 import type { ToonLook } from './toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
@@ -61,6 +63,16 @@ export const PLAN_RIGS: Readonly<Partial<Record<BodyPlan, PlanRig>>> = {
       return (look) => {
         const model = source.create(look);
         return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(quadPoseOf(f, ctx), f.grounded ? null : f.pos.y * M) };
+      };
+    },
+  },
+  slime: {
+    name: 'slime',
+    async load() {
+      const source = await loadSlimeModel(new URL('../../../art/plans/slime.glb', import.meta.url).href);
+      return (look) => {
+        const model = source.create(look);
+        return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(slimePoseOf(f, ctx), f.grounded ? null : f.pos.y * M) };
       };
     },
   },

@@ -27,7 +27,8 @@ const HELP = `pnpm fb <command>
   scenarios                      lists the scenarios
   shots [--only a,b] [--shot name 'query' [--play 'steps']]
                                  PNG files of the shell in headless Chrome (browser lock)
-  perf [--seconds N]             the page runs in real time, frame time p95 under 16.7 ms (browser lock)`;
+  perf [--seconds N] [--query 'p1=slime&p2=slime']
+                                 the page runs in real time, frame time p95 under 16.7 ms (browser lock)`;
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
