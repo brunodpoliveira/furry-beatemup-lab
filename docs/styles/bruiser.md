@@ -41,7 +41,7 @@ The body is 2.13 m tall and 0.63 m wide after the scale. The health is only 10 p
 | Jump, up | `1188` | `1100` | A jump of 1.1 m. The leap special is the way over a shot. |
 | Jump, along the stage | `400` | `340` | A shorter jump. |
 | Air dash | none | none | No air movement. |
-| Body armor | none | light and medium hits | Task 0413: the large body. It is not built yet. |
+| Body armor | none | light and medium hits | The large body: `hit.armor` of `rules.json`. |
 
 Speeds are in tenths of a millimetre for each tick.
 
@@ -307,14 +307,14 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A fighter with the large body type takes a light or a medium hit with no interrupt.
 - The hit does its damage, and the combo counts it.
-- Core: task 0413 adds it to `rules.json`. The task is in the queue, and it is not built. This file cannot cite its field.
+- Core: it has this now: `hit.armor` of `rules.json` (task 0413).
 - Moves: none. It is a rule of the body type of Scoria.
 
 ### 5.2 Move armor
 
 - A move can have armor frames. In these frames, the move takes a set number of hits with no interrupt.
 - The data names the strengths that the armor takes. A grab is not a hit, so a throw beats the armor.
-- Core: NEW, rule 1: `MoveSchema.armor`.
+- Core: it has this now: rule 1, `MoveSchema.armor` (task 0603).
 - Moves: Rubble run, Standing stone and Bedrock breaker.
 
 ### 5.3 The charge motion

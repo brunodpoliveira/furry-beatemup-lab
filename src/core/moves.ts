@@ -140,7 +140,7 @@ function startMove(state: GameState, f: FighterState, m: Move, ctx: StepContext,
   // A cancel and a replace keep the status "move", so the start of the first move counts.
   if (f.status !== 'move') f.moveFromRun = isRunning(f, ctx) ? 1 : 0;
   setStatus(state, f, 'move', 0, events);
-  f.move = { moveId: m.id, frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+  f.move = { moveId: m.id, frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: m.armor?.hits ?? 0 };
   // movementTick runs before the first moveTick, so the speed of the walk or the dash stops here.
   if (f.grounded) f.vel = { x: 0, y: 0, z: 0 };
   if (m.meterCost > 0) {

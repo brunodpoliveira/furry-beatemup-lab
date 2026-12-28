@@ -89,6 +89,8 @@ export interface ActiveMove {
   hitLog: { hit: number; target: number }[];
   /** For a move that ends on landing: the frame of the landing, or 0 before it. */
   landedAtFrame: number;
+  /** The hits that the armor of this move can still take. It starts at `armor.hits` of the move, or at 0 for a move with no armor. */
+  armorLeft: number;
 }
 
 /** The combo that a fighter takes now. */
@@ -189,7 +191,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 6;
+  version: 7;
   seed: number;
   tick: number;
   rng: RngState;

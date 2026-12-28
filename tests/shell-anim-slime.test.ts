@@ -161,7 +161,7 @@ describe('the devour', () => {
     me.facing = facing;
     dummy.pos.x = me.pos.x + 9000 * facing;
     me.status = 'move';
-    me.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    me.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
     const states: GameState[] = [];
     const events: GameEvent[] = [];
     for (let i = 0; i < 200 && state.fighters[PLAYER]?.status === 'move'; i++) {

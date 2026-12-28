@@ -63,7 +63,7 @@ function inMove(move: Move, frame: number): FighterState {
   const air = move.stance === 'air' || rises;
   return fighter({
     status: 'move', grounded: !air, pos: { x: 0, y: air ? 9000 : 0, z: 0 },
-    move: { moveId: move.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 },
+    move: { moveId: move.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
   });
 }
 

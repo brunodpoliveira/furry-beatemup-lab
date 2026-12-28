@@ -24,7 +24,7 @@ const RESULT_ORDER: readonly ActiveMove['result'][] = ['whiff', 'guard', 'hit'];
  * It handles the safe frames, the guard, damage with the scale, chip, stun, push, launch, knockdown, hit stop,
  * the combo counter and meter gain. `from.x` is the x of the thing that hit: the push goes away from it.
  * `from.attackerStops` is true for a strike: the attacker gets the hit stop too. A projectile and a beam give false.
- * Armor (`rules.hit.armor`) takes the stun, the push, the launch and the knockdown away. The rest of the hit stays.
+ * Armor (`armorOf`) takes the stun, the push, the launch and the knockdown away. The rest of the hit stays.
  */
 export function applyHit(
   state: GameState, attacker: FighterState, target: FighterState, move: Move, hit: HitData,
@@ -55,21 +55,31 @@ export function applyHit(
   }
 
   const { damage, scalePermille } = comboDamage(state, target, hit.damage, ctx);
-  const armored = hasArmor(target, move, ctx);
+  const armor = armorOf(target, move, ctx);
+  if (armor === 'move' && target.move) target.move.armorLeft -= 1;
   // An attacker that lost its move on this tick has the push of that hit. An object is not the body of its owner.
-  if (!armored) react(state, attacker, target, hit, away, ctx, events);
+  if (!armor) react(state, attacker, target, hit, away, ctx, events);
   else if (from.attackerStops && attacker.move) attacker.recoilX = -away * hit.push || 0;
   emit(state, events, 'hit', {
-    ...shared, damage, scalePermille, comboHits: target.combo.hits, hitStun: armored ? 0 : hit.hitStun, hitStop,
-    advantage: advantage(attacker, target, ctx), ...(armored ? { armor: true } : {}),
+    ...shared, damage, scalePermille, comboHits: target.combo.hits, hitStun: armor ? 0 : hit.hitStun, hitStop,
+    advantage: advantage(attacker, target, ctx), ...(armor === 'body' ? { armor: true } : {}),
+    ...(armor === 'move' && target.move ? { armor, armorLeft: target.move.armorLeft } : {}),
   });
   gainMeter(state, attacker, gain, 'hit', ctx, events);
   return 'hit';
 }
 
-/** True: the body type of the target has armor against the strength of this move. The guard comes before the armor. */
-function hasArmor(target: FighterState, move: Move, ctx: StepContext): boolean {
-  return ctx.content.rules.hit.armor[target.bodyType].includes(move.strength);
+/**
+ * The armor that takes a hit of `move` on the target now, or null. The guard comes before the armor.
+ * body: the armor of the body type (`rules.hit.armor`). It comes first, so the armor of the move does not count its hits.
+ * move: `armor` of the move that the target plays, in its frames and while it has hits left.
+ */
+function armorOf(target: FighterState, move: Move, ctx: StepContext): 'body' | 'move' | null {
+  if (ctx.content.rules.hit.armor[target.bodyType].includes(move.strength)) return 'body';
+  const armor = currentMove(target, ctx)?.armor;
+  if (!armor || !target.move || target.move.armorLeft === 0) return null;
+  const { frame } = target.move;
+  return frame >= armor.fromFrame && frame <= armor.toFrame && armor.strengths.includes(move.strength) ? 'move' : null;
 }
 
 /** Keeps the best result of a move. */
@@ -420,6 +430,8 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
   for (const overlapNow of found) {
     const { attacker, target, move, active, index, hit } = overlapNow;
     const inAir = !attacker.grounded && !target.grounded;
+    // The hit can use the last armor of the move of the target, so ask before it.
+    const armored = armorOf(target, move, ctx) !== null;
     const result = applyHit(state, attacker, target, move, hit, { x: attacker.pos.x, attackerStops: true }, ctx, events);
     if (result === 'miss') continue;
     // A hit on the attacker on this tick took its move. Then it does not hang.
@@ -430,7 +442,7 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
     active.hitLog.push({ hit: index, target: target.id });
     raiseResult(active, result);
     // Armor keeps the status of the target, so the hold does not start.
-    if (hit.grabs && result === 'hit' && !hasArmor(target, move, ctx)) grabs.push(overlapNow);
+    if (hit.grabs && result === 'hit' && !armored) grabs.push(overlapNow);
   }
   // "On hit, grab" comes after all strikes: a hit on the attacker on this tick took its move, so it grabs nobody.
   for (const { attacker, target, move, active } of grabs) {

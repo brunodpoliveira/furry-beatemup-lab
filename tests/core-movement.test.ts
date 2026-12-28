@@ -219,7 +219,7 @@ describe('statuses that read no input', () => {
     const sim = setup();
     const x = sim.f.pos.x;
     sim.f.status = 'move';
-    sim.f.move = { moveId: 't-air', frame: 9, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    sim.f.move = { moveId: 't-air', frame: 9, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
     sim.f.vel.x = 123;
     hold(sim, -1);
     tick(sim, 2);

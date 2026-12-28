@@ -181,7 +181,7 @@ describe('a strike', () => {
   it('ends the move of the target with the reason "hit"', () => {
     const sim = new Sim();
     sim.dummy.status = 'move';
-    sim.dummy.move = { moveId: 't-hook', frame: 20, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    sim.dummy.move = { moveId: 't-hook', frame: 20, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
     sim.press('lp');
     sim.tick(JAB_ACTIVE);
     expect(sim.one('move_ended').detail).toEqual({ fighter: DUMMY, moveId: 't-hook', frames: 25, reason: 'hit' });
@@ -274,7 +274,7 @@ describe('safe frames', () => {
     const safe = testMove({ id: 't-safe', startup: 30, hits: [], safe: [{ fromFrame: 1, toFrame: 20, against }] });
     const sim = new Sim({ context: withMoves(safe) });
     sim.dummy.status = 'move';
-    sim.dummy.move = { moveId: 't-safe', frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    sim.dummy.move = { moveId: 't-safe', frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
     sim.press('lp');
     sim.tick(10);
     expect(sim.all('hit')).toHaveLength(hits);

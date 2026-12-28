@@ -340,7 +340,7 @@ describe('the window for the second button', () => {
   it.each([1, 2, 3])('lk %i ticks after lp gives the throw on its frame 1', (ticks) => {
     const sim = late('lp', 'lk', ticks);
     expect(sim.started()).toEqual(['t-jab', 't-throw']);
-    expect(sim.move).toEqual({ moveId: 't-throw', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0 });
+    expect(sim.move).toEqual({ moveId: 't-throw', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 });
     expect(sim.f.chainUsed).toEqual([]);
     sim.tick(40);
     expect(sim.started()).toEqual(['t-jab', 't-throw']);

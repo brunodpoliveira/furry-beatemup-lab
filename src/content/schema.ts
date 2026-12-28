@@ -245,6 +245,12 @@ export const MoveSchema = z.strictObject({
   selfMotion: z.array(z.strictObject({ fromFrame: pos, toFrame: pos, vx: int, vy: int })),
   /** Frame ranges with no hit on the fighter. strike: strikes, projectiles and beams miss. throw: grabs miss. all: both. */
   safe: z.array(z.strictObject({ fromFrame: pos, toFrame: pos, against: z.enum(['strike', 'throw', 'all']) })),
+  /**
+   * The armor of the move. In this frame range, a hit of a listed strength does its damage and does not interrupt, as with the
+   * armor of a body type (`rules.hit.armor`). `hits` is the number of hits that it takes in one play of the move, and the next
+   * one interrupts. The armor of the body type comes first, and its hits do not count here. A guard and a grab do not read this.
+   */
+  armor: z.strictObject({ fromFrame: pos, toFrame: pos, hits: pos, strengths: z.array(z.enum(STRENGTHS)).min(1) }).optional(),
   cancels: z.array(CancelSchema),
   /** Type "projectile": one object leaves at the first active frame. The hit data is in `hit`, with box relative to the object. */
   projectile: z.strictObject({

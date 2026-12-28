@@ -55,7 +55,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
 
 export function createGame(config: GameConfig, ctx: StepContext): GameState {
   return {
-    version: 6,
+    version: 7,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),

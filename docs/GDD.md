@@ -109,6 +109,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | cancels | The list of moves or move groups that can cancel this move, and the window |
 | input | The buttons, and the motion if any |
 | meter | Meter gain on hit, on guard and on whiff. Meter cost for a hyper. |
+| armor (optional) | PROPOSED: frames in which the move takes some hits with no interrupt (see "Move armor" below) |
 | only from (optional) | `run`: the move starts only from a run (see "The run" below) |
 | type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
 
@@ -162,6 +163,28 @@ The air combo that these rules must connect: the launcher, the follow jump, four
 - The body flinches one time and does not flash. The sound is a dull thud.
 
 The strengths for each body type are in `hit.armor` of `content/rules.json`. An empty list is no armor.
+
+### Move armor
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 1 of `docs/styles/CORE-RULES.md`. No move of the content uses it yet.
+
+A move can have armor in some of its frames. The data is `armor` of the move:
+
+| Field | Meaning |
+|---|---|
+| `fromFrame`, `toFrame` | The first and the last frame with armor |
+| `hits` | The number of hits that the armor takes in one play of the move |
+| `strengths` | The strengths of the attacking moves that the armor takes |
+
+- An armored hit has the same result as with the armor of the body (see "Armor"). It does its damage, and the move goes on.
+- The hit after the last armored hit interrupts. A hit outside the window interrupts. A hit of another strength interrupts too.
+- The armor of the body comes first. The move armor does not count the hits that the body takes.
+- A new play of the move has all its armor again.
+- A throw or another grab connects in the window. A strike of "on hit, grab" that the armor takes starts no hold.
+- Each hit of a beam is one hit. So a beam uses the armor fast, and then it interrupts.
+- The hit stop and the freeze of a hyper stop the frames of the move. So they use no armor frames.
+- The armor works in the air. The arc of the jump does not change.
+- An attacker that waits for its hold stands on its last active frame. When that frame has armor, the armor works for the whole hold.
 
 ### The run
 

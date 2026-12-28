@@ -50,6 +50,10 @@ function checkMove(m: Move, at: (message: string) => void): void {
   const max = m.endsOnLanding ? Number.MAX_SAFE_INTEGER : total;
   for (const [i, s] of m.selfMotion.entries()) inRange(`selfMotion[${i}]`, s.fromFrame, s.toFrame, max);
   for (const [i, s] of m.safe.entries()) inRange(`safe[${i}]`, s.fromFrame, s.toFrame, max);
+  if (m.armor) {
+    inRange('armor', m.armor.fromFrame, m.armor.toFrame, max);
+    if (new Set(m.armor.strengths).size !== m.armor.strengths.length) at('armor.strengths names a strength two times');
+  }
   for (const [i, c] of m.cancels.entries()) {
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
     if (c.into === 'chain' && m.group !== 'normal') at(`cancels[${i}]: only a normal can cancel into the chain`);

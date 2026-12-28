@@ -76,7 +76,7 @@ class Sim {
   }
 
   play(fighter: FighterState, moveId: string, frame: number): void {
-    const move: ActiveMove = { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    const move: ActiveMove = { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
     Object.assign(fighter, { status: 'move', statusTicks: frame, move });
   }
 }

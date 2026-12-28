@@ -68,7 +68,7 @@ function emptyParts(value: unknown, path = '$'): string[] {
 function fullState(): GameState {
   const state = createGame({ seed: 7 }, ctx);
   for (const f of state.fighters) {
-    f.move = { moveId: 'lp', frame: 3, result: 'hit', hitLog: [{ hit: 0, target: DUMMY }], landedAtFrame: 0 };
+    f.move = { moveId: 'lp', frame: 3, result: 'hit', hitLog: [{ hit: 0, target: DUMMY }], landedAtFrame: 0, armorLeft: 0 };
     f.chainUsed = ['lp', 'mp'];
     f.input.history = [{ x: 1, z: 0, buttons: 1, tick: 5, fwd: 1 }, { x: 0, z: -1, buttons: 0, tick: 9, fwd: 0 }];
     f.input.presses = [{ button: 'lp', tick: 5, used: true }];

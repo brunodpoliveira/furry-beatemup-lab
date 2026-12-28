@@ -175,7 +175,7 @@ function inMove(m: Move, frame: number, height = 0.9): Shown {
   const air = inAir(m, frame);
   return pose({
     status: 'move', grounded: !air, pos: { x: 0, y: air ? height / M : 0, z: 0 },
-    move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 },
+    move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
   });
 }
 /** The largest angle between two segments of a chain that follow each other, in degrees. */
@@ -264,7 +264,7 @@ describe('the grabs of the tentacle creature', () => {
     if (!me || !dummy) throw new Error('no fighters');
     me.facing = facing;
     me.status = 'move';
-    me.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    me.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
     me.pos.x = 60000;
     dummy.pos.x = me.pos.x + ((m.grab?.rangeTmm ?? 0) - 1000) * facing;
     dummy.pos.z = me.pos.z + 1500;

@@ -41,7 +41,7 @@ The health is the highest of the roster, because Burl must walk through shots to
 | Jump, up | `1188` | `1120` | A jump of 1.2 m, enough for the air grab. |
 | Jump, along the stage | `400` | `360` | A shorter jump. |
 | Air dash | none | none | No air movement. |
-| Body armor | none | light and medium hits | Task 0413: the large body. It is not built yet. |
+| Body armor | none | light and medium hits | The large body: `hit.armor` of `rules.json`. |
 
 Speeds are in tenths of a millimetre for each tick.
 
@@ -364,7 +364,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - The large body takes light and medium hits with no interrupt.
 - A move can add armor frames that also take heavy hits and specials.
-- Core: the body armor is task 0413, not built yet. The move armor is NEW, rule 1: `MoveSchema.armor`.
+- Core: it has the two now: `hit.armor` of `rules.json` (task 0413), and rule 1, `MoveSchema.armor` (task 0603).
 - Moves: Heartwood crush has move armor. The body armor is a rule of the body type.
 
 ## 6. Combos

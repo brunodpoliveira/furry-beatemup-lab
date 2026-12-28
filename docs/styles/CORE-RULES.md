@@ -53,6 +53,8 @@ PROPOSED: build rule 2 last, or drop it. The other ten rules stay.
 
 ## 3. Rule 1: move armor
 
+Task 0603 built this rule in the core. The tests are in `tests/core-rules-a.test.ts`. Bruno did not confirm it.
+
 ### The rule
 
 A move can have armor frames. In these frames, a hit of a listed strength does its damage, and the move goes on. The armor takes a set number of hits in one move. The next hit interrupts as usual.
@@ -85,8 +87,8 @@ A move has at most one armor window. The content check makes sure that the windo
 
 ### Events
 
-- `hit`: task 0413 adds a detail field that says that armor took the hit. The same field says `move` for the move armor.
-- PROPOSED: the field also gives the hits that the move armor has left, so the shell can show a crack.
+- `hit`: the detail `armor` says that armor took the hit. It is `true` for the body armor and `'move'` for the move armor.
+- PROPOSED: with `armor: 'move'`, the detail `armorLeft` gives the hits that the move armor has left. So the shell can show a crack.
 
 ### Edge cases
 
@@ -98,6 +100,7 @@ A move has at most one armor window. The content check makes sure that the windo
 - **Freeze:** A freeze does not move the frame of a move. So it does not use armor frames.
 - **The air:** The armor works in the air, as the body armor does.
 - **Beam:** Each hit of a beam is one hit. A beam uses the count fast, and then it interrupts.
+- **Own hold:** An attacker that waits for its hold stands on its last active frame. When that frame has armor, the armor works for the whole hold.
 
 ### Tests
 
@@ -599,7 +602,7 @@ The content check:
 
 | Event | Change | Detail | Rule |
 |---|---|---|---|
-| `hit` | changed | The armor field of task 0413 also says `move`, with the hits that the move armor has left. | 1 |
+| `hit` | changed | The detail `armor` can also be `'move'`. Then `armorLeft` gives the hits that the move armor has left. | 1 |
 | `warped` | new | fighter, moveId, from (x, y, z), to (x, y, z) | 4 |
 | `dash_started` | changed | air (true, only for an air dash) | 6 |
 | `air_dash_ended` | new | fighter, reason (`time`, `move`, `jump`, `hit`, `land`) | 6 |
@@ -629,7 +632,7 @@ These needs of the five styles are data today. They need no new rule.
 | Frames that nothing touches | `MoveSchema.safe` | shadow |
 | A special with a light strength | `MoveSchema.strength` is free of `MoveSchema.group` | shadow |
 | Health and movement for each fighter | `FighterSchema.health` and `FighterSchema.movement` | all |
-| Armor of the large body | task 0413, in the queue | bruiser, grappler |
+| Armor of the large body | `hit.armor` of `rules.json` (task 0413) | bruiser, grappler |
 
 The charge motion has one gap: the key driver has no plan for it. The structural driver has one.
 
@@ -660,11 +663,10 @@ Each of these was a choice. The design works with no rule for them.
 
 ## 18. What this file could not check
 
-- Task 0413 is not built. So the name of its field in `rules.json` and the name of its detail in the `hit` event are open.
-- No field of this file is in `src/content/schema.ts`. Each name is a proposal for the lead, who owns the schema.
-- No content has a move of the type `grab` outside the group `throw`. The schema and the content check allow one, and no test proves it.
-- No content has a grab with the targets `air` or `both` in a combo. The grappler needs a bot to prove these.
-- No content has a beam outside the group `hyper`, and no content has a grab with a self motion. The schema allows the two.
+- Only the field of rule 1 is in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
+- `tests/core-rules-a.test.ts` proves the data shapes of the grappler in the core: a special grab, a hyper grab, a running grab, a grab for the air and one for both.
+- The same file proves a beam in the group `special` and a special with the strength `light`.
+- The grappler still needs a bot that plays these grabs in a combo.
 - A rising special cancels into the hyper only after its landing. The core starts a ground move only on the floor.
 - The reset of the air chain in rule 5 needs a look at `chainUsed` in the core.
 - The rule for the facing in the air comes from the ground dash. No test in this work looked at a turn in the air.

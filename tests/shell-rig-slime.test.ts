@@ -212,7 +212,7 @@ describe('the slime model', () => {
     const air = m.stance === 'air' || m.selfMotion.some((s) => s.vy > 0 && frame >= s.fromFrame);
     const s = slimePoseOf(slime({
       status: 'move', grounded: !air, pos: { x: 0, y: air ? height * 10000 : 0, z: 0 },
-      move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 },
+      move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
     }), ctx);
     model.pose(s, air ? height : null);
     model.object.updateMatrixWorld(true);
@@ -285,7 +285,7 @@ describe('the slime model', () => {
     const wrong: string[] = [];
     for (const m of ooze) {
       for (const frame of [m.startup + 1, m.startup + m.active]) {
-        const { pod, points, wide } = slimePoseOf(slime({ status: 'move', move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 } }), ctx);
+        const { pod, points, wide } = slimePoseOf(slime({ status: 'move', move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 } }), ctx);
         const start = pod?.points[0];
         if (!start) continue;
         // 0.27 m is half of the width of the body over its base.
@@ -301,7 +301,7 @@ describe('the slime model', () => {
     const m = ooze.find((x) => x.grab?.hide);
     if (!m?.grab) throw new Error('no devour');
     const sizes = [0.3, 0.42, 0.47, 0.52].map((radius) => {
-      const holding = slime({ status: 'move', waitTicks: m.grab!.holdTicks - 6, move: { moveId: m.id, frame: m.startup + m.active, result: 'hit', hitLog: [], landedAtFrame: 0 } });
+      const holding = slime({ status: 'move', waitTicks: m.grab!.holdTicks - 6, move: { moveId: m.id, frame: m.startup + m.active, result: 'hit', hitLog: [], landedAtFrame: 0, armorLeft: 0 } });
       model.pose(slimePoseOf(holding, ctx, { x: 0, y: 0, radius, pulled: 1 }), null);
       const { min, max } = bounds(model);
       return { radius, width: max.x - min.x, height: max.y - min.y };

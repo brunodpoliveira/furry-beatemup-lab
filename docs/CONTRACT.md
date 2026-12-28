@@ -52,7 +52,7 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `move_recovery` | fighter, moveId, frame (the first recovery frame) | core: moves |
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
-| `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null: see "The frame advantage" below), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (true, only for a hit that the armor of the body type took: hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it) | core: hits |
+| `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null: see "The frame advantage" below), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (only for a hit that armor took: `true` for the armor of the body type, `'move'` for the armor of the move of the target. hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it), armorLeft (only with `armor: 'move'`: the hits that the armor of this move can still take) | core: hits |
 | `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
 | `launched` | target, vx, vy (below 0 for a spike) | core: hits |
 | `bounced` | fighter, by (the fighter that gave the spike), speed (up). The floor sends a spiked fighter up. No `landed` comes on this tick. | core: movement |

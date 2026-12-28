@@ -282,7 +282,7 @@ describe('the quadruped model', () => {
     const air = m.stance === 'air' || m.selfMotion.some((s) => s.vy > 0 && frame >= s.fromFrame);
     const f = quad({
       status: 'move', grounded: !air, pos: { x: 0, y: air ? HEIGHT * 10000 : 0, z: 0 },
-      move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 },
+      move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
     });
     const s = quadPoseOf(f, ctx);
     const height = air ? HEIGHT : null;

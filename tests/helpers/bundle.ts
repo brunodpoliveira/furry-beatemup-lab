@@ -220,6 +220,88 @@ export function planBundle(change: (m: Move) => Move = (m) => m): ContentBundle 
   });
 }
 
+/**
+ * One move for each new rule of the roster styles (docs/styles/CORE-RULES.md), and one for each data shape that only
+ * those styles use. The inputs do not collide with `testMoves`.
+ */
+export function rosterMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null } as const;
+  const grab = { ...special, type: 'grab', active: 1 } as const;
+  return [
+    // Move armor on the ground. The window ends before the hit. A light hit is not in the list.
+    testMove({
+      id: 'r-brace', name: 'Roster brace', group: 'command', strength: 'heavy', input: { motion: 'none', buttons: ['mp'] }, chainStep: null,
+      startup: 14, active: 4, recovery: 20, cancels: [{ into: 'command', on: ['whiff', 'hit'], fromFrame: 5, toFrame: 38 }],
+      hits: [testHit({ fromFrame: 15, toFrame: 18, box: { x: 0, y: 6000, w: 12000, h: 6000, depth: 3000 }, damage: 90, hitStun: 22, push: 300 })],
+      armor: { fromFrame: 5, toFrame: 10, hits: 1, strengths: ['medium', 'heavy', 'special', 'hyper'] },
+    }),
+    // Move armor in the air.
+    testMove({
+      id: 'r-air-brace', name: 'Roster air brace', group: 'command', strength: 'heavy', stance: 'air', input: { motion: 'none', buttons: ['mp'] }, chainStep: null,
+      startup: 14, active: 6, recovery: 6, endsOnLanding: true, cancels: [],
+      hits: [testHit({ fromFrame: 15, toFrame: 20, box: { x: 0, y: 0, w: 1000, h: 1000, depth: 1000 } })],
+      armor: { fromFrame: 1, toFrame: 40, hits: 2, strengths: ['heavy'] },
+    }),
+    // A grab in the group "special".
+    testMove({
+      ...grab, id: 'r-clinch', name: 'Roster clinch', input: { motion: 'qcf', buttons: ['mp'] }, startup: 5, recovery: 36, hits: [], cancels: [],
+      grab: { rangeTmm: 11000, depthTmm: 3500, damage: 160, holdTicks: 40, attackerWaits: true, throw: { vx: 150, vy: 600 } },
+    }),
+    // A running grab.
+    testMove({
+      ...grab, id: 'r-scoop', name: 'Roster scoop', input: { motion: 'qcf', buttons: ['mk'] }, startup: 14, recovery: 32, hits: [], cancels: [],
+      selfMotion: [{ fromFrame: 3, toFrame: 14, vx: 900, vy: 0 }],
+      grab: { rangeTmm: 8500, depthTmm: 3500, damage: 120, holdTicks: 30, attackerWaits: true, throw: { vx: 200, vy: 700 } },
+    }),
+    // A grab from the floor that takes only targets in the air.
+    testMove({
+      ...grab, id: 'r-catch', name: 'Roster catch', input: { motion: 'rise', buttons: ['mp'] }, startup: 7, recovery: 30, hits: [], cancels: [],
+      grab: {
+        rangeTmm: 12000, depthTmm: 4000, height: { y: 6000, h: 18000 }, targets: 'air', damage: 110, holdTicks: 16, attackerWaits: true,
+        pull: { ticks: 4, x: 5000, y: 14000 }, slam: { vx: 100, speedDown: 1700, bounceSpeed: 1100 },
+      },
+    }),
+    // A grab in the air.
+    testMove({
+      ...grab, id: 'r-sky-lock', name: 'Roster sky lock', stance: 'air', input: { motion: 'qcf', buttons: ['mp'] }, startup: 6, recovery: 16,
+      endsOnLanding: true, hits: [], cancels: [],
+      grab: {
+        rangeTmm: 9500, depthTmm: 4000, height: { y: -6000, h: 22000 }, targets: 'air', damage: 120, holdTicks: 10, attackerWaits: true,
+        pull: { ticks: 2, x: 5000, y: 0 }, slam: { vx: 100, speedDown: 1800, bounceSpeed: 1000 },
+      },
+    }),
+    // A grab in the group "hyper", for the ground and the air, with move armor from its first frame.
+    testMove({
+      ...grab, id: 'r-crush', name: 'Roster crush', group: 'hyper', strength: 'hyper', input: { motion: 'qcf-qcf', buttons: ['mp'] },
+      startup: 3, recovery: 44, freezeTicks: 30, meterCost: 1000, hits: [], cancels: [],
+      armor: { fromFrame: 1, toFrame: 4, hits: 2, strengths: ['light', 'medium', 'heavy', 'special'] },
+      grab: {
+        rangeTmm: 13000, depthTmm: 4500, height: { y: 0, h: 22000 }, targets: 'both', damage: 160, holdTicks: 60, attackerWaits: true,
+        pull: { ticks: 4, x: 5500, y: 0 }, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 }, slam: { vx: 0, speedDown: 1900, bounceSpeed: 900 },
+      },
+    }),
+    // A beam in the group "special".
+    testMove({
+      ...special, id: 'r-ray', name: 'Roster ray', type: 'beam', input: { motion: 'qcf', buttons: ['hp'] }, startup: 10, active: 12, recovery: 24, hits: [],
+      cancels: [{ into: 'hyper', on: ['hit', 'guard'], fromFrame: 11, toFrame: 30 }],
+      beam: {
+        box: { x: 3000, y: 8000, w: 40000, h: 5000, depth: 3000 }, hitEveryTicks: 4,
+        hit: { damage: 20, hitStun: 16, blockStun: 12, push: 60, launch: null, knockdown: false },
+      },
+    }),
+    // A special with the strength "light".
+    testMove({
+      ...special, id: 'r-flurry', name: 'Roster flurry', strength: 'light', input: { motion: 'qcf', buttons: ['hk'] }, startup: 6, active: 3, recovery: 14,
+      hits: [testHit({ fromFrame: 7, toFrame: 9, damage: 20 })], cancels: [{ into: 'hyper', on: ['hit', 'guard'], fromFrame: 7, toFrame: 17 }],
+    }),
+  ];
+}
+
+/** The test bundle with `rosterMoves`, for bodies that have no armor of their own. `change` can change a move. */
+export function rosterBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  return testBundle({ moves: [...testMoves(), ...rosterMoves()].map(change), ...(fighters ? { fighters } : {}) });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }
