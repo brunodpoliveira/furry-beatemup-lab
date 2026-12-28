@@ -2,7 +2,7 @@
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule, each field name and each value in this file.
 
-The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). The core does not read this data yet.
+The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). Task 0708 built the chords in the core (section 5). The core does not read the auto lists yet.
 
 ## 1. The words
 
@@ -150,3 +150,44 @@ The table shows how far from the dummy a list can start. 0% is the contact of th
 - No measurement shows how far the auto lists of the air go. The scenario of the design task T11 measures them.
 
 `tests/content-easy-tables.test.ts` plays each ground list with each fighter, from 0%, 20% and 40%, to the two sides.
+
+## 5. The chords in the core
+
+**Proposal, not confirmed by Bruno.**
+
+These rules apply only to a fighter with the input mode `easy` and a style with a table. The code is in `src/core/easy.ts` and `src/core/moves.ts`. A manual fighter keeps each result of before.
+
+### The start
+
+- A chord with a stick direction starts the move that the table names for the stance and the slot. No motion is necessary.
+- The manual input of each move also works. If the two inputs fit one move, the manual input counts.
+- The other conditions are those of the manual input: the stance, the meter cost, the object limit, the lent move and the cancel rules.
+- The core goes through the moves in the usual priority order. If the move of the chord cannot start, the two buttons can start a normal, as in manual mode.
+- A chord does not start a grab special from a cancel. This is the rule of each grab.
+
+### The slot
+
+- The slot comes from the stick at the tick of the newest press of the chord. It does not read the facing.
+- A press can wait in a hit stop. A later move of the stick does not change its slot.
+- The core chooses the move before it turns the fighter. If the stick goes to the other side on the tick of the chord, the move goes to the old side.
+
+### The second button can come late
+
+- The second button can come up to `multiPressTicks` ticks after the first one. The value is 3 now.
+- The special or the hyper then replaces the normal or the command move of the first button. `move_ended` has the reason `replace`.
+- The first move must come from a free status, and it must be in its startup with no result.
+
+### One chord button waits in a cancel
+
+- While a move plays, a press of a chord button starts no normal and no command move before it is `multiPressTicks` ticks old.
+- This time lets the other button of the chord come. With no such rule, the first button starts the next normal of the chain, and the special does not come.
+- The age counts each tick, also the ticks of a hit stop. So an early press in a hit stop does not wait after it.
+- A free fighter does not wait. `lp` and `lk` are in no chord, so they never wait.
+- The rule also applies in the air to a style with no air special. Its air chain by `mp`, `hp`, `mk` or `hk` can come 3 ticks later.
+
+### The event
+
+- `move_started` has the key `easy` with the value `special` or `hyper`. A manual start has no such key.
+- An easy start emits no `motion_read`.
+
+The tests are in `tests/core-easy-inputs.test.ts`.
