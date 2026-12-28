@@ -1,0 +1,532 @@
+// The ooze move list (GDD, sections 7 and 18). The tables here are a copy of the GDD, and not of content/moves.json.
+// The last blocks play the moves with real inputs through `step`, on each body of the roster.
+
+import { describe, expect, it } from 'vitest';
+import type { Button, Hit, Motion, Move } from '../src/content/schema.ts';
+import { hasBody } from '../src/core/context.ts';
+import {
+  BUTTON_ORDER, createGame, DUMMY, PLAYER, pushBox, step,
+  type Command, type DummyMode, type Facing, type FighterState, type GameEvent, type GameState, type Sign,
+} from '../src/core/index.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const { fighters, rules, styles } = ctx.content;
+const slime = ctx.fighterById.get('slime')!;
+const fox = ctx.fighterById.get('fox')!;
+const listed = styles.find((s) => s.id === 'ooze')?.moves ?? [];
+
+function move(id: string): Move {
+  const m = ctx.moveById.get(id);
+  if (!m) throw new Error(`no move "${id}"`);
+  return m;
+}
+
+function onlyHit(m: Move): Hit {
+  const h = m.hits[0];
+  if (!h || m.hits.length !== 1) throw new Error(`${m.id} must have one hit window`);
+  return h;
+}
+
+// id, name, button, chain step, startup, active, recovery, damage
+type NormalRow = readonly [string, string, Button, number, number, number, number, number];
+const GROUND: readonly NormalRow[] = [
+  ['goo-prod', 'Goo prod', 'lp', 1, 5, 3, 8, 35],
+  ['puddle-lap', 'Puddle lap', 'lk', 2, 6, 3, 10, 40],
+  ['taffy-reach', 'Taffy reach', 'mp', 3, 7, 4, 14, 60],
+  ['belly-bulge', 'Belly bulge', 'mk', 4, 8, 4, 16, 65],
+  ['syrup-lash', 'Syrup lash', 'hp', 5, 11, 5, 20, 95],
+  ['tidal-slump', 'Tidal slump', 'hk', 6, 13, 6, 22, 105],
+];
+
+// id, name, button, chain step, startup, active, damage. The recovery is "until landing".
+type AirRow = readonly [string, string, Button, number, number, number, number];
+const AIR: readonly AirRow[] = [
+  ['side-blot', 'Side blot', 'lp', 1, 5, 6, 30],
+  ['low-drip', 'Low drip', 'lk', 2, 6, 6, 35],
+  ['sky-ladle', 'Sky ladle', 'mp', 3, 7, 6, 55],
+  ['skirt-flare', 'Skirt flare', 'mk', 4, 8, 6, 55],
+  ['gob-hammer', 'Gob hammer', 'hp', 5, 9, 6, 80],
+  ['splat-drop', 'Splat drop', 'hk', 6, 10, 6, 85],
+];
+
+// id, name, button, startup, active, recovery, damage
+type CommandRow = readonly [string, string, Button, number, number, number, number];
+const COMMAND: readonly CommandRow[] = [
+  ['geyser-hoist', 'Geyser hoist', 'hp', 10, 5, 24, 85],
+  ['slick-spill', 'Slick spill', 'hk', 12, 6, 26, 85],
+];
+
+interface SpecialRow {
+  readonly id: string;
+  readonly name: string;
+  readonly type: Move['type'];
+  readonly motion: Motion;
+  readonly buttons: readonly Button[];
+  readonly startup: readonly number[];
+  readonly damage: readonly number[];
+}
+const PUNCHES: readonly Button[] = ['lp', 'mp', 'hp'];
+const KICKS: readonly Button[] = ['lk', 'mk', 'hk'];
+const SPECIALS: readonly SpecialRow[] = [
+  { id: 'gulp-lunge', name: 'Gulp lunge', type: 'rush', motion: 'qcf', buttons: PUNCHES, startup: [11, 13, 15], damage: [40, 40, 40] },
+  { id: 'slab-drop', name: 'Slab drop', type: 'rush', motion: 'qcf', buttons: KICKS, startup: [15, 18, 21], damage: [90, 110, 130] },
+  { id: 'cellar-spout', name: 'Cellar spout', type: 'strike', motion: 'rise', buttons: PUNCHES, startup: [6, 7, 8], damage: [85, 105, 125] },
+  { id: 'puddle-ring', name: 'Puddle ring', type: 'strike', motion: 'qcb', buttons: KICKS, startup: [11, 13, 15], damage: [75, 90, 105] },
+];
+const SUFFIXES = ['l', 'm', 'h'];
+/** The hits inside the body of each devour, after the hit or the grab that starts it. */
+const DEVOURS: readonly (readonly [string, number])[] = [
+  ['gulp-lunge-l', 3], ['gulp-lunge-m', 4], ['gulp-lunge-h', 5], ['swallow-whole', 3],
+];
+
+const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
+const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
+const hyperIds = SUFFIXES.map((x) => `high-tide-${x}`);
+const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
+
+describe('ooze: the GDD tables', () => {
+  it('has 30 moves with ids and names of its own', () => {
+    const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'swallow-whole', hyperIds);
+    expect(ids).toHaveLength(30);
+    expect([...listed].sort()).toEqual([...ids].sort());
+    const others = styles.filter((s) => s.id !== 'ooze').flatMap((s) => s.moves).map(move);
+    const names = new Set(others.map((m) => m.name));
+    expect(ids.filter((id) => others.some((m) => m.id === id) || names.has(move(id).name))).toEqual([]);
+  });
+
+  it('gives each move an input of its own', () => {
+    const inputs = listed.map(move).map((m) => `${m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`);
+    expect(new Set(inputs).size).toBe(listed.length);
+    expect(listed.filter((id) => move(id).onlyFrom)).toEqual([]);
+  });
+
+  it.each(GROUND)('%s', (id, name, button, chainStep, startup, active, recovery, damage) => {
+    const m = move(id);
+    expect(m).toMatchObject({
+      name, type: 'strike', group: 'normal', stance: 'ground', strength: strengthOf(button), chainStep, startup, active, recovery,
+      input: { motion: 'none', buttons: [button] }, endsOnLanding: false,
+    });
+    expect(onlyHit(m)).toMatchObject({ damage, fromFrame: startup + 1, toFrame: startup + active });
+  });
+
+  it.each(AIR)('%s', (id, name, button, chainStep, startup, active, damage) => {
+    const m = move(id);
+    expect(m).toMatchObject({
+      name, type: 'strike', group: 'normal', stance: 'air', strength: strengthOf(button), chainStep, startup, active,
+      input: { motion: 'none', buttons: [button] }, endsOnLanding: true,
+    });
+    const h = onlyHit(m);
+    expect(h).toMatchObject({ damage, fromFrame: startup + 1, toFrame: startup + active, knockdown: chainStep >= 5 });
+    // The two air finishers, and only they, have a spike with a bounce.
+    expect((h.spike?.bounceSpeed ?? 0) > 0).toBe(chainStep >= 5);
+  });
+
+  it.each(COMMAND)('%s', (id, name, button, startup, active, recovery, damage) => {
+    const m = move(id);
+    expect(m).toMatchObject({
+      name, type: 'strike', group: 'command', stance: 'ground', strength: 'heavy', chainStep: null, startup, active, recovery,
+      input: { motion: 'forward', buttons: [button] },
+    });
+    expect(onlyHit(m)).toMatchObject({ damage, fromFrame: startup + 1, toFrame: startup + active, knockdown: id === 'slick-spill' });
+    expect(onlyHit(m).launch !== null).toBe(id === 'geyser-hoist');
+  });
+
+  for (const row of SPECIALS) {
+    it.each(SUFFIXES)(`${row.id}-%s`, (x) => {
+      const i = SUFFIXES.indexOf(x);
+      const m = move(`${row.id}-${x}`);
+      expect(m).toMatchObject({
+        name: row.name, type: row.type, group: 'special', strength: 'special', stance: 'ground', chainStep: null,
+        startup: row.startup[i], input: { motion: row.motion, buttons: [row.buttons[i]] },
+      });
+      expect(onlyHit(m).damage).toBe(row.damage[i]);
+    });
+  }
+
+  it('high tide: any punch, the same data', () => {
+    const first = move('high-tide-l');
+    for (const [i, id] of hyperIds.entries()) {
+      const m = move(id);
+      expect(m).toMatchObject({
+        name: 'High tide', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground',
+        startup: 10, active: 52, freezeTicks: 30, meterCost: 1000,
+        input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, beam: { box: { y: 0, w: 45000 }, hitEveryTicks: 4, hit: { damage: 25 } },
+      });
+      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
+    }
+  });
+});
+
+describe('ooze: the devour', () => {
+  it('only the gulp lunge and the throw hold a target, and both hide it', () => {
+    expect(listed.filter((id) => move(id).grab).sort()).toEqual(DEVOURS.map(([id]) => id).sort());
+  });
+
+  it.each(DEVOURS)('%s: the target is inside the body for %i hits, and then it flies out', (id, count) => {
+    const { grab } = move(id);
+    // The hold point is the place of the slime, on the floor.
+    expect(grab).toMatchObject({ hide: true, attackerWaits: true, pull: { x: 0, y: 0 }, holdHits: { count, gapTicks: 9, damage: 20 } });
+    expect(grab?.throw?.vx).toBeGreaterThan(0);
+    // The target is inside before the first hit.
+    expect(grab?.holdHits?.firstTick).toBeGreaterThan(grab?.pull?.ticks ?? Infinity);
+  });
+
+  it('gulp lunge is a strike first', () => {
+    for (const x of SUFFIXES) {
+      expect(onlyHit(move(`gulp-lunge-${x}`)).grabs).toBe(true);
+      expect(move(`gulp-lunge-${x}`).grab?.damage).toBe(0);
+    }
+  });
+
+  it('swallow whole: 100 damage, and a throw to 2 m', () => {
+    const m = move('swallow-whole');
+    expect(m).toMatchObject({
+      name: 'Swallow whole', type: 'grab', group: 'throw', stance: 'ground', startup: 6, recovery: 26,
+      input: { motion: 'none', buttons: ['lp', 'lk'] }, grab: { damage: 40 },
+    });
+    const { pull, throw: toss } = m.grab!;
+    expect(Math.abs(pull!.x + toss!.vx * airTicks(toss!.vy) - 20000)).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('ooze: cancels (GDD, section 7)', () => {
+  const both = ['hit', 'guard'];
+
+  it.each(GROUND.map((r) => r[0]))('%s cancels into the chain, command normals, specials and the hyper', (id) => {
+    const m = move(id);
+    const window = { on: both, fromFrame: m.startup + 1, toFrame: m.startup + m.active + m.recovery };
+    expect(m.cancels).toEqual(['chain', 'command', 'special', 'hyper'].map((into) => ({ into, ...window })));
+  });
+
+  it.each(AIR.map((r) => r[0]))('%s cancels into the air chain for the rest of a jump, and into the double jump on hit', (id) => {
+    const m = move(id);
+    const window = { fromFrame: m.startup + 1, toFrame: airTicks(slime.movement!.jumpSpeedY!) };
+    expect(m.cancels).toEqual([{ into: 'chain', on: both, ...window }, { into: 'jump', on: ['hit'], ...window }]);
+  });
+
+  it('the launcher cancels into the jump, on hit, in its recovery frames', () => {
+    expect(move('geyser-hoist').cancels).toEqual([{ into: 'jump', on: ['hit'], fromFrame: 16, toFrame: 39 }]);
+  });
+
+  it.each(specialIds)('%s cancels into the hyper until recovery frame 8', (id) => {
+    const m = move(id);
+    // The recovery of a move that leaves the floor starts at its landing.
+    const rise = m.selfMotion.find((s) => s.vy > 0);
+    const firstRecovery = m.endsOnLanding && rise ? rise.fromFrame + airTicks(rise.vy) : m.startup + m.active + 1;
+    expect(m.cancels).toEqual([{ into: 'hyper', on: both, fromFrame: m.startup + 1, toFrame: firstRecovery + 7 }]);
+  });
+
+  it('the other moves have no cancel', () => {
+    for (const id of ['slick-spill', 'swallow-whole', ...hyperIds]) expect(move(id).cancels).toEqual([]);
+  });
+});
+
+describe('ooze: balance and bodies', () => {
+  const groundOf = (style: string): Move[] =>
+    styles.find((s) => s.id === style)!.moves.map(move)
+      .filter((m) => m.group === 'normal' && m.stance === 'ground').sort((a, b) => a.chainStep! - b.chainStep!);
+  const ground = groundOf('ooze');
+  const foxGround = groundOf('brawler');
+  /** The advantage at the first active frame (docs/CONTRACT.md, section 3). */
+  const advantage = (m: Move, stun: 'hitStun' | 'blockStun'): number => onlyHit(m)[stun] - (m.active + m.recovery - 1);
+
+  it('the full chain has the damage of the brawler within 15 percent', () => {
+    const sum = (list: readonly Move[]): number => list.reduce((n, m) => n + onlyHit(m).damage, 0);
+    expect(sum(ground)).toBe(400);
+    expect(Math.abs(sum(ground) - sum(foxGround)) / sum(foxGround)).toBeLessThanOrEqual(0.15);
+  });
+
+  it('each normal has the advantage of the brawler normal on its button, within 1 tick', () => {
+    for (const [i, m] of ground.entries()) {
+      for (const stun of ['hitStun', 'blockStun'] as const) {
+        expect(Math.abs(advantage(m, stun) - advantage(foxGround[i]!, stun)), `${m.id} ${stun}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('a hit leaves enough stun for each later chain step', () => {
+    for (const m of ground) {
+      const later = ground.filter((o) => o.chainStep! > m.chainStep!).map((o) => o.startup);
+      expect(onlyHit(m).hitStun, m.id).toBeGreaterThan(Math.max(0, ...later));
+    }
+  });
+
+  it('has the strong point of the design: each ground normal but the belly reaches farther past the body than the fox does', () => {
+    const past = (m: Move, w: number): number => onlyHit(m).box.x + onlyHit(m).box.w - w / 2;
+    const longest = Math.max(...ground.map((m) => past(m, slime.boxes.stand.w)));
+    expect(longest).toBeGreaterThan(Math.max(...foxGround.map((m) => past(m, fox.boxes.stand.w))));
+    // From the position of the fighter, each normal but the belly bulge reaches farther.
+    for (const [i, m] of ground.entries()) {
+      if (m.id !== 'belly-bulge') expect(past(m, 0), m.id).toBeGreaterThan(past(foxGround[i]!, 0));
+    }
+  });
+
+  it('has the weak points of the design: each normal is slower than the one of the brawler, and there is no projectile', () => {
+    for (const [i, m] of ground.entries()) {
+      expect(m.startup, m.id).toBeGreaterThan(foxGround[i]!.startup);
+      expect(m.active + m.recovery, m.id).toBeGreaterThan(foxGround[i]!.active + foxGround[i]!.recovery - 1);
+    }
+    expect(listed.filter((id) => move(id).type === 'projectile')).toEqual([]);
+  });
+
+  it('only the heavy puddle ring has safe frames, and a throw still takes it', () => {
+    expect(listed.filter((id) => move(id).safe.length > 0)).toEqual(['puddle-ring-h']);
+    expect(move('puddle-ring-h').safe).toEqual([{ fromFrame: 5, toFrame: 12, against: 'strike' }]);
+  });
+
+  it('the first active frame of each normal is 5 or later', () => {
+    for (const m of listed.map(move).filter((x) => x.group === 'normal')) expect(m.startup + 1, m.id).toBeGreaterThanOrEqual(5);
+  });
+
+  it('each ground move is as low as each standing body with no reach down, and a normal is not higher than the fighter', () => {
+    const lowest = Math.min(...fighters.map((f) => f.boxes.stand.h));
+    for (const m of listed.map(move).filter((x) => x.stance === 'ground')) {
+      for (const { box, reachDown } of [...m.hits, ...(m.beam ? [{ box: m.beam.box, reachDown: m.beam.hit.reachDown }] : [])]) {
+        expect(box.y, m.id).toBeLessThan(lowest);
+        expect(reachDown, m.id).toBeUndefined();
+        if (m.group === 'normal') expect(box.y + box.h, m.id).toBeLessThanOrEqual(slime.boxes.stand.h);
+      }
+    }
+  });
+
+  it.each(SUFFIXES)('puddle ring %s: reaches past the body in front and behind, in a wide band', (x) => {
+    const { box } = onlyHit(move(`puddle-ring-${x}`));
+    expect(box.x).toBeLessThan(-slime.boxes.stand.w / 2);
+    expect(box.x + box.w).toBeGreaterThan(slime.boxes.stand.w / 2);
+    expect(box.depth).toBeGreaterThanOrEqual(2 * onlyHit(move('tidal-slump')).box.depth);
+  });
+});
+
+// --- the moves in play ------------------------------------------------------------------------------------------
+
+const mask = (buttons: readonly Button[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.indexOf(b)), 0);
+const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>>> = {
+  forward: [[1, 0]],
+  qcf: [[0, 1], [1, 1], [1, 0]],
+  qcb: [[0, 1], [-1, 1], [-1, 0]],
+  rise: [[1, 0], [0, 1], [1, 1]],
+  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
+};
+
+/** Plays real inputs through `step`. `slack` is the space between the two push boxes. */
+class Sim {
+  state: GameState;
+  readonly events: GameEvent[] = [];
+  private lock: readonly Button[] = [];
+
+  constructor(options: { dummy?: string; slack?: number; facing?: Facing; mode?: DummyMode } = {}) {
+    const { dummy = 'dummy', slack = 500, facing = 1, mode = 'stand' } = options;
+    this.state = createGame({ seed: 1, playerFighter: 'slime', dummyFighter: dummy }, ctx);
+    const half = [this.f, this.dummy].map((f) => f.pos.x - pushBox(f, ctx).x0).reduce((a, b) => a + b, 0);
+    this.f.pos.x = 60000;
+    this.f.facing = facing;
+    this.dummy.pos.x = 60000 + facing * (half + slack);
+    this.dummy.facing = facing === 1 ? -1 : 1;
+    this.tick(2, [{ kind: 'set-dummy-mode', mode }]);
+  }
+
+  get f(): FighterState {
+    return this.state.fighters[PLAYER]!;
+  }
+
+  get dummy(): FighterState {
+    return this.state.fighters[DUMMY]!;
+  }
+
+  tick(count = 1, commands: Command[] = []): void {
+    for (let i = 0; i < count; i++) {
+      const result = step(this.state, i === 0 ? commands : [], ctx);
+      this.state = result.state;
+      this.events.push(...result.events);
+    }
+  }
+
+  /** `fwd` is relative to the facing. */
+  hold(fwd: Sign, z: Sign, buttons: readonly Button[], ticks = 1): void {
+    this.tick(ticks, [{ kind: 'input', fighter: PLAYER, x: (fwd * this.f.facing || 0) as Sign, z, buttons: mask([...this.lock, ...buttons]) }]);
+  }
+
+  /** The motion and the buttons of a move. */
+  input(m: Move): void {
+    this.lock = m.input.motion === 'qcb' ? ['guard'] : [];
+    const steps = STEPS[m.input.motion] ?? [];
+    for (const [x, z] of steps) this.hold(x, z, [], 2);
+    const [x, z] = steps.at(-1) ?? [0, 0];
+    this.hold(x, z, m.input.buttons);
+    this.lock = [];
+    this.hold(0, 0, []);
+  }
+
+  until(done: () => boolean, what: string): void {
+    for (let i = 0; !done(); i++) {
+      if (i > 400) throw new Error(`${what} did not come`);
+      this.tick();
+    }
+  }
+
+  settle(): void {
+    this.until(() => [this.f, this.dummy].every((f) => f.grounded && (f.status === 'neutral' || f.status === 'guard')), 'the end');
+  }
+
+  all(name: GameEvent['name']): GameEvent[] {
+    return this.events.filter((e) => e.name === name);
+  }
+
+  started(): unknown[] {
+    return this.all('move_started').map((e) => e.detail.moveId);
+  }
+
+  combos(): unknown[] {
+    return this.all('combo_ended').map((e) => e.detail.hits);
+  }
+
+  fill(): this {
+    this.f.meter = rules.meter.barPoints;
+    return this;
+  }
+}
+
+const groundIds = listed.filter((id) => move(id).stance === 'ground');
+const dummies = fighters.map((f) => f.id);
+
+describe.each([1, -1] as const)('ooze in play, facing %i', (facing) => {
+  it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
+    for (const dummy of dummies) {
+      const sim = new Sim({ dummy, facing }).fill();
+      sim.input(move(id));
+      sim.settle();
+      expect(sim.started(), dummy).toEqual([id]);
+      expect(sim.all('hit').length + sim.all('grab_connected').length, `${id} on ${dummy}`).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(DEVOURS)('%s hides the target inside the slime, hits it there and spits it out in front', (id, count) => {
+    for (const dummy of dummies) {
+      const sim = new Sim({ dummy, facing });
+      sim.input(move(id));
+      sim.until(() => sim.all('hit').some((e) => e.detail.hold === true), 'the first hit of the hold');
+      expect(sim.all('grab_connected')[0]!.detail).toMatchObject({ moveId: id, hide: true });
+      while (sim.dummy.status === 'thrown') {
+        expect(hasBody(sim.dummy, ctx)).toBe(false);
+        expect(sim.dummy.pos).toEqual(sim.f.pos);
+        sim.tick();
+      }
+      expect(sim.all('grab_ended').map((e) => e.detail)).toMatchObject([{ moveId: id, end: 'throw', hide: true }]);
+      expect(hasBody(sim.dummy, ctx)).toBe(true);
+      sim.settle();
+      expect(sim.all('hit').filter((e) => e.detail.hold === true)).toHaveLength(count);
+      // The hit or the grab that starts the hold counts too.
+      expect(sim.combos()).toEqual([1 + count]);
+      expect((sim.dummy.pos.x - sim.f.pos.x) * facing).toBeGreaterThan(10000);
+    }
+  });
+});
+
+describe('ooze in play: guard and combos', () => {
+  it.each(SUFFIXES)('the guard stops gulp lunge %s, and the slime is late after it', (x) => {
+    const sim = new Sim({ mode: 'guard-all' });
+    sim.input(move(`gulp-lunge-${x}`));
+    sim.settle();
+    expect(sim.all('guarded')).toHaveLength(1);
+    expect(sim.all('guarded')[0]!.detail.advantage as number).toBeLessThan(-5);
+    expect(sim.all('grab_connected')).toEqual([]);
+  });
+
+  it('swallow whole beats the guard', () => {
+    const sim = new Sim({ mode: 'guard-all' });
+    sim.input(move('swallow-whole'));
+    sim.settle();
+    expect(sim.all('grab_ended')[0]!.detail).toMatchObject({ moveId: 'swallow-whole', end: 'throw' });
+    // The damage scale takes a part of the last two hits.
+    expect(sim.all('combo_ended')[0]!.detail.damage).toBeGreaterThanOrEqual(94);
+  });
+
+  it.each(dummies)('the full chain is one combo of 6 hits on %s', (dummy) => {
+    const sim = new Sim({ dummy });
+    for (const [id, , button] of GROUND) {
+      // The hit stop of a medium hit is longer than the input buffer.
+      sim.until(() => sim.f.hitStop === 0, 'the end of the hit stop');
+      sim.hold(0, 0, [button]);
+      sim.hold(0, 0, []);
+      sim.until(() => sim.f.move?.moveId === id && sim.f.move.result === 'hit', id);
+    }
+    sim.settle();
+    expect(sim.combos()).toEqual([6]);
+  });
+
+  it.each(dummies)('chain, gulp lunge: the chain goes into the hold on %s', (dummy) => {
+    const sim = new Sim({ dummy });
+    for (const [id, , button] of GROUND.slice(0, 3)) {
+      sim.hold(0, 0, [button]);
+      sim.hold(0, 0, []);
+      sim.until(() => sim.f.move?.moveId === id && sim.f.move.result === 'hit', id);
+    }
+    sim.input(move('gulp-lunge-l'));
+    sim.settle();
+    expect(sim.combos()).toEqual([3 + 1 + 3]);
+  });
+
+  it.each(dummies)('high tide after a gulp lunge hits %s in the same combo', (dummy) => {
+    const sim = new Sim({ dummy }).fill();
+    sim.input(move('gulp-lunge-m'));
+    // The motion comes in the hold, and the button comes with the end of it.
+    sim.until(() => sim.dummy.status === 'thrown' && sim.dummy.ticksLeft === 10, 'the end of the hold');
+    sim.input(move('high-tide-l'));
+    sim.settle();
+    expect(sim.started()).toEqual(['gulp-lunge-m', 'high-tide-l']);
+    expect(sim.combos()).toHaveLength(1);
+    expect(sim.combos()[0] as number).toBeGreaterThanOrEqual(1 + 4 + 3);
+  });
+
+  /** Launcher, follow jump, four air normals, double jump, two air normals, an air finisher. Each press comes `late` ticks after the first possible tick. */
+  function airCombo(dummy: string, finisher: Button, late: number): Sim {
+    const sim = new Sim({ dummy });
+    let hits = 0;
+    const press = (button: Button): void => {
+      sim.until(() => sim.f.hitStop === 0, 'the end of the hit stop');
+      sim.tick(late);
+      sim.hold(0, 0, [button]);
+    };
+    const strike = (button: Button): void => {
+      press(button);
+      hits += 1;
+      sim.until(() => sim.all('hit').length >= hits, `hit ${hits} (${button}) on ${dummy}, ${late} late`);
+    };
+    sim.input(move('geyser-hoist'));
+    hits = 1;
+    sim.until(() => sim.all('hit').length === 1 && sim.f.hitStop === 0 && (sim.f.move?.frame ?? 0) >= 16, 'the jump cancel');
+    press('jump');
+    for (const button of ['lp', 'lk', 'mp', 'mk'] as const) strike(button);
+    press('jump');
+    strike('lp');
+    strike('mk');
+    strike(finisher);
+    return sim;
+  }
+
+  it.each(dummies)('the air combo of round 6 has 8 hits on %s, with the spike and the bounce', (dummy) => {
+    for (const finisher of ['hp', 'hk'] as const) {
+      for (const late of [0, 1, 2, 3]) {
+        const sim = airCombo(dummy, finisher, late);
+        expect(sim.all('jumped').filter((e) => e.detail.fighter === PLAYER).map((e) => e.detail.kind)).toEqual(['follow', 'air']);
+        sim.until(() => sim.all('bounced').length === 1, 'the bounce');
+        sim.settle();
+        expect(sim.combos()).toEqual([8]);
+      }
+    }
+  });
+
+  // The light normals are low and fast: the player must wait before a press. The medium ones work at the first free tick.
+  it.each(dummies)('a medium ground normal hits %s in the bounce', (dummy) => {
+    for (const finisher of ['hp', 'hk'] as const) {
+      for (const button of ['mp', 'mk'] as const) {
+        const sim = airCombo(dummy, finisher, 0);
+        sim.until(() => sim.f.grounded && sim.f.status === 'neutral', 'the landing');
+        sim.hold(0, 0, [button]);
+        sim.settle();
+        expect(sim.combos(), `${finisher}, ${button}`).toEqual([9]);
+      }
+    }
+  });
+});

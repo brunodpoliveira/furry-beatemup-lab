@@ -6,7 +6,7 @@ import { movementOf } from '../src/core/context.ts';
 import { hitBox } from '../src/core/geometry.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, hurtBox, makeContext, PLAYER, step,
-  type Command, type FighterState, type GameEvent, type GameState, type Sign,
+  type Command, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { loadContext } from '../tools/content.ts';
 
@@ -21,8 +21,11 @@ class Room {
   state: GameState;
   readonly events: GameEvent[] = [];
 
-  constructor(playerFighter: string, dummyFighter: string) {
-    this.state = createGame({ seed: 1, playerFighter, dummyFighter }, ctx);
+  private readonly context: StepContext;
+
+  constructor(playerFighter: string, dummyFighter: string, context = ctx) {
+    this.context = context;
+    this.state = createGame({ seed: 1, playerFighter, dummyFighter }, context);
   }
 
   get player(): FighterState {
@@ -40,7 +43,7 @@ class Room {
   }
 
   tick(commands: readonly Command[] = []): void {
-    const result = step(this.state, commands, ctx);
+    const result = step(this.state, commands, this.context);
     this.state = result.state;
     this.events.push(...result.events);
   }
@@ -190,7 +193,10 @@ describe('the fighter selection', () => {
   });
 
   it('gives a player with no moves no move for a button', () => {
-    const room = new Room('slime', 'dummy').gap(7000);
+    // Each real fighter gets moves. So the style of the test fighter has an empty move list here.
+    const styleId = ctx.fighterById.get('slime')?.styleId;
+    const styles = ctx.content.styles.map((s) => (s.id === styleId ? { ...s, moves: [] } : s));
+    const room = new Room('slime', 'dummy', makeContext({ ...ctx.content, styles })).gap(7000);
     for (const b of ['lp', 'mp', 'hp', 'lk', 'mk', 'hk'] as const) {
       room.hold(0, 0, [b], 2);
       room.hold(0, 0, [], 10);

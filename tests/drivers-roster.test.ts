@@ -57,7 +57,9 @@ describe('a run with other fighters', () => {
 
   it.each(NEW_IDS)('has no stuck state in the training scripts with %s as the dummy or as the player', (id) => {
     for (const name of ['training', 'training-keys']) {
-      const training = findScenario(name);
+      const script = findScenario(name);
+      // A slow fighter needs more time for the script of `training-keys`. The scenario keeps its own ticks and hashes.
+      const training = { ...script, ticks: Math.max(script.ticks, 7500) };
       for (const choice of [{ dummyFighter: id }, { playerFighter: id }]) {
         const result = runScenario(training, 1, { ctx, ...choice });
         expect(checkStuck(result), `${name} ${JSON.stringify(choice)}`).toEqual([]);
