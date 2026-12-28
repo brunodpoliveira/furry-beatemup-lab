@@ -7,8 +7,10 @@ owns:
   - content/fighters.json
   - content/rules.json
   - tests/content*.test.ts
-  - tests/shell-anim.test.ts
   - tests/golden/hashes.json
+  - src/drivers/scenarios.ts
+  - tests/drivers-roster.test.ts
+  - tests/core-roster.test.ts
   - docs/GDD.md
 depends: [0406-content-feral]
 timeout_min: 120
@@ -39,7 +41,16 @@ The fighter `slime` gets its full moveset: about 30 move records in the style `o
 
 ## Notes
 
-- `tests/shell-anim.test.ts` asks for a pose clip only for the moves of the styles in its list at the top. Do not add this style to that list: the task for its poses does that. Change that file only if the test fails for this cause.
+This is run 2. Run 1 wrote the 30 moves, GDD section 18 and 158 tests. It stopped because three files outside `owns` needed a change. You own them now. Do these steps in order:
+
+1. Apply the work of run 1: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0407-content-ooze/uncommitted-2026-12-28T05-30-15-042Z.patch`. If that command is not permitted, read the patch and write its files again.
+2. `src/drivers/scenarios.ts`: change only the `ticks` of the scenario `roster`, to `360 * TICK_HZ`, and its comment. The slime now attacks, so the script needs more time (run 1 measured the last input at tick 18,676).
+3. `tests/drivers-roster.test.ts`: the test that runs `training-keys` with each fighter gives the run of a slow fighter 7,500 ticks or more. Do not change the scenario `training-keys` itself: that changes its golden hashes. Change no `expect`.
+4. `tests/core-roster.test.ts`, the test "gives a player with no moves no move for a button": it must not use a real fighter that has no moves, because each fighter gets moves. Make a copy of the content in which the style of the test fighter has an empty move list, and make the context of that test from it.
+5. Run `pnpm fb hashes --write`. Only the hashes of `roster` change. Give the reason in the commit message.
+6. Run `pnpm verify` and `pnpm fb run roster --seeds 1..10`. Commit only when both are CLEAN.
+
+- `tests/shell-anim.test.ts` asks for a pose clip only for the moves of the styles in its list at the top (`STYLES_WITH_CLIPS`). This style is not in that list, so the test does not need a change. You do not own that file.
 - GDD section 8 and `tests/content-brawler.test.ts` are the model for the format.
 - The move ids are kebab-case and new: no id of the brawler.
 - Bruno did not read this move list yet. Write at the top of the new section: "Proposal, not confirmed by Bruno".
@@ -51,10 +62,9 @@ The fighter `slime` gets its full moveset: about 30 move records in the style `o
 
 ## Open questions
 
-## Runner report (2026-12-28T05:30:15.217Z)
+## Runner report (2026-12-28T05:44:09.468Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: blocked
-- Run folder: runs/task-0407-content-ooze/20261228-021036
-- Time: 19.6 min. Tokens: 6.26 M.
-- The branch task/0407-content-ooze stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-024217-verify-87524 (111.9 s))
+- Run folder: runs/task-0407-content-ooze/20261228-023215
+- Time: 11.9 min. Tokens: 1.21 M.
