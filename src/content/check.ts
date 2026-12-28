@@ -2,7 +2,11 @@
 // Pure: it takes the parsed JSON of each file. tools/content.ts reads the files.
 
 import { z } from 'zod';
-import { CONTENT_FILES, type Buff, type ContentBundle, type ContentKind, type FighterDef, type Grab, type Move, type Movement } from './schema.ts';
+import {
+  AUTO_JUMP, CONTENT_FILES, EASY_SLOTS,
+  type Buff, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type Grab, type Move, type Movement,
+  type Rules, type Style,
+} from './schema.ts';
 
 export interface ContentProblem {
   readonly file: string;
@@ -194,6 +198,112 @@ function checkFighterMovement(own: NonNullable<FighterDef['movement']>, shared: 
   if (own.dashTicks !== undefined) at('movement.dashTicks has no use with a run');
 }
 
+type Report = (message: string) => void;
+/** Rule 1 for one entry. It gives the move, or undefined after a problem. */
+type MoveAt = (where: string, moveId: string) => Move | undefined;
+
+/** The moves of a family have the same name, group, stance, motion and `onlyFrom`. They are the strengths of one move. */
+function familyOf(m: Move): string {
+  return [m.name, m.group, m.stance, m.input.motion, m.onlyFrom ?? ''].join('|');
+}
+
+/** True: the data of `from` has a cancel that can start `to`. The same targets as `canCancelInto` of the core. */
+function hasCancelTo(from: Move, to: Move | typeof AUTO_JUMP): boolean {
+  const has = (into: CancelTarget): boolean => from.cancels.some((c) => c.into === into);
+  if (to === AUTO_JUMP) return has('jump');
+  // No cancel goes into a move of the type "grab" or into a move from a run.
+  if (to.type === 'grab' || to.onlyFrom || to.group === 'throw') return false;
+  if (to.group !== 'normal') return has(to.group);
+  return has('chain') && from.chainStep !== null && to.chainStep !== null && to.chainStep > from.chainStep;
+}
+
+/**
+ * The rules 1 to 7 of the easy table of a style (docs/styles/EASY.md, section 3). An entry with a fault gives one problem:
+ * the rules that compare it with another move do not look at it.
+ */
+function checkEasy(style: Style, moves: ReadonlyMap<string, Move>, at: Report): void {
+  if (!style.easy) return;
+  const ownMoves = style.moves.flatMap((moveId) => moves.get(moveId) ?? []);
+  for (const stance of ['ground', 'air'] as const) {
+    const part = style.easy[stance];
+    const moveAt: MoveAt = (where, moveId) => {
+      const m = ownMoves.find((own) => own.id === moveId);
+      if (!m) at(`easy rule 1: ${where}: "${moveId}" is not a move of the style`);
+      else if (m.stance !== stance) at(`easy rule 1: ${where}: "${moveId}" has the stance "${m.stance}"`);
+      return m?.stance === stance ? m : undefined;
+    };
+    for (const group of ['special', 'hyper'] as const) {
+      const needed = ownMoves.filter((m) => m.group === group && m.stance === stance);
+      checkEasySlots(`${stance}.${group}`, part[group], group, needed, moveAt, at);
+    }
+    checkEasyAuto(`${stance}.auto`, part.auto, moveAt, at);
+  }
+}
+
+/** The rules 2, 3 and 4. `needed` holds the moves of the style with this group and this stance. */
+function checkEasySlots(
+  where: string, slots: EasyPart['special'], group: 'special' | 'hyper', needed: readonly Move[], moveAt: MoveAt, at: Report,
+): void {
+  const used = EASY_SLOTS.filter((slot) => slots[slot] !== undefined);
+  const reached = new Set<string>();
+  let allFit = true;
+  for (const slot of used) {
+    const m = moveAt(`${where}.${slot}`, slots[slot] ?? '');
+    if (m?.group === group) {
+      reached.add(familyOf(m));
+      continue;
+    }
+    allFit = false;
+    if (m) at(`easy rule 2: ${where}.${slot}: "${m.id}" has the group "${m.group}", and it must have the group "${group}"`);
+  }
+  // The missing family can be the one that a wrong entry means, so rule 3 waits until each entry fits.
+  const missing = new Map(needed.filter((m) => !reached.has(familyOf(m))).map((m) => [familyOf(m), m.name]));
+  for (const name of allFit ? missing.values() : []) at(`easy rule 3: ${where}: no slot has a move of the family "${name}"`);
+  if (used.length > 0 && !used.includes('neutral')) at(`easy rule 4: ${where}: a map with an entry needs the slot "neutral"`);
+}
+
+/** The rules 5, 6 and 7. */
+function checkEasyAuto(where: string, auto: readonly string[], moveAt: MoveAt, at: Report): void {
+  /** The entry, or undefined after a problem. */
+  const read = (moveId: string, i: number): Move | typeof AUTO_JUMP | undefined => {
+    const here = `${where}[${i}]`;
+    if (moveId === AUTO_JUMP) {
+      if (i === auto.length - 1) return AUTO_JUMP;
+      at(`easy rule 5: ${here}: only the last entry can be "${AUTO_JUMP}"`);
+      return undefined;
+    }
+    const m = moveAt(here, moveId);
+    if (!m) return undefined;
+    if (m.group === 'throw') at(`easy rule 5: ${here}: "${moveId}" is a throw, and an entry is a normal, a command move or a special`);
+    else if (m.group === 'hyper') at(`easy rule 6: ${here}: "${moveId}" is a hyper, and a combo spends no meter by itself`);
+    else if (auto.indexOf(moveId) < i) at(`easy rule 6: ${here}: "${moveId}" is in the list two times`);
+    else return m;
+    return undefined;
+  };
+  const entries = auto.map(read);
+  for (const [i, to] of entries.entries()) {
+    const from = entries[i - 1];
+    if (!from || from === AUTO_JUMP || !to) continue;
+    if (!hasCancelTo(from, to)) at(`easy rule 7: ${where}[${i}]: "${from.id}" has no cancel that can start "${auto[i]}"`);
+  }
+}
+
+/** The rules 8 and 9 of docs/styles/EASY.md: the two chords. */
+function checkChords(easy: Rules['easy'], moves: readonly Move[], at: Report): void {
+  for (const name of ['special', 'hyper'] as const) {
+    const [first, second] = easy[name];
+    if (first === second || easy[name].some((b) => b === 'jump' || b === 'guard')) {
+      at(`easy rule 8: easy.${name} needs two different attack buttons, and it has "${first}" and "${second}"`);
+      continue;
+    }
+    for (const { id, input } of moves) {
+      if (easy[name].every((b) => input.buttons.includes(b))) at(`easy rule 9: "${id}" has the two buttons of easy.${name} in its own input`);
+    }
+  }
+  const shared = easy.special.find((b) => easy.hyper.includes(b));
+  if (shared) at(`easy rule 8: the two chords share the button "${shared}"`);
+}
+
 export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): ContentResult {
   const problems: ContentProblem[] = [];
   const parsed: Partial<ContentBundle> = {};
@@ -262,6 +372,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       if (m.buff) at(`lends: "${moveId}" has a buff, so it would end the borrow`);
       if (m.onlyFrom) at(`lends: "${moveId}" starts only from a run, and the fighter that borrows it can have no run`);
     }
+    checkEasy(s, moves, at);
     // A fighter in flight does not land, so a move that ends only at the landing would hold it until the flight ends.
     const flies = s.moves.find((moveId) => moves.get(moveId)?.buff?.flight);
     for (const moveId of flies ? s.moves : []) {
@@ -306,6 +417,8 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       atRules(`input.multiPressTicks must be less than the startup of each normal: "${m.id}" has ${m.startup}`);
     }
   }
+
+  checkChords(r.easy, bundle.moves, atRules);
 
   return { bundle: problems.length === 0 ? bundle : null, problems };
 }

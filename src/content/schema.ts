@@ -85,6 +85,11 @@ export const RulesSchema = z.strictObject({
      */
     multiPressTicks: nat,
   }),
+  /**
+   * The chords of the easy input (docs/styles/EASY.md): two attack buttons together. `special` and `hyper` name the map of
+   * `StyleSchema.easy` that the chord reads. PROPOSED: the buttons.
+   */
+  easy: z.strictObject({ special: z.tuple([ButtonSchema, ButtonSchema]), hyper: z.tuple([ButtonSchema, ButtonSchema]) }),
   hit: z.strictObject({
     /** Ticks that the attacker and the target freeze, by the strength of the move. */
     hitStop: z.strictObject({ light: nat, medium: nat, heavy: nat, special: nat, hyper: nat }),
@@ -331,6 +336,22 @@ export const MoveSchema = z.strictObject({
 
 // --- styles.json and fighters.json -----------------------------------------------------------------------------
 
+/** The stick direction that goes with a chord. side: left or right, also with up or down. */
+export const EASY_SLOTS = ['neutral', 'side', 'up', 'down'] as const;
+/** The word in an `auto` list for the jump of a `jump` cancel. */
+export const AUTO_JUMP = 'jump';
+
+/** A map from a slot to a move id. A slot with no entry uses the entry of `neutral`. */
+export const EasySlotsSchema = z.strictObject({ neutral: id, side: id, up: id, down: id }).partial();
+
+/** The easy inputs of one stance. The content check has the rules between the values. */
+export const EasyPartSchema = z.strictObject({
+  special: EasySlotsSchema,
+  hyper: EasySlotsSchema,
+  /** The auto list: the moves that repeated presses give, in their order. The last entry can be `AUTO_JUMP`. */
+  auto: z.array(id),
+});
+
 export const StyleSchema = z.strictObject({
   id,
   name: z.string().min(1),
@@ -338,6 +359,8 @@ export const StyleSchema = z.strictObject({
   moves: z.array(id),
   /** The light, the medium and the heavy record of the special that the style lends to a buff with `borrow`. Absent: it lends nothing. */
   lends: z.tuple([id, id, id]).optional(),
+  /** The table of the easy inputs (docs/styles/EASY.md). Absent: the style has no easy input. */
+  easy: z.strictObject({ ground: EasyPartSchema, air: EasyPartSchema }).optional(),
 });
 
 /** The values of `rules.movement` that a fighter can replace. The others are the same for every fighter. */
@@ -408,6 +431,8 @@ export type Flight = z.infer<typeof FlightSchema>;
 export type Buff = z.infer<typeof BuffSchema>;
 export type BuffStart = (typeof BUFF_STARTS)[number];
 export type Move = z.infer<typeof MoveSchema>;
+export type EasySlot = (typeof EASY_SLOTS)[number];
+export type EasyPart = z.infer<typeof EasyPartSchema>;
 export type Style = z.infer<typeof StyleSchema>;
 export type FighterDef = z.infer<typeof FighterSchema>;
 
