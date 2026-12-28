@@ -1,15 +1,17 @@
 // The clips of the tentacle creature (task 0405): a pose for each status, the walk, and the pose for a core state.
 import { describe, expect, it } from 'vitest';
+import type { Move } from '../src/content/schema.ts';
 import { movementOf } from '../src/core/context.ts';
-import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameState } from '../src/core/index.ts';
+import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState } from '../src/core/index.ts';
 import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
 import { tentacleMotionFrame, tentaclePoseOf } from '../src/shell/anim/tentacle-animate.ts';
 import { TENTACLE_CLIPS } from '../src/shell/anim/tentacle-statuses.ts';
-import { rotate } from '../src/shell/rig/math.ts';
+import { heldTarget } from '../src/shell/anim/held-target.ts';
+import { TENTACLE_MOVE_CLIPS } from '../src/shell/anim/tentacle-moves.ts';
+import { length, normalize, rotate, sub, type Vec } from '../src/shell/rig/math.ts';
 import { TENTACLE_SWAY_FRAMES } from '../src/shell/rig/tentacle-sampler.ts';
-import { LEG_NAMES, type ChainName } from '../src/shell/rig/tentacle-skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { CHAIN_NAMES, LEG_NAMES, TENTACLE_SEGMENTS, tentacleRadius, type ChainName } from '../src/shell/rig/tentacle-skeleton.ts';import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
 /** The compiler wants every status here, so a new status needs a clip. */
@@ -35,7 +37,7 @@ const tipOf = (s: Shown, name: ChainName): { x: number; y: number; z: number } =
 describe('the clips of the tentacle creature', () => {
   it('cover each fighter status, with a pose of its own', () => {
     expect(Object.keys(TENTACLE_CLIPS.status).sort()).toEqual([...STATUSES].sort());
-    // A later task adds the clips of the moves. Until then, a move shows the stand.
+    // The status `move` with no move shows the stand. The moves have their own clips.
     const poses = STATUSES.filter((s) => s !== 'move').map((status) => JSON.stringify(pose({ status, statusTicks: 8, ticksLeft: 8 })));
     expect(new Set(poses).size).toBe(STATUSES.length - 1);
   });
@@ -159,5 +161,165 @@ describe('the pose of the tentacle creature for a core state', () => {
     }
     expect(holds).toBeGreaterThan(10);
     expect([...seen]).toEqual(expect.arrayContaining(['neutral', 'hitstun', 'launched', 'knockdown', 'getup']));
+  });
+});
+
+const tendril: readonly Move[] = (ctx.content.styles.find((s) => s.id === 'tendril')?.moves ?? [])
+  .map((id) => ctx.moveById.get(id)).filter((m) => m !== undefined);
+const NEAR = 0.1;
+const M = 1 / 10000;
+
+const inAir = (m: Move, frame: number): boolean => m.stance === 'air' || m.selfMotion.some((s) => s.vy > 0 && frame >= s.fromFrame);
+/** The pose on a frame of a move. The fighter is at `height` when the move needs the air. */
+function inMove(m: Move, frame: number, height = 0.9): Shown {
+  const air = inAir(m, frame);
+  return pose({
+    status: 'move', grounded: !air, pos: { x: 0, y: air ? height / M : 0, z: 0 },
+    move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 },
+  });
+}
+/** The largest angle between two segments of a chain that follow each other, in degrees. */
+function sharpest(points: readonly Vec[]): number {
+  const ways = points.slice(1).map((p, i) => normalize(sub(p, points[i] ?? p)));
+  return Math.max(...ways.slice(1).map((v, i) => {
+    const u = ways[i] ?? v;
+    return (Math.acos(Math.min(1, v.x * u.x + v.y * u.y + v.z * u.z)) * 180) / Math.PI;
+  }));
+}
+
+describe('the moves of the tentacle creature', () => {
+  it('put a limb in the hit box on each active frame, and show no reach that the box does not have', () => {
+    const misses: string[] = [];
+    for (const m of tendril) {
+      const beam = m.beam ? [{ fromFrame: m.startup + 1, toFrame: m.startup + m.active, box: m.beam.box }] : [];
+      for (const { fromFrame, toFrame, box } of [...m.hits, ...beam]) {
+        const [x0, x1, y0, y1, depth] = [box.x, box.x + box.w, box.y, box.y + box.h, box.depth].map((v) => v * M) as [number, number, number, number, number];
+        for (let frame = fromFrame; frame <= toFrame; frame++) {
+          const s = inMove(m, frame);
+          const inside = CHAIN_NAMES.flatMap((name) => [...s.chains[name].points])
+            .filter((p) => p.y > y0 - NEAR && p.y < y1 + NEAR && Math.abs(p.z) < depth + NEAR).map((p) => p.x);
+          const [far, back] = [Math.max(...inside), Math.min(...inside)];
+          // The end of the limb is in the last quarter of the box, or near to it.
+          if (far < x0 + (x1 - x0) * 0.75 - NEAR || far > x1 + NEAR) misses.push(`${m.id} frame ${frame}: ${far.toFixed(2)} for ${x0} to ${x1}`);
+          // A box on both sides of the body needs a limb on both sides.
+          if (x0 < 0 && Math.abs(back - x0) > 2.5 * NEAR) misses.push(`${m.id} frame ${frame}: the back is at ${back.toFixed(2)} and not ${x0}`);
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it('keep each chain above the floor, with segments of one length and no sharp corner in a blow', () => {
+    const wrong: string[] = [];
+    for (const m of tendril) {
+      for (let frame = 1; frame <= m.startup + m.active + m.recovery; frame++) {
+        for (const height of [0.05, 0.9]) {
+          const { chains } = inMove(m, frame, height);
+          const floor = inAir(m, frame) ? -height : 0;
+          for (const name of CHAIN_NAMES) {
+            const { points, long, wide } = chains[name];
+            points.forEach((p, i) => {
+              if (p.y < floor + tentacleRadius(i / TENTACLE_SEGMENTS) * wide - 1e-3) wrong.push(`${m.id} ${frame} ${name}: point ${i} at ${p.y.toFixed(3)}`);
+              const before = points[i - 1];
+              if (before && Math.abs(length(sub(p, before)) - long / TENTACLE_SEGMENTS) > 1e-6) wrong.push(`${m.id} ${frame} ${name}: segment ${i}`);
+            });
+            const active = frame > m.startup && frame <= m.startup + m.active;
+            // The floor bends a chain of a fighter that is low over it, so the corners count high in the air.
+            if (active && height > 0.5 && sharpest(points) > 75) wrong.push(`${m.id} ${frame} ${name}: a corner of ${sharpest(points).toFixed(0)} degrees`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('whip all six limbs to the end of a beam box, one after the other', () => {
+    const storms = tendril.filter((m) => m.beam);
+    expect(storms.length).toBeGreaterThan(0);
+    for (const m of storms) {
+      const end = ((m.beam?.box.x ?? 0) + (m.beam?.box.w ?? 0)) * M;
+      const order: ChainName[] = [];
+      for (let frame = m.startup + 1; frame <= m.startup + m.active; frame++) {
+        const s = inMove(m, frame);
+        const out = CHAIN_NAMES.filter((name) => tipOf(s, name).x > end - 0.15);
+        expect(out.length, `${m.id} ${frame}`).toBeLessThan(2);
+        if (out[0] && out[0] !== order.at(-1)) order.push(out[0]);
+      }
+      expect(new Set(order.slice(0, 6)).size, m.id).toBe(6);
+      expect(order.slice(6, 12), m.id).toEqual(order.slice(0, 6));
+    }
+  });
+});
+
+describe('the grabs of the tentacle creature', () => {
+  const grabs = tendril.filter((m) => m.grab);
+  const player = (s: GameState): FighterState => s.fighters[PLAYER] as FighterState;
+  const target = (s: GameState): FighterState => s.fighters[DUMMY] as FighterState;
+  const shownAt = (s: GameState): Shown => tentaclePoseOf(player(s), ctx, heldTarget(player(s), s, ctx));
+
+  /** Plays a grab from the tick before its first active frame to the end of the move. The target is near the end of the reach. */
+  function playHold(m: Move, dummyFighter: string, facing: 1 | -1): { states: GameState[]; events: GameEvent[] } {
+    let state = createGame({ seed: 1, playerFighter: 'tentacle', dummyFighter }, ctx);
+    const [me, dummy] = state.fighters;
+    if (!me || !dummy) throw new Error('no fighters');
+    me.facing = facing;
+    me.status = 'move';
+    me.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    me.pos.x = 60000;
+    dummy.pos.x = me.pos.x + ((m.grab?.rangeTmm ?? 0) - 1000) * facing;
+    dummy.pos.z = me.pos.z + 1500;
+    const states: GameState[] = [];
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 200 && state.fighters[PLAYER]?.status === 'move'; i++) {
+      const next = step(state, [], ctx);
+      state = next.state;
+      states.push(state);
+      events.push(...next.events);
+    }
+    return { states, events };
+  }
+  /** The arms that hold the target, from the clip. */
+  const grippers = (m: Move): ('armL' | 'armR')[] => (['armL', 'armR'] as const).filter((arm) => {
+    const limb = TENTACLE_MOVE_CLIPS[m.id]?.hold?.grip[0].pose[arm];
+    return limb !== undefined && 'grip' in limb;
+  });
+
+  it('reach with one limb for each grab from far, and with two for the throw', () => {
+    for (const m of grabs) expect(grippers(m).length, m.id).toBe((m.grab?.rangeTmm ?? 0) > 20000 ? 1 : 2);
+  });
+
+  const cases = grabs.flatMap((m) => ctx.content.fighters.map(({ id }) => [m.id, id, m] as const));
+  it.each(cases)('%s keeps its limbs on the fighter %s from the grab to the end of the hold', (_, fighterId, m) => {
+    for (const facing of [1, -1] as const) {
+      const { states } = playHold(m, fighterId, facing);
+      expect(states.filter((s) => target(s).status === 'thrown').length).toBeGreaterThanOrEqual(m.grab?.holdTicks ?? Infinity);
+      for (const s of states) {
+        const held = heldTarget(player(s), s, ctx);
+        expect(held !== null, `tick ${s.tick}`).toBe(target(s).status === 'thrown');
+        if (!held) continue;
+        expect(heldTarget(target(s), s, ctx)).toBeNull();
+        const shown = shownAt(s);
+        for (const arm of grippers(m)) {
+          const tip = tipOf(shown, arm);
+          // The tip is on the body, and the chain bends in a smooth way to it and around it.
+          expect(Math.hypot(tip.x - held.x, tip.z - held.z), `${arm} tick ${s.tick}`).toBeLessThan(held.radius);
+          expect(Math.abs(tip.y - held.y), `${arm} tick ${s.tick}`).toBeLessThan(0.2);
+          expect(sharpest(shown.chains[arm].points), `${arm} tick ${s.tick}`).toBeLessThan(100);
+        }
+      }
+    }
+  });
+
+  it('do not jump from the hold to the recovery', () => {
+    for (const m of grabs) {
+      const { states } = playHold(m, 'dummy', 1);
+      const from = states.findIndex((s) => target(s).status === 'thrown');
+      const last = states.findIndex((s, i) => i > from && target(s).status !== 'thrown');
+      const [before, after] = [states[last - 1], states[last]];
+      if (!before || !after) throw new Error(`no end of the hold of ${m.id}`);
+      for (const arm of ['armL', 'armR'] as const) {
+        expect(length(sub(tipOf(shownAt(after), arm), tipOf(shownAt(before), arm))), `${m.id} ${arm}`).toBeLessThan(0.6);
+      }
+    }
   });
 });

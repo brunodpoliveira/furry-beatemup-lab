@@ -2,39 +2,15 @@
 // The four legs hold the floor with their tips, and the core hangs between them. The two arms show what the creature feels.
 // `armL` is on the far side when the fighter faces right, and `armR` is near the camera.
 
-import { STAND_TIPS, TENTACLE_STANCE, TENTACLE_YAW } from '../rig/tentacle-poses.ts';
-import type { FreePose, PlantedPose, TentacleKey, TentaclePose } from '../rig/tentacle-sampler.ts';
+import { TENTACLE_YAW } from '../rig/tentacle-poses.ts';
+import type { PlantedPose, TentacleKey, TentaclePose } from '../rig/tentacle-sampler.ts';
 import type { LegChain } from '../rig/tentacle-skeleton.ts';
-import type { Triple } from '../rig/math.ts';
-import type { Turns } from '../rig/sampler.ts';
 import { loop, reversed, type ClipSet, type StatusClip } from './clip.ts';
 import { w } from './pose.ts';
+import { free, R, stance, step, T, tilt, type Arms, type Legs } from './tentacle-pose.ts';
 
 type Clip = StatusClip<TentaclePose>;
-type Legs = Pick<TentaclePose, LegChain>;
-type Arms = Pick<TentaclePose, 'armL' | 'armR'>;
 
-const T = (over: Partial<TentaclePose> = {}): TentaclePose => ({ ...TENTACLE_STANCE, ...over });
-/** The hips, in metres from their place in the stand. */
-const R = (x = 0, y = 0, yaw = TENTACLE_YAW): TentacleKey['root'] => ({ x, y, yaw });
-/** The core turns along the stage. Above 0, its top goes to the front. */
-const tilt = (degrees: number): Turns => [['y', 90 - TENTACLE_YAW], ['x', degrees], ['y', TENTACLE_YAW - 90]];
-
-/** A leg tip at a place from its place in the stand. */
-const step = (leg: LegChain, x: number, y = 0): PlantedPose => {
-  const [sx, sy, sz] = STAND_TIPS[leg];
-  return { plant: [sx + x, sy + y, sz] };
-};
-/** The four tips on the floor. `wide` is the factor of their distance from the middle, and `x` moves all of them. */
-function stance(wide = 1, x = 0): Legs {
-  const tip = (leg: LegChain): PlantedPose => {
-    const [sx, , sz] = STAND_TIPS[leg];
-    return { plant: [sx * wide + x, 0, sz * wide] };
-  };
-  return { legFL: tip('legFL'), legFR: tip('legFR'), legBL: tip('legBL'), legBR: tip('legBR') };
-}
-/** A chain that holds nothing, from its direction at the core to its direction at the tip. The directions are on the stage. */
-const free = (root: Triple, tip: Triple, grow = 1): FreePose => ({ root: w(...root), tip: w(...tip), grow });
 /** The two arms in one shape. `out` moves the far arm away from the camera, and the near arm to it. */
 const arms = ([rx, ry]: readonly [number, number], [tx, ty]: readonly [number, number], out = 0.3, sway = 0): Arms => ({
   armL: { root: w(rx, ry, -out), tip: w(tx, ty, -out / 2), sway },
@@ -345,7 +321,7 @@ const THROWN: Clip = {
   },
 };
 
-/** `move` shows for each move, until a later task adds the clips of the moves. */
+/** `move` shows for a move with no clip. The clips of the moves are in `tentacle-moves.ts`. */
 export const TENTACLE_CLIPS: ClipSet<TentaclePose> = {
   status: {
     neutral: IDLE,

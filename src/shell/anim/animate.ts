@@ -26,6 +26,7 @@ export type MoveFrame<P = Pose> = (f: FighterState, move: Move) => MotionFrame<P
 /**
  * Makes the frame map for the move clips of a body plan: `move.frame` before the landing, and the frames after the landing
  * for a move that ends on it. While the attacker waits for its hold, the frame is the tick of the hold.
+ * After a hold, a clip can have a recovery of its own.
  */
 export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
   const motionsOfMove = new WeakMap<Move, MoveMotions<P> | null>();
@@ -45,6 +46,7 @@ export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
     const { frame, landedAtFrame } = f.move;
     // The same rule as `hasLanded` in moves.ts: an air move can land on the tick that starts it.
     const landed = landedAtFrame > 0 || (move.stance === 'air' && f.grounded);
+    if (motions.after && f.move.result === 'hit' && frame > move.startup + move.active) return { motion: motions.after, frame };
     if (motions.landing && landed) return { motion: motions.landing, frame: frame - landedAtFrame };
     return { motion: motions.main, frame };
   };

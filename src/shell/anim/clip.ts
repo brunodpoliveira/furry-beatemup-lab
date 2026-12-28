@@ -26,6 +26,8 @@ export interface HoldClip<P = Pose> {
   readonly hits: readonly { readonly back: FreeKey<P>; readonly strike: FreeKey<P> }[];
   /** at 0 would be the last hit. at 1: the end of the hold. The recovery follows, so this is the last active pose. */
   readonly end: Part<P>;
+  /** The recovery after a hold, when it differs from the recovery after a miss. It starts from the last pose of `end`. */
+  readonly after?: Part<P>;
 }
 
 export interface MoveClip<P = Pose> {
@@ -36,6 +38,8 @@ export interface MoveClip<P = Pose> {
    * A move with more than one hit window plays `active` in each window.
    */
   readonly active: Part<P>;
+  /** The ticks of one round of `active`. With it, `active` plays again and again in the active frames: at 1 is the next round. */
+  readonly round?: number;
   /** The last hit window, when it differs from the others. */
   readonly last?: Part<P>;
   /** The poses between two hit windows. */
@@ -133,7 +137,14 @@ function activeWindows(move: Move): FrameWindow[] {
   return [{ from: move.startup + 1, to: move.startup + move.active }];
 }
 
+/** The keys of an active part that plays in rounds, until the last active frame. */
+function roundKeys<P>(active: Part<P>, ticks: number, move: Move): Key<P>[] {
+  const rounds = Array.from({ length: Math.ceil(move.active / ticks) }, (_, i) => move.startup + 1 + i * ticks);
+  return rounds.flatMap((from) => place(active, from, from + ticks)).filter((k) => k.f <= move.startup + move.active);
+}
+
 function activeKeys<P>(clip: MoveClip<P>, move: Move): Key<P>[] {
+  if (clip.round) return roundKeys(clip.active, clip.round, move);
   const windows = activeWindows(move);
   return windows.flatMap((w, i) => {
     const next = windows[i + 1];
@@ -174,20 +185,26 @@ export interface MoveMotions<P = Pose> {
   readonly landing: Motion<P> | null;
   /** The frame of this motion is the number of ticks of the hold. Null: the attacker does not wait, or the clip has no hold. */
   readonly hold: Motion<P> | null;
+  /** The recovery after a hold. The frame of this motion is `move.frame`. Null: the recovery of `main` plays. */
+  readonly after: Motion<P> | null;
 }
 
 /** Puts a move clip on the frame data of its move. */
 export function moveMotions<P>(clip: MoveClip<P>, move: Move): MoveMotions<P> {
   const lastActive = move.startup + move.active;
   const hold = clip.hold ? holdMotion(clip.hold, move) : null;
+  const { end, after: free } = clip.hold ?? {};
+  const after = hold && end && free
+    ? rising(`${move.id} after the hold`, [{ ...(end.at(-1) ?? end[0]), f: lastActive }, ...place(free, lastActive, lastActive + move.recovery)])
+    : null;
   // A hyper holds frame 1 in its freeze. So its first key is the pose of that hold.
   const startup = place(clip.startup, move.freezeTicks > 0 ? 1 : 0, move.startup + 1);
   const active = activeKeys(clip, move);
   if (!move.endsOnLanding) {
     const recovery = place(clip.recovery, lastActive, lastActive + move.recovery);
-    return { main: rising(move.id, [...startup, ...active, ...recovery]), landing: null, hold };
+    return { main: rising(move.id, [...startup, ...active, ...recovery]), landing: null, hold, after };
   }
   const main = rising(move.id, [...startup, ...active, ...(clip.fall ? place(clip.fall, lastActive, lastActive + FALL_TICKS) : [])]);
   const before = main.keys.at(-1) ?? main.keys[0];
-  return { main, landing: rising(`${move.id} landing`, [{ ...before, f: 0 }, ...place(clip.recovery, 0, move.recovery)]), hold };
+  return { main, landing: rising(`${move.id} landing`, [{ ...before, f: 0 }, ...place(clip.recovery, 0, move.recovery)]), hold, after };
 }

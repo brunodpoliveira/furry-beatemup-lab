@@ -5,6 +5,7 @@ import { solveChain, type ChainPose, type HipsAt } from './chain.ts';
 import { add, axisAngle, length, lerp, multiply, normalize, rotate, scale, slerp, sub, vec, type Quat, type Triple, type Vec } from './math.ts';
 import { keysAt, turns, type Key, type Motion, type Turns } from './sampler.ts';
 import { bodyLength, type Body } from './skeleton.ts';
+import { mixReach, mixVec, reachShape, type ChainShape, type HeldBody, type ReachPose } from './tentacle-reach.ts';
 import {
   CHAIN_NAMES, CORE, eachChain, TENTACLE_CHAINS, TENTACLE_HIPS, TENTACLE_SEGMENTS, tentacleRadius, type ChainName,
 } from './tentacle-skeleton.ts';
@@ -18,7 +19,8 @@ export interface FreePose extends ChainPose {
   /** The factor of the length. Default 1. */
   readonly grow?: number;
 }
-export type LimbPose = PlantedPose | FreePose;
+type BentPose = PlantedPose | FreePose;
+export type LimbPose = BentPose | ReachPose;
 
 export interface TentaclePose extends Readonly<Record<ChainName, LimbPose>> {
   /** The turn of the core about the hips. */
@@ -65,7 +67,6 @@ function hipsOf(motion: TentacleMotion, f: number, body: Body): HipsAt {
 }
 
 const flat = (v: Vec): Vec => ({ x: v.x, y: 0, z: v.z });
-const mixVec = (a: Vec, b: Vec, t: number): Vec => add(a, scale(sub(b, a), t));
 
 /** Pulls the tip to a target (the FABRIK method of the lab). The root stays, and the segments keep their length. */
 function reach(points: readonly Vec[], goal: Vec, segment: number, lowest: readonly number[]): Vec[] {
@@ -110,8 +111,11 @@ function layDown(points: readonly Vec[], segment: number, lowest: readonly numbe
   return out;
 }
 
-/** The body at frame `f`. `f` can be a fraction. `floor` is the height of the floor in the pose frame: below 0 for a fighter in the air. */
-export function sampleTentacle(motion: TentacleMotion, f: number, body: Body, floor = 0): TentacleSample {
+/**
+ * The body at frame `f`. `f` can be a fraction. `floor` is the height of the floor in the pose frame: below 0 for a fighter in the air.
+ * `held` is the body that the creature holds now. Only a pose with a grip uses it.
+ */
+export function sampleTentacle(motion: TentacleMotion, f: number, body: Body, floor = 0, held: HeldBody | null = null): TentacleSample {
   const { a, b, e } = keysAt(motion, f);
   const hips = hipsOf(motion, f, body);
   const { rot } = hips;
@@ -136,29 +140,39 @@ export function sampleTentacle(motion: TentacleMotion, f: number, body: Body, fl
   const chains = eachChain((name): ChainSample => {
     const def = TENTACLE_CHAINS[name];
     const [from, to] = [a.pose[name], b.pose[name]];
-    // A planted chain bends from its rest shape.
-    const shapeOf = (limb: LimbPose): FreePose => ('plant' in limb ? def.rest : limb);
-    const [shapeA, shapeB] = [shapeOf(from), shapeOf(to)];
     const size = bodyLength(body, def.group);
-    const lengthScale = size * lerp(shapeA.grow ?? 1, shapeB.grow ?? 1, e);
-    const long = def.length * lengthScale;
     const wide = wideOf(name);
-    const segment = long / TENTACLE_SEGMENTS;
     const root = add(onCore(def.at), rise);
-    // The root is already in its place, because the length of a chain does not move it.
-    let points = solveChain({ at: ZERO, segments: TENTACLE_SEGMENTS, length: def.length, lag: def.lag }, {
-      a: shapeA, b: shapeB, e, parent: { pos: root, rot }, lengthScale, hipsBefore, swayPhase: f / TENTACLE_SWAY_FRAMES + def.swayAt,
-    });
-    const lows = points.map((_, i) => floor + tentacleRadius(i / TENTACLE_SEGMENTS) * wide);
-    const [plantA, plantB] = ['plant' in from ? from.plant : null, 'plant' in to ? to.plant : null];
-    const held = lerp(plantA ? 1 : 0, plantB ? 1 : 0, e);
-    if (held > 0) {
-      const place = scale(mixVec(vec(plantA ?? plantB ?? ZERO), vec(plantB ?? plantA ?? ZERO), e), size);
-      const goal = { ...place, y: Math.max(place.y, lows.at(-1) ?? 0) };
-      const planted = reach(points, goal, segment, lows);
-      points = points.map((p, i) => mixVec(p, planted[i] ?? p, held));
-    }
-    return { points: layDown(points, segment, lows, normalize(flat(sub(root, add(hips.pos, rise))))), long, wide };
+    const lows = Array.from({ length: TENTACLE_SEGMENTS + 1 }, (_, i) => floor + tentacleRadius(i / TENTACLE_SEGMENTS) * wide);
+
+    /** The shape between two poses that do not reach. */
+    const bent = (first: BentPose, second: BentPose, part: number): ChainShape => {
+      // A planted chain bends from its rest shape.
+      const shapeOf = (limb: BentPose): FreePose => ('plant' in limb ? def.rest : limb);
+      const [shapeA, shapeB] = [shapeOf(first), shapeOf(second)];
+      const lengthScale = size * lerp(shapeA.grow ?? 1, shapeB.grow ?? 1, part);
+      const long = def.length * lengthScale;
+      // The root is already in its place, because the length of a chain does not move it.
+      const points = solveChain({ at: ZERO, segments: TENTACLE_SEGMENTS, length: def.length, lag: def.lag }, {
+        a: shapeA, b: shapeB, e: part, parent: { pos: root, rot }, lengthScale, hipsBefore, swayPhase: f / TENTACLE_SWAY_FRAMES + def.swayAt,
+      });
+      const [plantA, plantB] = ['plant' in first ? first.plant : null, 'plant' in second ? second.plant : null];
+      const hold = lerp(plantA ? 1 : 0, plantB ? 1 : 0, part);
+      if (hold === 0) return { points, long };
+      const place = scale(mixVec(vec(plantA ?? plantB ?? ZERO), vec(plantB ?? plantA ?? ZERO), part), size);
+      const planted = reach(points, { ...place, y: Math.max(place.y, lows.at(-1) ?? 0) }, long / TENTACLE_SEGMENTS, lows);
+      return { points: points.map((p, i) => mixVec(p, planted[i] ?? p, hold)), long };
+    };
+    const single = (limb: LimbPose): ChainShape => ('to' in limb ? reachShape(root, limb, size, held) : bent(limb, limb, 0));
+    const shapeNow = (): ChainShape => {
+      if (!('to' in from) && !('to' in to)) return bent(from, to, e);
+      const between = 'to' in from && 'to' in to ? mixReach(from, to, e) : null;
+      if (between) return reachShape(root, between, size, held);
+      const [first, second] = [single(from), single(to)];
+      return { points: first.points.map((p, i) => mixVec(p, second.points[i] ?? p, e)), long: lerp(first.long, second.long, e) };
+    };
+    const { points, long } = shapeNow();
+    return { points: layDown(points, long / TENTACLE_SEGMENTS, lows, normalize(flat(sub(root, add(hips.pos, rise))))), long, wide };
   });
   return { rot, core: add(core, rise), coreScale: [across, up, across], chains };
 }

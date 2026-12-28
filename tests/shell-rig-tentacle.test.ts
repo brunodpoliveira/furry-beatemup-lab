@@ -336,8 +336,8 @@ describe('the pure modules of the tentacle creature', () => {
       },
     });
     const files = [
-      ...['tentacle-skeleton', 'tentacle-sampler', 'tentacle-poses', 'tentacle-bind'].map((n) => `src/shell/rig/${n}.ts`),
-      ...['tentacle-animate', 'tentacle-statuses'].map((n) => `src/shell/anim/${n}.ts`),
+      ...['tentacle-skeleton', 'tentacle-sampler', 'tentacle-reach', 'tentacle-poses', 'tentacle-bind'].map((n) => `src/shell/rig/${n}.ts`),
+      ...['tentacle-animate', 'tentacle-statuses', 'tentacle-pose', 'tentacle-moves', 'held-target'].map((n) => `src/shell/anim/${n}.ts`),
     ];
     const results = await eslint.lintFiles(files);
     expect(results).toHaveLength(files.length);
