@@ -1,0 +1,238 @@
+// The entry of arcade.html: the frame loop, the keys, the cabinet step, the demo pilot, the storage and the test hook.
+// The cabinet decides everything. This file only gives it the input, and shows and plays what it returns (docs/ARCADE.md, section 12).
+
+import arcadeJson from '../../../content/arcade.json';
+import {
+  checkArcade, createCabinet, makeDemoPilot, rosterOf, stepCabinet,
+  type ArcadeContext, type ArcadeData, type CabinetState, type CabinetStep, type HeldInput,
+} from '../../arcade/index.ts';
+import { createGame, makeContext, type GameState, type StepContext } from '../../core/index.ts';
+import { loadContent } from '../content.ts';
+import { createEffects } from '../effects.ts';
+import { createFeel, type Feel } from '../feel.ts';
+import { recordFrame, type ShellHook } from '../hook.ts';
+import { ticksDue } from '../loop.ts';
+import { beamPan, SOUND_NAMES, soundCues } from '../sound-cues.ts';
+import { createSound } from '../sound.ts';
+import { createView } from '../view.ts';
+import { createCabinetSound } from './cabinet-sound.ts';
+import { CABINET_SOUNDS, cabinetSounds } from './cabinet-sounds.ts';
+import { fighterFeel, onlyPlayer } from './fighter-view.ts';
+import { cabinetInput, isCabinetKey } from './keys.ts';
+import { parseArcadeOptions, withOptions } from './options.ts';
+import { createCabinetPad, padPressed } from './pad.ts';
+import { screenModel, type ScreenModel } from './screen-model.ts';
+import { FRAME_WIDTH, type PageInfo } from './screen-parts.ts';
+import { createScreens } from './screens.ts';
+import { createRecords } from './storage.ts';
+
+/** The test hook of this page: the fields of the training page, and the state of the cabinet. */
+export interface ArcadeHook extends ShellHook {
+  phase: CabinetState['screen']['phase'];
+  /** The attract page. Null outside the attract mode. */
+  page: string | null;
+  credits: number;
+  /** The score of the game, also on the two screens after it. 0 on the other screens. */
+  score: number;
+  trail: string[];
+}
+
+const TEST_SOUND_POWER = 700;
+
+const options = parseArcadeOptions(window.location.search);
+const hook: ArcadeHook = {
+  ready: false, tick: 0, statuses: [], frameMs: [], sounds: 0, errors: [], phase: 'logo', page: null, credits: 0, score: 0, trail: [],
+};
+window.__fb = hook;
+
+const canvasEl = document.querySelector<HTMLCanvasElement>('#view');
+const screensEl = document.querySelector<HTMLElement>('#screens');
+if (!canvasEl || !screensEl) throw new Error('the page has no #view canvas or no #screens element');
+
+const content = loadContent();
+const arcade = content.bundle ? checkArcade(arcadeJson, content.bundle) : null;
+if (content.bundle && arcade?.value) {
+  start(makeContext(content.bundle), arcade.value, canvasEl, screensEl);
+} else {
+  const lines = [...content.problems.map((p) => `${p.file}: ${p.message}`), ...(arcade?.problems ?? []).map((p) => `arcade.json: ${p}`)];
+  const el = document.createElement('div');
+  el.className = 'errors';
+  el.textContent = ['The content check is DIRTY.', ...lines].join('\n');
+  screensEl.append(el);
+  fitScreens(screensEl, canvasEl);
+  hook.errors.push(...lines);
+  hook.ready = true;
+}
+
+function fitScreens(root: HTMLElement, canvas: HTMLCanvasElement): void {
+  root.style.transform = `scale(${canvas.clientWidth / FRAME_WIDTH})`;
+}
+
+function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElement, root: HTMLElement): void {
+  const ctx: ArcadeContext = { data: withOptions(fileData, options), core };
+  const records = createRecords(() => (options.store ? window.localStorage : null), fileData, options.coin);
+  const pilot = makeDemoPilot(core);
+  const view = createView(canvas, core, { boxes: false });
+  const effects = createEffects(view.scene, core);
+  const screens = createScreens(root);
+  const readPad = createCabinetPad();
+
+  let audio: AudioContext | null = null;
+  const openAudio = (): AudioContext => (audio ??= new AudioContext());
+  const level = { on: options.sound, volume: options.volume };
+  const fightSound = createSound(level, openAudio);
+  const cabinetSound = createCabinetSound(level, openAudio);
+  const wake = (): void => {
+    fightSound.wake();
+    cabinetSound.wake();
+  };
+
+  let cabinet = createCabinet(ctx, records.load());
+  /** The fight of the last tick and its feel. Null: the screen has no fight. */
+  let fight: { state: GameState; feel: Feel } | null = null;
+  /** True for the ticks of the URL option `skip`. They play no sound. */
+  let skipping = true;
+  let paused = options.pause;
+  let accMs = 0;
+  let lastTime: number | null = null;
+  const keys = new Set<string>();
+  let pad = readPad();
+
+  /** Gives the fight of this tick to the feel, the effects and the sound. */
+  function noteFight({ state: { screen }, coreEvents }: CabinetStep): void {
+    const state = 'fight' in screen ? screen.fight : null;
+    if (!state) {
+      fight = null;
+      return;
+    }
+    if (!fight || state.tick === 0) {
+      // A new fight. The effects of the last one go away: no effect is alive at the tick -1.
+      fight = { state, feel: createFeel(core, state) };
+      effects.draw(-1);
+      effects.note([], state, []);
+      return;
+    }
+    // At TIME UP the fight stands.
+    if (state === fight.state) return;
+    fight.state = state;
+    const cues = fight.feel.note(coreEvents, state);
+    effects.note(coreEvents, state, cues);
+    // The demo and the select screen have no fight sound.
+    if (screen.phase === 'playing' && !skipping) fightSound.note(soundCues(coreEvents, cues, state, core), beamPan(state, core));
+  }
+
+  function tick(input: HeldInput): void {
+    const step = stepCabinet(cabinet, { ...input, demo: pilot.commands(cabinet) }, ctx);
+    cabinet = step.state;
+    pilot.note(step.events);
+    noteFight(step);
+    for (const event of step.events) {
+      if (event.name === 'data_changed') records.save(event.detail.data);
+      if (event.name === 'sound_test' && !skipping) {
+        // A sound of the game, or one of the cabinet.
+        const { name } = event.detail;
+        const fightName = SOUND_NAMES.find((n) => n === name);
+        if (fightName) fightSound.note([{ name: fightName, strength: TEST_SOUND_POWER, pan: 0 }], null);
+        else cabinetSound.note(CABINET_SOUNDS.filter((n) => n === name));
+      }
+    }
+    if (!skipping) cabinetSound.note(cabinetSounds(step.events, cabinet, ctx));
+  }
+
+  const noKeys = cabinetInput(new Set());
+  for (let i = 0; i < options.skip; i++) tick(noKeys);
+  skipping = false;
+
+  const oneTick = (): void => tick(cabinetInput(keys, pad));
+
+  /** The keys of the page that are not on the cabinet. They are the same as in the training room. */
+  function pageKey(code: string): boolean {
+    switch (code) {
+      case 'KeyP': paused = !paused; return true;
+      case 'KeyN': if (paused) oneTick(); return true;
+      case 'KeyV':
+        fightSound.toggle();
+        cabinetSound.toggle();
+        return true;
+      default: return false;
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (isCabinetKey(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    wake();
+    if (isCabinetKey(e.code)) keys.add(e.code);
+    else if (pageKey(e.code)) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+  });
+  // A key that is still down when the page loses the focus never sends keyup.
+  window.addEventListener('blur', () => keys.clear());
+
+  function fit(): void {
+    view.resize(canvas.clientWidth, canvas.clientHeight);
+    fitScreens(root, canvas);
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  // The first picture of a model takes a long time. Each fighter gets it here, so the first demo does not stop for it.
+  for (const playerFighter of rosterOf(ctx).toReversed()) {
+    const first = createGame({ seed: 1, playerFighter, dummyFighter: ctx.data.game.opponent }, core);
+    view.draw(first, createFeel(core, first));
+  }
+
+  /** The canvas fills the frame. The size is in pixels of the screen, not of the style sheet. */
+  function pageInfo(): PageInfo {
+    const pixels = (size: number): number => Math.round(size * window.devicePixelRatio);
+    return { width: pixels(canvas.clientWidth), height: pixels(canvas.clientHeight), pad: pad.ready };
+  }
+
+  function drawFight(model: ScreenModel): void {
+    canvas.style.visibility = model.view === 'none' ? 'hidden' : 'visible';
+    if (!fight || model.view === 'none') return;
+    const { state, feel } = fight;
+    effects.draw(state.tick);
+    if (model.view === 'fighter') return view.draw(onlyPlayer(state), fighterFeel(state, cabinet.screen.ticks));
+    // The clock of the fight stands at TIME UP. A flash of the last hit would stay for the whole time.
+    view.draw(state, model.name === 'timeup' ? { camera: feel.camera, body: () => ({ flash: null, shakeX: 0 }) } : feel);
+  }
+
+  function frame(time: number): void {
+    const t0 = performance.now();
+    const dt = lastTime === null ? 0 : time - lastTime;
+    lastTime = time;
+    const before = pad;
+    pad = readPad();
+    if (padPressed(before, pad)) wake();
+    if (paused) {
+      accMs = 0;
+    } else {
+      const due = ticksDue(accMs, dt);
+      accMs = due.accMs;
+      for (let i = 0; i < due.ticks; i++) oneTick();
+    }
+    const model = screenModel(cabinet, ctx, pageInfo());
+    drawFight(model);
+    screens.draw(model);
+    recordFrame(hook, performance.now() - t0);
+    writeHook();
+    requestAnimationFrame(frame);
+  }
+
+  function writeHook(): void {
+    const { screen } = cabinet;
+    hook.tick = cabinet.tick;
+    hook.statuses = fight?.state.fighters.map((f) => f.status) ?? [];
+    hook.sounds = fightSound.played + cabinetSound.played;
+    hook.phase = screen.phase;
+    hook.page = screen.phase === 'attract' ? screen.page : null;
+    hook.credits = cabinet.credits;
+    hook.score = 'score' in screen ? screen.score : 0;
+    hook.trail = [...cabinet.trail];
+    hook.ready = true;
+  }
+
+  requestAnimationFrame(frame);
+}

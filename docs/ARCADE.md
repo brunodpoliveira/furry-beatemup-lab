@@ -1,0 +1,409 @@
+# The arcade loop
+
+Proposal of the lead, 2026-12-28. Bruno asked for the loop. Bruno did not confirm the details. Each number, each word on the screen and each key is PROPOSED, and each one is data.
+
+## 1. The words of Bruno
+
+2026-12-28, for this game:
+
+> next, a full arcade loop: boot sequence, copyuright notice, attract screen, etc. look at gloridifed body's machina ex deus minigame for guidance on that if you've questions.
+
+2026-12-21, for the Machina Ex Deus minigame of his other game. The lead uses these words as the guide:
+
+> from bootup we should see the game system's logo, then a start up test, then the copyright notice, then the attract mode, then when start is pressed go to the character select, and from that the game, and after it the game over screen with high score initials input, then back to attract mode (copyright notice only plays at startup)
+
+> add a insert coin, atrract screen, service menu, boot up sequence etc or at least space for it
+
+> coin: adjustable on service menu, free play as default
+
+## 2. The game is original
+
+- The loop is a set of mechanics of arcade machines. Mechanics are free.
+- Never copy a word, a logo, a sound or a screen of a real arcade board or of another game.
+- The names of the maker and of the board are our own. No real maker, no real board, no slogan of a real machine.
+
+## 3. The order of the loop
+
+The cabinet is a state machine. It runs at 60 ticks for each second, as the fight does. A time below is in ticks.
+
+| Phase | What the player sees | How it ends |
+|---|---|---|
+| `logo` | The logo of the system board, on black. | After 150 ticks. |
+| `selftest` | SELF TEST: six rows, one at a time, each ends with OK. The rows: ROM, RAM, VIDEO, SOUND, INPUT, BACKUP DATA. BACKUP DATA says NEW when the cabinet has no stored data. | After 300 ticks. |
+| `notice` | The copyright notice. | After 180 ticks. |
+| `attract` | Four pages in a loop: `title` (480 ticks), `demo` (1200), `scores` (480), `howto` (480). The last line of each page is the coin line. | START with a credit, or in free play: `select`. The service button: `service`. |
+| `select` | The roster in a grid, with a cursor (section 19). The view shows the fighter under the cursor. A count goes down from 20, or from 30 for a large roster. | An attack button or START takes the fighter. At 0 the cabinet takes the fighter under the cursor. Then `playing`. |
+| `playing` | The game of section 6. | The game ends: `gameover`. |
+| `gameover` | GAME OVER and the score. | After 240 ticks, or START: `initials` if the score is in the table, or else `attract`. |
+| `initials` | ENTER YOUR NAME: three letters. | After the third letter, or after 1800 ticks: `attract`, on the `scores` page. |
+| `service` | The service menu of section 8. | EXIT or the service button: a new power-on (`logo`). |
+
+Rules:
+
+- The power-on is `logo`, `selftest` and `notice`. Only a power-on shows the notice. A page load is a power-on. The end of the service menu is a power-on.
+- START skips the whole power-on. This is for a player in a hurry and for the tests.
+- With one credit or more in a paid coin mode, the attract mode stays on its `title` page.
+- The `demo` page shows a real fight that the game plays by itself (section 7).
+- The cabinet keeps a `trail`: the list of the phases and attract pages that it showed, the newest last, 64 at most. Tests read it.
+
+## 4. The inputs of the cabinet
+
+A cabinet has the game controls and three more buttons.
+
+| Input | Keyboard | Controller (standard mapping) |
+|---|---|---|
+| Stick, six attack buttons, jump, guard | As in the training room (GDD, section 4) | As in the training room |
+| START | Enter, and Digit1 | Start (button 9) |
+| COIN | Digit5 | Back or Select (button 8) |
+| SERVICE | F2 | none |
+
+- A menu reads a button one time for each press, not while it is held.
+- In a menu, any of the six attack buttons is the "take" button.
+
+## 5. Coins and credits
+
+- Coin modes: `free` (FREE PLAY), `one` (1 COIN 1 CREDIT) and `two` (2 COINS 1 CREDIT). A new cabinet is on `free`.
+- A coin gives a credit in the modes `one` and `two`. The cabinet holds 9 credits at most. In the mode `two` the first coin shows as 1/2.
+- A game costs one credit. In free play a game costs nothing, and a coin only counts in the bookkeeping.
+- The credits are not stored. A power-on starts with 0 credits.
+- The coin line: `FREE PLAY - PRESS START`, or `INSERT COIN`, or `PRESS START - CREDITS 2`. It blinks: 30 ticks on, 30 ticks off.
+
+## 6. The game in the loop: the score attack (placeholder)
+
+The game has no stage fight yet. Until it has one, the loop plays a score attack in the training room. The stage fight replaces it later.
+
+- The player fights the training dummy for 3600 ticks (60 seconds) with the fighter of the select screen.
+- The rules of the fight are the rules of the training room: the dummy stands, and its health comes back after a combo.
+- Each hit of the player on the dummy gives points: the damage of the hit times (9 + the combo count of that hit). The combo count stops at 30 for this sum.
+- The screen shows the score, the seconds left and the best score of the table.
+- At 0 the fight stops, the screen shows TIME UP for 120 ticks, and the phase ends.
+- CONTINUE has no place in a game with a clock. It comes with the stage fight, when Bruno decides the health rule (GDD, section 15).
+
+## 7. The demo of the attract mode
+
+- The demo is a real fight in the core, with real inputs from the real-input bot (`src/drivers/keys.ts`). It is not a video.
+- The fighter of the demo changes each time: the next one of the roster that has moves.
+- The demo has no sound. The coin line and the word DEMO show over it.
+- A caller gives the commands of the bot to the cabinet for each tick of the demo. The cabinet tells the caller when a demo starts, so the caller makes a new bot.
+
+## 8. The service menu
+
+The service button opens it from the attract mode. Stick up and down move the cursor. An attack button takes a row. The service button goes back, or leaves the menu from its top level.
+
+| Row | What it does |
+|---|---|
+| COIN MODE | Changes the coin mode: FREE PLAY, 1 COIN 1 CREDIT, 2 COINS 1 CREDIT. |
+| BOOKKEEPING | Shows the counts: coins in, credits used, games started, games finished, play time, best score. |
+| INPUT TEST | Shows the stick, each button, START and COIN, live. |
+| SOUND TEST | An attack button plays the next sound of the game, and shows its name. |
+| SCREEN TEST | Eight colour bars and a grid. |
+| CLEAR DATA | The second press clears the counts and the table. |
+| EXIT | A new power-on. |
+
+## 9. The stored data
+
+- One record with a version number: the coin mode, the counts of the bookkeeping, and the table of five scores (a name of three letters, the score, the fighter id).
+- The pure cabinet never reads or writes a store. A caller gives the record at the power-on, or nothing for a new cabinet. The cabinet emits `data_changed` with the full record when it changes.
+- The page keeps the record in `localStorage`, key `fb.arcade.v1`. A record that does not pass its schema counts as no record.
+- The first table has five placeholder rows. Their names are three letters with no meaning in another game.
+
+## 10. The words on the screen (placeholders)
+
+All words are data in `content/arcade.json`. All are capitals.
+
+| Item | Placeholder |
+|---|---|
+| The maker | RFAB GAMES |
+| The system board | RF-60 BOARD |
+| The year | 2026 |
+| The title | FURRY BEAT-EM-UP, and under it WORKING TITLE |
+| The notice | (C) 2026 RFAB GAMES. ALL RIGHTS RESERVED. / ALL CHARACTERS IN THIS GAME ARE ORIGINAL. |
+| The how to play page | The stick, the six buttons, jump and guard, and three lines: chain light to heavy, launch and follow, a quarter circle for a special move. |
+
+## 11. The events of the cabinet
+
+The cabinet emits its own events. They are not core events. Add an event to this table before code emits it.
+
+| Event | Detail |
+|---|---|
+| `phase_changed` | from, to |
+| `page_changed` | page (an attract page) |
+| `selftest_row` | row, text |
+| `coin_in` | coins, credits, halves |
+| `credit_used` | credits (left) |
+| `cursor_moved` | where (select, service, initials), index |
+| `fighter_taken` | fighterId |
+| `demo_started` | fighterId, seed |
+| `game_started` | fighterId |
+| `time_up` | score |
+| `game_finished` | score, rank (1 to 5, or 0 when the score is not in the table) |
+| `initial_taken` | index, letter |
+| `table_changed` | rank, name, score |
+| `service_row` | row, value |
+| `sound_test` | name |
+| `data_changed` | data (the full stored record) |
+
+## 12. The parts in the code
+
+```
+shell  -> arcade, core, content, drivers
+arcade -> core, content, drivers
+```
+
+- `src/arcade/` is a new pure layer: no DOM, no clock, no storage, no unseeded randomness. Lint enforces it. The core and the drivers never import it.
+- `stepCabinet(state, input, ctx)` is the one way to change the cabinet. It returns the new state, the cabinet events and the core events of the fight of that tick.
+- The cabinet state is plain data with integers, strings, booleans, arrays and plain objects. It holds the fight state of the demo or of the game.
+- `src/shell/arcade/` draws the screens and plays the sounds from the state and the events. It never writes the cabinet state.
+- The page is `arcade.html`. The training room stays at `index.html`.
+
+## 13. Not in this version
+
+- CONTINUE, the stage fight, two players.
+- A difficulty row and a volume row in the service menu.
+- An intro film, and the story screens.
+- The cabinet as the first page of the game.
+
+## 14. Open for Bruno
+
+1. The title of the game, and the names of the maker and of the board.
+2. The keys for START, COIN and SERVICE.
+3. The score rule and the 60 seconds of the score attack.
+4. Does the cabinet become the first page, with the training room as a mode of it?
+
+## 15. Decisions of the builder, 2026-12-28
+
+Task 0501 found gaps in the design. Each decision here is PROPOSED.
+
+Power-on and attract mode:
+
+- PROPOSED: a row of the self test ends each 45 ticks. The full list then stays for 30 ticks.
+- PROPOSED: a new cabinet starts in `logo` with no event. Its trail already holds `logo`.
+- PROPOSED: the trail holds the name of the attract page, and not the word `attract`. It goes on after a service menu.
+- PROPOSED: a coin that gives a credit moves the attract mode to the `title` page at once.
+- PROPOSED: after a name entry, the `scores` page shows for its full time, also with a credit. Then `title` comes and stays.
+- PROPOSED: the service button does nothing outside the attract mode and the service menu.
+- PROPOSED: the demos go round a list of fighters in the data: `fox`, `quad`, `slime`. Each fighter has its own list of seeds, and each round uses the next seed. The bot lands a combo of 3 hits or more on each seed.
+
+Coins:
+
+- PROPOSED: START takes the credit when it opens the select screen.
+- PROPOSED: a coin counts in each phase except `service`. There, the input test shows the button.
+- PROPOSED: at 9 credits, a coin counts in the bookkeeping and gives nothing.
+- PROPOSED: a half shows in the coin line as `INSERT COIN - CREDITS 1/2`, or `PRESS START - CREDITS 2 1/2`.
+- PROPOSED: `coins` of `coin_in` is the count of the bookkeeping. `halves` is the number of coins in the open credit.
+
+Select screen and game:
+
+- PROPOSED: the count goes down by one each 60 ticks. Section 19 has the moves of the cursor.
+- PROPOSED: an attack button that the player holds at the start of a game does nothing until its release.
+- PROPOSED: the points come from the `hit` events only. The core emits no `hit` when a throw connects, so a throw gives no points.
+- PROPOSED: a score that is equal to a row of the table goes under that row. An equal score on the last row is not in the table.
+
+Name entry:
+
+- PROPOSED: stick up gives the next letter, and stick down gives the letter before. The ends go round.
+- PROPOSED: stick left goes one step back, to the letter that the player took last.
+- PROPOSED: the cursor stays on the same letter after a take. At the time limit, that letter fills the places that are left.
+- PROPOSED: START does nothing in the name entry.
+
+Service menu and stored data:
+
+- PROPOSED: the cursor goes round the ends, as on the select screen.
+- PROPOSED: COIN MODE, SOUND TEST and CLEAR DATA act on their row. BOOKKEEPING, INPUT TEST and SCREEN TEST open a page, and only the service button closes it.
+- PROPOSED: the first press on CLEAR DATA asks for the second one. A move of the cursor takes the question away. The coin mode stays.
+- PROPOSED: `value` of `service_row` is the coin mode, the sound name, `open`, `closed`, `confirm`, `cleared` or `power-on`.
+- PROPOSED: the best score of the bookkeeping is the best score of a finished game. The play screen shows the best score of the table.
+- PROPOSED: the play time counts the ticks of the finished games.
+- PROPOSED: `data_changed` comes at most one time on a tick, as the last event.
+
+## 16. The page
+
+Task 0502 built the page `arcade.html`, 2026-12-28. `pnpm dev` serves it at `/arcade.html`. Each decision here is PROPOSED.
+
+The files in `src/shell/arcade/`:
+
+| File | Purpose |
+|---|---|
+| `main.ts` | The frame loop, the key events, the cabinet step, the demo pilot, the storage and the test hook. |
+| `keys.ts` | The keys and the controller buttons of the cabinet. Pure. |
+| `pad.ts` | Reads the controller, with START and COIN. |
+| `options.ts` | The URL options. Pure. |
+| `screen-parts.ts` | The texts and the shapes of a screen record, and their places. Pure. |
+| `screen-model.ts` | The record of what each screen shows. Pure. |
+| `service-model.ts` | The records of the service menu. Pure. |
+| `controls-model.ts` | The stick and the buttons as shapes, for the input test and the how to play page. Pure. |
+| `pixel-font.ts` | Our own letters of 5 x 7 dots. Pure. |
+| `screens.ts` | Draws the record with DOM elements. The style sheet is in `arcade.html`. |
+| `fighter-view.ts` | The camera of the select screen, and the copy of the fight with no dummy. Pure. |
+| `cabinet-sounds.ts` | Which cabinet sound starts on a tick, and its recipe. Pure. |
+| `cabinet-sound.ts` | Plays the cabinet sounds. |
+| `storage.ts` | Reads and writes the stored record. The caller gives the store. Pure. |
+
+The picture:
+
+- PROPOSED: the picture is 320 x 240 dots, in the ratio 4:3, and the page scales it to the window.
+- PROPOSED: no text is nearer than 8 dots to the edge. A test checks each screen for text out of the picture and for text over text.
+- PROPOSED: the logo of the board is a ring of six tiles with 60 degrees each, for the name RF-60. The tiles come in one after the other.
+- PROPOSED: the self test shows the rows that ended and the row that it tests now.
+- PROPOSED: the rows of the score table come in one after the other, 8 ticks apart.
+- PROPOSED: the select screen shows no dummy. The camera is near the fighter and swings slowly. The fight state does not change.
+- PROPOSED: the last 5 counts of the select screen and the last 10 seconds of the game are red.
+- PROPOSED: at TIME UP the picture stands, and the flash of the last hit goes away.
+- PROPOSED: the name entry shows all letters in a row, with a frame on the letter of now.
+- Section 17 has the screens of the service menu and the how to play page.
+
+The sounds:
+
+- PROPOSED: START has its sound when it opens the select screen. It has no sound when it skips the power-on.
+- PROPOSED: a row of the self test has the same sound for OK and for NEW.
+- PROPOSED: a row of the service menu has the sound of a take. The sound test plays the fight sound that it names.
+- PROPOSED: the coin and the menus have their sounds also while a demo plays. Only the fight of the demo is silent.
+
+The keys of the page, as in the training room: P stops the clock, N steps one tick while it stands, and V turns the sound off and on.
+
+URL options:
+
+| Option | Effect |
+|---|---|
+| `seed=N` | The seed of the score attack. Default: the seed of `content/arcade.json`. The demos keep their own seeds. |
+| `skip=N` | Steps N ticks with no input before the first frame. The demo bot plays in them. |
+| `pause=1`, `sound=0`, `volume=N`, `greybox=1` | As on the training page (`docs/CONTRACT.md`, section 7). |
+| `store=0` | No storage, so each load is a new cabinet. |
+| `coin=free`, `coin=one`, `coin=two` | The coin mode of this load. The store keeps its own mode, until the service menu changes the mode. |
+| `playticks=N` | The length of the score attack in ticks. |
+
+The test hook `window.__fb` has the fields of the training page and these:
+
+| Field | Value |
+|---|---|
+| `tick` | The tick of the cabinet, not of the fight. |
+| `statuses` | The status of each fighter. Empty on a screen with no fight. |
+| `phase` | The phase of the cabinet. |
+| `page` | The attract page, or null outside the attract mode. |
+| `credits` | The credits. |
+| `score` | The score of the game, also in GAME OVER and in the name entry. 0 on the other screens. |
+| `trail` | The trail of the cabinet. |
+
+The tools: `pnpm fb shots --page arcade.html --shot name 'query'` and `pnpm fb perf --page arcade.html --query 'query'`. A page that is not `index.html` has no standard shots.
+Each shot in `summary.json` has the number of sounds that the page played (`sounds`).
+
+## 17. The screens of the service menu
+
+Task 0503 built them, 2026-12-28. Each decision here is PROPOSED. The rules of the menu in the sections 8 and 15 did not change.
+
+The top level:
+
+- PROPOSED: the seven rows stand on the left, with a cursor. The last line says which button does what.
+- PROPOSED: COIN MODE, SOUND TEST and CLEAR DATA act on their row, so they open no page. Their screen is a panel to the right of the list. It shows while the cursor is on the row.
+- PROPOSED: BOOKKEEPING, INPUT TEST and SCREEN TEST fill the picture. Their last line is `SERVICE - BACK`.
+
+| Row | What its screen shows |
+|---|---|
+| COIN MODE | The three modes. A mark and the gold color show the mode of now. |
+| BOOKKEEPING | The six counts with their names. The play time is hours, minutes and seconds: `01:02:03`. |
+| INPUT TEST | The stick as a cross with a knob, the eight game buttons, START and COIN. Each one is orange while it is held. |
+| SOUND TEST | The 26 sounds with their numbers: 16 of the game, then 10 of the cabinet. The last one that played stands large over the list. |
+| SCREEN TEST | Eight full colours, a grid of 8 x 6 square cells, and the size of the frame in pixels. |
+| CLEAR DATA | What goes away. The first press shows ARE YOU SURE, and the second press shows DONE. |
+
+- PROPOSED: the outer lines of the grid are the outer dots of the frame. If a line is not on the screen, the screen cuts the picture.
+- PROPOSED: the size of the frame is in pixels of the screen, so the zoom of the browser changes it.
+- PROPOSED: the sound test plays no menu sound with the sound that it tests.
+
+The controller:
+
+- START is button 9 and COIN is button 8 of the standard mapping. A new press of a button wakes the sound. A move of the stick does not, because a browser does not accept it.
+- PROPOSED: no controller button gives SERVICE.
+
+The how to play page:
+
+- PROPOSED: the stick and the eight buttons are shapes, with the key name on or near each one. The words LIGHT, MEDIUM, HEAVY, PUNCH, KICK, JUMP and GUARD say what they do. The three lines of the design stand below.
+- PROPOSED: while a controller with the standard mapping is connected, the page shows the controller names. The names come from the layout in `src/shell/input.ts`.
+
+## 18. The headless run
+
+Task 0504 built it, 2026-12-28. Each decision here is PROPOSED. No rule of the cabinet changed.
+
+`pnpm fb arcade [--seed N | --seeds A..B] [--coin free|one|two] [--fighter <id>] [--games N]` plays the whole loop with no browser. The default is seed 1, the coin mode of the data and two games. The seed picks the fighter of each game when `--fighter` names none.
+
+The files:
+
+| File | Purpose |
+|---|---|
+| `src/arcade/player.ts` | The bot player. It reads the state and gives held inputs. |
+| `src/arcade/run.ts` | One run, its stored inputs, and the replay. Pure. |
+| `src/arcade/check.ts` | The checks of a run. Pure. |
+| `tools/arcade.ts` | The command and the run folder. |
+
+The bot player:
+
+- PROPOSED: on 60% of the seeds it presses START in the power-on. On some of these seeds it is too late, and the power-on ends by itself.
+- PROPOSED: it looks at the attract mode for 20 to 900 ticks before each game, so some seeds see the demo.
+- PROPOSED: it buys one credit for each game, when the coin mode wants one. It never presses SERVICE.
+- PROPOSED: it gives the same three letters for each score of one run.
+- PROPOSED: it uses the keys of `makeKeyPlayer` that a cabinet has. The training keys of that bot do nothing.
+- PROPOSED: the training bot needs its reset key to stand in front of the dummy. The cabinet has no reset. When the stick is held for 80 ticks and the fighter walks away from the dummy or stands, the player is lost. Then it walks back in front of the dummy, and the training bot starts again with a new seed.
+
+The run:
+
+- PROPOSED: a run ends on the first tick of the attract mode after its last game.
+- PROPOSED: the tick limit is the full power-on, and for each game one attract loop and the limit of each phase.
+- PROPOSED: the stored inputs hold the commands of the demo too. The replay needs no bot.
+
+The checks:
+
+| Check | A problem is |
+|---|---|
+| order | A phase or page that section 3 does not allow after the one before it. In free play, the attract pages keep their order. |
+| time | A phase or page that is longer than its limit. With a credit, the title page can last 60 ticks more. |
+| games | A run that does not end, a game with no `game_finished`, or a wrong number of games. |
+| score | A score of 0 for a fighter that has moves, or a score below 0. |
+| table | A rank or a row that the scores of the run do not give. |
+| counts | A count of the bookkeeping that is not the sum of the events. |
+| credits | A number of credits below 0 or above the limit. |
+| replay | Another final hash from the stored inputs. |
+
+The run folder:
+
+- One seed: `summary.json`, `events.jsonl` with the cabinet events, and `inputs.json`.
+- A sweep: `summary.json` with a row for each seed. A crash is a problem of its seed, and the sweep goes on.
+- `pnpm fb triage <folder>` reads both. `pnpm fb replay` does not read them, because each run does its own replay.
+
+## 19. The roster and the grid of the select screen
+
+Task 0505 built it, 2026-12-28. Each decision here is PROPOSED. The code is in `src/arcade/roster.ts`.
+
+The roster:
+
+- PROPOSED: the roster comes from the content. It is each fighter that has a style with moves, in the order of `content/fighters.json`. A new fighter needs no change of the arcade data.
+- PROPOSED: `select.hidden` in `content/arcade.json` names the fighters that are not on the select screen. The training dummy is hidden.
+- The check of the data finds an unknown hidden fighter, and a roster with no fighter.
+- The demos keep their own list of fighters with seeds.
+
+The data of the grid, in `select` of `content/arcade.json`:
+
+| Value | PROPOSED | What it is |
+|---|---|---|
+| `grid.columns`, `grid.rows` | 5, 2 | The cells of one page. The limits are 8 columns and 4 rows. |
+| `countFrom` | 20 | The first count. |
+| `largeRoster.above`, `largeRoster.countFrom` | 8, 30 | A roster with more than 8 fighters starts at 30. |
+| `countTicks` | 60 | The ticks of one count. |
+
+The cursor:
+
+- The cells go from left to right, then to the next row, then to the next page. `cursor_moved` has the index of the fighter in the roster.
+- PROPOSED: left and right stay in the row. Up and down stay in the column. The cursor jumps over an empty cell.
+- PROPOSED: at each of the four edges of a page, the cursor goes to the page after it or before it. The last page and the first page are neighbors. With one page, the cursor goes round the ends of its row and its column.
+- PROPOSED: when the new page has no cell in that row or column, the cursor stops on the nearest fighter there.
+- PROPOSED: when the stick goes left or right and up or down on the same tick, only left or right counts.
+- PROPOSED: a move that ends on the same cell does nothing: no event, no sound and no new fight.
+
+The picture:
+
+- PROPOSED: the name of the fighter under the cursor stands large at the top left, with the name of its style under it. A name that is too long for the large letters gets smaller letters. Then it shows cut.
+- PROPOSED: a name that is longer than its cell shows cut. With 5 columns, a cell has 9 letters.
+- PROPOSED: `PAGE 1/2` stands over the right end of the grid when there is more than one page. The grid has the same place on each page.
+- PROPOSED: a roster of one page has only the rows and columns that it needs, in the middle of the picture.
+- PROPOSED: a long name also shows cut on the scores page and in the game.
+
+The bot player takes a shortest way to its fighter, also round an end and over a page.

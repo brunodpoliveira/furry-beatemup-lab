@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TimedCommand } from '../src/core/index.ts';
 import { findScenario, runScenario, SCENARIOS } from '../src/drivers/index.ts';
+import { cmdArcade } from './arcade.ts';
 import { cmdPerf, cmdShots } from './browser.ts';
 import { loadAndCheckContent, loadContext } from './content.ts';
 import { applyGates } from './lib/gate.ts';
@@ -21,13 +22,15 @@ const HELP = `pnpm fb <command>
   run <scenario> --seeds A..B    a seed sweep, writes one run folder
   replay <run folder | inputs.json>
                                  replays the recorded inputs and checks the final hash
-  triage [run folder]            prints CLEAN or DIRTY with reasons (default: newest run)
+  arcade [--seed N | --seeds A..B] [--coin free|one|two] [--fighter <id>] [--games N]
+                                 the whole arcade loop with a bot player, writes one run folder
+  triage [run folder]          prints CLEAN or DIRTY with reasons (default: newest run)
   content-check                  checks content/*.json
   hashes [--write]               prints the golden hashes, or writes ${GOLDEN_FILE}
   scenarios                      lists the scenarios
-  shots [--only a,b] [--shot name 'query' [--play 'steps']]
+  shots [--page arcade.html] [--only a,b] [--shot name 'query' [--play 'steps']]
                                  PNG files of the shell in headless Chrome (browser lock)
-  perf [--seconds N] [--query 'p1=slime&p2=slime']
+  perf [--page arcade.html] [--seconds N] [--query 'p1=slime&p2=slime']
                                  the page runs in real time, frame time p95 under 16.7 ms (browser lock)`;
 
 function flag(args: string[], name: string): string | undefined {
@@ -119,6 +122,7 @@ export function main(argv: string[]): number | Promise<number> {
   const [command, ...args] = argv;
   switch (command) {
     case 'run': return cmdRun(args);
+    case 'arcade': return cmdArcade(args, parseSeeds(args));
     case 'replay': return cmdReplay(args);
     case 'triage': return cmdTriage(args);
     case 'content-check': return cmdContentCheck();

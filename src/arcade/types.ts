@@ -1,0 +1,118 @@
+// The state, the input, the events and the context of the cabinet (docs/ARCADE.md).
+// The state is plain data: integers, strings, booleans, arrays, plain objects and null.
+
+import type { Command, GameEvent, GameState, InputState, StepContext } from '../core/index.ts';
+import type { ArcadeData, AttractPage, CoinMode, SelftestRow, ServiceRow, StoredRecord } from './data.ts';
+
+/** What the player holds on one tick. The cabinet finds a new press itself. */
+export interface HeldInput extends InputState {
+  start: boolean;
+  coin: boolean;
+  service: boolean;
+}
+
+export interface CabinetInput extends Readonly<HeldInput> {
+  /** The commands of the demo bot for this tick. The cabinet reads them only while a demo plays. */
+  readonly demo: readonly Command[];
+}
+
+/** The service rows that open a page. */
+export type ServicePage = Extract<ServiceRow, 'bookkeeping' | 'input-test' | 'screen-test'>;
+
+/** What the cabinet shows now. `ticks` counts the ticks in this phase, or on this attract page. */
+export type Screen =
+  | { readonly phase: 'logo'; readonly ticks: number }
+  /** `rows` has the result text of each row that ended. */
+  | { readonly phase: 'selftest'; readonly ticks: number; readonly rows: readonly string[] }
+  | { readonly phase: 'notice'; readonly ticks: number }
+  /** `fight` is the demo. It is null on the other pages. */
+  | { readonly phase: 'attract'; readonly ticks: number; readonly page: AttractPage; readonly fight: GameState | null }
+  /** `cursor` is an index of the roster (`rosterOf`). `fight` holds the fighter under the cursor, with no input. */
+  | { readonly phase: 'select'; readonly ticks: number; readonly cursor: number; readonly fight: GameState }
+  | {
+    readonly phase: 'playing'; readonly ticks: number; readonly fighterId: string; readonly score: number; readonly fight: GameState;
+    /** True: the clock is at 0. The fight stands, and TIME UP shows. */
+    readonly timeUp: boolean;
+    /** The attack buttons that the player holds since before the game. They do nothing until their release. */
+    readonly staleButtons: number;
+  }
+  /** `rank` is from 1, or 0 when the score is not in the table. */
+  | { readonly phase: 'gameover'; readonly ticks: number; readonly fighterId: string; readonly score: number; readonly rank: number }
+  | {
+    readonly phase: 'initials'; readonly ticks: number; readonly fighterId: string; readonly score: number; readonly rank: number;
+    /** The letters that the player took. */
+    readonly name: string;
+    /** The index of the letter under the cursor. */
+    readonly letter: number;
+  }
+  | {
+    readonly phase: 'service'; readonly ticks: number; readonly cursor: number;
+    /** The open page, or null at the top level. */
+    readonly open: ServicePage | null;
+    /** CLEAR DATA: `confirm` waits for the second press. */
+    readonly clear: 'idle' | 'confirm' | 'cleared';
+    /** The last sound of the sound test, or null. */
+    readonly sound: string | null;
+  };
+
+export type Phase = Screen['phase'];
+export type ScreenOf<P extends Phase> = Extract<Screen, { phase: P }>;
+/** An attract page stands in the trail with its own name. */
+export type TrailEntry = Exclude<Phase, 'attract'> | AttractPage;
+
+export interface CabinetState {
+  readonly version: 1;
+  /** The ticks since `createCabinet`. The coin line blinks with it. */
+  readonly tick: number;
+  readonly screen: Screen;
+  /** The input of the tick before. */
+  readonly held: Readonly<HeldInput>;
+  /** The full stored record of now. */
+  readonly record: StoredRecord;
+  /** False: this cabinet has no stored data yet. */
+  readonly hasStored: boolean;
+  readonly credits: number;
+  /** The coins of a credit that is not full yet. */
+  readonly halves: number;
+  /** The demos since the power-on. */
+  readonly demos: number;
+  readonly trail: readonly TrailEntry[];
+}
+
+export interface CabinetEventDetails {
+  phase_changed: { from: Phase; to: Phase };
+  page_changed: { page: AttractPage };
+  selftest_row: { row: SelftestRow; text: string };
+  coin_in: { coins: number; credits: number; halves: number };
+  credit_used: { credits: number };
+  cursor_moved: { where: 'select' | 'service' | 'initials'; index: number };
+  fighter_taken: { fighterId: string };
+  demo_started: { fighterId: string; seed: number };
+  game_started: { fighterId: string };
+  time_up: { score: number };
+  game_finished: { score: number; rank: number };
+  initial_taken: { index: number; letter: string };
+  table_changed: { rank: number; name: string; score: number };
+  service_row: { row: ServiceRow; value: CoinMode | 'open' | 'closed' | 'confirm' | 'cleared' | 'power-on' | (string & {}) };
+  sound_test: { name: string };
+  data_changed: { data: StoredRecord };
+}
+
+export type CabinetEventName = keyof CabinetEventDetails;
+/** One thing that happened. `time` is the cabinet tick. */
+export type CabinetEvent = {
+  [N in CabinetEventName]: { readonly time: number; readonly name: N; readonly detail: Readonly<CabinetEventDetails[N]> }
+}[CabinetEventName];
+
+/** Data that the cabinet reads and never changes. */
+export interface ArcadeContext {
+  readonly data: ArcadeData;
+  readonly core: StepContext;
+}
+
+export interface CabinetStep {
+  readonly state: CabinetState;
+  readonly events: readonly CabinetEvent[];
+  /** The core events of the fight of this tick: the demo, the select screen or the game. */
+  readonly coreEvents: readonly GameEvent[];
+}

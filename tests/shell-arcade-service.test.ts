@@ -1,0 +1,378 @@
+// The service menu on the screen, the how to play page and the controller buttons of the cabinet, with no browser.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  checkArcade, createCabinet, firstRecord, playTime, stepCabinet,
+  type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState, type ServiceRow, type StoredRecord,
+} from '../src/arcade/index.ts';
+import { BUTTONS } from '../src/content/schema.ts';
+import { cabinetSounds } from '../src/shell/arcade/cabinet-sounds.ts';
+import { keyName, padName } from '../src/shell/arcade/controls-model.ts';
+import { cabinetInput } from '../src/shell/arcade/keys.ts';
+import { createCabinetPad, padPressed } from '../src/shell/arcade/pad.ts';
+import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
+import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
+import { BAR_COLORS, FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type Box, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
+import type { PadSource } from '../src/shell/gamepad.ts';
+import { buttonBit } from '../src/shell/input.ts';
+import { loadContext } from '../tools/content.ts';
+
+const core = loadContext();
+const checked = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), core.content);
+if (!checked.value) throw new Error(checked.problems.join('\n'));
+const data: ArcadeData = checked.value;
+const ctx: ArcadeContext = { data, core };
+const ROWS = data.words.service.rows.map((r) => r.id);
+
+type Input = Partial<CabinetInput>;
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+const TAKE: Input = { buttons: buttonBit('lp') };
+const SERVICE: Input = { service: true };
+const DOWN: Input = { z: 1 };
+const UP: Input = { z: -1 };
+
+/** The service menu, with the cursor on one row. */
+class Menu {
+  state: CabinetState;
+  info: PageInfo = { width: 960, height: 720, pad: false };
+  readonly events: CabinetEvent[] = [];
+  readonly sounds: string[] = [];
+
+  constructor(row: ServiceRow = 'coin-mode', record: StoredRecord | null = null) {
+    this.state = createCabinet(ctx, record);
+    this.tap({ start: true }, SERVICE, ...Array<Input>(ROWS.indexOf(row)).fill(DOWN));
+    expect(this.state.screen).toMatchObject({ phase: 'service', cursor: ROWS.indexOf(row) });
+    this.events.length = 0;
+    this.sounds.length = 0;
+  }
+
+  hold(input: Input): this {
+    const step = stepCabinet(this.state, { ...NOTHING, ...input }, ctx);
+    this.state = step.state;
+    this.events.push(...step.events);
+    this.sounds.push(...cabinetSounds(step.events, step.state, ctx));
+    return this;
+  }
+
+  tap(...inputs: Input[]): this {
+    for (const input of inputs) this.hold(input).hold({});
+    return this;
+  }
+
+  get model(): ScreenModel {
+    return screenModel(this.state, ctx, this.info);
+  }
+
+  text(id: string): string | undefined {
+    return this.model.lines.find((l) => l.id === id)?.text;
+  }
+
+  get tested(): string[] {
+    return this.events.flatMap((e) => (e.name === 'sound_test' ? [e.detail.name] : []));
+  }
+}
+
+const boxOf = (model: ScreenModel, id: string): Box => {
+  const found = model.boxes.find((b) => b.id === id);
+  if (!found) throw new Error(`no box "${id}"`);
+  return found;
+};
+const litOf = (model: ScreenModel): string[] => model.boxes.filter((b) => b.color === 'orange').map((b) => b.id).toSorted();
+const goldOf = (model: ScreenModel, prefix: string): string[] => model.lines.filter((l) => l.id.startsWith(prefix) && l.color === 'gold').map((l) => l.text);
+
+const used: StoredRecord = {
+  ...firstRecord(data), coinMode: 'two',
+  counts: { coinsIn: 12, creditsUsed: 6, gamesStarted: 9, gamesFinished: 8, playTicks: (3600 + 2 * 60 + 3) * 60 + 59, bestScore: 1_234_567 },
+};
+
+describe('the top level', () => {
+  it('shows the seven rows in the order of the design, with the cursor on the first one', () => {
+    const { model } = new Menu();
+    expect(model.lines.filter((l) => l.id.startsWith('row-')).map((l) => l.text))
+      .toEqual(['COIN MODE', 'BOOKKEEPING', 'INPUT TEST', 'SOUND TEST', 'SCREEN TEST', 'CLEAR DATA', 'EXIT']);
+    expect(goldOf(model, 'row-')).toEqual(['COIN MODE']);
+    expect(model.cursor).toBe(0);
+  });
+
+  it.each(ROWS.map((row, i) => [row, i] as const))('marks the row %s under the cursor', (row, i) => {
+    const { model } = new Menu(row);
+    const at = (id: string) => model.lines.find((l) => l.id === id);
+    expect(model.cursor).toBe(i);
+    expect(at('cursor')?.y).toBe(at(`row-${row}`)?.y);
+  });
+
+  it('says which button does what', () => {
+    const { model } = new Menu();
+    expect(model.lines.at(-1)).toMatchObject({ id: 'help', text: 'STICK - MOVE   ATTACK - TAKE   SERVICE - EXIT' });
+  });
+});
+
+describe('COIN MODE', () => {
+  it('shows the three modes and marks the mode of now', () => {
+    const { model } = new Menu('coin-mode', used);
+    expect(model.lines.filter((l) => l.id.startsWith('mode-') && l.id !== 'mode-now').map((l) => l.text)).toEqual(['FREE PLAY', '1 COIN 1 CREDIT', '2 COINS 1 CREDIT']);
+    expect(model.lines.find((l) => l.id === 'mode-now')?.y).toBe(model.lines.find((l) => l.id === 'mode-two')?.y);
+  });
+
+  it('a take moves the mark and stores the mode', () => {
+    const menu = new Menu('coin-mode').tap(TAKE);
+    expect(goldOf(menu.model, 'mode-')).toEqual(['>', '1 COIN 1 CREDIT']);
+    expect(menu.events.flatMap((e) => (e.name === 'data_changed' ? [e.detail.data.coinMode] : []))).toEqual(['one']);
+  });
+});
+
+describe('BOOKKEEPING', () => {
+  it('shows each count with its name', () => {
+    const menu = new Menu('bookkeeping', used).tap(TAKE);
+    const rows = Object.keys(data.words.service.counts).map((key) => `${menu.text(`count-${key}`)} ${menu.text(`value-${key}`)}`);
+    expect(rows).toEqual(['COINS IN 12', 'CREDITS USED 6', 'GAMES STARTED 9', 'GAMES FINISHED 8', 'PLAY TIME 01:02:03', 'BEST SCORE 1234567']);
+    expect([menu.text('title'), menu.text('back'), menu.model.cursor]).toEqual(['BOOKKEEPING', 'SERVICE - BACK', null]);
+  });
+
+  it('shows the play time as hours, minutes and seconds', () => {
+    expect([0, 59, 60, 3600, 60 * 3599, 60 * 3600, 60 * 3600 * 123].map(playTime))
+      .toEqual(['00:00:00', '00:00:00', '00:00:01', '00:01:00', '00:59:59', '01:00:00', '123:00:00']);
+  });
+});
+
+describe('INPUT TEST', () => {
+  const open = (): Menu => new Menu('input-test').tap(TAKE);
+
+  it('shows the stick, the eight game buttons, START and COIN, with nothing lit', () => {
+    const { model } = open();
+    expect(model.boxes.filter((b) => b.id.startsWith('button-')).map((b) => b.id)).toEqual([...BUTTONS, 'start', 'coin'].map((b) => `button-${b}`));
+    expect(model.lines.filter((l) => l.id.startsWith('button-')).map((l) => l.text)).toEqual(['LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'JUMP', 'GUARD', 'START', 'COIN']);
+    expect(litOf(model)).toEqual([]);
+  });
+
+  it.each(BUTTONS)('lights the button %s only while it is held', (button) => {
+    const menu = open().hold({ buttons: buttonBit(button) });
+    expect(litOf(menu.model)).toEqual([`button-${button}`]);
+    expect(boxOf(menu.model, `button-${button}`).full).toBe(true);
+    expect(litOf(menu.hold({ buttons: buttonBit(button) }).model)).toEqual([`button-${button}`]);
+    expect(litOf(menu.hold({}).model)).toEqual([]);
+  });
+
+  it('lights START and COIN, and they do nothing more', () => {
+    const menu = open().hold({ start: true, coin: true });
+    expect(litOf(menu.model)).toEqual(['button-coin', 'button-start']);
+    expect(menu.state.record.counts.coinsIn).toBe(0);
+    expect(menu.state.screen).toMatchObject({ phase: 'service', open: 'input-test' });
+  });
+
+  it.each([
+    [{ x: -1 }, ['stick-left']], [{ x: 1 }, ['stick-right']], [{ z: -1 }, ['stick-up']], [{ z: 1 }, ['stick-down']],
+    [{ x: 1, z: -1 }, ['stick-right', 'stick-up']],
+  ] as [Input, string[]][])('lights the arm of the stick for %o, and the knob goes there', (input, arms) => {
+    const menu = open();
+    const rest = boxOf(menu.model, 'stick-knob');
+    const { model } = menu.hold(input);
+    expect(litOf(model)).toEqual(arms);
+    const knob = boxOf(model, 'stick-knob');
+    expect([Math.sign(knob.x - rest.x), Math.sign(knob.y - rest.y)]).toEqual([input.x ?? 0, input.z ?? 0]);
+  });
+
+  it('shows many inputs at the same time, from keys and from a controller', () => {
+    const pad = { x: 0, z: 0, buttons: buttonBit('hk'), start: true, coin: false, service: false } as const;
+    const { model } = open().hold(cabinetInput(new Set(['KeyA', 'KeyU', 'ShiftLeft']), pad));
+    expect(litOf(model)).toEqual(['button-guard', 'button-hk', 'button-lp', 'button-start', 'stick-left']);
+  });
+
+  it('only the service button leaves the page', () => {
+    const menu = open().tap(TAKE, UP, DOWN, { start: true }, { coin: true }, { buttons: buttonBit('guard') });
+    expect(menu.text('title')).toBe('INPUT TEST');
+    expect(menu.tap(SERVICE).model.cursor).toBe(ROWS.indexOf('input-test'));
+  });
+});
+
+describe('SOUND TEST', () => {
+  it('lists each sound of the game and of the cabinet with its number', () => {
+    const { model } = new Menu('sound-test');
+    expect(data.sounds).toHaveLength(26);
+    data.sounds.forEach((name, i) => {
+      expect(model.lines.find((l) => l.id === `sound-number-${i}`)?.text).toBe(String(i + 1));
+      expect(model.lines.find((l) => l.id === `sound-name-${i}`)?.text).toBe(name.toUpperCase());
+    });
+    expect(model.lines.find((l) => l.id === 'sound')?.text).toBe('NO SOUND YET');
+  });
+
+  it('each press plays the next sound, and shows its number and its name', () => {
+    const menu = new Menu('sound-test');
+    const shown = data.sounds.map(() => menu.tap(TAKE).text('sound'));
+    expect(shown).toEqual(data.sounds.map((name, i) => `${i + 1} ${name.toUpperCase()}`));
+    expect(menu.tested).toEqual(data.sounds);
+    expect(menu.tap(TAKE).text('sound')).toBe('1 HIT-LIGHT');
+  });
+
+  it('marks only the sound of now in the list', () => {
+    const menu = new Menu('sound-test').tap(TAKE, TAKE);
+    expect(goldOf(menu.model, 'sound-')).toEqual(['2', 'HIT-MEDIUM']);
+  });
+
+  it('any of the six attack buttons plays, but jump and guard do not', () => {
+    const menu = new Menu('sound-test').tap(...BUTTONS.map((b) => ({ buttons: buttonBit(b) })));
+    expect(menu.tested).toEqual(data.sounds.slice(0, 6));
+  });
+
+  it('adds no menu sound to the sound that it tests', () => {
+    expect(new Menu('sound-test').tap(TAKE, TAKE).sounds).toEqual([]);
+  });
+});
+
+describe('SCREEN TEST', () => {
+  const { model } = new Menu('screen-test').tap(TAKE);
+
+  it('shows eight colour bars that fill the width', () => {
+    const bars = BAR_COLORS.map((color) => boxOf(model, color));
+    expect(bars.map((b) => [b.x, b.width])).toEqual(BAR_COLORS.map((_, i) => [i * 40, 40]));
+    expect(new Set(bars.map((b) => b.color)).size).toBe(8);
+  });
+
+  it('shows a grid with its outer lines on the edges of the frame', () => {
+    const grid = model.boxes.filter((b) => b.id.startsWith('grid-'));
+    const [across, down] = [grid.filter((b) => b.width === FRAME_WIDTH), grid.filter((b) => b.height === FRAME_HEIGHT)];
+    expect([across.length, down.length]).toEqual([7, 9]);
+    expect([across[0]?.y, across.at(-1)?.y]).toEqual([0, FRAME_HEIGHT - 1]);
+    expect([down[0]?.x, down.at(-1)?.x]).toEqual([0, FRAME_WIDTH - 1]);
+  });
+
+  it('shows the size of the frame in pixels', () => {
+    expect(model.lines.find((l) => l.id === 'frame')?.text).toBe('960 X 720 PIXELS');
+  });
+});
+
+describe('CLEAR DATA', () => {
+  it('says what goes away, and asks nothing before the first press', () => {
+    const menu = new Menu('clear-data', used);
+    expect([menu.text('clears'), menu.text('confirm'), menu.text('cleared')]).toEqual(['COUNTS AND BEST SCORES', undefined, undefined]);
+  });
+
+  it('the first press asks ARE YOU SURE and clears nothing', () => {
+    const menu = new Menu('clear-data', used).tap(TAKE);
+    expect([menu.text('confirm'), menu.text('cleared')]).toEqual(['ARE YOU SURE', undefined]);
+    expect(menu.state.record).toEqual(used);
+  });
+
+  it('the second press clears and shows DONE', () => {
+    const menu = new Menu('clear-data', used).tap(TAKE, TAKE);
+    expect([menu.text('confirm'), menu.text('cleared')]).toEqual([undefined, 'DONE']);
+    expect(menu.state.record).toEqual({ ...firstRecord(data), coinMode: 'two' });
+  });
+
+  it('a held button is one press, and a move of the cursor takes the question away', () => {
+    const menu = new Menu('clear-data', used).hold(TAKE).hold(TAKE).hold(TAKE).hold({});
+    expect(menu.text('confirm')).toBe('ARE YOU SURE');
+    expect(menu.tap(DOWN, UP).text('confirm')).toBeUndefined();
+    expect(menu.state.record).toEqual(used);
+  });
+});
+
+describe('EXIT', () => {
+  it('gives a new power-on', () => {
+    expect(new Menu('exit').hold(TAKE).model.name).toBe('logo');
+  });
+});
+
+describe('the how to play page', () => {
+  const howto = (pad: boolean): ScreenModel => {
+    const state = createCabinet(ctx);
+    const page: CabinetState = { ...state, screen: { phase: 'attract', ticks: 0, page: 'howto', fight: null } };
+    return screenModel(page, ctx, { width: 960, height: 720, pad });
+  };
+  const names = (model: ScreenModel): string[] => model.lines.filter((l) => l.id.startsWith('button-')).map((l) => l.text);
+
+  it('shows the stick and the eight buttons as shapes with the names of their keys', () => {
+    const model = howto(false);
+    expect(model.boxes.filter((b) => b.id.startsWith('button-')).map((b) => b.id)).toEqual(BUTTONS.map((b) => `button-${b}`));
+    expect(model.boxes.filter((b) => b.id.startsWith('stick-'))).toHaveLength(6);
+    expect(names(model)).toEqual(['U', 'I', 'O', 'J', 'K', 'L', 'SPACE', 'SHIFT']);
+    expect(['up', 'left', 'down', 'right'].map((d) => model.lines.find((l) => l.id === `key-${d}`)?.text)).toEqual(['W', 'A', 'S', 'D']);
+  });
+
+  it('shows the names of the controller while one is connected', () => {
+    const model = howto(true);
+    expect(names(model)).toEqual(['X', 'Y', 'RB', 'A', 'B', 'RT', 'LB', 'LT']);
+    expect(model.lines.find((l) => l.id === 'stick')?.text).toBe('LEFT STICK');
+    expect(model.lines.some((l) => l.id.startsWith('key-'))).toBe(false);
+  });
+
+  it('takes each name from the layout of the game', () => {
+    expect(BUTTONS.map(keyName)).toEqual(names(howto(false)));
+    expect(BUTTONS.map(padName)).toEqual(names(howto(true)));
+  });
+
+  it('has its texts in the right places, with keys and with a controller', () => {
+    for (const pad of [false, true]) expect(problems(howto(pad))).toEqual([]);
+  });
+});
+
+describe('the controller buttons', () => {
+  const source = (...down: number[]): PadSource => ({
+    index: 0, id: 'pad', connected: true, mapping: 'standard', axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })),
+  });
+  /** A reader with a controller that already plays, and the function that presses its buttons. */
+  const reader = () => {
+    let now: PadSource[] = [source()];
+    const read = createCabinetPad(() => now);
+    read();
+    return { press: (...down: number[]) => { now = [source(...down)]; return read(); }, remove: () => { now = []; return read(); } };
+  };
+
+  it('START is button 9 and COIN is button 8, and no other button gives them', () => {
+    const { press } = reader();
+    const found = Array.from({ length: 17 }, (_, i) => ({ i, pad: press(i) }));
+    expect(found.filter(({ pad }) => pad.start).map(({ i }) => i)).toEqual([9]);
+    expect(found.filter(({ pad }) => pad.coin).map(({ i }) => i)).toEqual([8]);
+    expect(found.filter(({ pad }) => pad.service)).toEqual([]);
+  });
+
+  it('a new press of a game button, of START and of COIN wakes the sound, but a hold and a release do not', () => {
+    const { press } = reader();
+    for (const button of [2, 9, 8]) {
+      const [rest, down, held, up] = [press(), press(button), press(button), press()];
+      expect([padPressed(rest, down), padPressed(down, held), padPressed(held, up)], `button ${button}`).toEqual([true, false, false]);
+    }
+  });
+
+  it('tells the page if a controller plays', () => {
+    const { press, remove } = reader();
+    expect([press().ready, remove().ready]).toEqual([true, false]);
+    expect(createCabinetPad(() => [{ ...source(), mapping: '' }])().ready).toBe(false);
+  });
+
+  it('START of the controller opens the select screen, and COIN counts', () => {
+    const { press } = reader();
+    let state = createCabinet(ctx);
+    for (const down of [[9], [], [8], [], [9]]) state = stepCabinet(state, { ...cabinetInput(new Set(), press(...down)), demo: [] }, ctx).state;
+    expect(state.screen.phase).toBe('select');
+    expect(state.record.counts.coinsIn).toBe(1);
+  });
+});
+
+/** The problems of one picture: a text out of the frame, a text over a text, a character with no glyph, or a shape out of the frame. */
+function problems({ lines, boxes }: ScreenModel): string[] {
+  const found: string[] = [];
+  const areas = lines.map((l) => ({ id: l.id, text: l.text, ...lineArea(l) }));
+  areas.forEach((a, i) => {
+    if (a.x0 < MARGIN || a.y0 < MARGIN || a.x1 > FRAME_WIDTH - MARGIN || a.y1 > FRAME_HEIGHT - MARGIN) found.push(`${a.id} is out of the frame`);
+    if (![...a.text].every(hasGlyph)) found.push(`${a.id} has a character with no glyph`);
+    for (const b of areas.slice(i + 1)) if (a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1) found.push(`${a.id} is over ${b.id}`);
+  });
+  for (const b of boxes) if (b.x < 0 || b.y < 0 || b.x + b.width > FRAME_WIDTH || b.y + b.height > FRAME_HEIGHT) found.push(`box ${b.id} is out of the frame`);
+  return found;
+}
+
+describe('the place of the texts', () => {
+  it.each(ROWS.slice(0, -1))('is right on the screen of %s, before and after each press', (row) => {
+    const big: StoredRecord = { ...used, counts: { ...used.counts, coinsIn: 999_999, playTicks: 60 * 3600 * 9999, bestScore: 9_999_999 } };
+    const menu = new Menu(row, big);
+    expect(problems(menu.model)).toEqual([]);
+    for (let i = 0; i <= data.sounds.length; i++) expect(problems(menu.tap(TAKE).model), `press ${i}`).toEqual([]);
+  });
+
+  it('is right for the size of a large screen', () => {
+    const menu = new Menu('screen-test').tap(TAKE);
+    menu.info = { width: 10240, height: 7680, pad: true };
+    expect(problems(menu.model)).toEqual([]);
+  });
+});

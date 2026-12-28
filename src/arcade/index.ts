@@ -1,0 +1,18 @@
+// The arcade layer: the pure cabinet with the whole loop around the game (docs/ARCADE.md).
+export { createCabinet, hitPoints, rankOf, stepCabinet } from './cabinet.ts';
+export {
+  ArcadeSchema, ATTRACT_PAGES, checkArcade, checkStored, COIN_MODES, firstRecord, SELFTEST_ROWS, SERVICE_ROWS, storedSchema,
+  type ArcadeData, type AttractPage, type Checked, type CoinMode, type Counts, type ScoreRow, type SelftestRow, type ServiceRow, type StoredRecord,
+} from './data.ts';
+export {
+  checkArcadeRun, checkCounts, checkCredits, checkGames, checkOrder, checkPhaseTimes, checkReplay, checkScores, checkTable, gamesOf, type PlayedGame,
+} from './check.ts';
+export { makeDemoPilot, type DemoPilot } from './pilot.ts';
+export { CREDIT_USE_TICKS, makeCabinetPlayer, type CabinetPlayer } from './player.ts';
+export { DEFAULT_GAMES, replayArcade, runArcade, tickLimit, type ArcadeRun, type ArcadeRunOptions, type InputRecord } from './run.ts';
+export { bestOfTable, coinLine, coinLineShows, countLeft, holdsTitle, isPaid, playTime, secondsLeft } from './readout.ts';
+export { cellOf, moveCursor, pageCount, rosterOf, selectCount, stepToward, type Grid, type GridStep, type RosterSource } from './roster.ts';
+export type {
+  ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, HeldInput, Phase, Screen, ScreenOf,
+  ServicePage, TrailEntry,
+} from './types.ts';

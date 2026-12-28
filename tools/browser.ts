@@ -1,6 +1,7 @@
 // `fb shots` and `fb perf`: the shell in headless Chrome (docs/CONTRACT.md, section 7).
 // Both start a Vite dev server on a free port and take the machine-wide browser lock.
 
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { createServer } from 'vite';
@@ -56,12 +57,26 @@ export function standardShots(): Shot[] {
   ];
 }
 
+const DEFAULT_PAGE = 'index.html';
+
+/** The option `--page <file>`: an HTML file at the root of the repo. */
+export function pageOf(args: readonly string[]): string {
+  const i = args.indexOf('--page');
+  if (i < 0) return DEFAULT_PAGE;
+  const file = args[i + 1] ?? '';
+  if (!/^[a-z0-9-]+\.html$/.test(file) || !existsSync(file)) throw new Error('--page wants an HTML file at the root of the repo, for example --page arcade.html');
+  return file;
+}
+
+/** The page in `summary.json`. The summary of the default page has no such field. */
+const pageField = (file: string): { page?: string } => (file === DEFAULT_PAGE ? {} : { page: file });
+
 function chromePath(): string {
   return process.env.FB_CHROME ?? '/usr/bin/google-chrome';
 }
 
 /** Call `applyGates` before this, and before the run folder is made: a refused run leaves no empty folder. */
-async function withShell<T>(fn: (open: (query: string) => Promise<{ page: Page; problems: string[] }>) => Promise<T>): Promise<T> {
+async function withShell<T>(file: string, fn: (open: (query: string) => Promise<{ page: Page; problems: string[] }>) => Promise<T>): Promise<T> {
   return withMachineLock('browser', async () => {
     const server = await createServer({ server: { port: 0, host: '127.0.0.1', strictPort: false, hmr: false }, logLevel: 'error', clearScreen: false });
     let browser: Browser | undefined;
@@ -78,7 +93,7 @@ async function withShell<T>(fn: (open: (query: string) => Promise<{ page: Page; 
         page.on('console', (m) => {
           if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
         });
-        await page.goto(`${base}?${query}`);
+        await page.goto(`${base}${file === DEFAULT_PAGE ? '' : file}?${query}`);
         await page.waitForFunction(() => window.__fb?.ready === true, undefined, { timeout: READY_TIMEOUT_MS })
           .catch(() => problems.push(`the page was not ready after ${READY_TIMEOUT_MS / 1000} s`));
         return { page, problems };
@@ -96,9 +111,13 @@ function skipOf(query: string): number {
   return Number(new URLSearchParams(query).get('skip') ?? '0');
 }
 
-/** `pnpm fb shots [--only a,b] [--shot name 'query']`: PNG files of the shell in a run folder. */
+/**
+ * `pnpm fb shots [--page arcade.html] [--only a,b] [--shot name 'query']`: PNG files of the shell in a run folder.
+ * The standard shots are for `index.html`. Another page takes only the shots of `--shot`.
+ */
 export async function cmdShots(args: string[]): Promise<number> {
-  let shots = standardShots();
+  const htmlFile = pageOf(args);
+  let shots = htmlFile === DEFAULT_PAGE ? standardShots() : [];
   const only = args.indexOf('--only');
   if (only >= 0) {
     const names = new Set((args[only + 1] ?? '').split(','));
@@ -114,11 +133,12 @@ export async function cmdShots(args: string[]): Promise<number> {
     }
     shots.push({ name, query: query.replace(/^\?/, ''), ...(steps !== undefined ? { play: steps } : {}) });
   }
+  if (htmlFile !== DEFAULT_PAGE && shots.length === 0) throw new Error(`${htmlFile} has no standard shots. Name one with --shot name 'query'`);
   applyGates('fb shots');
   const dir = makeRunFolder('shots');
   const t0 = Date.now();
-  const results = await withShell(async (open) => {
-    const out: { name: string; query: string; file: string; tick: number | null; statuses: string[]; problems: string[] }[] = [];
+  const results = await withShell(htmlFile, async (open) => {
+    const out: { name: string; query: string; file: string; tick: number | null; sounds: number | null; statuses: string[]; problems: string[] }[] = [];
     for (const shot of shots) {
       const { page, problems } = await open(shot.query);
       const file = join(dir, `${shot.name}.png`);
@@ -134,25 +154,26 @@ export async function cmdShots(args: string[]): Promise<number> {
         const q = new URLSearchParams(shot.query);
         if (q.get('pause') === '1' && hook.tick !== skipOf(shot.query)) problems.push(`tick is ${hook.tick}, the skip is ${skipOf(shot.query)}`);
       } else problems.push('no window.__fb hook');
-      out.push({ name: shot.name, query: shot.query, file, tick: hook?.tick ?? null, statuses: hook?.statuses ?? [], problems });
+      out.push({ name: shot.name, query: shot.query, file, tick: hook?.tick ?? null, sounds: hook?.sounds ?? null, statuses: hook?.statuses ?? [], problems });
       await page.close();
     }
     return out;
   });
   const failures = results.flatMap((r) => r.problems.map((p) => `${r.name}: ${p}`));
   const clean = failures.length === 0;
-  writeJson(join(dir, 'summary.json'), { clean, mode: 'shots', seconds: (Date.now() - t0) / 1000, shots: results, failures });
-  for (const r of results) console.log(`${r.problems.length === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(10)} tick ${r.tick} ${r.statuses.join(',')} ${r.file}`);
+  writeJson(join(dir, 'summary.json'), { clean, mode: 'shots', ...pageField(htmlFile), seconds: (Date.now() - t0) / 1000, shots: results, failures });
+  for (const r of results) console.log(`${r.problems.length === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(10)} tick ${r.tick} sounds ${r.sounds} ${r.statuses.join(',')} ${r.file}`);
   for (const f of failures) console.log(`  - ${f}`);
   console.log(`${clean ? 'CLEAN' : 'DIRTY'} ${dir}`);
   return clean ? 0 : 1;
 }
 
 /**
- * `pnpm fb perf [--seconds N] [--query 'p1=slime&p2=slime']`: the page runs in real time. The frame time p95 must stay under 16.7 ms.
- * `--query` replaces the query of the page, for a run with other fighters on the screen.
+ * `pnpm fb perf [--page arcade.html] [--seconds N] [--query 'p1=slime&p2=slime']`: the page runs in real time.
+ * The frame time p95 must stay under 16.7 ms. `--query` replaces the query of the page, for a run with other fighters on the screen.
  */
 export async function cmdPerf(args: string[]): Promise<number> {
+  const htmlFile = pageOf(args);
   const i = args.indexOf('--seconds');
   const seconds = i >= 0 ? Number(args[i + 1]) : 20;
   if (!Number.isInteger(seconds) || seconds < 5 || seconds > 120) throw new Error('--seconds wants an integer from 5 to 120');
@@ -161,7 +182,7 @@ export async function cmdPerf(args: string[]): Promise<number> {
   if (query === undefined || query === '' || query.startsWith('--')) throw new Error("--query wants a query such as 'p1=slime&p2=slime&seed=1'");
   applyGates('fb perf');
   const dir = makeRunFolder('perf');
-  const result = await withShell(async (open) => {
+  const result = await withShell(htmlFile, async (open) => {
     const { page, problems } = await open(query);
     const start = await readHook(page);
     await page.waitForTimeout(seconds * 1000);
@@ -182,7 +203,7 @@ export async function cmdPerf(args: string[]): Promise<number> {
   if (judged && !(p95 <= FRAME_BUDGET_MS)) failures.push(`frame p95 ${p95.toFixed(2)} ms is over ${FRAME_BUDGET_MS} ms`);
   const clean = failures.length === 0;
   writeJson(join(dir, 'summary.json'), {
-    clean, mode: 'perf', query, seconds, frames: frames.length, ticks,
+    clean, mode: 'perf', ...pageField(htmlFile), query, seconds, frames: frames.length, ticks,
     frameMsP95: p95, frameMsMax: max, budgetMs: FRAME_BUDGET_MS, timingJudged: judged, failures,
   });
   console.log(`frames ${frames.length}, ticks ${ticks}, p95 ${p95.toFixed(3)} ms, max ${max.toFixed(3)} ms${judged ? '' : ' (not judged: high load)'}`);

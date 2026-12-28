@@ -1,0 +1,202 @@
+// The schema of content/arcade.json and of the stored record (docs/ARCADE.md, sections 9 and 10).
+// Pure: a caller reads the file and the store, and gives the raw value. All times are ticks at 60 Hz.
+
+import { z } from 'zod';
+import { BUTTONS, type ContentBundle } from '../content/schema.ts';
+import { rosterOf } from './roster.ts';
+
+export const ATTRACT_PAGES = ['title', 'demo', 'scores', 'howto'] as const;
+export const COIN_MODES = ['free', 'one', 'two'] as const;
+export const SELFTEST_ROWS = ['rom', 'ram', 'video', 'sound', 'input', 'backup-data'] as const;
+export const SERVICE_ROWS = [
+  'coin-mode', 'bookkeeping', 'input-test', 'sound-test', 'screen-test', 'clear-data', 'exit',
+] as const;
+
+const nat = z.number().int().min(0);
+const pos = z.number().int().min(1);
+const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is kebab-case');
+/** A text on the screen. All are capitals. `{name}` is a place for a value. */
+const word = z.string().min(1).refine((text) => !/[a-z]/.test(text.replace(/\{[a-z]+\}/g, '')), 'a word on the screen is in capitals');
+
+/** Rows with an id and a label: each id of the list exactly one time. The order of the data is the order on the screen. */
+function rowsOf<const T extends readonly [string, ...string[]]>(ids: T) {
+  return z.array(z.strictObject({ id: z.enum(ids), label: word }))
+    .refine((rows) => rows.length === ids.length && new Set(rows.map((r) => r.id)).size === ids.length, `the rows are ${ids.join(', ')}, each one time`);
+}
+
+const ScoreRowSchema = z.strictObject({ name: z.string().regex(/^[A-Z]+$/, 'a name is in capital letters'), score: nat, fighterId: id });
+const TableSchema = z.array(ScoreRowSchema).min(1)
+  .refine((rows) => rows.every((row, i) => row.score <= (rows[i - 1]?.score ?? Infinity)), 'the best score of the table comes first');
+
+const CountsSchema = z.strictObject({
+  coinsIn: nat, creditsUsed: nat, gamesStarted: nat, gamesFinished: nat,
+  /** The ticks of the finished games. */
+  playTicks: nat,
+  /** The best score of a finished game. 0 before the first one. */
+  bestScore: nat,
+});
+
+/** The same schema for each of the eight game buttons. */
+function eachButton<T extends z.ZodType>(schema: T): Record<(typeof BUTTONS)[number], T> {
+  return Object.fromEntries(BUTTONS.map((button) => [button, schema])) as Record<(typeof BUTTONS)[number], T>;
+}
+
+const WordsSchema =z.strictObject({
+  maker: word, board: word, year: word, title: word, subtitle: word,
+  notice: z.array(word).min(1),
+  coinLine: z.strictObject({ free: word, insert: word, insertPart: word, start: word, startPart: word }),
+  selftest: z.strictObject({ title: word, ok: word, new: word, rows: rowsOf(SELFTEST_ROWS) }),
+  demo: word,
+  scores: z.strictObject({ title: word, rank: word, name: word, score: word, fighter: word }),
+  /** The names of the controls on the input test. */
+  controls: z.strictObject({ stick: word, start: word, coin: word, buttons: z.strictObject(eachButton(word)) }),
+  howto: z.strictObject({
+    title: word,
+    /** What the stick and each group of buttons do. `padStick` is the name of the stick of a controller. */
+    move: word, padStick: word, punch: word, kick: word, light: word, medium: word, heavy: word, jump: word, guard: word,
+    lines: z.array(word).min(1),
+  }),
+  /** `page` shows when the roster has more than one page. */
+  select: z.strictObject({ title: word, count: word, page: word }),
+  playing: z.strictObject({ score: word, time: word, best: word, timeUp: word }),
+  gameover: z.strictObject({ title: word, score: word }),
+  initials: z.strictObject({ title: word, rank: word, score: word }),
+  service: z.strictObject({
+    title: word, rows: rowsOf(SERVICE_ROWS),
+    /** Which button does what: at the top level, and on an open page. */
+    help: word, back: word,
+    /** CLEAR DATA: what goes away, the question, how to say yes, and the answer after the second press. */
+    clears: word, confirm: word, again: word, cleared: word,
+    /** SOUND TEST before the first sound. */
+    noSound: word,
+    /** SCREEN TEST. `{width}` and `{height}` are the size of the frame in pixels. */
+    frame: word,
+    counts: z.strictObject({ coinsIn: word, creditsUsed: word, gamesStarted: word, gamesFinished: word, playTicks: word, bestScore: word }),
+  }),
+});
+
+export const ArcadeSchema = z.strictObject({
+  powerOn: z.strictObject({
+    logoTicks: pos, selftestTicks: pos,
+    /** A row of the self test ends each time after this number of ticks. */
+    selftestRowTicks: pos,
+    noticeTicks: pos,
+  }),
+  attract: z.strictObject({
+    /** The pages in their order. A credit in a paid mode holds the page `title`. */
+    pages: z.array(z.strictObject({ page: z.enum(ATTRACT_PAGES), ticks: pos }))
+      .refine((pages) => pages.length === ATTRACT_PAGES.length && new Set(pages.map((p) => p.page)).size === ATTRACT_PAGES.length, `the pages are ${ATTRACT_PAGES.join(', ')}, each one time`),
+    blinkOnTicks: pos, blinkOffTicks: nat,
+  }),
+  /** The demos go round the fighters. Each round uses the next seed of each fighter. After the last seed, the first one comes again. */
+  demo: z.strictObject({ fighters: z.array(z.strictObject({ id, seeds: z.array(nat).min(1) })).min(1) }),
+  coins: z.strictObject({
+    creditLimit: pos,
+    defaultMode: z.enum(COIN_MODES),
+    /** The order of the service menu. `coinsPerCredit` 0: a game costs nothing. */
+    modes: z.array(z.strictObject({ id: z.enum(COIN_MODES), coinsPerCredit: nat, label: word }))
+      .refine((modes) => modes.length === COIN_MODES.length && new Set(modes.map((m) => m.id)).size === COIN_MODES.length, `the coin modes are ${COIN_MODES.join(', ')}, each one time`),
+  }),
+  /** The roster is not here: it comes from the content (`rosterOf`). */
+  select: z.strictObject({
+    /** The fighters that are not on the select screen, also when they have moves. */
+    hidden: z.array(id),
+    /** The cells of one page. The limits keep some letters in each cell, and the fighter over the grid. */
+    grid: z.strictObject({ columns: pos.max(8), rows: pos.max(4) }),
+    /** The first count, and the first count of a roster with more fighters than `above`. */
+    countFrom: pos,
+    largeRoster: z.strictObject({ above: nat, countFrom: pos }),
+    countTicks: pos,
+  }),
+  /** `seed` is also the seed of the model on the select screen. */
+  game: z.strictObject({ opponent: id, seed: nat, ticks: pos, timeUpTicks: pos, gameoverTicks: pos }),
+  /** The points of a hit: its damage times (`comboBase` + its combo count). The combo count stops at `comboMax`. */
+  score: z.strictObject({ comboBase: nat, comboMax: pos }),
+  initials: z.strictObject({
+    length: pos,
+    letters: z.string().regex(/^[A-Z]+$/, 'the letters are capitals'),
+    ticks: pos,
+  }),
+  trailMax: pos,
+  /** The first score table. Its number of rows is the size of the table. */
+  table: TableSchema,
+  /** The sounds of the sound test, in their order. */
+  sounds: z.array(id).min(1),
+  words: WordsSchema,
+});
+
+export type ArcadeData = z.infer<typeof ArcadeSchema>;
+export type AttractPage = (typeof ATTRACT_PAGES)[number];
+export type CoinMode = (typeof COIN_MODES)[number];
+export type SelftestRow = (typeof SELFTEST_ROWS)[number];
+export type ServiceRow = (typeof SERVICE_ROWS)[number];
+export type ScoreRow = Readonly<z.infer<typeof ScoreRowSchema>>;
+export type Counts = Readonly<z.infer<typeof CountsSchema>>;
+
+/** The stored record. The cabinet gives it in `data_changed`, and a caller keeps it. */
+export interface StoredRecord {
+  readonly version: 1;
+  readonly coinMode: CoinMode;
+  readonly counts: Counts;
+  /** The best score is first. */
+  readonly table: readonly ScoreRow[];
+}
+
+/** The size of the table and the length of a name come from the data file. */
+export function storedSchema(data: ArcadeData): z.ZodType<StoredRecord> {
+  return z.strictObject({
+    version: z.literal(1),
+    coinMode: z.enum(COIN_MODES),
+    counts: CountsSchema,
+    table: TableSchema.refine(
+      (rows) => rows.length === data.table.length && rows.every((r) => r.name.length === data.initials.length),
+      `the table has ${data.table.length} rows, and a name has ${data.initials.length} letters`,
+    ),
+  });
+}
+
+export type Checked<T> = { readonly value: T; readonly problems: readonly [] } | { readonly value: null; readonly problems: readonly string[] };
+
+/** Checks the raw value of content/arcade.json: the schema, the fighter ids and the rules between two values. */
+export function checkArcade(raw: unknown, content: Pick<ContentBundle, 'fighters' | 'styles'>): Checked<ArcadeData> {
+  const result = ArcadeSchema.safeParse(raw);
+  if (!result.success) return { value: null, problems: [z.prettifyError(result.error)] };
+  const { data } = result;
+  const problems: string[] = [];
+  const known = new Map(content.fighters.map((f) => [f.id, f]));
+  const ids: [where: string, ids: readonly string[]][] = [
+    ['select.hidden', data.select.hidden],
+    ['demo.fighters', data.demo.fighters.map((f) => f.id)],
+    ['game.opponent', [data.game.opponent]],
+    ['table', data.table.map((row) => row.fighterId)],
+  ];
+  for (const [where, list] of ids) {
+    for (const fighterId of list) if (!known.has(fighterId)) problems.push(`${where}: unknown fighter "${fighterId}"`);
+  }
+  for (const { id: fighterId } of data.demo.fighters) {
+    const style = content.styles.find((s) => s.id === known.get(fighterId)?.styleId);
+    if (style?.moves.length === 0) problems.push(`demo.fighters: "${fighterId}" has no moves`);
+  }
+  if (rosterOf({ data, core: { content } }).length === 0) problems.push('select.hidden: no fighter with moves is left for the select screen');
+  if (data.powerOn.selftestRowTicks * SELFTEST_ROWS.length > data.powerOn.selftestTicks) {
+    problems.push('powerOn.selftestTicks is too short for the rows of the self test');
+  }
+  if (data.table.some((row) => row.name.length !== data.initials.length)) problems.push(`table: a name has ${data.initials.length} letters`);
+  return problems.length > 0 ? { value: null, problems } : { value: data, problems: [] };
+}
+
+/** Checks a raw stored record. A caller can show the problems. The cabinet takes a broken record as no record. */
+export function checkStored(raw: unknown, data: ArcadeData): Checked<StoredRecord> {
+  const result = storedSchema(data).safeParse(raw);
+  return result.success ? { value: result.data, problems: [] } : { value: null, problems: [z.prettifyError(result.error)] };
+}
+
+/** The record of a new cabinet. */
+export function firstRecord(data: ArcadeData): StoredRecord {
+  return {
+    version: 1,
+    coinMode: data.coins.defaultMode,
+    counts: { coinsIn: 0, creditsUsed: 0, gamesStarted: 0, gamesFinished: 0, playTicks: 0, bestScore: 0 },
+    table: data.table,
+  };
+}

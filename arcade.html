@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Furry beat-em-up: arcade</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; background: #07080b; overflow: hidden; }
+      body { display: grid; place-items: center; }
+      /* The 4:3 picture in the middle of the window. */
+      #frame { position: relative; width: min(100vw, 133.3333vh); aspect-ratio: 4 / 3; background: #000; overflow: hidden; }
+      #view { display: block; width: 100%; height: 100%; visibility: hidden; }
+      /* 320 x 240 dots. The page sets the scale. */
+      #screens { position: absolute; inset: 0 auto auto 0; width: 320px; height: 240px; transform-origin: 0 0; overflow: hidden; pointer-events: none; }
+      #screens > * { position: absolute; }
+
+      .text { fill: currentColor; overflow: visible; }
+      .text .shadow { fill: #000; }
+      .off { visibility: hidden; }
+      .box { box-sizing: border-box; border: 2px solid currentColor; }
+      .box.full { border: 0; background: currentColor; }
+      .box.round { border-radius: 99px; }
+      .c-white { color: #f4f1e8; }
+      .c-gold { color: #ffcf4a; }
+      .c-orange { color: #f08a35; }
+      .c-green { color: #54e08a; }
+      .c-red { color: #ff5a4f; }
+      .c-dim { color: #8b93a8; }
+      /* The screen test shows the full colours of the screen. */
+      .c-bar-white { color: #fff; }
+      .c-bar-yellow { color: #ff0; }
+      .c-bar-cyan { color: #0ff; }
+      .c-bar-green { color: #0f0; }
+      .c-bar-magenta { color: #f0f; }
+      .c-bar-red { color: #f00; }
+      .c-bar-blue { color: #00f; }
+      .c-bar-black { color: #000; }
+
+      /* The logo of the board. */
+      .logo { inset: 0; width: 320px; height: 240px; }
+      .tile-0 { fill: #f08a35; }
+      .tile-1 { fill: #2fa7a0; }
+      .tile-2 { fill: #ffcf4a; }
+      .core { fill: #f4f1e8; opacity: calc(var(--m-shine) / 1000); }
+
+      /* The screens with no fight behind them. */
+      #screens[data-screen='title'] {
+        background-color: #1a1430;
+        background-image: linear-gradient(45deg, #241b42 25%, transparent 25% 50%, #241b42 50% 75%, transparent 75%);
+        background-size: 48px 48px;
+        background-position: calc(var(--m-scroll) * 0.25px) 0;
+      }
+      #screens[data-screen='scores'], #screens[data-screen='howto'] { background: linear-gradient(#10182e, #1d2f4a); }
+      #screens[data-screen='gameover'] { background: linear-gradient(#000, #2c0d12); }
+      #screens[data-screen='initials'] { background: linear-gradient(#140f28, #2a1b45); }
+      #screens[data-screen='select'] .box.full { background: #12151eee; }
+
+      .errors { padding: 12px; color: #f4f1e8; font: 6px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="frame">
+      <canvas id="view"></canvas>
+      <div id="screens"></div>
+    </div>
+    <script type="module" src="/src/shell/arcade/main.ts"></script>
+  </body>
+</html>

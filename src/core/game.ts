@@ -71,9 +71,41 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
   };
 }
 
-/** A deep copy of the state. The caller may keep it. */
+function copyFighter(f: FighterState): FighterState {
+  const { input, move } = f;
+  return {
+    ...f,
+    pos: { ...f.pos },
+    vel: { ...f.vel },
+    move: move === null ? null : { ...move, hitLog: move.hitLog.map((h) => ({ ...h })) },
+    chainUsed: f.chainUsed.slice(),
+    combo: { ...f.combo },
+    input: {
+      ...input,
+      held: { ...input.held },
+      history: input.history.map((h) => ({ ...h })),
+      presses: input.presses.map((p) => ({ ...p })),
+    },
+  };
+}
+
+/**
+ * A deep copy of the state. The caller may keep it.
+ * `step` makes one copy on each tick, so this copy has a line for each object and each array of the state.
+ * A spread copies the plain values of an object. That is much faster than `structuredClone`:
+ * a scenario run took one sixth of the time or less (2026-12-28).
+ * A new object or a new array in the state needs a line here. A new plain value needs no change.
+ * `tests/core-snapshot.test.ts` fails when the copy shares an object or an array with the state.
+ */
 export function snapshot(state: GameState): GameState {
-  return structuredClone(state);
+  return {
+    ...state,
+    rng: { ...state.rng },
+    fighters: state.fighters.map(copyFighter),
+    projectiles: state.projectiles.map((p) => ({ ...p, pos: { ...p.pos } })),
+    beams: state.beams.map((b) => ({ ...b })),
+    training: { ...state.training },
+  };
 }
 
 function applyCommand(state: GameState, command: Command, ctx: StepContext, events: GameEvent[]): void {

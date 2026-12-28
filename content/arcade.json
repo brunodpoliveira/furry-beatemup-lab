@@ -1,0 +1,137 @@
+{
+  "powerOn": { "logoTicks": 150, "selftestTicks": 300, "selftestRowTicks": 45, "noticeTicks": 180 },
+  "attract": {
+    "pages": [
+      { "page": "title", "ticks": 480 },
+      { "page": "demo", "ticks": 1200 },
+      { "page": "scores", "ticks": 480 },
+      { "page": "howto", "ticks": 480 }
+    ],
+    "blinkOnTicks": 30,
+    "blinkOffTicks": 30
+  },
+  "demo": {
+    "fighters": [
+      { "id": "fox", "seeds": [1, 11, 7, 21, 12, 8, 5, 16] },
+      { "id": "quad", "seeds": [6, 14, 11, 12, 21, 2, 10, 16] },
+      { "id": "slime", "seeds": [16, 12, 20, 7, 3, 5, 11, 14] }
+    ]
+  },
+  "coins": {
+    "creditLimit": 9,
+    "defaultMode": "free",
+    "modes": [
+      { "id": "free", "coinsPerCredit": 0, "label": "FREE PLAY" },
+      { "id": "one", "coinsPerCredit": 1, "label": "1 COIN 1 CREDIT" },
+      { "id": "two", "coinsPerCredit": 2, "label": "2 COINS 1 CREDIT" }
+    ]
+  },
+  "select": {
+    "hidden": ["dummy"],
+    "grid": { "columns": 5, "rows": 2 },
+    "countFrom": 20,
+    "largeRoster": { "above": 8, "countFrom": 30 },
+    "countTicks": 60
+  },
+  "game": { "opponent": "dummy", "seed": 1, "ticks": 3600, "timeUpTicks": 120, "gameoverTicks": 240 },
+  "score": { "comboBase": 9, "comboMax": 30 },
+  "initials": { "length": 3, "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "ticks": 1800 },
+  "trailMax": 64,
+  "table": [
+    { "name": "QOV", "score": 40000, "fighterId": "fox" },
+    { "name": "WEX", "score": 30000, "fighterId": "quad" },
+    { "name": "JUP", "score": 20000, "fighterId": "slime" },
+    { "name": "VYK", "score": 10000, "fighterId": "tentacle" },
+    { "name": "PYB", "score": 5000, "fighterId": "fox" }
+  ],
+  "sounds": [
+    "hit-light", "hit-medium", "hit-heavy", "guard", "whiff", "jump", "land", "dash", "fall", "bounce", "throw",
+    "fire", "fire-hit", "beam", "beam-hit", "freeze",
+    "coin", "start", "cursor", "take", "count", "clock", "time-up", "game-over", "letter", "row-ok"
+  ],
+  "words": {
+    "maker": "RFAB GAMES",
+    "board": "RF-60 BOARD",
+    "year": "2026",
+    "title": "FURRY BEAT-EM-UP",
+    "subtitle": "WORKING TITLE",
+    "notice": ["(C) 2026 RFAB GAMES. ALL RIGHTS RESERVED.", "ALL CHARACTERS IN THIS GAME ARE ORIGINAL."],
+    "coinLine": {
+      "free": "FREE PLAY - PRESS START",
+      "insert": "INSERT COIN",
+      "insertPart": "INSERT COIN - CREDITS {part}",
+      "start": "PRESS START - CREDITS {credits}",
+      "startPart": "PRESS START - CREDITS {credits} {part}"
+    },
+    "selftest": {
+      "title": "SELF TEST",
+      "ok": "OK",
+      "new": "NEW",
+      "rows": [
+        { "id": "rom", "label": "ROM" },
+        { "id": "ram", "label": "RAM" },
+        { "id": "video", "label": "VIDEO" },
+        { "id": "sound", "label": "SOUND" },
+        { "id": "input", "label": "INPUT" },
+        { "id": "backup-data", "label": "BACKUP DATA" }
+      ]
+    },
+    "demo": "DEMO",
+    "scores": { "title": "BEST SCORES", "rank": "RANK", "name": "NAME", "score": "SCORE", "fighter": "FIGHTER" },
+    "controls": {
+      "stick": "STICK",
+      "start": "START",
+      "coin": "COIN",
+      "buttons": { "lp": "LP", "mp": "MP", "hp": "HP", "lk": "LK", "mk": "MK", "hk": "HK", "jump": "JUMP", "guard": "GUARD" }
+    },
+    "howto": {
+      "title": "HOW TO PLAY",
+      "move": "MOVE",
+      "padStick": "LEFT STICK",
+      "punch": "PUNCH",
+      "kick": "KICK",
+      "light": "LIGHT",
+      "medium": "MEDIUM",
+      "heavy": "HEAVY",
+      "jump": "JUMP",
+      "guard": "GUARD",
+      "lines": [
+        "CHAIN YOUR HITS FROM LIGHT TO HEAVY",
+        "LAUNCH, THEN JUMP TO FOLLOW",
+        "TURN A QUARTER CIRCLE AND ATTACK FOR A SPECIAL MOVE"
+      ]
+    },
+    "select": { "title": "SELECT YOUR FIGHTER", "count": "TIME", "page": "PAGE {page}/{pages}" },
+    "playing": { "score": "SCORE", "time": "TIME", "best": "BEST", "timeUp": "TIME UP" },
+    "gameover": { "title": "GAME OVER", "score": "SCORE" },
+    "initials": { "title": "ENTER YOUR NAME", "rank": "RANK", "score": "SCORE" },
+    "service": {
+      "title": "SERVICE MENU",
+      "help": "STICK - MOVE   ATTACK - TAKE   SERVICE - EXIT",
+      "back": "SERVICE - BACK",
+      "clears": "COUNTS AND BEST SCORES",
+      "confirm": "ARE YOU SURE",
+      "again": "PRESS AGAIN TO CLEAR",
+      "cleared": "DONE",
+      "noSound": "NO SOUND YET",
+      "frame": "{width} X {height} PIXELS",
+      "rows": [
+        { "id": "coin-mode", "label": "COIN MODE" },
+        { "id": "bookkeeping", "label": "BOOKKEEPING" },
+        { "id": "input-test", "label": "INPUT TEST" },
+        { "id": "sound-test", "label": "SOUND TEST" },
+        { "id": "screen-test", "label": "SCREEN TEST" },
+        { "id": "clear-data", "label": "CLEAR DATA" },
+        { "id": "exit", "label": "EXIT" }
+      ],
+      "counts": {
+        "coinsIn": "COINS IN",
+        "creditsUsed": "CREDITS USED",
+        "gamesStarted": "GAMES STARTED",
+        "gamesFinished": "GAMES FINISHED",
+        "playTicks": "PLAY TIME",
+        "bestScore": "BEST SCORE"
+      }
+    }
+  }
+}
