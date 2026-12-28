@@ -27,6 +27,7 @@
     "historySize": 32,
     "multiPressTicks": 3
   },
+  "easy": { "special": ["mp", "hp"], "hyper": ["mk", "hk"] },
   "hit": {
     "hitStop": { "light": 6, "medium": 9, "heavy": 12, "special": 9, "hyper": 16 },
     "knockdownTicks": 30,

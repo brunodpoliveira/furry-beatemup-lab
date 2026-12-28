@@ -16,6 +16,7 @@ export function testRules(): Rules {
       followJump: { ticks: 10, gapTmm: 3500, belowTmm: 2000, minSpeedY: 1250, maxSpeedY: 1900, maxSpeedX: 1200 },
     },
     input: { bufferTicks: 6, motionStepTicks: 10, motionButtonTicks: 10, chargeTicks: 40, circleStepTicks: 12, historySize: 32, multiPressTicks: 3 },
+    easy: { special: ['mp', 'hp'], hyper: ['mk', 'hk'] },
     hit: {
       hitStop: { light: 6, medium: 9, heavy: 12, special: 9, hyper: 16 },
       knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300,
