@@ -93,6 +93,16 @@ export interface ActiveMove {
   armorLeft: number;
 }
 
+/** The timed buff that a fighter has now. Its effects are in the data of the move that gave it (`MoveSchema.buff`). */
+export interface BuffState {
+  /** The index in `content.moves` of the move that gave the buff. */
+  move: number;
+  /** Full ticks left after this one. The buff still works on the tick that has 0, and it ends on the tick after that. */
+  ticksLeft: number;
+  /** The index in `content.styles` of a borrowed style, or -1. No buff borrows yet (docs/styles/CORE-RULES.md, rule 11). */
+  style: number;
+}
+
 /** The combo that a fighter takes now. */
 export interface ComboState {
   hits: number;
@@ -145,6 +155,8 @@ export interface FighterState {
   airDashesUsed: number;
   /** Ticks left of the dash in the air: the fighter keeps its height, and its status is "air". 0: no dash. */
   airDashTicks: number;
+  /** The timed buff, or null. A fighter has one buff at a time. */
+  buff: BuffState | null;
   /** The ids of the normals that this ground chain or this jump used. */
   chainUsed: string[];
   /** A knockdown hit touched it in the air: it lies when it lands. */
@@ -195,7 +207,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 8;
+  version: 9;
   seed: number;
   tick: number;
   rng: RngState;

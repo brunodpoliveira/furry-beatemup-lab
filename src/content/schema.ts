@@ -16,7 +16,7 @@ export const BODY_TYPES = ['cub', 'normal', 'large'] as const;
 /** The build of a body: two legs, four legs, a soft body with no limbs, or a core on tentacles. */
 export const BODY_PLANS = ['biped', 'quad', 'slime', 'tentacle'] as const;
 export const STRENGTHS = ['light', 'medium', 'heavy', 'special', 'hyper'] as const;
-/** self: a move with no hit and no object. It acts only on its own fighter, with a self motion or a warp. */
+/** self: a move with no hit and no object. It acts only on its own fighter, with a self motion, a warp or a buff. */
 export const MOVE_TYPES = ['strike', 'rush', 'projectile', 'beam', 'grab', 'self'] as const;
 export const MOVE_GROUPS = ['normal', 'command', 'special', 'hyper', 'throw'] as const;
 /**
@@ -217,6 +217,30 @@ export const CancelSchema = z.strictObject({
   toFrame: pos,
 });
 
+/**
+ * The flight of a buff. While the buff runs, its fighter does not fall, and the stick moves it in the air: left and right at
+ * `speedX`, up and down at `speedY`. `maxYTmm` is the highest place of the feet. In a move, only the self motion of the move
+ * moves it. A hit that interrupts, a grab, the floor and a new press of the jump button end the buff before its time.
+ */
+export const FlightSchema = z.strictObject({ speedX: pos, speedY: pos, maxYTmm: pos });
+
+/** What starts a buff. active: the first active frame. hit: the first hit of the move with no guard. hold: the start of its hold. */
+export const BUFF_STARTS = ['active', 'hit', 'hold'] as const;
+
+/**
+ * A timed buff for the fighter of the move. It works for `ticks` ticks after the tick that starts it. A hit stop and a freeze do
+ * not count. A fighter has one buff at a time, and a new one takes the place of the old one.
+ */
+export const BuffSchema = z.strictObject({
+  on: z.enum(BUFF_STARTS),
+  ticks: pos,
+  /** The part of the damage that each hit of the fighter does, before the damage scale of the combo. Default: 1000. */
+  damagePermille: pos.optional(),
+  /** The part of the speed of the walk, the dash, the run and the back dash. Default: 1000. */
+  speedPermille: pos.optional(),
+  flight: FlightSchema.optional(),
+});
+
 export const MoveSchema = z.strictObject({
   id,
   /** An original name. Shell text. */
@@ -264,6 +288,8 @@ export const MoveSchema = z.strictObject({
    * one interrupts. The armor of the body type comes first, and its hits do not count here. A guard and a grab do not read this.
    */
   armor: z.strictObject({ fromFrame: pos, toFrame: pos, hits: pos, strengths: z.array(z.enum(STRENGTHS)).min(1) }).optional(),
+  /** The timed buff that the move gives to its own fighter. */
+  buff: BuffSchema.optional(),
   cancels: z.array(CancelSchema),
   /** Type "projectile": one object leaves at the first active frame. The hit data is in `hit`, with box relative to the object. */
   projectile: z.strictObject({
@@ -359,6 +385,9 @@ export type Box = z.infer<typeof BoxSchema>;
 export type Hit = z.infer<typeof HitSchema>;
 export type Cancel = z.infer<typeof CancelSchema>;
 export type Grab = z.infer<typeof GrabSchema>;
+export type Flight = z.infer<typeof FlightSchema>;
+export type Buff = z.infer<typeof BuffSchema>;
+export type BuffStart = (typeof BUFF_STARTS)[number];
 export type Move = z.infer<typeof MoveSchema>;
 export type Style = z.infer<typeof StyleSchema>;
 export type FighterDef = z.infer<typeof FighterSchema>;

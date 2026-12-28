@@ -360,6 +360,77 @@ export function mobileBundle(change: (m: Move) => Move = (m) => m, fighters?: Co
   });
 }
 
+/**
+ * Moves with a buff (docs/styles/CORE-RULES.md, rules 8 and 9): one for each start of a buff and each type that can give one, and
+ * the flight. The inputs do not collide with `testMoves` and `mobileMoves`.
+ */
+export function buffMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, hits: [], cancels: [] } satisfies Partial<Move>;
+  const flight = { speedX: 420, speedY: 320, maxYTmm: 22000 };
+  return [
+    // A move with no hit and only a buff.
+    testMove({
+      ...special, id: 'b-focus', name: 'Buff focus', type: 'self', input: { motion: 'qcf', buttons: ['hk'] }, startup: 6, active: 2, recovery: 8,
+      buff: { on: 'active', ticks: 60, damagePermille: 1200, speedPermille: 1100 },
+    }),
+    // Two hits. The first one with no guard starts the buff.
+    testMove({
+      ...special, id: 'b-fang', name: 'Buff fang', input: { motion: 'qcb', buttons: ['hp'] }, startup: 6, active: 8, recovery: 12,
+      hits: [testHit({ fromFrame: 7, toFrame: 8, damage: 50, push: 0 }), testHit({ fromFrame: 13, toFrame: 14, damage: 50, push: 0 })],
+      buff: { on: 'hit', ticks: 90, damagePermille: 1200 },
+    }),
+    testMove({
+      ...special, id: 'b-dart', name: 'Buff dart', type: 'projectile', input: { motion: 'qcb', buttons: ['mk'] }, startup: 6, active: 1, recovery: 4,
+      projectile: {
+        offset: { x: 4000, y: 10000 }, speed: 500, lifeTicks: 90, max: 1,
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 50, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
+      },
+      buff: { on: 'hit', ticks: 90, damagePermille: 1200 },
+    }),
+    testMove({
+      ...special, id: 'b-ray', name: 'Buff ray', type: 'beam', input: { motion: 'qcb', buttons: ['hk'] }, startup: 6, active: 12, recovery: 10,
+      beam: { box: { x: 3000, y: 8000, w: 30000, h: 5000, depth: 3000 }, hitEveryTicks: 4, hit: { damage: 50, hitStun: 16, blockStun: 12, push: 0, launch: null, knockdown: false } },
+      buff: { on: 'hit', ticks: 90, damagePermille: 1200 },
+    }),
+    // The buff starts with the hold, and its hold hits use it.
+    testMove({
+      ...special, id: 'b-clinch', name: 'Buff clinch', type: 'grab', input: { motion: 'none', buttons: ['lk', 'mk'] }, startup: 5, active: 1, recovery: 20,
+      grab: {
+        rangeTmm: 9000, depthTmm: 3000, damage: 50, holdTicks: 30, attackerWaits: true, holdHits: { count: 2, firstTick: 10, gapTicks: 10, damage: 50 },
+        throw: { vx: 300, vy: 600 },
+      },
+      buff: { on: 'hold', ticks: 80, damagePermille: 1200 },
+    }),
+    // The flight.
+    testMove({
+      ...special, id: 'b-soar', name: 'Buff soar', type: 'self', input: { motion: 'rise', buttons: ['mk'] }, startup: 10, active: 1, recovery: 8,
+      selfMotion: [{ fromFrame: 3, toFrame: 3, vx: 0, vy: 650 }], buff: { on: 'active', ticks: 180, flight },
+    }),
+    // A plain buff in the air, so it can replace a flight.
+    testMove({
+      ...special, id: 'b-air-focus', name: 'Buff air focus', type: 'self', stance: 'air', input: { motion: 'qcf', buttons: ['hk'] },
+      startup: 4, active: 1, recovery: 4, endsOnLanding: true, airRecovery: 4, buff: { on: 'active', ticks: 60, damagePermille: 1200 },
+    }),
+    // An air special that moves its fighter forward and down.
+    testMove({
+      ...special, id: 'b-swoop', name: 'Buff swoop', type: 'self', stance: 'air', input: { motion: 'qcf', buttons: ['lk'] },
+      startup: 4, active: 6, recovery: 4, endsOnLanding: true, airRecovery: 6, selfMotion: [{ fromFrame: 5, toFrame: 10, vx: 500, vy: -300 }],
+    }),
+  ];
+}
+
+/**
+ * The test bundle with `mobileMoves` and `buffMoves`. Each air move with no air recovery gets one, because the style has a
+ * flight. The fox has an air dash. `change` can change a move.
+ */
+export function buffBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  const withRecovery = (m: Move): Move => (m.stance === 'air' ? { ...m, airRecovery: m.airRecovery ?? 8 } : m);
+  return testBundle({
+    moves: [...testMoves(), ...mobileMoves(), ...buffMoves()].map(withRecovery).map(change),
+    fighters: fighters ?? mobileBundle().fighters,
+  });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }

@@ -2,12 +2,13 @@
 // The signatures are part of the M2 contract.
 
 import type { Button, CancelTarget, Move } from '../content/schema.ts';
+import { startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
 import { isRunning, movementOf } from './context.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
-import { canAirJump, endAirDash, keepInRoom, startAirJump, startFollowJump, startJump } from './movement.ts';
+import { canAirJump, endAirDash, keepInRoom, motionOn, startAirJump, startFollowJump, startJump } from './movement.ts';
 import { spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -181,6 +182,7 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
 
   if (frame === m.startup + 1 && isActiveFrame(f, ctx)) {
     emit(state, events, 'move_active', { fighter: f.id, moveId: m.id, frame });
+    startBuff(state, f, m, 'active', ctx, events);
     spawnObject(state, f, m, ctx, events);
   }
   const recovery = recoveryOf(f, m);
@@ -211,9 +213,9 @@ function warp(state: GameState, f: FighterState, { x, y, turn }: NonNullable<Mov
   emit(state, events, 'facing_changed', { fighter: f.id, facing: f.facing });
 }
 
-/** The speed that the move gives on this frame. In the air, the speed stays when no range sets it. */
+/** The speed that the move gives on this frame. In the air, the speed stays when no range sets it. In flight, `flightTick` sets it. */
 function selfMotion(f: FighterState, m: Move, frame: number): void {
-  const range = m.selfMotion.find((s) => frame >= s.fromFrame && frame <= s.toFrame);
+  const range = motionOn(m, frame);
   if (range) {
     f.vel.x = f.facing * range.vx || 0; // Never -0.
     if (frame === range.fromFrame && range.vy !== 0) {

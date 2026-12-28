@@ -7,6 +7,7 @@ import {
   DUMMY, PLAYER,
   type Command, type FighterState, type GameConfig, type GameState, type StepContext, type StepResult,
 } from './contracts/types.ts';
+import { buffTick } from './buff.ts';
 import { reject } from './emit.ts';
 import { hitsTick, stunTick } from './hits.ts';
 import { inputCommand, inputTick } from './input.ts';
@@ -43,6 +44,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     airJumpsUsed: 0,
     airDashesUsed: 0,
     airDashTicks: 0,
+    buff: null,
     chainUsed: [],
     knockdownOnLanding: false,
     bounceSpeed: 0,
@@ -57,7 +59,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
 
 export function createGame(config: GameConfig, ctx: StepContext): GameState {
   return {
-    version: 8,
+    version: 9,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),
@@ -74,12 +76,13 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
 }
 
 function copyFighter(f: FighterState): FighterState {
-  const { input, move } = f;
+  const { input, move, buff } = f;
   return {
     ...f,
     pos: { ...f.pos },
     vel: { ...f.vel },
     move: move === null ? null : { ...move, hitLog: move.hitLog.map((h) => ({ ...h })) },
+    buff: buff === null ? null : { ...buff },
     chainUsed: f.chainUsed.slice(),
     combo: { ...f.combo },
     input: {
@@ -142,7 +145,10 @@ export function step(state: GameState, commands: readonly Command[], ctx: StepCo
   if (next.freeze > 0) {
     next.freeze -= 1;
   } else {
-    // 3. Each fighter that is not in hit stop: stun timers, a new move or a cancel, movement, then the move frame.
+    // 3. Each fighter that is not in hit stop. First all buffs count, so a hit in a hold sees the same buff of its attacker
+    // in each place of `state.fighters`.
+    for (const f of next.fighters) if (f.hitStop === 0) buffTick(next, f, ctx, events);
+    // Then the stun timers, a new move or a cancel, movement, then the move frame.
     // A follow jump reads its target as it is here. In the loop, a target in a lower place moved, and one in a higher place did not.
     const launched = next.fighters.filter(isInLaunch).map(copyFighter);
     for (const f of next.fighters) {

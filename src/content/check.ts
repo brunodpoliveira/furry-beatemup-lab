@@ -2,7 +2,7 @@
 // Pure: it takes the parsed JSON of each file. tools/content.ts reads the files.
 
 import { z } from 'zod';
-import { CONTENT_FILES, type ContentBundle, type ContentKind, type FighterDef, type Grab, type Move, type Movement } from './schema.ts';
+import { CONTENT_FILES, type Buff, type ContentBundle, type ContentKind, type FighterDef, type Grab, type Move, type Movement } from './schema.ts';
 
 export interface ContentProblem {
   readonly file: string;
@@ -17,7 +17,7 @@ export interface ContentResult {
 /** The fighter ids that the training room needs (GDD, sections 3 and 9). */
 export const REQUIRED_FIGHTERS = ['fox', 'dummy'] as const;
 
-function checkMove(m: Move, at: (message: string) => void): void {
+function checkMove(m: Move, gravity: number, at: (message: string) => void): void {
   const total = m.startup + m.active + m.recovery;
   const firstActive = m.startup + 1;
   const lastActive = m.startup + m.active;
@@ -36,7 +36,7 @@ function checkMove(m: Move, at: (message: string) => void): void {
     if (m.hits.length === 0) at(`a ${m.type} needs at least one hit window`);
   } else if (m.type === 'self') {
     if (m.hits.length > 0) at('the type "self" has no hit');
-    if (m.selfMotion.length === 0 && !m.warp) at('the type "self" needs a self motion or a warp, or it does nothing');
+    if (m.selfMotion.length === 0 && !m.warp && !m.buff) at('the type "self" needs a self motion or a warp or a buff, or it does nothing');
   } else if (m.hits.length > 0) {
     at(`a ${m.type} has no hit windows: its hit data is in its type data`);
   }
@@ -58,6 +58,7 @@ function checkMove(m: Move, at: (message: string) => void): void {
     if (new Set(m.armor.strengths).size !== m.armor.strengths.length) at('armor.strengths names a strength two times');
   }
   if (m.warp) checkWarp(m, m.warp, at);
+  if (m.buff) checkBuff(m, m.buff, gravity, at);
   if (m.airRecovery !== undefined) checkAirRecovery(m, m.airRecovery, at);
   for (const [i, c] of m.cancels.entries()) {
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
@@ -87,6 +88,48 @@ function checkAirRecovery(m: Move, ticks: number, at: (message: string) => void)
   // The core ends a move before the hits of that tick.
   const hitsAtTheEnd = m.type !== 'projectile' && m.type !== 'self';
   if (ticks === 0 && hitsAtTheEnd) at(`airRecovery 0 ends a ${m.type} before the hits of its last active frame, so it needs 1 or more`);
+}
+
+function checkBuff(m: Move, { on, damagePermille, speedPermille, flight }: Buff, gravity: number, at: (message: string) => void): void {
+  if (damagePermille === undefined && speedPermille === undefined && !flight) at('buff: it has no effect');
+  if (on === 'hit' && (m.type === 'self' || m.type === 'grab')) at(`buff: a move of the type "${m.type}" has no hit that starts it`);
+  if (on === 'hold' && !m.grab) at('buff: only a move with "grab" data has a hold that starts it');
+  if (!flight) return;
+  if (on !== 'active') at('buff: a flight starts with "on": "active"');
+  if (m.stance === 'ground' && m.endsOnLanding) at('buff: a fighter in flight does not land, so a ground move with a flight cannot end on landing');
+  if (!m.selfMotion.some((s) => s.vy > 0 && s.fromFrame <= m.startup)) {
+    at('buff: a flight needs a self motion with vy above 0 before the first active frame');
+  } else if (m.stance === 'ground' && !isOffTheFloor(m, m.startup + 1, gravity)) {
+    at(`buff: the fighter is not over the floor on the first active frame ${m.startup + 1}, so the flight cannot start there`);
+  }
+}
+
+/** True: a ground move has its fighter over the floor on this frame. The same steps as `airTick` and `moveTick` of the core. */
+function isOffTheFloor(m: Move, frame: number, gravity: number): boolean {
+  let y = 0;
+  let speed = 0;
+  let inAir = false;
+  for (let now = 1; now <= frame; now++) {
+    if (inAir) {
+      y += speed - (gravity >> 1);
+      speed -= gravity;
+      if (y <= 0 && speed < 0) {
+        y = 0;
+        inAir = false;
+      }
+    }
+    const range = m.selfMotion.find((s) => now >= s.fromFrame && now <= s.toFrame);
+    if (range?.fromFrame === now && range.vy !== 0) {
+      speed = range.vy;
+      inAir = true;
+    }
+    if (m.warp?.frame === now) {
+      y += m.warp.y;
+      speed = 0;
+      inAir ||= m.warp.y > 0;
+    }
+  }
+  return inAir && y > 0;
 }
 
 /** The rules between the values of one grab. */
@@ -169,7 +212,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
   const moves = new Map(bundle.moves.map((m) => [m.id, m]));
   const styles = new Map(bundle.styles.map((s) => [s.id, s]));
 
-  for (const m of bundle.moves) checkMove(m, (message) => problems.push({ file: 'moves.json', message: `${m.id}: ${message}` }));
+  for (const m of bundle.moves) checkMove(m, bundle.rules.movement.gravity, (message) => problems.push({ file: 'moves.json', message: `${m.id}: ${message}` }));
 
   for (const s of bundle.styles) {
     const at = (message: string): void => {
@@ -199,6 +242,12 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
         const fits = (other: Move | undefined): boolean => other?.group === c.into && other.type !== 'grab' && !other.onlyFrom;
         if (!s.moves.some((other) => fits(moves.get(other)))) at(`"${moveId}" cancels into "${c.into}", but the style has no such move`);
       }
+    }
+    // A fighter in flight does not land, so a move that ends only at the landing would hold it until the flight ends.
+    const flies = s.moves.find((moveId) => moves.get(moveId)?.buff?.flight);
+    for (const moveId of flies ? s.moves : []) {
+      const m = moves.get(moveId);
+      if (m?.stance === 'air' && m.airRecovery === undefined) at(`"${moveId}" needs an airRecovery, because "${flies}" gives a flight`);
     }
     const users = bundle.fighters.filter((f) => f.styleId === s.id);
     const fromRun = s.moves.find((moveId) => moves.get(moveId)?.onlyFrom === 'run');

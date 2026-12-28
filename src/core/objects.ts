@@ -1,6 +1,7 @@
 // Projectiles and beams: the two move types with an object in the room (GDD, sections 7 and 8).
 // The signatures are part of the M2 contract.
 
+import { startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { Move } from '../content/schema.ts';
 import type { ActiveMove, BeamState, FighterState, GameState, ProjectileState, StepContext } from './contracts/types.ts';
@@ -105,6 +106,7 @@ function hitAll(
   cast: ActiveMove | null, ctx: StepContext, events: GameEvent[],
 ): HitResult {
   let best: HitResult = 'miss';
+  const hitBefore = cast?.result === 'hit';
   for (const target of state.fighters) {
     if (target === owner || !hasBody(target, ctx) || !overlap(box, hurtBox(target, ctx))) continue;
     const result = applyHit(state, owner, target, move, hit, { x: fromX, attackerStops: false }, ctx, events);
@@ -112,5 +114,7 @@ function hitAll(
     if (best !== 'hit') best = result;
     if (cast) raiseResult(cast, result);
   }
+  // After all targets of this tick, so they take the same damage. A shot ends at its first hit, also when its owner left the move.
+  if (best === 'hit' && !hitBefore) startBuff(state, owner, move, 'hit', ctx, events);
   return best;
 }

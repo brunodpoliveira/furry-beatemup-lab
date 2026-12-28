@@ -6,7 +6,7 @@ The lead owns this file. Agents read it before every task and ask for changes in
 
 | Module | Paths | Owner | Notes |
 |---|---|---|---|
-| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `hits.ts`, `objects.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
+| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
 | core: skeleton | `src/core/game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` | lead only | The step order, the lookup tables, the box rules, the status change, the hash and the generator |
 | core: contracts | `src/core/contracts/` | lead only | State types, event names, command types |
 | content: data | `content/*.json` | furry-beatemup-content | `rules.json`, `moves.json`, `styles.json`, `fighters.json` |
@@ -54,6 +54,8 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
 | `warped` | fighter, moveId, from (x, y, z), to (x, y, z). `to` is the place after the walls and before the push of two bodies. With a turn, `facing_changed` follows on the same tick. | core: moves |
+| `buff_started` | fighter, moveId (the move that gives the buff), ticks, style (null. Only the borrow, a later rule, gives a style id.) | core: moves, hits, objects |
+| `buff_ended` | fighter, moveId, reason (`time`, `replaced`: a new buff takes its place, and `buff_started` follows. Only a buff with flight has the other three: `hit`, also for a grab, `landing`: `landed` follows, `input`: a new press of the jump button). A `training_reset` with the cause `command` takes a buff away with no event. | core: buff, movement, hits |
 | `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null: see "The frame advantage" below), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (only for a hit that armor took: `true` for the armor of the body type, `'move'` for the armor of the move of the target. hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it), armorLeft (only with `armor: 'move'`: the hits that the armor of this move can still take) | core: hits |
 | `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
 | `launched` | target, vx, vy (below 0 for a spike) | core: hits |
@@ -94,7 +96,7 @@ It is null in these cases:
 2. `inputTick` for each fighter. Inputs count in a freeze and in hit stop too.
 3. `trainingTick`: the dummy acts, and the room resets.
 4. In a freeze: the freeze counter goes down, and the step ends here.
-5. For each fighter that is not in hit stop: `stunTick`, `moveSelect`, `movementTick`, `moveTick`. A fighter in hit stop only counts its hit stop down. A follow jump reads its target as it was before this point, so each place in `state.fighters` gives the same jump.
+5. For each fighter that is not in hit stop: `buffTick`. After that, for each fighter that is not in hit stop: `stunTick`, `moveSelect`, `movementTick`, `moveTick`. A fighter in hit stop only counts its hit stop down. A follow jump reads its target as it was before this point, so each place in `state.fighters` gives the same jump.
 6. `objectsTick`: projectiles and beams start, move and hit.
 7. `pushTick`: fighters on the ground do not overlap, and walls stop them.
 8. `hitsTick`: the held targets go with their attackers. Then the strikes, the grabs that their hits start, and the moves of the type `grab`. These moves find all their targets before one of them connects.

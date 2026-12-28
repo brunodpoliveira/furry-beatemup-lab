@@ -1,6 +1,8 @@
 // Movement in the belt: walk, depth, facing and lock, guard status, dash, back dash, jump, gravity, friction, walls (GDD, sections 5 and 6).
 // The signatures are part of the M2 contract.
 
+import type { Flight, Move } from '../content/schema.ts';
+import { buffedSpeed, endFlight, flightOf } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, InputSample, Sign, StepContext } from './contracts/types.ts';
 import { isRunning, movementOf } from './context.ts';
@@ -16,14 +18,19 @@ import { setStatus } from './status.ts';
  */
 export function movementTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   if (f.status === 'thrown') return;
+  const flight = f.grounded ? undefined : flightOf(f, ctx);
   if (isRunning(f, ctx) && f.input.held.x !== f.facing) stopRun(state, f, events);
   if (f.grounded && (f.status === 'neutral' || f.status === 'guard')) freeTick(state, f, ctx, events);
   else if (f.grounded && f.status === 'dash') tryJump(state, f, ctx, events);
   else if (f.status === 'air' && canAirJump(f, ctx) && freshPresses(f.input).includes('jump')) startAirJump(state, f, ctx, events);
-  else if (f.status === 'air') tryAirDash(state, f, ctx, events);
+  else if (f.status === 'air') {
+    if (flight && f.airDashTicks === 0) turn(state, f, events);
+    tryAirDash(state, f, ctx, events);
+  }
 
   // A jump that starts on this tick moves on this tick too.
   if (f.grounded) groundTick(state, f, ctx, events);
+  else if (flight && f.airDashTicks === 0) flightTick(state, f, flight, ctx, events);
   else airTick(state, f, ctx, events);
   // The slide has the speed and the friction of a push on a target, so an armored hit opens the same distance as a normal one.
   f.pos.x += f.recoilX;
@@ -36,18 +43,23 @@ function freeTick(state: GameState, f: FighterState, ctx: StepContext, events: G
   const { held } = f.input;
   const guard = isHeld(f.input, 'guard');
   setStatus(state, f, guard ? 'guard' : 'neutral', 0, events);
-  if (!guard && held.x !== 0 && held.x !== f.facing) {
-    f.facing = held.x;
-    emit(state, events, 'facing_changed', { fighter: f.id, facing: f.facing });
-  }
+  turn(state, f, events);
   if (tryJump(state, f, ctx, events)) return;
   if (doubleTap(f.input.history, guard ? -1 : 1, state.tick, rules.dashTapTicks)) {
     startDash(state, f, guard, ctx, events);
     return;
   }
   const part = guard ? rules.lockWalkPermille : 1000;
-  f.vel.x = mulPermille(held.x * rules.walkSpeedX, part);
-  f.vel.z = mulPermille(held.z * rules.walkSpeedZ, part);
+  f.vel.x = mulPermille(buffedSpeed(f, held.x * rules.walkSpeedX, ctx), part) || 0; // Never -0.
+  f.vel.z = mulPermille(buffedSpeed(f, held.z * rules.walkSpeedZ, ctx), part) || 0;
+}
+
+/** The stick turns a free fighter. The held guard button locks the facing. */
+function turn(state: GameState, f: FighterState, events: GameEvent[]): void {
+  const { x } = f.input.held;
+  if (x === 0 || x === f.facing || isHeld(f.input, 'guard')) return;
+  f.facing = x;
+  emit(state, events, 'facing_changed', { fighter: f.id, facing: x });
 }
 
 /** The stick left the forward direction. The fighter is free on this tick, so it can turn, jump or guard at once. */
@@ -81,9 +93,15 @@ function startDash(state: GameState, f: FighterState, back: boolean, ctx: StepCo
   const rules = movementOf(f, ctx);
   const run = !back && rules.run !== undefined;
   setStatus(state, f, back ? 'backdash' : 'dash', back ? rules.backdashTicks : run ? 0 : rules.dashTicks, events);
-  f.vel.x = back ? -f.facing * rules.backdashSpeed : f.facing * rules.dashSpeed;
+  f.vel.x = dashSpeed(f, ctx);
   f.vel.z = 0;
   emit(state, events, 'dash_started', { fighter: f.id, back, ...(run ? { run } : {}) });
+}
+
+/** The speed along the stage in a dash, a run or a back dash. */
+function dashSpeed(f: FighterState, ctx: StepContext): number {
+  const rules = movementOf(f, ctx);
+  return buffedSpeed(f, f.status === 'backdash' ? -f.facing * rules.backdashSpeed : f.facing * rules.dashSpeed, ctx);
 }
 
 /**
@@ -112,6 +130,8 @@ export function endAirDash(state: GameState, f: FighterState, reason: 'time' | '
 function groundTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const slides = f.status === 'hitstun' || f.status === 'blockstun' || f.status === 'knockdown' || f.status === 'getup';
   if (slides) f.vel.z = 0;
+  // A buff can start or end in a dash, and a run has no time limit.
+  if (f.status === 'dash' || f.status === 'backdash') f.vel.x = dashSpeed(f, ctx);
   f.pos.x += f.vel.x;
   f.pos.z += f.vel.z;
   if (slides) {
@@ -156,10 +176,41 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
   if (f.pos.y > 0 || f.vel.y >= 0) return;
 
   f.pos.y = 0;
-  if (f.bounceSpeed > 0) {
-    bounce(state, f, events);
-    return;
+  if (f.bounceSpeed > 0) bounce(state, f, events);
+  else land(state, f, events);
+}
+
+/** The self motion of the move on this frame, or undefined. */
+export function motionOn(m: Move, frame: number): Move['selfMotion'][number] | undefined {
+  return m.selfMotion.find((s) => frame >= s.fromFrame && frame <= s.toFrame);
+}
+
+/**
+ * One tick of a fighter in flight, with no gravity. The stick moves a free fighter along the stage and up and down.
+ * In a move, the self motion gives both speeds for its frames, and with none the fighter stays at its place.
+ */
+function flightTick(state: GameState, f: FighterState, flight: Flight, ctx: StepContext, events: GameEvent[]): void {
+  const { held } = f.input;
+  if (f.move) {
+    const m = ctx.moveById.get(f.move.moveId);
+    // An attacker that waits for its hold does not move.
+    const motion = m && f.waitTicks === 0 ? motionOn(m, f.move.frame) : undefined;
+    f.vel = { x: f.facing * (motion?.vx ?? 0) || 0, y: motion?.vy ?? 0, z: 0 }; // Never -0.
+  } else {
+    f.vel = { x: held.x * flight.speedX, y: -held.z * flight.speedY || 0, z: 0 };
   }
+  // A flight that starts over its highest place keeps its height until the stick brings the fighter down.
+  const y = Math.min(f.pos.y + f.vel.y, Math.max(f.pos.y, flight.maxYTmm));
+  f.vel.y = y - f.pos.y;
+  f.pos.x += f.vel.x;
+  f.pos.y = Math.max(y, 0);
+  if (y > 0) return;
+  endFlight(state, f, 'landing', ctx, events);
+  land(state, f, events);
+}
+
+/** A fighter comes to the floor and does not bounce. The caller sets the height. */
+function land(state: GameState, f: FighterState, events: GameEvent[]): void {
   f.vel.y = 0;
   touchDown(state, f, events);
   if (f.status === 'air') {

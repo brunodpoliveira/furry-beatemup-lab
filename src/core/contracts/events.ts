@@ -21,6 +21,8 @@ export const EVENT_NAMES = [
   'move_ended',
   'freeze_started',
   'warped',
+  'buff_started',
+  'buff_ended',
   // M2: hits
   'hit',
   'guarded',

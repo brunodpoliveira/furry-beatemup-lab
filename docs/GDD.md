@@ -112,6 +112,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | armor (optional) | PROPOSED: frames in which the move takes some hits with no interrupt (see "Move armor" below) |
 | warp (optional) | PROPOSED: the fighter goes to a new place at once (see "The warp" below) |
 | air recovery (optional) | PROPOSED: the move can end in the air (see "The air recovery" below) |
+| buff (optional) | PROPOSED: the move changes its own fighter for a set time (see "The timed buff" and "Flight" below) |
 | only from (optional) | `run`: the move starts only from a run (see "The run" below) |
 | type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
 
@@ -192,7 +193,7 @@ A move can have armor in some of its frames. The data is `armor` of the move:
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 3 of `docs/styles/CORE-RULES.md`.
 
-A move of the type `self` has no hit and no object. It acts only on its own fighter: it moves the fighter, or it warps the fighter.
+A move of the type `self` has no hit and no object. It acts only on its own fighter: it moves the fighter, it warps the fighter, or it gives the fighter a buff.
 
 - A ground normal can cancel into it on hit or on guard, as into each special.
 - A hit in its startup interrupts it, and then its effect does not come. A grab takes the fighter as usual.
@@ -255,6 +256,51 @@ A projectile can have `speedY`, a speed up or down for each tick.
 - A shot that goes up ends at a wall or at the end of its life. The room has no ceiling.
 - A hit, the guard, the armor and the freeze work as for each projectile.
 - A shot from the air starts at the height of its fighter.
+
+### The timed buff
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 8 of `docs/styles/CORE-RULES.md`.
+
+A move can give its own fighter a buff for a set time. The data is `buff` of the move:
+
+| Field | Meaning |
+|---|---|
+| `on` | What starts the buff. `active`: the first active frame. `hit`: the first hit with no guard. `hold`: the start of the hold. |
+| `ticks` | The time of the buff |
+| `damagePermille` | The part of the damage that each hit of the fighter does. 1200 is 20% more. |
+| `speedPermille` | The part of the speed of the walk, the dash, the run and the back dash |
+| `flight` | The flight (see below) |
+
+- A fighter has one buff at a time. A new buff takes the place of the old one.
+- The damage part comes before the damage scale of the combo. It counts for strikes, shots, beams, grabs, the hits in a hold and the chip damage.
+- The hit that starts a buff does not have that buff.
+- A shot uses the buff that its fighter has at the moment of the hit.
+- The speed part does not change a jump, a dash in the air or the motion of a move.
+- A hit, a knockdown, a hold or a guard does not end a plain buff. Only its time or a new buff ends it.
+- An armored hit is a hit, so it starts a buff with `hit`. A guarded hit does not.
+- The ticks of a hit stop and of a freeze do not count. The reset of the training room takes the buff away.
+
+### Flight
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 9 of `docs/styles/CORE-RULES.md`.
+
+A buff can have `flight` data: `speedX`, `speedY` and `maxYTmm`, the highest place of the feet. While the buff runs, the fighter does not fall.
+
+- Left and right on the stick move the fighter along the stage and turn it. With GRD held, the facing stays.
+- Up and down on the stick move the fighter up and down. It does not move in the depth of the belt.
+- The air normals, the air specials and the air dash work. The fighter cannot guard.
+- In a move, the fighter stays at its place. A self motion of the move moves it for its frames, with no fall.
+- A hit in the air gives no hang to a fighter in flight.
+- A fighter in the air does not push. So it can fly over the opponent. The walls stop it.
+
+The flight ends when the time of the buff ends. Four more things end it:
+
+- A hit that interrupts, or a grab. A hit that armor takes does not end it.
+- The floor. The fighter lands as after a jump.
+- A new press of JMP. The fighter falls, and this press gives no jump. In a move, the move goes on. The next press gives the air jump.
+- A new buff.
+
+A flight starts in the air, so its move needs a jump before its first active frame. Each air move of a style with a flight needs an air recovery.
 
 ### The run
 

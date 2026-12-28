@@ -313,7 +313,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A move can give its fighter a buff for a set time. A fighter has one buff at a time.
 - The buff starts on the first active frame, on a hit, or when a hold starts. The data says which.
 - A buff can scale the damage of the fighter, and it can scale its walk and its dash.
-- Core: NEW, rule 8: `MoveSchema.buff`.
+- Core: it has this now: rule 8, `MoveSchema.buff` (task 0611).
 - Moves: Whetted fang and Sheepskin.
 
 ### 5.3 The borrow

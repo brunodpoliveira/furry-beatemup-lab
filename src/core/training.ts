@@ -88,6 +88,7 @@ function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events
     f.airJumpsUsed = 0;
     f.airDashesUsed = 0;
     f.airDashTicks = 0;
+    f.buff = null;
     f.chainUsed = [];
     f.knockdownOnLanding = false;
     f.bounceSpeed = 0;

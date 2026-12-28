@@ -330,7 +330,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### 5.4 A move with no hit
 
 - A move of the type `self` has no hit. It acts only on its own fighter.
-- Core: it has this now: rule 3, the move type `self` (task 0608). The buff waits for rule 8.
+- Core: it has this now: rule 3, the move type `self` (task 0608).
 - Moves: Burner lift.
 
 ### 5.5 Flight
@@ -338,7 +338,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A move can give its fighter a buff for a set time.
 - A buff with flight data stops gravity, and the stick moves the fighter in the air.
 - The flight ends when its time ends. A hit, a landing or a press of JMP also ends it.
-- Core: NEW, rules 8 and 9: `MoveSchema.buff` and `buff.flight`.
+- Core: it has this now: rules 8 and 9, `MoveSchema.buff` and `buff.flight` (task 0611).
 - Moves: Burner lift.
 
 ### 5.6 The air dash

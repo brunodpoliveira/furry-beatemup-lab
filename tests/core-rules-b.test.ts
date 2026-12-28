@@ -1,6 +1,6 @@
 // The rules 3 to 7 of the roster styles (docs/styles/CORE-RULES.md, sections 5 to 9): a move with no hit, the warp, the air
 // recovery, the air dash and the shot at an angle. The moves are `mobileMoves` of the test bundle.
-// Two tests of the design wait for later rules: a move with a buff (rule 3, test 1) for rule 8, and the flight (rule 5, test 5) for rule 9.
+// Two tests of the design are in core-rules-c.test.ts: a move with a buff (rule 3, test 1), and an air normal in flight (rule 5, test 5).
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { Button, ContentBundle, Move } from '../src/content/schema.ts';

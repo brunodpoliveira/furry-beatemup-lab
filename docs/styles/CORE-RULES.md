@@ -159,7 +159,7 @@ circleStepTicks: pos,   // ticks from one main direction of the turn to the next
 
 Task 0608 built the rules 3 to 7 in the core. The tests are in `tests/core-rules-b.test.ts`. Bruno did not confirm them.
 
-The part of this rule for a buff waits for rule 8. Until then, the content check wants a self motion or a warp.
+Task 0611 built the part of this rule for a buff. The second half of test 1 is in `tests/core-rules-c.test.ts`.
 
 ### The rule
 
@@ -284,7 +284,7 @@ The content check:
 - **Armor:** No own rule.
 - **Hit stop and freeze:** The ticks of the air recovery do not count in these two.
 - **The air:** The fighter falls for the whole move. The air recovery does not stop gravity.
-- **Flight:** A fighter in flight does not land. So each air move of a style with a flight buff needs an air recovery. The content check makes sure of it. This check and test 5 wait for rule 9.
+- **Flight:** A fighter in flight does not land. So each air move of a style with a flight buff needs an air recovery. The content check makes sure of it. Test 5 is in `tests/core-rules-c.test.ts`.
 
 ### Tests
 
@@ -387,6 +387,8 @@ The reason list of `projectile_ended` gets the value `floor`.
 
 ## 10. Rule 8: the timed buff
 
+Task 0611 built the rules 8 and 9 in the core. The tests are in `tests/core-rules-c.test.ts`. Bruno did not confirm them. The borrow waits for rule 11.
+
 ### The rule
 
 A move can give its fighter a buff. A buff lasts a set number of ticks, and it changes the fighter for that time. A fighter has one buff at a time: a new buff takes the place of the old one.
@@ -401,6 +403,14 @@ The plain effects of a buff:
 
 - `damagePermille` scales the damage of each hit of the fighter. The core applies it before the damage scale of the combo.
 - `speedPermille` scales the walk, the dash and the back dash. It does not change a jump or the self motion of a move.
+
+PROPOSED, where the first text of this rule was silent:
+
+- A buff of n ticks works for the n ticks after the tick that starts it, as a stun does.
+- The hit that starts a buff does not have it. Two targets of one hit take the same damage.
+- The damage of a grab and of the hits in its hold is damage of a hit, so the buff scales it.
+- A run is a dash, so the buff scales it. The speed changes on the tick when the buff starts or ends.
+- The buff does not scale the air dash or the flight.
 
 Rules 9 and 11 add two more effects.
 
@@ -423,6 +433,12 @@ buff: { move: number, ticksLeft: number, style: number } | null,
 ```
 
 The effects come from the data of the move with the index `move`. So the state holds no copy of them.
+
+The content check:
+
+- A buff has one effect or more.
+- `on: hit` is for a strike, a rush, a projectile and a beam. A grab uses `on: hold`.
+- `on: hold` is only for a move with grab data.
 
 ### Events
 
@@ -467,6 +483,16 @@ The flight ends when the time of the buff ends. Three more things end it, each w
 - The floor: the reason `landing`. The fighter lands as after a jump.
 - A new press of JMP: the reason `input`. The fighter falls, and this press gives no air jump.
 
+PROPOSED, where the first text of this rule was silent:
+
+- A press of JMP from before the start of the flight is not a new press. It does nothing.
+- A press of JMP in a move ends the flight, and the move goes on. It gives no jump cancel.
+- The self motion of a move gives both of its speeds on each of its frames, because no gravity changes them.
+- An attacker that waits for its hold stays at its place.
+- An air hit gives no hang (`rules.hit.hang`) to an attacker in flight.
+- A fighter that is over `maxYTmm` keeps its height until the stick brings it down.
+- At the end, the speed along the stage stays, and a speed up goes to 0.
+
 ### Data
 
 ```ts
@@ -481,7 +507,8 @@ z.strictObject({
 The content check for a move with flight data:
 
 - The buff starts with `on: active`.
-- The move has a self motion with a speed up before its first active frame. So the fighter is off the floor when the flight starts.
+- The move has a self motion with a speed up before its first active frame. So the fighter is off the floor when the flight starts. For a ground move, the check plays the jump arc and refuses a landing before that frame.
+- A ground move with a flight does not end on landing. In flight it would not end.
 - Each air move of a style with such a move has an air recovery (rule 5).
 
 ### Events
@@ -678,7 +705,7 @@ Each of these was a choice. The design works with no rule for them.
 
 ## 18. What this file could not check
 
-- The fields of rule 1 and of the rules 3 to 7 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
+- The fields of rule 1 and of the rules 3 to 9 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
 - `tests/core-rules-a.test.ts` proves the data shapes of the grappler in the core: a special grab, a hyper grab, a running grab, a grab for the air and one for both.
 - The same file proves a beam in the group `special` and a special with the strength `light`.
 - The grappler still needs a bot that plays these grabs in a combo.
