@@ -6,32 +6,55 @@ import type { Move } from '../../content/schema.ts';
 import type { FighterStatus } from '../../core/index.ts';
 import type { Key, Motion, Pose } from '../rig/sampler.ts';
 
-/** A key pose at a part of the way through its phase: 0 is the start, 1 is the end. */
-export interface PartKey extends Omit<Key, 'f'> {
+/** A key pose at a part of the way through its phase: 0 is the start, 1 is the end. `P` is the pose of the body plan. */
+export interface PartKey<P = Pose> extends Omit<Key<P>, 'f'> {
   readonly at: number;
 }
-export type Part = readonly [PartKey, ...PartKey[]];
+export type Part<P = Pose> = readonly [PartKey<P>, ...PartKey<P>[]];
 
-export interface MoveClip {
+/** A key pose with no time of its own. */
+export type FreeKey<P = Pose> = Omit<Key<P>, 'f'>;
+
+/** The poses of an attacker that waits for the hold of its grab (`grab.attackerWaits`). */
+export interface HoldClip<P = Pose> {
+  /** at 0: the tick that takes the target. at 1 would be the first `back` pose. */
+  readonly grip: Part<P>;
+  /**
+   * One pair of poses for each hit of the hold, in this order, again and again.
+   * `back` is half a gap before the hit. `strike` is on the tick of the hit.
+   */
+  readonly hits: readonly { readonly back: FreeKey<P>; readonly strike: FreeKey<P> }[];
+  /** at 0 would be the last hit. at 1: the end of the hold. The recovery follows, so this is the last active pose. */
+  readonly end: Part<P>;
+}
+
+export interface MoveClip<P = Pose> {
   /** at 0: the pose before frame 1. at 1 would be the first active frame. */
-  readonly startup: Part;
+  readonly startup: Part<P>;
   /**
    * at 0: the first active frame. at 1: the last active frame.
    * A move with more than one hit window plays `active` in each window.
    */
-  readonly active: Part;
+  readonly active: Part<P>;
   /** The last hit window, when it differs from the others. */
-  readonly last?: Part;
+  readonly last?: Part<P>;
   /** The poses between two hit windows. */
-  readonly between?: Part;
+  readonly between?: Part<P>;
+  /** The hold of a grab. Without it, the attacker holds its last active pose. */
+  readonly hold?: HoldClip<P>;
   /** After the active frames, until the landing. Only for a move that ends on landing. The last pose holds. */
-  readonly fall?: Part;
+  readonly fall?: Part<P>;
   /** at 1: the first frame after the move. */
-  readonly recovery: Part;
+  readonly recovery: Part<P>;
 }
+
+/** Clips by move id. */
+export type MoveClips<P = Pose> = Readonly<Partial<Record<string, MoveClip<P>>>>;
 
 /** The ticks that the `fall` part takes. The last pose then holds until the landing. */
 const FALL_TICKS = 10;
+/** The ticks that a pinned body takes from the blow to the floor. */
+const PIN_FALL_TICKS = 4;
 
 /**
  * How a status clip gets its frame.
@@ -77,8 +100,24 @@ export function reversed<P>(name: string, motion: Motion<P>): Motion<P> {
   return { name, keys: [first, ...rest] };
 }
 
+/** The clips of a target in a pin. `fall` goes from the blow to the floor, with no bounce. `lie` holds the body there. */
+export interface PinClips<P = Pose> {
+  readonly fall: StatusClip<P>;
+  readonly lie: StatusClip<P>;
+}
+
+/** Makes the clips of a pin from the first pose and the last pose of the knockdown. */
+export function pinClips<P>({ status }: ClipSet<P>): PinClips<P> {
+  const { name, keys } = status.knockdown.motion;
+  const lying = keys.at(-1) ?? keys[0];
+  return {
+    fall: { clock: 'elapsed', motion: { name: `${name} in a pin`, keys: [{ ...keys[0], f: 0 }, { ...lying, f: PIN_FALL_TICKS, e: 'in' }] } },
+    lie: { clock: 'elapsed', motion: { name: `${name} after a pin`, keys: [{ ...lying, f: 0 }] } },
+  };
+}
+
 /** Puts the keys of a part on the frames `from` to `to`. A part of one frame keeps only its first key. */
-function place(part: Part, from: number, to: number): Key[] {
+function place<P>(part: Part<P>, from: number, to: number): Key<P>[] {
   const keys = to > from ? part : part.slice(0, 1);
   return keys.map(({ at, ...key }) => ({ ...key, f: from + at * (to - from) }));
 }
@@ -94,7 +133,7 @@ function activeWindows(move: Move): FrameWindow[] {
   return [{ from: move.startup + 1, to: move.startup + move.active }];
 }
 
-function activeKeys(clip: MoveClip, move: Move): Key[] {
+function activeKeys<P>(clip: MoveClip<P>, move: Move): Key<P>[] {
   const windows = activeWindows(move);
   return windows.flatMap((w, i) => {
     const next = windows[i + 1];
@@ -104,32 +143,51 @@ function activeKeys(clip: MoveClip, move: Move): Key[] {
 }
 
 /** Drops a key that is not after the key before it. The sampler needs rising frame numbers. */
-function rising(name: string, keys: readonly Key[]): Motion {
+function rising<P>(name: string, keys: readonly Key<P>[]): Motion<P> {
   const [first, ...rest] = keys;
   if (!first) throw new Error(`the clip "${name}" has no key`);
-  const out: [Key, ...Key[]] = [first];
+  const out: [Key<P>, ...Key<P>[]] = [first];
   for (const key of rest) if (key.f > (out.at(-1)?.f ?? 0)) out.push(key);
   return { name, keys: out };
 }
 
-export interface MoveMotions {
+/** The motion of a hold. Frame 0 is the tick that takes the target, and each `strike` pose is on the tick of its hit. */
+function holdMotion<P>(clip: HoldClip<P>, move: Move): Motion<P> | null {
+  const { grab } = move;
+  if (!grab?.attackerWaits) return null;
+  const { count, firstTick, gapTicks } = grab.holdHits ?? { count: 0, firstTick: grab.holdTicks, gapTicks: 0 };
+  const hits = Array.from({ length: count }, (_, i): Key<P>[] => {
+    const pair = clip.hits[i % clip.hits.length];
+    const at = firstTick + i * gapTicks;
+    return pair ? [{ ...pair.back, f: at - gapTicks / 2 }, { ...pair.strike, f: at }] : [];
+  }).flat();
+  const lastHit = hits.at(-1)?.f ?? 0;
+  return rising(`${move.id} hold`, [
+    ...place(clip.grip, 0, hits[0]?.f ?? firstTick), ...hits, ...(lastHit < grab.holdTicks ? place(clip.end, lastHit, grab.holdTicks) : []),
+  ]);
+}
+
+export interface MoveMotions<P = Pose> {
   /** The frame of this motion is `move.frame`. */
-  readonly main: Motion;
+  readonly main: Motion<P>;
   /** The frame of this motion is the number of frames after the landing. Null: the move does not end on landing. */
-  readonly landing: Motion | null;
+  readonly landing: Motion<P> | null;
+  /** The frame of this motion is the number of ticks of the hold. Null: the attacker does not wait, or the clip has no hold. */
+  readonly hold: Motion<P> | null;
 }
 
 /** Puts a move clip on the frame data of its move. */
-export function moveMotions(clip: MoveClip, move: Move): MoveMotions {
+export function moveMotions<P>(clip: MoveClip<P>, move: Move): MoveMotions<P> {
   const lastActive = move.startup + move.active;
+  const hold = clip.hold ? holdMotion(clip.hold, move) : null;
   // A hyper holds frame 1 in its freeze. So its first key is the pose of that hold.
   const startup = place(clip.startup, move.freezeTicks > 0 ? 1 : 0, move.startup + 1);
   const active = activeKeys(clip, move);
   if (!move.endsOnLanding) {
     const recovery = place(clip.recovery, lastActive, lastActive + move.recovery);
-    return { main: rising(move.id, [...startup, ...active, ...recovery]), landing: null };
+    return { main: rising(move.id, [...startup, ...active, ...recovery]), landing: null, hold };
   }
   const main = rising(move.id, [...startup, ...active, ...(clip.fall ? place(clip.fall, lastActive, lastActive + FALL_TICKS) : [])]);
   const before = main.keys.at(-1) ?? main.keys[0];
-  return { main, landing: rising(`${move.id} landing`, [{ ...before, f: 0 }, ...place(clip.recovery, 0, move.recovery)]) };
+  return { main, landing: rising(`${move.id} landing`, [{ ...before, f: 0 }, ...place(clip.recovery, 0, move.recovery)]), hold };
 }

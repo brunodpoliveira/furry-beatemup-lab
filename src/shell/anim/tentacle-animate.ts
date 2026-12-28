@@ -2,16 +2,13 @@
 
 import { hurtBox, type FighterState, type StepContext } from '../../core/index.ts';
 import { BODIES } from '../rig/skeleton.ts';
-import { sampleTentacle, type TentacleMotion, type TentacleSample } from '../rig/tentacle-sampler.ts';
+import { sampleTentacle, type TentaclePose, type TentacleSample } from '../rig/tentacle-sampler.ts';
 import { tentacleHeight } from '../rig/tentacle-skeleton.ts';
-import { clockFrame, statusClip } from './animate.ts';
+import { planFrame, type MotionFrame } from './animate.ts';
 import { TENTACLE_CLIPS } from './tentacle-statuses.ts';
 
 /** The motion and the frame that a tentacle creature shows now. Its moves have no clips yet: they show the clip of the status. */
-export function tentacleMotionFrame(f: FighterState, ctx: StepContext): { motion: TentacleMotion; frame: number } {
-  const clip = statusClip(f, TENTACLE_CLIPS);
-  return { motion: clip.motion, frame: clockFrame(clip, f, ctx) };
-}
+export const tentacleMotionFrame = (f: FighterState, ctx: StepContext): MotionFrame<TentaclePose> => planFrame(f, ctx, TENTACLE_CLIPS);
 
 /** The height of the floor in the pose frame. The model has the size of the standing box, so this height has the same scale. */
 function floorOf(f: FighterState, ctx: StepContext): number {

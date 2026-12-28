@@ -1,13 +1,19 @@
 // The clips of the quadruped (task 0403): a pose for each status, the gaits, and the pose for a core state.
 import { describe, expect, it } from 'vitest';
+import type { Move } from '../src/content/schema.ts';
 import { movementOf } from '../src/core/context.ts';
-import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameState } from '../src/core/index.ts';
+import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState } from '../src/core/index.ts';
 import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
+import { poseOf } from '../src/shell/anim/animate.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
 import { quadMotionFrame, quadPoseOf } from '../src/shell/anim/quad-animate.ts';
+import { QUAD_MOVE_CLIPS } from '../src/shell/anim/quad-moves.ts';
 import { QUAD_CLIPS } from '../src/shell/anim/quad-statuses.ts';
+import { slimePoseOf } from '../src/shell/anim/slime-animate.ts';
+import { tentaclePoseOf } from '../src/shell/anim/tentacle-animate.ts';
 import { QUAD_LEGS } from '../src/shell/rig/quad-skeleton.ts';
-import { SWAY_FRAMES } from '../src/shell/rig/quad-sampler.ts';
+import { sampleQuad, SWAY_FRAMES, type QuadKey, type QuadPose } from '../src/shell/rig/quad-sampler.ts';
+import { BODIES } from '../src/shell/rig/skeleton.ts';
 import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
@@ -28,7 +34,7 @@ const clips = [...Object.values(QUAD_CLIPS.status), QUAD_CLIPS.walk, QUAD_CLIPS.
 describe('the clips of the quadruped', () => {
   it('cover each fighter status, with a pose of its own', () => {
     expect(Object.keys(QUAD_CLIPS.status).sort()).toEqual([...STATUSES].sort());
-    // A later task adds the clips of the moves. Until then, a move shows the stand.
+    // `move` is the stand: it shows only for a move with no clip.
     const poses = STATUSES.filter((s) => s !== 'move').map((status) => JSON.stringify(quadPoseOf(quad({ status, statusTicks: 8, ticksLeft: 8 }), ctx).rot));
     expect(new Set(poses).size).toBe(STATUSES.length - 1);
   });
@@ -130,5 +136,90 @@ describe('the pose for a core state', () => {
     }
     expect(holds).toBeGreaterThan(10);
     expect([...seen]).toEqual(expect.arrayContaining(['neutral', 'hitstun', 'launched', 'knockdown', 'getup', 'thrown']));
+  });
+});
+
+describe('the hold of a grab', () => {
+  const holders = (ctx.content.styles.find((s) => s.id === 'feral')?.moves ?? [])
+    .map((id) => ctx.moveById.get(id)).filter((m) => m !== undefined).filter((m) => m.grab);
+  /** The same data with 9 decimals: a turn of 0 between two key poses changes the last digit of a rotation. */
+  const rounded = (data: unknown): unknown =>
+    JSON.parse(JSON.stringify(data, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0 : v)));
+  /** The pose of a fighter, for each body plan. The tail lags behind the key pose, so it does not count. */
+  const rotOf = (f: FighterState): unknown => {
+    const plan = ctx.fighterById.get(f.fighterId)?.bodyPlan;
+    if (plan === 'quad') return rounded(quadPoseOf(f, ctx).rot);
+    if (plan === 'slime') return rounded(slimePoseOf(f, ctx));
+    return rounded(plan === 'tentacle' ? tentaclePoseOf(f, ctx) : { ...poseOf(f, ctx).rot, tail1: null, tail2: null });
+  };
+
+  /** Starts the last active frame of a move as if the strike touched on it, and gives the state of each tick to the end of the move. */
+  function playHold(m: Move, dummyFighter: string): { states: GameState[]; events: GameEvent[] } {
+    let state = createGame({ seed: 1, playerFighter: 'quad', dummyFighter }, ctx);
+    const [player, dummy] = state.fighters;
+    if (!player || !dummy) throw new Error('no fighters');
+    dummy.pos.x = player.pos.x + 9000;
+    player.status = 'move';
+    player.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0 };
+    const states: GameState[] = [];
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 200 && state.fighters[PLAYER]?.status === 'move'; i++) {
+      const next = step(state, [], ctx);
+      state = next.state;
+      states.push(state);
+      events.push(...next.events);
+    }
+    return { states, events };
+  }
+  const player = (s: GameState): FighterState => s.fighters[PLAYER] as FighterState;
+  const target = (s: GameState): FighterState => s.fighters[DUMMY] as FighterState;
+
+  it.each(holders.map((m) => [m.id, m] as const))('%s: each hit of the hold is on its strike pose, and the hold flows into the recovery', (_, m) => {
+    const { states, events } = playHold(m, 'dummy');
+    const clip = QUAD_MOVE_CLIPS[m.id];
+    if (!clip?.hold || !m.grab?.holdHits) throw new Error(`no hold for ${m.id}`);
+    const keyRot = (key: { root: QuadKey['root']; pose: QuadPose }): unknown =>
+      rounded(sampleQuad({ name: 'key', keys: [{ f: 0, root: key.root, pose: key.pose }] }, 0, BODIES.normal).rot);
+    const bites = events.filter((e) => e.name === 'hit' && e.detail.hold === true);
+    expect(bites).toHaveLength(m.grab.holdHits.count);
+    bites.forEach((e, i) => {
+      // An event has the tick before the step, and the state after the step has the next one.
+      const at = states.find((s) => s.tick === e.time + 1);
+      const strike = clip.hold?.hits[i % clip.hold.hits.length]?.strike;
+      if (!at || !strike) throw new Error('no strike pose');
+      expect(rotOf(player(at)), `${m.id} hit ${i}`).toEqual(keyRot(strike));
+    });
+    // The last pose of the hold is the last active pose, so the recovery starts from it.
+    const end = clip.hold.end.at(-1);
+    const active = clip.active.at(-1);
+    expect(end && keyRot(end)).toEqual(active && keyRot(active));
+  });
+
+  it('a pin puts the target flat on the floor under the body, on each body plan', () => {
+    for (const m of holders.filter((x) => x.grab?.pin)) {
+      for (const { id } of ctx.content.fighters) {
+        const { states } = playHold(m, id);
+        // The fall takes 4 ticks. The dome of the slime and the chains of the tentacle creature trail behind it for some more ticks.
+        const settled = id === 'slime' || id === 'tentacle' ? 12 : 4;
+        const held = states.filter((s) => target(s).status === 'thrown' && target(s).statusTicks >= settled);
+        const after = states.filter((s) => target(s).status === 'knockdown');
+        expect(held.length, `${m.id} on ${id}`).toBeGreaterThan(10);
+        expect(after.length, `${m.id} on ${id}`).toBeGreaterThan(5);
+        // The end of a knockdown is the lying body. It shows from the fall to the floor until the body gets up.
+        const lying = rotOf({ ...target(held[0] as GameState), status: 'knockdown', heldBy: -1, heldMove: -1, ticksLeft: 0 });
+        for (const s of [...held, ...after]) {
+          expect(target(s).pos.x, `${m.id} on ${id}`).toBe(player(s).pos.x);
+          expect(rotOf(target(s)), `${m.id} on ${id}, tick ${s.tick}`).toEqual(lying);
+        }
+      }
+    }
+  });
+
+  it('a throw keeps the hanging pose of the target', () => {
+    const m = holders.find((x) => x.id === 'jaw-fling');
+    if (!m) throw new Error('no throw');
+    const held = playHold(m, 'quad').states.map(target).find((f) => f.status === 'thrown' && f.statusTicks === 7);
+    if (!held) throw new Error('no hold');
+    expect(quadMotionFrame(held, ctx).motion).toBe(QUAD_CLIPS.status.thrown.motion);
   });
 });

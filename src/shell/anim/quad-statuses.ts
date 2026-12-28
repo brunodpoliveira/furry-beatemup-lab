@@ -1,22 +1,14 @@
 // The clip of each fighter status for the quadruped. Pure data. Task 0403 wrote these poses for this game.
-// Turns about x: above 0, the front goes down. The right side of the body is near the camera when it faces right.
-// A paw target is in metres from the place of the paw in the stand. Leg directions are for a body that does not stand.
+// `quad-pose.ts` explains the turns, the paw targets and the leg directions.
 
-import { paw, QUAD_STANCE, QUAD_YAW, STAND_LEGS } from '../rig/quad-poses.ts';
-import type { LegDirections, LegPose, PawTarget, QuadKey, QuadPose } from '../rig/quad-sampler.ts';
+import { paw, STAND_LEGS } from '../rig/quad-poses.ts';
+import type { LegDirections, PawTarget, QuadKey, QuadPose } from '../rig/quad-sampler.ts';
 import type { LegName } from '../rig/quad-skeleton.ts';
-import type { Turns } from '../rig/sampler.ts';
 import { loop, reversed, type ClipSet, type StatusClip } from './clip.ts';
 import { d, w } from './pose.ts';
+import { legs, pitch, Q, R, type Legs } from './quad-pose.ts';
 
 type Clip = StatusClip<QuadPose>;
-type Legs = Readonly<Record<LegName, LegPose>>;
-
-const Q = (over: Partial<QuadPose> = {}): QuadPose => ({ ...QUAD_STANCE, ...over });
-/** The hips: metres from their place in the stand with straight legs. */
-const R = (x = 0, y = 0, yaw = QUAD_YAW): QuadKey['root'] => ({ x, y, yaw });
-const pitch = (degrees: number): Turns => [['x', degrees]];
-const legs = (frontL: LegPose, frontR: LegPose, rearL: LegPose, rearR: LegPose): Legs => ({ frontL, frontR, rearL, rearR });
 
 // --- the gaits --------------------------------------------------------------------------------------------------
 
@@ -357,7 +349,7 @@ const THROWN: Clip = {
   },
 };
 
-/** `move` shows for each move, until a later task adds the clips of the moves. */
+/** `move` shows only for a move that has no clip in `quad-moves.ts`. */
 export const QUAD_CLIPS: ClipSet<QuadPose> = {
   status: {
     neutral: IDLE,
