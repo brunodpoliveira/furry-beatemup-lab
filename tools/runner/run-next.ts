@@ -26,7 +26,8 @@ const CLAUDE = process.env.FB_CLAUDE ?? 'claude';
 const CO_AUTHOR = process.env.FB_CO_AUTHOR ?? 'Co-Authored-By: Claude <noreply@anthropic.com>';
 const PROOF_TIMEOUT_MIN = 20;
 const CRITIC_TIMEOUT_MIN = 20;
-const MERGE_VERIFY_TIMEOUT_MIN = 10;
+// Bruno raised this limit from 10 to 20 on 2026-12-28: a full verify took 8.5 minutes at a load of 16 to 18.
+const MERGE_VERIFY_TIMEOUT_MIN = 20;
 
 // --- Small helpers ---------------------------------------------------------
 

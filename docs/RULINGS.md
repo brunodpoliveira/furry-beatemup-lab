@@ -270,3 +270,88 @@ Bruno wrote at about 16:46:
 | Screen pictures for reference | The worker collects them from the web for study. They stay in `runs/`, which git ignores. No reference picture goes into the game, a commit or a paid job. |
 | The title and the story | Bruno gives them later. The worker leaves places for them and lists the facts that it needs. |
 
+## Round 13 — the plot and the vibe, for the title (2026-12-28)
+
+Bruno wrote at about 17:39:
+
+> design room: need help for title, subtitle of game. the plot is simple, same as the machina ex deus game on glorified body game: 4 mercenaries are hired by bishop blackfire to take back its city in exhancge for looting the houses of the rich foir 124 hrs; once they do, blackfire betrays themn, leaves them to die, buries them alive; they dig themseleves out and then a revenge plot against blackfire and their lieutnants
+
+Then, some minutes later:
+
+> design room: it'll have a medieval sci-fi vibe, like dune or w40k; to justify swords and guns etc
+
+| Point | Status |
+|---|---|
+| The plot | CANON. Bishop Blackfire hires four mercenaries to take his city back. Their pay is the loot of the houses of the rich, for a fixed time. Blackfire betrays them when the city is his. He leaves them to die and buries them alive. They dig out of the grave. Then they go after Blackfire and his lieutenants. |
+| The source | The plot of the minigame Machina Ex Deus in the other game of Bruno. Its ledger has his words of that time (`~/MEGA/glorified/RULINGS.md`, the round about the four levels). There, the villain is a baron, the loot lasts 24 hours, and two lieutenants come before him. |
+| "bishop blackfire" | In this game, Blackfire is a bishop. The lead read this as a choice of Bruno, not as a slip. Bruno confirmed it in round 14. |
+| "foir 124 hrs" | The lead read it as "for 24 hrs", as in the other game. Bruno confirmed it in round 14. |
+| The number of lieutenants | Not said here. The other game has two. Bruno answered in round 14: two for now. |
+| The vibe | CANON. A medieval world with science fiction: swords and guns together. Bruno named two known works as the direction. The game takes the general idea only, and no name, faction, word or look of them (the rule Originality). |
+| The title and the subtitle | A design room proposes them, in `runs/design/story/TITLE.md`. Bruno chooses. The cabinet shows FURRY BEAT-EM-UP and WORKING TITLE until then (`content/arcade.json`). |
+| The look worker | It gets the plot and the vibe, as Bruno said in round 12. |
+
+## Round 14 — three answers about the plot, and the limit of the runner (2026-12-28)
+
+The lead asked three points of the plot, and one question: "Do you want me to raise that limit from 10 minutes to 20 minutes (`MERGE_VERIFY_TIMEOUT_MIN` in `tools/runner/run-next.ts`)?" Bruno wrote at about 17:54:
+
+> 1: 24 hrs, correct
+> 2: in this furry game, it'll be a bishop not a baron
+> 3: two for now, correct
+> raist the limit to 20 minutes
+
+| Point | Status |
+|---|---|
+| The time of the loot | CANON. 24 hours. |
+| Blackfire | CANON. A bishop in this game. He is a baron in the minigame of the other game. |
+| The lieutenants | CANON for now. Two lieutenants come before Blackfire. Bruno can add more later. |
+| The limit for the verify of a trial merge | CANON. 20 minutes, not 10. The lead changed `MERGE_VERIFY_TIMEOUT_MIN` in `tools/runner/run-next.ts` at 17:56. The runner reads the value at the start of each task, so the first task after `0700-tests-speed` has the new limit. |
+
+Lead notes:
+
+- The change is in the working tree. Bruno authorized the change. He did not name a commit, so the lead asks.
+- The other limits of the runner are the same: 20 minutes for one proof, 20 minutes for the critic.
+- The title room and the look worker got the three answers at 17:57.
+
+## Round 15 — the dot, the word "high-energy", later studies, and the themes of the audience (2026-12-28)
+
+The lead showed the look study and asked for the word to build direction A. Bruno wrote at about 18:25:
+
+> look study: i prefer the 2 dot pixels; we'll also need more stylized/high energy references for the 3d models, they're too stock/generic, as well as for the animations, music (which will follow 3rs strike's direction: lots of amen breaks, breakbeat etc), sound effects, etc. all in due time. the operating word here is high-energy, and btw this will also serve for furries to see their kinks on display, know what i mean? rfab has a list of kinks, i think. research common furry kinks and rfab kinks for gameplay combos/ideas
+
+| Point | Status |
+|---|---|
+| The dot of the look | CANON. A dot of 2 pixels. The lead reads this as option (b) of question 2 of the look study: fighters at 40 percent of the picture height. The size is one number in a table. |
+| Direction A of the look | The lead reads the choice of the dot as a yes to direction A. Bruno did not say the word for the merge of the look tasks. OPEN: the lead asks again. |
+| "high-energy" | CANON. It is the operating word for the whole game: the look, the models, the animations, the music, the sounds. |
+| The 3D models | CANON as a judgment: they are too stock and too generic. A later study collects more stylized references. "All in due time": not now. |
+| The animations | A later study, with references. Not now. |
+| The music | CANON as a direction: breakbeat with many chopped drum breaks, as the arcade fighting game that Bruno named has. A later study. The game copies no music and uses no sample of another work (the rule Originality). |
+| The sound effects | A later study. Not now. |
+| The themes of the audience | CANON as a goal: the game also shows kink themes that furries like. Bruno asked for research now: the common themes of the furry audience and the list of RFab, as a source of ideas for moves and combos. |
+
+Lead notes:
+
+- The list of RFab is in `~/MEGA/code/reality-fabricator/rfab-web-frontend/src/assets/i18n/en.json`: 241 themes in 13 groups (`kinkThemes`, `kinkCategories`).
+- A design room does the research: `runs/design/themes/THEMES.md`.
+- The lead works with these limits, and it told Bruno: each fighter is an adult. The game shows a theme through its fight rules, its poses, its sizes and its effects, with no nudity and no sex act. A grab or a status in a fight is combat, as in each fighting game.
+- For that reason, the lead proposes the name `small` for the body type `cub` of round 0: a short adult with the proportions of an adult. PROPOSED until Bruno confirms. The new design texts use `small`.
+- The drum break that Bruno named by its common name is a part of a record of 1969. The lead proposes drum breaks of our own in that style. A later music study decides it with Bruno.
+
+## Round 16 — no title of the first list, and the word for the look merge and for a commit (2026-12-28)
+
+The lead showed five titles of the title room. It also had two open questions: "Do you want me to merge each look task into `main` when its checks pass, as for the other packs?" and the commit of `tools/runner/run-next.ts` and `docs/RULINGS.md`. Bruno wrote at about 19:04:
+
+> i didn't like any of the titles suggested, do the merge and commit asap
+
+| Point | Status |
+|---|---|
+| The title | OPEN. Bruno likes none of the five titles of the first list (`runs/design/story/TITLE.md`). He named no words that he likes. The title room makes a second list with other kinds of title. The cabinet keeps the working title. |
+| The merge of the look tasks | CANON. Each of the 15 look tasks (0810 to 0824) gets the marker `merge: authorized`. Its branch goes to `main` when the builder, the critic and verify pass. The tasks run after the hands pack, as the lead proposed in its question. |
+| The commit | CANON for these two files: `tools/runner/run-next.ts` (the limit of 20 minutes, round 14) and `docs/RULINGS.md` (the rounds 13 to 16). The lead commits them to `main` after a CLEAN verify. |
+
+Lead notes:
+
+- The word of Bruno for a push after each merged task is in force (round 11). This commit goes to GitHub with the next such push.
+- The tasks of the title room and of the themes room have no merge word yet.
+
