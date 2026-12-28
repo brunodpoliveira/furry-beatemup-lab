@@ -108,6 +108,8 @@ export type CabinetEvent = {
 export interface ArcadeContext {
   readonly data: ArcadeData;
   readonly core: StepContext;
+  /** The names of the sound test, in their order. The caller knows the sounds, and this layer does not. */
+  readonly sounds: readonly string[];
 }
 
 export interface CabinetStep {

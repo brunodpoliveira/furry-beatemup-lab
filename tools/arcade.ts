@@ -6,6 +6,7 @@ import {
   checkArcade, checkArcadeRun, COIN_MODES, DEFAULT_GAMES, gamesOf, rosterOf, runArcade,
   type ArcadeContext, type ArcadeRun, type ArcadeRunOptions, type CoinMode, type PlayedGame,
 } from '../src/arcade/index.ts';
+import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { CONTENT_DIR, loadContext } from './content.ts';
 import { applyGates } from './lib/gate.ts';
 import { gitInfo } from './lib/gitinfo.ts';
@@ -18,7 +19,7 @@ export function loadArcadeContext(dir = CONTENT_DIR): ArcadeContext {
   const core = loadContext(dir);
   const { value, problems } = checkArcade(JSON.parse(readFileSync(join(dir, 'arcade.json'), 'utf8')), core.content);
   if (!value) throw new Error(`arcade.json is DIRTY: ${problems.join(' | ')}`);
-  return { data: value, core };
+  return makeArcadeContext(value, core);
 }
 
 export type ArcadeChoice = Omit<ArcadeRunOptions, 'seed'>;

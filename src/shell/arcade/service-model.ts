@@ -1,10 +1,13 @@
 // The screens of the service menu, as plain records (docs/ARCADE.md, sections 8 and 17). Pure.
 // COIN MODE, SOUND TEST and CLEAR DATA act on their row, so their screen stands next to the list. The other rows open a page.
 
-import { playTime, type ArcadeData, type CabinetState, type ScreenOf, type ServicePage, type ServiceRow } from '../../arcade/index.ts';
-import { inputTest, type Shapes } from './controls-model.ts';
 import {
-  BAR_COLORS, box, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, lineArea, type Box, type Color, type Line, type PageInfo,
+  cellOf, pageCount, playTime, type ArcadeContext, type ArcadeData, type CabinetState, type ScreenOf, type ServicePage, type ServiceRow,
+} from '../../arcade/index.ts';
+import { inputTest, type Shapes } from './controls-model.ts';
+import { textWidth } from './pixel-font.ts';
+import {
+  BAR_COLORS, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, lineArea, type Box, type Color, type Line, type PageInfo,
 } from './screen-parts.ts';
 
 type ServiceScreen = ScreenOf<'service'>;
@@ -13,7 +16,8 @@ type ServiceScreen = ScreenOf<'service'>;
 const PANEL = { x: 112, y: 48, width: 200, height: 168 } as const;
 const PANEL_MIDDLE = PANEL.x + PANEL.width / 2;
 
-export function serviceScreen(state: CabinetState, screen: ServiceScreen, data: ArcadeData, info: PageInfo): Shapes & { readonly cursor: number | null } {
+export function serviceScreen(state: CabinetState, screen: ServiceScreen, ctx: ArcadeContext, info: PageInfo): Shapes & { readonly cursor: number | null } {
+  const { data } = ctx;
   const { rows, title, help, back } = data.words.service;
   if (screen.open) {
     const label = rows.find((row) => row.id === screen.open)?.label ?? title;
@@ -26,7 +30,7 @@ export function serviceScreen(state: CabinetState, screen: ServiceScreen, data: 
     if (here) lines.push(line('cursor', '>', y, { x: 12, align: 'left', color: 'gold' }));
     lines.push(line(`row-${row.id}`, row.label, y, { x: 24, align: 'left', color: here ? 'gold' : 'white' }));
   });
-  const panel = panelLines(rows[screen.cursor]?.id, state, screen, data);
+  const panel = panelLines(rows[screen.cursor]?.id, state, screen, ctx);
   return {
     lines: [...lines, ...panel, line('help', help, LAST_LINE_Y, { color: 'dim' })],
     boxes: panel.length > 0 ? [box('panel', PANEL.x, PANEL.y, PANEL.width, PANEL.height, { full: false })] : [],
@@ -36,11 +40,11 @@ export function serviceScreen(state: CabinetState, screen: ServiceScreen, data: 
 
 // --- the rows that act ------------------------------------------------------------------------------------------
 
-function panelLines(row: ServiceRow | undefined, state: CabinetState, screen: ServiceScreen, data: ArcadeData): Line[] {
+function panelLines(row: ServiceRow | undefined, state: CabinetState, screen: ServiceScreen, ctx: ArcadeContext): Line[] {
   switch (row) {
-    case 'coin-mode': return coinModes(state, data);
-    case 'sound-test': return soundList(screen, data);
-    case 'clear-data': return clearData(screen, data);
+    case 'coin-mode': return coinModes(state, ctx.data);
+    case 'sound-test': return soundList(screen, ctx);
+    case 'clear-data': return clearData(screen, ctx.data);
     default: return [];
   }
 }
@@ -55,22 +59,50 @@ function coinModes({ record }: CabinetState, { coins }: ArcadeData): Line[] {
   });
 }
 
-/** The sounds in two columns, each with its number. The last one that played stands large over them. */
-function soundList({ sound }: ServiceScreen, { sounds, words }: ArcadeData): Line[] {
+/** The place of the list of the sound test in the panel. The page number stands under it. */
+const LIST = { left: 120, right: 308, top: 75, bottom: 201 } as const;
+const LIST_WIDTH = LIST.right - LIST.left;
+const ROW_MAX_STEP = 10;
+/** The space between two columns, and between a number and its name. */
+const COLUMN_GAP = 4;
+const NUMBER_GAP = 7;
+
+/**
+ * One page of the sounds, each with its number. The list goes down a column, then to the next column, then to the next page.
+ * The last sound that played is the cursor: its page shows, and its name stands large over the list.
+ */
+function soundList({ sound }: ServiceScreen, { sounds, data }: ArcadeContext): Line[] {
+  const words = data.words.service;
+  const { columns, rows } = data.soundTest;
   const index = sound === null ? -1 : sounds.indexOf(sound);
-  const head = sound === null
-    ? line('sound', words.service.noSound, 58, { x: PANEL_MIDDLE, size: 2 })
-    : line('sound', `${index + 1} ${sound.toUpperCase()}`, 58, { x: PANEL_MIDDLE, size: 2, color: 'gold' });
-  const perColumn = Math.ceil(sounds.length / 2);
-  return [head, ...sounds.flatMap((name, i) => {
-    const x = 120 + Math.floor(i / perColumn) * 98;
-    const y = 80 + (i % perColumn) * 10;
+  const head = sound === null ? words.noSound : `${index + 1} ${sound.toUpperCase()}`;
+  const size = cutText(head, LIST_WIDTH, 2) === head ? 2 : 1;
+  const lines = [line('sound', cutText(head, LIST_WIDTH, size), 55, { x: PANEL_MIDDLE, size, color: sound === null ? 'white' : 'gold' })];
+
+  // `cellOf` goes along the rows. This list goes down the columns, so the two change places.
+  const grid = { columns: rows, rows: columns };
+  const { page } = cellOf(Math.max(index, 0), grid);
+  const pages = pageCount(sounds.length, grid);
+  const stepX = Math.floor((LIST_WIDTH + COLUMN_GAP) / columns);
+  const stepY = Math.min(ROW_MAX_STEP, Math.floor((LIST.bottom - LIST.top) / rows));
+  // Two digits at least, so a short list has the same places.
+  const numberWidth = textWidth(String(Math.max(sounds.length, 10)));
+  const nameWidth = stepX - COLUMN_GAP - numberWidth - NUMBER_GAP;
+  sounds.forEach((name, i) => {
+    const cell = cellOf(i, grid);
+    if (cell.page !== page) return;
+    const [x, y] = [LIST.left + cell.row * stepX + numberWidth, LIST.top + cell.column * stepY];
     const color: Color = i === index ? 'gold' : 'dim';
-    return [
-      line(`sound-number-${i}`, String(i + 1), y, { x: x + 11, align: 'right', color }),
-      line(`sound-name-${i}`, name.toUpperCase(), y, { x: x + 18, align: 'left', color }),
-    ];
-  })];
+    lines.push(
+      line(`sound-number-${i}`, String(i + 1), y, { x, align: 'right', color }),
+      line(`sound-name-${i}`, cutText(name.toUpperCase(), nameWidth), y, { x: x + NUMBER_GAP, align: 'left', color }),
+    );
+  });
+  if (pages > 1) {
+    const text = words.page.replace('{page}', String(page + 1)).replace('{pages}', String(pages));
+    lines.push(line('page', text, 205, { x: LIST.right, align: 'right' }));
+  }
+  return lines;
 }
 
 function clearData({ clear }: ServiceScreen, { words: { service } }: ArcadeData): Line[] {

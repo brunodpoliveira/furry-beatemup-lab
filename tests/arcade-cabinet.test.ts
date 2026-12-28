@@ -7,6 +7,7 @@ import {
   type CoinMode, type Phase, type ScreenOf, type StoredRecord,
 } from '../src/arcade/index.ts';
 import { DUMMY, makeContext, PLAYER, stableStringify, type GameEvent } from '../src/core/index.ts';
+import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import { loadContext } from '../tools/content.ts';
 
@@ -16,10 +17,10 @@ const core = makeContext({ ...content, fighters: content.fighters.filter((f) => 
 const checked = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), core.content);
 if (!checked.value) throw new Error(checked.problems.join('\n'));
 const data: ArcadeData = checked.value;
-const ctx: ArcadeContext = { data, core };
+const ctx = makeArcadeContext(data, core);
 
 /** The real data with a short game, for tests that do not measure the game. */
-const shortGame = (ticks = 5): ArcadeContext => ({ data: { ...data, game: { ...data.game, ticks, timeUpTicks: 2 } }, core });
+const shortGame = (ticks = 5): ArcadeContext => ({ ...ctx, data: { ...data, game: { ...data.game, ticks, timeUpTicks: 2 } } });
 
 const LP = buttonBit('lp');
 const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
@@ -162,7 +163,7 @@ describe('the power-on and the attract mode', () => {
   it('goes round the demo fighters, and each round uses the next seed of each one', () => {
     const fighters = [{ id: 'fox', seeds: [1, 2] }, { id: 'quad', seeds: [3] }, { id: 'slime', seeds: [4, 5, 6] }];
     const pages = data.attract.pages.map((p) => ({ ...p, ticks: 2 }));
-    const p = atTitle({ data: { ...data, demo: { fighters }, attract: { ...data.attract, pages } }, core }).wait(8 * 8);
+    const p = atTitle({ ...ctx, data: { ...data, demo: { fighters }, attract: { ...data.attract, pages } } }).wait(8 * 8);
     expect(p.named('demo_started').map((d) => `${d.fighterId} ${d.seed}`)).toEqual(['fox 1', 'quad 3', 'slime 4', 'fox 2', 'quad 3', 'slime 5', 'fox 1', 'quad 3']);
   });
 });
@@ -516,9 +517,9 @@ describe('the service menu', () => {
 
   it('plays the next sound for each press, and starts again after the last one', () => {
     const p = row(atService(), 'sound-test');
-    for (let i = 0; i <= data.sounds.length; i++) p.press(TAKE);
-    expect(p.named('sound_test').map((d) => d.name)).toEqual([...data.sounds, data.sounds[0]]);
-    expect(p.screen('service').sound).toBe(data.sounds[0]);
+    for (let i = 0; i <= ctx.sounds.length; i++) p.press(TAKE);
+    expect(p.named('sound_test').map((d) => d.name)).toEqual([...ctx.sounds, ctx.sounds[0]]);
+    expect(p.screen('service').sound).toBe(ctx.sounds[0]);
   });
 
   const used = recordWith({

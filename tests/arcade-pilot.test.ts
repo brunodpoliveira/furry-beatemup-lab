@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   checkArcade, createCabinet, makeDemoPilot, stepCabinet,
-  type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState,
+  type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState,
 } from '../src/arcade/index.ts';
 import { PLAYER, stableStringify, type Command, type GameEvent } from '../src/core/index.ts';
+import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { loadContext } from '../tools/content.ts';
 
 const core = loadContext();
@@ -24,7 +25,7 @@ interface Played {
 
 /** START skips the power-on, then the attract mode runs with the pilot. */
 function watch(ticks: number, fighters: ArcadeData['demo']['fighters'] = data.demo.fighters): Played {
-  const ctx: ArcadeContext = { data: { ...data, demo: { fighters } }, core };
+  const ctx = makeArcadeContext({ ...data, demo: { fighters } }, core);
   const pilot = makeDemoPilot(core);
   let state = createCabinet(ctx);
   const played = { events: [] as CabinetEvent[], coreEvents: [] as GameEvent[], commands: [] as Command[] };
@@ -70,7 +71,7 @@ describe('the demo pilot', () => {
   });
 
   it('never changes the score, the table or the counts', () => {
-    const before = createCabinet({ data, core });
+    const before = createCabinet(makeArcadeContext(data, core));
     expect(one.state.record).toEqual(before.record);
     expect(one.state.hasStored).toBe(false);
     expect(one.events.map((e) => e.name).filter((name) => !['phase_changed', 'page_changed', 'demo_started'].includes(name))).toEqual([]);

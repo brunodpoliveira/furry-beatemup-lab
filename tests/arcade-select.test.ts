@@ -7,6 +7,7 @@ import {
 } from '../src/arcade/index.ts';
 import type { ContentBundle } from '../src/content/schema.ts';
 import { makeContext, PLAYER } from '../src/core/index.ts';
+import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { testBundle, testFighter } from './helpers/bundle.ts';
 
 const raw = JSON.parse(readFileSync('content/arcade.json', 'utf8')) as ArcadeData;
@@ -24,7 +25,7 @@ const idOf = (i: number): string => `fighter-${i}`;
 /** A made content with the dummy and this number of fighters with moves. */
 function contextOf(count: number, change: Partial<ArcadeData['select']> = {}): ArcadeContext {
   const fighters = [testFighter('dummy'), ...Array.from({ length: count }, (_, i) => testFighter(idOf(i)))];
-  return { data: { ...raw, select: { ...raw.select, grid: GRID, ...change } }, core: makeContext(testBundle({ fighters })) };
+  return makeArcadeContext({ ...raw, select: { ...raw.select, grid: GRID, ...change } }, makeContext(testBundle({ fighters })));
 }
 
 const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };

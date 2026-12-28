@@ -2,11 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkArcade, checkStored, firstRecord, rosterOf, type ArcadeData } from '../src/arcade/index.ts';
-import { CABINET_SOUNDS } from '../src/shell/arcade/cabinet-sounds.ts';
+import { CABINET_SOUNDS, makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
+import { loadArcadeContext } from '../tools/arcade.ts';
 import { loadContext } from '../tools/content.ts';
 
-const { content } = loadContext();
+const core = loadContext();
+const { content } = core;
 const raw = JSON.parse(readFileSync('content/arcade.json', 'utf8')) as ArcadeData;
 const problemsOf = (change: (data: ArcadeData) => void): string => {
   const copy = structuredClone(raw);
@@ -42,9 +44,23 @@ describe('content/arcade.json', () => {
     expect(raw.table).toHaveLength(5);
   });
 
-  it('has each sound of the game and then each sound of the cabinet in the sound test', () => {
-    expect(raw.sounds).toEqual([...SOUND_NAMES, ...CABINET_SOUNDS]);
-    expect(new Set(raw.sounds).size).toBe(raw.sounds.length);
+  it('has the cells of one page of the sound test, and no list of sounds', () => {
+    expect(raw.soundTest).toEqual({ columns: 2, rows: 14 });
+    expect(problemsOf((d) => { Object.assign(d, { sounds: ['coin'] }); })).toContain('sounds');
+    expect(problemsOf((d) => { d.soundTest.columns = 4; })).toContain('soundTest.columns');
+    expect(problemsOf((d) => { d.soundTest.rows = 15; })).toContain('soundTest.rows');
+  });
+});
+
+describe('the list of the sound test', () => {
+  it('has each sound of the game and then each sound of the cabinet, each one time', () => {
+    const { sounds } = makeArcadeContext(raw, core);
+    expect(sounds).toEqual([...SOUND_NAMES, ...CABINET_SOUNDS]);
+    expect(new Set(sounds).size).toBe(sounds.length);
+  });
+
+  it('is the same for `pnpm fb arcade`', () => {
+    expect(loadArcadeContext().sounds).toEqual(makeArcadeContext(raw, core).sounds);
   });
 });
 

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cellOf, createCabinet, pageCount, stepCabinet, type ArcadeContext, type ArcadeData, type CabinetInput, type CabinetState, type Grid } from '../src/arcade/index.ts';
 import { makeContext } from '../src/core/index.ts';
+import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
 import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
 import { cutText, FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN } from '../src/shell/arcade/screen-parts.ts';
@@ -20,7 +21,7 @@ function contextOf(count: number, nameOf = shortName, grid = GRID, styleName = '
   const moves = testMoves();
   const fighters = [testFighter('dummy'), ...Array.from({ length: count }, (_, i) => testFighter(`f-${i}`, { name: nameOf(i) }))];
   const styles = [{ id: 'brawler', name: styleName, moves: moves.map((m) => m.id) }];
-  return { data: { ...raw, select: { ...raw.select, grid } }, core: makeContext(testBundle({ moves, fighters, styles })) };
+  return makeArcadeContext({ ...raw, select: { ...raw.select, grid } }, makeContext(testBundle({ moves, fighters, styles })));
 }
 
 /** A cabinet on its select screen. */

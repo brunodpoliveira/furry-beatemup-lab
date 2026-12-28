@@ -4,7 +4,7 @@
 import arcadeJson from '../../../content/arcade.json';
 import {
   checkArcade, createCabinet, makeDemoPilot, rosterOf, stepCabinet,
-  type ArcadeContext, type ArcadeData, type CabinetState, type CabinetStep, type HeldInput,
+  type ArcadeData, type CabinetState, type CabinetStep, type HeldInput,
 } from '../../arcade/index.ts';
 import { createGame, makeContext, type GameState, type StepContext } from '../../core/index.ts';
 import { loadContent } from '../content.ts';
@@ -16,7 +16,7 @@ import { beamPan, SOUND_NAMES, soundCues } from '../sound-cues.ts';
 import { createSound } from '../sound.ts';
 import { createView } from '../view.ts';
 import { createCabinetSound } from './cabinet-sound.ts';
-import { CABINET_SOUNDS, cabinetSounds } from './cabinet-sounds.ts';
+import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from './cabinet-sounds.ts';
 import { fighterFeel, onlyPlayer } from './fighter-view.ts';
 import { cabinetInput, isCabinetKey } from './keys.ts';
 import { parseArcadeOptions, withOptions } from './options.ts';
@@ -69,7 +69,7 @@ function fitScreens(root: HTMLElement, canvas: HTMLCanvasElement): void {
 }
 
 function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElement, root: HTMLElement): void {
-  const ctx: ArcadeContext = { data: withOptions(fileData, options), core };
+  const ctx = makeArcadeContext(withOptions(fileData, options), core);
   const records = createRecords(() => (options.store ? window.localStorage : null), fileData, options.coin);
   const pilot = makeDemoPilot(core);
   const view = createView(canvas, core, { boxes: false });

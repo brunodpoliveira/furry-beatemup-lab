@@ -9,9 +9,10 @@ import { makeContext, stableStringify } from '../src/core/index.ts';
 import { loadArcadeContext } from '../tools/arcade.ts';
 
 /** The real content with four fighters on the select screen. A new fighter of the content changes no test here. */
-const { data, core: { content } } = loadArcadeContext();
+const real = loadArcadeContext();
+const { data, core: { content } } = real;
 const full: ArcadeContext = {
-  data, core: makeContext({ ...content, fighters: content.fighters.filter((f) => ['fox', 'dummy', 'quad', 'slime', 'tentacle'].includes(f.id)) }),
+  ...real, core:makeContext({ ...content, fighters: content.fighters.filter((f) => ['fox', 'dummy', 'quad', 'slime', 'tentacle'].includes(f.id)) }),
 };
 /** The real data with a game of 5 seconds, so a test is fast. The scores of the first table are lower too. */
 const ctx: ArcadeContext = {

@@ -7,7 +7,7 @@ import {
 } from '../src/arcade/index.ts';
 import { DUMMY, makeContext, PLAYER } from '../src/core/index.ts';
 import { createCabinetSound } from '../src/shell/arcade/cabinet-sound.ts';
-import { CABINET_RECIPES, CABINET_SOUNDS, cabinetSounds, type CabinetSoundName } from '../src/shell/arcade/cabinet-sounds.ts';
+import { CABINET_RECIPES, CABINET_SOUNDS, cabinetSounds, makeArcadeContext, type CabinetSoundName } from '../src/shell/arcade/cabinet-sounds.ts';
 import { fighterFeel, onlyPlayer } from '../src/shell/arcade/fighter-view.ts';
 import { CABINET_KEYMAP, cabinetInput, isCabinetKey } from '../src/shell/arcade/keys.ts';
 import { parseArcadeOptions, withOptions } from '../src/shell/arcade/options.ts';
@@ -41,7 +41,7 @@ class Page {
   readonly sounds: { tick: number; name: CabinetSoundName }[] = [];
 
   constructor(change: (data: ArcadeData) => ArcadeData = (d) => d, record: StoredRecord | null = null) {
-    this.ctx = { data: change(data), core };
+    this.ctx = makeArcadeContext(change(data), core);
     this.state = createCabinet(this.ctx, record);
   }
 

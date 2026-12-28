@@ -52,7 +52,7 @@ export function screenModel(state: CabinetState, ctx: ArcadeContext, info: PageI
     case 'playing': return make(screen.timeUp ? 'timeup' : 'playing', playing(state, screen, ctx));
     case 'gameover': return make('gameover', gameover(screen, ctx));
     case 'initials': return make('initials', initials(state, screen, ctx));
-    case 'service': return make('service', serviceScreen(state, screen, ctx.data, info));
+    case 'service': return make('service', serviceScreen(state, screen, ctx, info));
   }
 }
 

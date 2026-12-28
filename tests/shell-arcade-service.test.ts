@@ -6,7 +6,7 @@ import {
   type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState, type ServiceRow, type StoredRecord,
 } from '../src/arcade/index.ts';
 import { BUTTONS } from '../src/content/schema.ts';
-import { cabinetSounds } from '../src/shell/arcade/cabinet-sounds.ts';
+import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { keyName, padName } from '../src/shell/arcade/controls-model.ts';
 import { cabinetInput } from '../src/shell/arcade/keys.ts';
 import { createCabinetPad, padPressed } from '../src/shell/arcade/pad.ts';
@@ -15,13 +15,14 @@ import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.
 import { BAR_COLORS, FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type Box, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
 import { buttonBit } from '../src/shell/input.ts';
+import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
 import { loadContext } from '../tools/content.ts';
 
 const core = loadContext();
 const checked = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), core.content);
 if (!checked.value) throw new Error(checked.problems.join('\n'));
 const data: ArcadeData = checked.value;
-const ctx: ArcadeContext = { data, core };
+const ctx = makeArcadeContext(data, core);
 const ROWS = data.words.service.rows.map((r) => r.id);
 
 type Input = Partial<CabinetInput>;
@@ -37,9 +38,11 @@ class Menu {
   info: PageInfo = { width: 960, height: 720, pad: false };
   readonly events: CabinetEvent[] = [];
   readonly sounds: string[] = [];
+  readonly on: ArcadeContext;
 
-  constructor(row: ServiceRow = 'coin-mode', record: StoredRecord | null = null) {
-    this.state = createCabinet(ctx, record);
+  constructor(row: ServiceRow = 'coin-mode', record: StoredRecord | null = null, on = ctx) {
+    this.on = on;
+    this.state = createCabinet(on, record);
     this.tap({ start: true }, SERVICE, ...Array<Input>(ROWS.indexOf(row)).fill(DOWN));
     expect(this.state.screen).toMatchObject({ phase: 'service', cursor: ROWS.indexOf(row) });
     this.events.length = 0;
@@ -47,10 +50,10 @@ class Menu {
   }
 
   hold(input: Input): this {
-    const step = stepCabinet(this.state, { ...NOTHING, ...input }, ctx);
+    const step = stepCabinet(this.state, { ...NOTHING, ...input }, this.on);
     this.state = step.state;
     this.events.push(...step.events);
-    this.sounds.push(...cabinetSounds(step.events, step.state, ctx));
+    this.sounds.push(...cabinetSounds(step.events, step.state, this.on));
     return this;
   }
 
@@ -60,7 +63,7 @@ class Menu {
   }
 
   get model(): ScreenModel {
-    return screenModel(this.state, ctx, this.info);
+    return screenModel(this.state, this.on, this.info);
   }
 
   text(id: string): string | undefined {
@@ -187,9 +190,10 @@ describe('INPUT TEST', () => {
 
 describe('SOUND TEST', () => {
   it('lists each sound of the game and of the cabinet with its number', () => {
+    // Other tasks add sounds. When the list needs a second page, this test reads the first one.
     const { model } = new Menu('sound-test');
-    expect(data.sounds).toHaveLength(26);
-    data.sounds.forEach((name, i) => {
+    const onPage = data.soundTest.columns * data.soundTest.rows;
+    ctx.sounds.slice(0, onPage).forEach((name, i) => {
       expect(model.lines.find((l) => l.id === `sound-number-${i}`)?.text).toBe(String(i + 1));
       expect(model.lines.find((l) => l.id === `sound-name-${i}`)?.text).toBe(name.toUpperCase());
     });
@@ -198,9 +202,9 @@ describe('SOUND TEST', () => {
 
   it('each press plays the next sound, and shows its number and its name', () => {
     const menu = new Menu('sound-test');
-    const shown = data.sounds.map(() => menu.tap(TAKE).text('sound'));
-    expect(shown).toEqual(data.sounds.map((name, i) => `${i + 1} ${name.toUpperCase()}`));
-    expect(menu.tested).toEqual(data.sounds);
+    const shown = ctx.sounds.map(() => menu.tap(TAKE).text('sound'));
+    expect(shown).toEqual(ctx.sounds.map((name, i) => `${i + 1} ${name.toUpperCase()}`));
+    expect(menu.tested).toEqual(ctx.sounds);
     expect(menu.tap(TAKE).text('sound')).toBe('1 HIT-LIGHT');
   });
 
@@ -211,11 +215,82 @@ describe('SOUND TEST', () => {
 
   it('any of the six attack buttons plays, but jump and guard do not', () => {
     const menu = new Menu('sound-test').tap(...BUTTONS.map((b) => ({ buttons: buttonBit(b) })));
-    expect(menu.tested).toEqual(data.sounds.slice(0, 6));
+    expect(menu.tested).toEqual(ctx.sounds.slice(0, 6));
   });
 
   it('adds no menu sound to the sound that it tests', () => {
     expect(new Menu('sound-test').tap(TAKE, TAKE).sounds).toEqual([]);
+  });
+
+  it('shows and plays a new sound of the game with no change of the data', () => {
+    const menu = new Menu('sound-test', null, makeArcadeContext(data, core, [...SOUND_NAMES, 'made-sound']));
+    const index = SOUND_NAMES.length;
+    expect(menu.on.sounds.slice(index)).toEqual(['made-sound', ...CABINET_SOUNDS]);
+    menu.tap(...Array<Input>(index + 1).fill(TAKE));
+    expect(menu.tested.at(-1)).toBe('made-sound');
+    expect(menu.text('sound')).toBe(`${index + 1} MADE-SOUND`);
+    expect(menu.text(`sound-name-${index}`)).toBe('MADE-SOUND');
+    expect(problems(menu.model)).toEqual([]);
+  });
+});
+
+/** A context with exactly this number of made sounds. */
+const withSounds = (count: number, nameOf = (i: number): string => `made-${i + 1}`, soundTest = { columns: 2, rows: 14 }): ArcadeContext =>
+  ({ data: { ...data, soundTest }, core, sounds: Array.from({ length: count }, (_, i) => nameOf(i)) });
+const LONG_SOUND = 'a-made-sound-with-a-name-that-is-too-long-for-the-panel';
+const listed = ({ lines }: ScreenModel): number[] => lines.filter((l) => l.id.startsWith('sound-name-')).map((l) => Number(l.id.slice('sound-name-'.length)));
+
+describe.each([1, 26, 27, 40, 80, 120])('SOUND TEST with %i sounds', (count) => {
+  const pages = Math.ceil(count / 28);
+
+  it('reaches and plays each sound, and shows its page with the cursor on it', () => {
+    const menu = new Menu('sound-test', null, withSounds(count));
+    expect(menu.text('page')).toBe(pages > 1 ? `PAGE 1/${pages}` : undefined);
+    for (let i = 0; i < count; i++) {
+      const { model } = menu.tap(TAKE);
+      const page = Math.floor(i / 28);
+      expect(goldOf(model, 'sound')).toEqual([`${i + 1} MADE-${i + 1}`, String(i + 1), `MADE-${i + 1}`]);
+      expect(listed(model)).toEqual(Array.from({ length: Math.min(28, count - page * 28) }, (_, k) => page * 28 + k));
+      expect(menu.text('page')).toBe(pages > 1 ? `PAGE ${page + 1}/${pages}` : undefined);
+      expect(problems(model), `sound ${i + 1}`).toEqual([]);
+    }
+    expect(menu.tested).toEqual(menu.on.sounds);
+    // After the last sound, the first one and its page come again.
+    expect(menu.tap(TAKE).text('sound')).toBe('1 MADE-1');
+    expect(listed(menu.model)[0]).toBe(0);
+  });
+
+  it('keeps names that are too long inside the panel', () => {
+    const menu = new Menu('sound-test', null, withSounds(count, (i) => `${LONG_SOUND}-${i}`));
+    for (let i = 0; i <= count; i++) expect(problems(menu.tap(TAKE).model), `press ${i}`).toEqual([]);
+  });
+});
+
+describe('the page of the sound test', () => {
+  it('goes down a column first, then to the next column', () => {
+    const { model } = new Menu('sound-test', null, withSounds(27));
+    const at = (i: number) => model.lines.find((l) => l.id === `sound-name-${i}`);
+    expect(at(1)?.x).toBe(at(0)?.x);
+    expect(at(13)?.x).toBe(at(0)?.x);
+    expect(at(14)?.y).toBe(at(0)?.y);
+    expect(at(14)?.x).toBeGreaterThan(at(0)?.x ?? Infinity);
+  });
+
+  it('has the texts in the right places for each number of columns and rows that the data allows', () => {
+    for (let columns = 1; columns <= 3; columns++) {
+      for (let rows = 1; rows <= 14; rows++) {
+        const { model } = new Menu('sound-test', null, withSounds(120, (i) => `${LONG_SOUND}-${i}`, { columns, rows })).tap(TAKE);
+        expect(listed(model)).toHaveLength(columns * rows);
+        expect(problems(model), `${columns} x ${rows}`).toEqual([]);
+      }
+    }
+  });
+
+  it('shows a long name in smaller letters over the list, and then cut', () => {
+    const head = (name: string) => new Menu('sound-test', null, withSounds(1, () => name)).tap(TAKE).model.lines.find((l) => l.id === 'sound');
+    expect(head('hit-very-heavy')).toMatchObject({ text: '1 HIT-VERY-HEAVY', size: 1 });
+    expect(head('hit-so-heavy')).toMatchObject({ text: '1 HIT-SO-HEAVY', size: 2 });
+    expect(head(LONG_SOUND)).toMatchObject({ text: '1 A-MADE-SOUND-WITH-A-NAME-THAT', size: 1 });
   });
 });
 
@@ -349,13 +424,26 @@ describe('the controller buttons', () => {
   });
 });
 
-/** The problems of one picture: a text out of the frame, a text over a text, a character with no glyph, or a shape out of the frame. */
+/** The lines of the panel are two dots thick (arcade.html), and a text has a shadow of one dot. */
+const PANEL_LINE = 2;
+
+/**
+ * The problems of one picture: a text out of the frame, a text over a text, a text over the frame of the panel,
+ * a character with no glyph, or a shape out of the frame.
+ */
 function problems({ lines, boxes }: ScreenModel): string[] {
   const found: string[] = [];
+  const panel = boxes.find((b) => b.id === 'panel');
   const areas = lines.map((l) => ({ id: l.id, text: l.text, ...lineArea(l) }));
   areas.forEach((a, i) => {
     if (a.x0 < MARGIN || a.y0 < MARGIN || a.x1 > FRAME_WIDTH - MARGIN || a.y1 > FRAME_HEIGHT - MARGIN) found.push(`${a.id} is out of the frame`);
     if (![...a.text].every(hasGlyph)) found.push(`${a.id} has a character with no glyph`);
+    if (panel) {
+      const [right, bottom] = [panel.x + panel.width, panel.y + panel.height];
+      const outside = a.x1 + 1 <= panel.x || a.x0 >= right || a.y1 + 1 <= panel.y || a.y0 >= bottom;
+      const inside = a.x0 >= panel.x + PANEL_LINE && a.x1 + 1 <= right - PANEL_LINE && a.y0 >= panel.y + PANEL_LINE && a.y1 + 1 <= bottom - PANEL_LINE;
+      if (!outside && !inside) found.push(`${a.id} is over the frame of the panel`);
+    }
     for (const b of areas.slice(i + 1)) if (a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1) found.push(`${a.id} is over ${b.id}`);
   });
   for (const b of boxes) if (b.x < 0 || b.y < 0 || b.x + b.width > FRAME_WIDTH || b.y + b.height > FRAME_HEIGHT) found.push(`box ${b.id} is out of the frame`);
@@ -367,7 +455,7 @@ describe('the place of the texts', () => {
     const big: StoredRecord = { ...used, counts: { ...used.counts, coinsIn: 999_999, playTicks: 60 * 3600 * 9999, bestScore: 9_999_999 } };
     const menu = new Menu(row, big);
     expect(problems(menu.model)).toEqual([]);
-    for (let i = 0; i <= data.sounds.length; i++) expect(problems(menu.tap(TAKE).model), `press ${i}`).toEqual([]);
+    for (let i = 0; i <= ctx.sounds.length; i++) expect(problems(menu.tap(TAKE).model), `press ${i}`).toEqual([]);
   });
 
   it('is right for the size of a large screen', () => {

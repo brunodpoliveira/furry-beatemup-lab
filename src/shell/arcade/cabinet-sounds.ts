@@ -1,12 +1,20 @@
 // The sounds of the cabinet: which sound starts on a tick, and the recipe of each one. `cabinet-sound.ts` plays them. Pure.
 // The recipes are our own. No sample, and no sound of a real machine or of another game.
 
-import { countLeft, secondsLeft, type ArcadeContext, type CabinetEvent, type CabinetState } from '../../arcade/index.ts';
-import { TICK_HZ } from '../../core/index.ts';
-import type { Layer } from '../sound-cues.ts';
+import { countLeft, secondsLeft, type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetState } from '../../arcade/index.ts';
+import { TICK_HZ, type StepContext } from '../../core/index.ts';
+import { SOUND_NAMES, type Layer } from '../sound-cues.ts';
 
 export const CABINET_SOUNDS = ['coin', 'start', 'cursor', 'take', 'count', 'clock', 'time-up', 'game-over', 'letter', 'row-ok'] as const;
 export type CabinetSoundName = (typeof CABINET_SOUNDS)[number];
+
+/**
+ * The context of the cabinet. The page and `pnpm fb arcade` both make it here, so both have the same sound test:
+ * each sound of the game, then each sound of the cabinet. `gameSounds` is for the tests.
+ */
+export function makeArcadeContext(data: ArcadeData, core: StepContext, gameSounds: readonly string[] = SOUND_NAMES): ArcadeContext {
+  return { data, core, sounds: [...gameSounds, ...CABINET_SOUNDS] };
+}
 
 /** The last counts of the select screen that have a sound. */
 export const LOUD_COUNTS = 5;

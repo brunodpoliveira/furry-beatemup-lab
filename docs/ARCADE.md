@@ -95,7 +95,7 @@ The service button opens it from the attract mode. Stick up and down move the cu
 | COIN MODE | Changes the coin mode: FREE PLAY, 1 COIN 1 CREDIT, 2 COINS 1 CREDIT. |
 | BOOKKEEPING | Shows the counts: coins in, credits used, games started, games finished, play time, best score. |
 | INPUT TEST | Shows the stick, each button, START and COIN, live. |
-| SOUND TEST | An attack button plays the next sound of the game, and shows its name. |
+| SOUND TEST | An attack button plays the next sound of the game or of the cabinet, and shows its name (section 20). |
 | SCREEN TEST | Eight colour bars and a grid. |
 | CLEAR DATA | The second press clears the counts and the table. |
 | EXIT | A new power-on. |
@@ -235,7 +235,7 @@ The files in `src/shell/arcade/`:
 | `pixel-font.ts` | Our own letters of 5 x 7 dots. Pure. |
 | `screens.ts` | Draws the record with DOM elements. The style sheet is in `arcade.html`. |
 | `fighter-view.ts` | The camera of the select screen, and the copy of the fight with no dummy. Pure. |
-| `cabinet-sounds.ts` | Which cabinet sound starts on a tick, and its recipe. Pure. |
+| `cabinet-sounds.ts` | Which cabinet sound starts on a tick, and its recipe. It also makes the context of the cabinet, with the list of the sound test. Pure. |
 | `cabinet-sound.ts` | Plays the cabinet sounds. |
 | `storage.ts` | Reads and writes the stored record. The caller gives the store. Pure. |
 
@@ -302,7 +302,7 @@ The top level:
 | COIN MODE | The three modes. A mark and the gold color show the mode of now. |
 | BOOKKEEPING | The six counts with their names. The play time is hours, minutes and seconds: `01:02:03`. |
 | INPUT TEST | The stick as a cross with a knob, the eight game buttons, START and COIN. Each one is orange while it is held. |
-| SOUND TEST | The 26 sounds with their numbers: 16 of the game, then 10 of the cabinet. The last one that played stands large over the list. |
+| SOUND TEST | The sounds of the game and then the sounds of the cabinet, with their numbers. The last one that played stands large over the list. Section 20 has the list and its pages. |
 | SCREEN TEST | Eight full colours, a grid of 8 x 6 square cells, and the size of the frame in pixels. |
 | CLEAR DATA | What goes away. The first press shows ARE YOU SURE, and the second press shows DONE. |
 
@@ -407,3 +407,27 @@ The picture:
 - PROPOSED: a long name also shows cut on the scores page and in the game.
 
 The bot player takes a shortest way to its fighter, also round an end and over a page.
+
+## 20. The list and the pages of the sound test
+
+Task 0506 built them, 2026-12-28. Each decision here is PROPOSED.
+
+The list:
+
+- The code makes the list: each name of `SOUND_NAMES` (`src/shell/sound-cues.ts`), then each name of `CABINET_SOUNDS` (`src/shell/arcade/cabinet-sounds.ts`). A new sound needs no change of the arcade data.
+- `makeArcadeContext` in `cabinet-sounds.ts` gives the list to the cabinet as `sounds` of the context. The page and `pnpm fb arcade` both use this function. `src/arcade/` knows no sound.
+- A sound of the game and a sound of the cabinet never have the same name. A test checks it.
+
+The data, in `soundTest` of `content/arcade.json`:
+
+| Value | PROPOSED | What it is |
+|---|---|---|
+| `columns`, `rows` | 2, 14 | The cells of one page. The limits are 3 columns and 14 rows. |
+
+The pages:
+
+- The rule of section 8 did not change: each press of an attack button plays the next sound. The last sound that played is the cursor. It is gold in the list.
+- PROPOSED: the list goes down a column, then to the next column, then to the next page. The page of the cursor shows. After the last sound, the first sound and the first page come again.
+- PROPOSED: `PAGE 1/2` stands under the list when there is more than one page. The list has the same place on each page.
+- PROPOSED: two rows are 9 dots apart with 14 rows, and never more than 10 dots.
+- PROPOSED: a name that is longer than its place shows cut. With 2 columns, a place has 12 letters. The large name over the list gets smaller letters first, and then it shows cut.

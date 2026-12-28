@@ -398,7 +398,7 @@ function takeRow(t: Tick, screen: ScreenOf<'service'>, row: ServiceRow): void {
       emit(t, 'service_row', { row, value: 'open' });
       return;
     case 'sound-test': {
-      const { sounds } = ctx.data;
+      const { sounds } = ctx;
       const index = screen.sound === null ? 0 : around(sounds.indexOf(screen.sound), 1, sounds.length);
       const sound = at(sounds, index);
       next.screen = { ...screen, sound };

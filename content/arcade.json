@@ -44,11 +44,7 @@
     { "name": "VYK", "score": 10000, "fighterId": "tentacle" },
     { "name": "PYB", "score": 5000, "fighterId": "fox" }
   ],
-  "sounds": [
-    "hit-light", "hit-medium", "hit-heavy", "guard", "whiff", "jump", "land", "dash", "fall", "bounce", "throw",
-    "fire", "fire-hit", "beam", "beam-hit", "freeze",
-    "coin", "start", "cursor", "take", "count", "clock", "time-up", "game-over", "letter", "row-ok"
-  ],
+  "soundTest": { "columns": 2, "rows": 14 },
   "words": {
     "maker": "RFAB GAMES",
     "board": "RF-60 BOARD",
@@ -114,6 +110,7 @@
       "again": "PRESS AGAIN TO CLEAR",
       "cleared": "DONE",
       "noSound": "NO SOUND YET",
+      "page": "PAGE {page}/{pages}",
       "frame": "{width} X {height} PIXELS",
       "rows": [
         { "id": "coin-mode", "label": "COIN MODE" },

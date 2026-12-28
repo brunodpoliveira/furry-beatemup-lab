@@ -67,8 +67,8 @@ const WordsSchema =z.strictObject({
     help: word, back: word,
     /** CLEAR DATA: what goes away, the question, how to say yes, and the answer after the second press. */
     clears: word, confirm: word, again: word, cleared: word,
-    /** SOUND TEST before the first sound. */
-    noSound: word,
+    /** SOUND TEST before the first sound, and the page number of a list with more than one page. */
+    noSound: word, page: word,
     /** SCREEN TEST. `{width}` and `{height}` are the size of the frame in pixels. */
     frame: word,
     counts: z.strictObject({ coinsIn: word, creditsUsed: word, gamesStarted: word, gamesFinished: word, playTicks: word, bestScore: word }),
@@ -120,8 +120,8 @@ export const ArcadeSchema = z.strictObject({
   trailMax: pos,
   /** The first score table. Its number of rows is the size of the table. */
   table: TableSchema,
-  /** The sounds of the sound test, in their order. */
-  sounds: z.array(id).min(1),
+  /** The cells of one page of the sound test. The limits keep some letters of each name, and a space between two rows. */
+  soundTest: z.strictObject({ columns: pos.max(3), rows: pos.max(14) }),
   words: WordsSchema,
 });
 
