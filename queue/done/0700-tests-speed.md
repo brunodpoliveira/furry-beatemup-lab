@@ -18,18 +18,30 @@ The unit tests take too long for this PC by day. Make them faster. Each check th
 Why:
 
 - The unit tests are the longest step of `pnpm verify`. They take 68 s on a quiet PC, and 121 to 142 s at a load of 7 to 9.
-- Verify kills a step after 180 s. On 2026-12-28, the proof run of task 0621 failed for this reason only, at a load of 14.
-- Bruno decided on 2026-12-28 that the lead changes the two time rules of verify. That change is not a part of this task, and it can come into `main` while you work.
+- Until commit `725fb88`, verify killed a step after 180 s. On 2026-12-28, the proof run of task 0621 and run 1 of this task failed for this reason only.
+- Now verify has a budget of CPU seconds. Faster tests keep the runs inside it.
 - Each feature task adds tests, and 40 or more tasks come.
 
 ## Acceptance
 
-Start:
+This is run 2. Run 1 did the parts 1, 2 and 3 of this task. Its report is `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0700-tests-speed/20261228-165710/builder-report.md`: read it first.
+Run 1 made no commit for one reason: the old `pnpm verify` killed the unit tests after 180 s, two times, at a load of 13. No test failed. Since commit `725fb88`, `main` has new time rules: verify judges CPU seconds (its budget is 519 CPU s), and it kills a step only when the step is hung.
 
-- Start from `main`. Apply no patch.
+Start of run 2:
+
+1. Start from `main`. Change no file yet.
+2. Save the list of all tests of `main` in `runs/tests-speed/before.txt` with `pnpm exec vitest list`. This command runs no test. The lists of run 1 went away with its worktree.
+3. Apply the work of run 1: `git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0700-tests-speed/uncommitted-2026-12-28T20-37-26-147Z.patch`. The lead checked that it applies to `main`. It changes 15 test files and adds `tests/lint-pure-modules.test.ts`.
+4. Save the list again in `runs/tests-speed/after.txt` and compare the two lists. `main` has one more test file since run 1 (`tests/tools-step.test.ts`, 14 tests), so the number of tests is 4,700 and not 4,686.
+5. Run `pnpm verify`. Write its wall time, its CPU seconds and the load in the report.
+6. With a CLEAN verify, make one commit with the 16 files.
+
+Do not do the parts 1, 2 and 3 again, and do not measure the test times again. Do not use `git checkout`, `git stash` or `git restore` on a test file: the patch is the only copy of the work.
+For the report: copy the tables of the report of run 1 (the moved tests, the times, part 2, part 3 and the scans that the lint rules cover), and add the facts of run 2.
+
+The text below is the task of run 1. It tells you what the 16 files must do.
+
 - For this task only, the lead gives you this lead-only path: `tests/helpers/`.
-- Before you change a file, save the list of all tests (the file, the suite and the name of each test) in `runs/tests-speed/before.txt`. Use `pnpm exec vitest list` or the JSON reporter of a run.
-- Before you change a file, measure `pnpm exec vitest run` two times. Write the time and the load of the PC at each start (`cut -d' ' -f1 /proc/loadavg`).
 
 Part 1, the lint scans:
 
@@ -83,17 +95,16 @@ End:
 | `tests/shell-rig.test.ts`, `tests/shell-anim.test.ts` | 3 percent each | Most of each is one lint scan. |
 
 - After task 0621, `eslint.config.js` has a folder rule that makes the modules of `src/shell/rig/` and `src/shell/anim/` pure, with seven exceptions. Some scan tests prove the same fact a second time. Do not delete them in this task. Write in the report which scan tests the folder rule covers fully. Bruno decides about them.
-- If verify is DIRTY only for its time (the 120 s budget, or a step that it killed after 180 s), the load of the PC is the cause. Wait 2 minutes and run verify one more time. Write each time and its load in the report. Never change a limit.
+- If verify is DIRTY only for its CPU budget, write the CPU seconds and the load in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
 - A time that you measure depends on the load. Write the load next to each time, and do not call a run faster when its load was lower.
 - The report has: the two lists compared (the number of tests before and after, each moved test with its old and new file), the times with their loads, the result of part 2 for each changed file, and the facts of part 3.
 - Make one commit with your work. Do not use `mv`, `git mv` or a script outside your worktree.
 
 ## Open questions
 
-## Runner report (2026-12-28T20:37:26.843Z)
+## Runner report (2026-12-28T21:01:33.277Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: partial
-- Run folder: runs/task-0700-tests-speed/20261228-165710
-- Time: 40.3 min. Tokens: 6.57 M.
-- The branch task/0700-tests-speed stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-175755-verify-579075 (217.1 s, 294.7 CPU s))
+- Run folder: runs/task-0700-tests-speed/20261228-174043
+- Time: 20.8 min. Tokens: 2.23 M.
