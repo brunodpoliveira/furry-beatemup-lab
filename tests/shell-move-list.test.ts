@@ -1,0 +1,161 @@
+// The move list of the training room (GDD, section 10), with the real content. No DOM: only the pure parts.
+
+import { describe, expect, it } from 'vitest';
+import { createGame, PLAYER, type GameState } from '../src/core/index.ts';
+import type { MoveGroup } from '../src/content/schema.ts';
+import { LAYOUTS } from '../src/shell/input.ts';
+import { inputText, layoutNames, moveList, PAD_NAMES, type MoveKind, type MoveRow } from '../src/shell/move-list.ts';
+import { COLUMN_LETTERS, nextView, panelModel, type PanelModel, type PanelView } from '../src/shell/move-panel.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const styles = ctx.content.styles.map((s) => s.id);
+const ARROWS = layoutNames(LAYOUTS.arrows);
+const CLASSIC = layoutNames(LAYOUTS.classic);
+
+function rowOf(styleId: string, name: string): MoveRow {
+  const row = moveList(styleId, ctx).find((r) => r.name === name);
+  if (!row) throw new Error(`no row "${name}" in ${styleId}`);
+  return row;
+}
+
+function room(playerFighter: string, facing: 1 | -1 = 1): GameState {
+  const state = createGame({ seed: 1, playerFighter }, ctx);
+  const player = state.fighters[PLAYER];
+  if (player) player.facing = facing;
+  return state;
+}
+
+function panel(view: PanelView, state: GameState, names = ARROWS): PanelModel {
+  const model = panelModel(view, state, ctx, names);
+  if (!model) throw new Error('no panel');
+  return model;
+}
+
+const textOf = (model: PanelModel): string[] =>
+  [...model.moves, ...model.normals].flatMap((s) => [s.title, ...s.rows.map((r) => [r.name, r.input, r.bars, r.kind].join(' | '))]);
+
+describe('moveList', () => {
+  it.each(styles)('%s: one row for each family, in the priority order', (style) => {
+    const rows = moveList(style, ctx);
+    const moves = ctx.movesByStyle.get(style) ?? [];
+    expect(rows.map((r) => r.name)).toEqual([...new Set(moves.map((m) => m.name))]);
+
+    const order: MoveGroup[] = ['hyper', 'special', 'throw', 'command', 'normal'];
+    const places = rows.map((r) => order.indexOf(r.group));
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+
+    // No strength is lost: a row with exact buttons is one move, and each other row is three moves.
+    const count = rows.reduce((sum, r) => sum + (typeof r.buttons === 'string' ? 3 : 1), 0);
+    expect(count).toBe(moves.length);
+  });
+
+  it('three punch moves give "punch", and three kick moves give "kick"', () => {
+    expect(rowOf('brawler', 'Fox fire').buttons).toBe('punch');
+    expect(rowOf('brawler', 'Dash kicks').buttons).toBe('kick');
+    expect(rowOf('brawler', 'Scruff toss').buttons).toEqual(['lp', 'lk']);
+  });
+
+  it('a hyper costs one bar and starts with a hyper kind. Each other row costs nothing.', () => {
+    const hyperKinds: MoveKind[] = ['beatdown', 'grab', 'beam', 'martial'];
+    for (const row of styles.flatMap((s) => moveList(s, ctx))) {
+      expect(row.bars, row.name).toBe(row.group === 'hyper' ? 1 : 0);
+      if (row.group === 'hyper') expect(hyperKinds, row.name).toContain(row.kinds[0]);
+    }
+  });
+
+  it('the ooze has two rows that devour', () => {
+    const rows = moveList('ooze', ctx).filter((r) => r.kinds[0] === 'devour');
+    expect(rows.map((r) => r.name)).toEqual(['Gulp lunge', 'Swallow whole']);
+  });
+
+  it('the grappler has seven rows that grab', () => {
+    const grabs: (MoveKind | undefined)[] = ['throw', 'grab', 'air-grab', 'rush-grab'];
+    expect(moveList('grappler', ctx).filter((r) => grabs.includes(r.kinds[0]))).toHaveLength(7);
+  });
+
+  it('a move from a run is with the command moves and has the word RUN', () => {
+    const row = rowOf('feral', 'Passing bite');
+    expect(row).toMatchObject({ group: 'command', fromRun: true });
+    expect(inputText(row, 1, ARROWS)).toEqual(['RUN', 'S']);
+  });
+});
+
+describe('inputText', () => {
+  const foxFire = rowOf('brawler', 'Fox fire');
+
+  it('has the names of the device', () => {
+    expect(inputText(foxFire, 1, ARROWS)).toEqual(['↓↘→', 'A/S/D']);
+    expect(inputText(foxFire, 1, CLASSIC)).toEqual(['↓↘→', 'U/I/O']);
+    expect(inputText(foxFire, 1, PAD_NAMES)).toEqual(['↓↘→', 'X/Y/RB']);
+    expect(inputText(rowOf('brawler', 'Scruff toss'), 1, ARROWS)).toEqual(['A+Z']);
+  });
+
+  it.each([
+    ['none', undefined, undefined],
+    ['forward', '→', '←'],
+    ['qcf', '↓↘→', '↓↙←'],
+    ['qcb', '↓↙←', '↓↘→'],
+    ['rise', '→↓↘', '←↓↙'],
+    ['qcf-qcf', '↓↘→↓↘→', '↓↙←↓↙←'],
+    ['charge', '(←)→', '(→)←'],
+    ['full', '360', '360'],
+  ] as const)('%s: the left side is the mirror of the right side', (motion, right, left) => {
+    const parts = (facing: 1 | -1): string[] => inputText({ motion, buttons: ['lp'], fromRun: false }, facing, ARROWS);
+    expect(parts(1)).toEqual(right === undefined ? ['A'] : [right, 'A']);
+    expect(parts(-1)).toEqual(left === undefined ? ['A'] : [left, 'A']);
+  });
+});
+
+describe('the panel', () => {
+  it('each text fits its column, for each fighter and each set of names', () => {
+    for (const { id } of ctx.content.fighters) {
+      for (const names of [ARROWS, CLASSIC, PAD_NAMES]) {
+        const model = panel('all', room(id), names);
+        for (const row of [...model.moves, ...model.normals].flatMap((s) => s.rows)) {
+          for (const column of ['name', 'input', 'kind'] as const) {
+            expect([...row[column]].length, `${id}: ${row[column]}`).toBeLessThanOrEqual(COLUMN_LETTERS[column]);
+          }
+        }
+      }
+    }
+  });
+
+  it('shows the moves of the slime with DEVOUR', () => {
+    const model = panel('moves', room('slime'));
+    expect(model.title).toBe('MOVES OF DOLLOP');
+    expect(textOf(model)).toEqual([
+      'HYPER', 'HIGH TIDE | ↓↘→↓↘→ A/S/D | 1 | BEAM',
+      'SPECIAL', 'GULP LUNGE | ↓↘→ A/S/D |  | DEVOUR, GRAB', 'SLAB DROP | ↓↘→ Z/X/C |  | RUSH',
+      'CELLAR SPOUT | →↓↘ A/S/D |  | STRIKE', 'PUDDLE RING | ↓↙← Z/X/C |  | STRIKE',
+      'THROW', 'SWALLOW WHOLE | A+Z |  | DEVOUR, THROW',
+      'COMMAND', 'GEYSER HOIST | → D |  | LAUNCHER', 'SLICK SPILL | → C |  | STRIKE',
+    ]);
+    expect(model.notes).toEqual(['A/S/D one of them   A+Z together']);
+  });
+
+  it('has its own section for the moves in the air, and a note for the full turn', () => {
+    const model = panel('moves', room('bear'));
+    expect(model.moves.find((s) => s.title === 'SPECIAL IN THE AIR')?.rows.map((r) => r.name)).toEqual(['BOUGH BREAKER']);
+    expect(model.notes[1]).toBe('360 one full turn of the stick');
+  });
+
+  it('says how to start a run', () => {
+    expect(panel('moves', room('quad')).notes[1]).toBe('RUN tap → two times and hold it');
+    expect(panel('moves', room('quad', -1)).notes[1]).toBe('RUN tap ← two times and hold it');
+  });
+
+  it('follows the facing of the player', () => {
+    const inputs = panel('moves', room('dragon', -1)).moves.flatMap((s) => s.rows.map((r) => r.input));
+    expect(inputs).toContain('(→)← A/S/D');
+    expect(panel('moves', room('dragon', -1)).notes[1]).toBe('(→) hold it first');
+  });
+
+  it('goes from the moves to the moves with the normals, to no panel and back', () => {
+    const state = room('fox');
+    expect(panel('moves', state).normals).toEqual([]);
+    expect(panel(nextView('moves'), state).normals.map((s) => [s.title, s.rows.length])).toEqual([['NORMAL', 6], ['NORMAL IN THE AIR', 6]]);
+    expect(panelModel(nextView(nextView('moves')), state, ctx, ARROWS)).toBeNull();
+    expect(nextView('none')).toBe('moves');
+  });
+});
