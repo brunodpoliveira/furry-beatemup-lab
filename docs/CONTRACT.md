@@ -45,14 +45,14 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `facing_changed` | fighter, facing (1 or -1) | core: movement |
 | `status_changed` | fighter, from, to | core: `setStatus` |
 | `jumped` | fighter, vx, kind (`ground`, `run`: from a run, `follow`: the jump cancel after a launch, `air`: a jump in the air) | core: movement |
-| `landed` | fighter | core: movement |
+| `landed` | fighter. It also comes when a hold, a release or a pin puts a target from the air on the floor. | core: movement, hits |
 | `dash_started` | fighter, back (true or false), run (true, only for a run). A run ends with `status_changed`. | core: movement |
 | `move_started` | fighter, moveId, cancelOf (a move id or null) | core: moves |
 | `move_active` | fighter, moveId, frame (the first active frame) | core: moves |
 | `move_recovery` | fighter, moveId, frame (the first recovery frame) | core: moves |
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
-| `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null when the target left the ground or is in a hold), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (true, only for a hit that the armor of the body type took: hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it) | core: hits |
+| `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null: see "The frame advantage" below), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (true, only for a hit that the armor of the body type took: hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it) | core: hits |
 | `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
 | `launched` | target, vx, vy (below 0 for a spike) | core: hits |
 | `bounced` | fighter, by (the fighter that gave the spike), speed (up). The floor sends a spiked fighter up. No `landed` comes on this tick. | core: movement |
@@ -65,7 +65,7 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `beam_started` | id, owner, moveId | core: objects |
 | `beam_ended` | id, reason (done, owner_hit) | core: objects |
 | `grab_connected` | attacker, target, moveId, hide (true: the target has no body for the hold), holdTicks. After "on hit, grab", the `hit` comes before it on the same tick. | core: hits |
-| `grab_missed` | attacker, moveId. A strike or a rush with grab data does not emit it. | core: hits |
+| `grab_missed` | attacker, moveId. Two fighters that grab each other on one tick both emit it. A strike or a rush with grab data does not emit it. | core: hits |
 | `grab_ended` | attacker, target, moveId, hide, end (`throw`, `slam`, `release`, `pin`, or `broken`: a hit took the move of the attacker) | core: hits |
 | `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
 | `training_setting_changed` | setting (dummy-mode, meter-mode), value | core: training |
@@ -73,7 +73,16 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 
 Add an event here before code emits it. The M2 contract of 2026-12-27 added the rows from `motion_read` down.
 
+### The frame advantage
+
 The frame advantage in `hit` and `guarded` is the stun of the target minus the frames that the attacker still needs, with the hit stop of both left out. It assumes that the attacker does not cancel.
+
+It is null in these cases:
+
+- After the hit, the target is in the air and not free (the status `launched`).
+- The hit is a hit in a hold (`hold: true`).
+- The hit is the strike of "on hit, grab", and its hold starts on the same tick. The hold replaces the hit stun. When no hold starts, the number stays.
+- The attacker must still land, and its move did not leave the ground yet.
 
 ### The order of one step
 
@@ -83,10 +92,10 @@ The frame advantage in `hit` and `guarded` is the stun of the target minus the f
 2. `inputTick` for each fighter. Inputs count in a freeze and in hit stop too.
 3. `trainingTick`: the dummy acts, and the room resets.
 4. In a freeze: the freeze counter goes down, and the step ends here.
-5. For each fighter that is not in hit stop: `stunTick`, `moveSelect`, `movementTick`, `moveTick`. A fighter in hit stop only counts its hit stop down.
+5. For each fighter that is not in hit stop: `stunTick`, `moveSelect`, `movementTick`, `moveTick`. A fighter in hit stop only counts its hit stop down. A follow jump reads its target as it was before this point, so each place in `state.fighters` gives the same jump.
 6. `objectsTick`: projectiles and beams start, move and hit.
 7. `pushTick`: fighters on the ground do not overlap, and walls stop them.
-8. `hitsTick`: the held targets go with their attackers. Then the strikes and the grabs of this tick.
+8. `hitsTick`: the held targets go with their attackers. Then the strikes, the grabs that their hits start, and the moves of the type `grab`. These moves find all their targets before one of them connects.
 
 A body that a grab hides has no box. Code that looks for a body asks `hasBody` of `src/core/context.ts` first.
 

@@ -57,6 +57,9 @@ function checkMove(m: Move, at: (message: string) => void): void {
   if (m.group === 'hyper' && m.meterCost === 0) at('a hyper costs meter');
   if (m.group !== 'hyper' && (m.meterCost > 0 || m.freezeTicks > 0)) at('only a hyper has a meter cost or a freeze');
   if (m.stance === 'air' && !m.endsOnLanding) at('an air move ends on landing');
+  if (m.stance === 'ground' && m.endsOnLanding && !m.selfMotion.some((s) => s.vy > 0)) {
+    at('a ground move with endsOnLanding needs a self motion with vy above 0, or it never lands');
+  }
   if (m.group === 'throw' && m.type !== 'grab') at('the group "throw" needs the type "grab"');
   if (new Set(m.input.buttons).size !== m.input.buttons.length) at('input.buttons names a button two times');
   if (m.input.buttons.includes('jump') || m.input.buttons.includes('guard')) at('a move uses attack buttons only');
@@ -86,6 +89,8 @@ function checkGrab(m: Move, g: Grab, at: (message: string) => void): void {
     if (last > g.holdTicks) at(`grab: the last hold hit is on hold tick ${last}, after the hold of ${g.holdTicks}`);
   }
   if (g.hide && g.holdTicks === 0) at('grab: "hide" needs a hold');
+  // The first recovery frame can play before the hold ends on that tick. A move that ends there looks like a broken hold.
+  if (g.attackerWaits && m.recovery < 2) at(`grab: attackerWaits needs a recovery of 2 ticks or more, and the move has ${m.recovery}`);
   // A target that follows the attacker, or that is inside it, needs an attacker that is still there.
   const ticksLeft = m.endsOnLanding ? 0 : m.active - 1 + m.recovery;
   if ((g.pull || g.holdHits || g.hide) && !g.attackerWaits && ticksLeft < g.holdTicks) {

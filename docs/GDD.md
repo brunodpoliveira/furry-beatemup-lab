@@ -211,6 +211,8 @@ The rules of all grabs:
 - A hit on an attacker that waits breaks the hold. The target is then free where it is.
 - An attacker that does not wait can lose its move, and the throw goes on. The brawler throw works in this way.
 - An attacker that waits cannot act or cancel before the end of the hold. A miss has only the normal recovery.
+- PROPOSED: When two fighters grab each other on one tick, nobody grabs. Each of the two moves is a miss, with its normal recovery. Bruno did not confirm this rule.
+- PROPOSED: An attacker that waits does not move along the stage or in depth. In the air, it falls straight down, lands and stands there until the hold ends. Bruno did not confirm this rule.
 
 **On hit, grab.** A strike or a rush can have grab data and a hit window with `grabs: true`. A hit with no guard then starts the hold.
 

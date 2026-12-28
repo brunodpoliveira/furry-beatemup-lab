@@ -130,16 +130,21 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
     return;
   }
   f.vel.y = 0;
-  f.grounded = true;
-  f.hangTicks = 0;
-  f.airJumpsUsed = 0;
-  emit(state, events, 'landed', { fighter: f.id });
+  touchDown(state, f, events);
   if (f.status === 'air') {
     f.vel.x = 0;
     setStatus(state, f, 'neutral', 0, events);
   } else if (f.status === 'move' && f.move) {
     f.move.landedAtFrame = f.move.frame;
   }
+}
+
+/** The part that all landings share: a fall, and a hold that puts its target from the air on the floor. The caller sets the height. */
+export function touchDown(state: GameState, f: FighterState, events: GameEvent[]): void {
+  f.grounded = true;
+  f.hangTicks = 0;
+  f.airJumpsUsed = 0;
+  emit(state, events, 'landed', { fighter: f.id });
 }
 
 /** The floor sends a spiked fighter up one time. It stays in the air, so it keeps its status and a hit can touch it. */
@@ -175,6 +180,7 @@ export function startAirJump(state: GameState, f: FighterState, ctx: StepContext
 /**
  * The jump after a launch: it brings the fighter to `target`, which is in the air (`rules.movement.followJump`).
  * The speed comes from the arc of the target, one time. Both arcs use the steps of `airTick`.
+ * `target` is the fighter before the movement of this tick, so the jump is the same in each place of `state.fighters`.
  */
 export function startFollowJump(state: GameState, f: FighterState, target: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const { room } = ctx.content.rules;

@@ -11,7 +11,7 @@ import { reject } from './emit.ts';
 import { hitsTick, stunTick } from './hits.ts';
 import { inputCommand, inputTick } from './input.ts';
 import { movementTick, pushTick } from './movement.ts';
-import { moveSelect, moveTick } from './moves.ts';
+import { isInLaunch, moveSelect, moveTick } from './moves.ts';
 import { objectsTick } from './objects.ts';
 import { createRng } from './rng.ts';
 import { startPoint, trainingCommand, trainingTick } from './training.ts';
@@ -141,13 +141,15 @@ export function step(state: GameState, commands: readonly Command[], ctx: StepCo
     next.freeze -= 1;
   } else {
     // 3. Each fighter that is not in hit stop: stun timers, a new move or a cancel, movement, then the move frame.
+    // A follow jump reads its target as it is here. In the loop, a target in a lower place moved, and one in a higher place did not.
+    const launched = next.fighters.filter(isInLaunch).map(copyFighter);
     for (const f of next.fighters) {
       if (f.hitStop > 0) {
         f.hitStop -= 1;
         continue;
       }
       stunTick(next, f, ctx, events);
-      moveSelect(next, f, ctx, events);
+      moveSelect(next, f, launched, ctx, events);
       movementTick(next, f, ctx, events);
       moveTick(next, f, ctx, events);
       f.statusTicks += 1;

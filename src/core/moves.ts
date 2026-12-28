@@ -16,8 +16,9 @@ import { isFree, setStatus } from './status.ts';
  * the fighter is free, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
  * or the move replaces a normal that just started from one of its buttons (`canReplace`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
+ * `launched` holds the launched fighters in the air as they were before a fighter moved on this tick. The follow jump aims at them.
  */
-export function moveSelect(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+export function moveSelect(state: GameState, f: FighterState, launched: readonly FighterState[], ctx: StepContext, events: GameEvent[]): void {
   const fresh = freshPresses(f.input);
   // A fighter that waits for its hold cannot cancel.
   if (fresh.length === 0 || f.waitTicks > 0) return;
@@ -33,13 +34,13 @@ export function moveSelect(state: GameState, f: FighterState, ctx: StepContext, 
     if (canReplace(f, next, ctx)) dropReplaced(state, f, ctx, events);
     startMove(state, f, next, ctx, events);
   } else if (fresh.includes('jump') && (f.grounded || canAirJump(f, ctx)) && hasCancel(f, 'jump', ctx)) {
-    cancelIntoJump(state, f, ctx, events);
+    cancelIntoJump(state, f, launched, ctx, events);
   }
 }
 
 /** In the air: an air jump. On the ground: the follow jump after a launch, or else a jump toward the facing. */
-function cancelIntoJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
-  const target = movementOf(f, ctx).followJump.ticks > 0 ? launchedTarget(state, f, ctx) : undefined;
+function cancelIntoJump(state: GameState, f: FighterState, launched: readonly FighterState[], ctx: StepContext, events: GameEvent[]): void {
+  const target = movementOf(f, ctx).followJump.ticks > 0 ? launchedTarget(f, launched, ctx) : undefined;
   endMove(state, f, 'cancel', events);
   if (!f.grounded) {
     startAirJump(state, f, ctx, events);
@@ -50,11 +51,16 @@ function cancelIntoJump(state: GameState, f: FighterState, ctx: StepContext, eve
   else startJump(state, f, f.facing, ctx, events);
 }
 
+/** True: the fighter is in the air after a launch, so a follow jump can aim at it. */
+export function isInLaunch(f: FighterState): boolean {
+  return f.status === 'launched' && !f.grounded;
+}
+
 /** The fighter that the move of `f` launched last, while it is still in the air. A guarded hit does not launch. */
-function launchedTarget(state: GameState, f: FighterState, ctx: StepContext): FighterState | undefined {
+function launchedTarget(f: FighterState, launched: readonly FighterState[], ctx: StepContext): FighterState | undefined {
   const hits = currentMove(f, ctx)?.hits ?? [];
   const log = f.move?.hitLog.findLast((l) => hits[l.hit]?.launch);
-  return state.fighters.find((t) => t.id === log?.target && t.status === 'launched' && !t.grounded);
+  return launched.find((t) => t.id === log?.target);
 }
 
 /**
