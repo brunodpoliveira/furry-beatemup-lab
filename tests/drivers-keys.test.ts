@@ -1,4 +1,5 @@
 // The real-input driver of the training room and the check of its scenario (milestone M4).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   createGame, hashState, isActiveFrame, PLAYER, step,
@@ -7,15 +8,58 @@ import {
 import { AIR_RHYTHM } from '../src/drivers/keys.ts';
 import {
   checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS, runScenario,
-  trainingKeyCommand, type KeyFrame, type SimResult,
+  trainingKeyCommand, type Driver, type KeyFrame, type SimResult,
 } from '../src/drivers/index.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
 import { loadContext } from '../tools/content.ts';
+import { GOLDEN_FILE, GOLDEN_SEEDS } from '../tools/fb.ts';
 
 const ctx = loadContext();
 const scenario = findScenario('training-keys');
 const moves = ctx.movesByStyle.get('brawler') ?? [];
-const run = (seed: number): SimResult => runScenario(scenario, seed, { ctx });
+const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+
+interface Watched {
+  readonly result: SimResult;
+  /** The most active frames that one play of each move had. */
+  readonly active: ReadonlyMap<string, number>;
+}
+
+const runs = new Map<number, Watched>();
+
+/** One run of the scenario for each seed, and the tests read it. The driver is the one of the scenario: this only looks at the states. */
+function watch(seed: number): Watched {
+  const known = runs.get(seed);
+  if (known) return known;
+  const active = new Map<string, number>();
+  let count = 0;
+  let lastFrame = 0;
+  const look = (state: GameState): void => {
+    const f = state.fighters[PLAYER];
+    if (!f?.move) return;
+    if (f.move.frame === 1) count = 0;
+    // The hit stop repeats a frame.
+    if (isActiveFrame(f, ctx) && f.move.frame !== lastFrame) count += 1;
+    lastFrame = f.move.frame;
+    active.set(f.move.moveId, Math.max(active.get(f.move.moveId) ?? 0, count));
+  };
+  const makeDriver = (s: number): Driver => {
+    const driver = scenario.makeDriver?.(s) ?? scenario.driver;
+    return {
+      name: driver.name,
+      structural: driver.structural,
+      commands(state, context, events) {
+        look(state);
+        return driver.commands(state, context, events);
+      },
+    };
+  };
+  const watched = { result: runScenario({ ...scenario, makeDriver }, seed, { ctx }), active };
+  runs.set(seed, watched);
+  return watched;
+}
+
+const run = (seed: number): SimResult => watch(seed).result;
 const first = run(1);
 
 function deepFreeze<T>(value: T): T {
@@ -30,8 +74,6 @@ interface Played {
   readonly frames: readonly KeyFrame[];
   /** The commands of each tick. */
   readonly commands: readonly (readonly Command[])[];
-  /** The most active frames that one play of each move had. */
-  readonly active: ReadonlyMap<string, number>;
   readonly final: GameState;
 }
 
@@ -44,9 +86,6 @@ function playKeys(seed: number): Played {
   const player = makeKeyPlayer(seed);
   const frames: KeyFrame[] = [];
   const commands: (readonly Command[])[] = [];
-  const active = new Map<string, number>();
-  let count = 0;
-  let lastFrame = 0;
   let held: InputState = { x: 0, z: 0, buttons: 0 };
   let state = createGame({ seed }, ctx);
   for (let i = 0; i < scenario.ticks; i++) {
@@ -56,15 +95,8 @@ function playKeys(seed: number): Played {
     state = step(state, next.commands, ctx).state;
     frames.push(frame);
     commands.push(next.commands);
-    const f = state.fighters[PLAYER];
-    if (!f?.move) continue;
-    if (f.move.frame === 1) count = 0;
-    // The hit stop repeats a frame.
-    if (isActiveFrame(f, ctx) && f.move.frame !== lastFrame) count += 1;
-    lastFrame = f.move.frame;
-    active.set(f.move.moveId, Math.max(active.get(f.move.moveId) ?? 0, count));
   }
-  const played = { frames, commands, active, final: state };
+  const played = { frames, commands, final: state };
   memo.set(seed, played);
   return played;
 }
@@ -85,11 +117,14 @@ function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
 }
 
 describe('the key driver', () => {
-  it('passes its check on other seeds', () => {
-    // `pnpm fb run training-keys --seeds 1..20` does the wide sweep.
-    const problems = [1, 2, 3, 4].flatMap((seed) => (scenario.check?.(seed === 1 ? first : run(seed)) ?? ['no check']).map((f) => `seed ${seed}: ${f}`));
-    expect(problems).toEqual([]);
-  }, 60_000);
+  // `pnpm fb run training-keys --seeds 1..20` does the wide sweep.
+  it.each([1, 2, 3, 4])('passes its check with seed %i', (seed) => {
+    expect(scenario.check?.(run(seed)) ?? ['no check']).toEqual([]);
+  });
+
+  it.each(scenario.goldenSeeds ?? GOLDEN_SEEDS)('matches the stored golden hash of seed %i', (seed) => {
+    expect(run(seed).hash).toBe(stored[`${scenario.name}@${seed}`]);
+  });
 
   it('is not structural, and it sends no assist event', () => {
     expect(scenario.makeDriver?.(1).structural).toBe(false);
@@ -196,7 +231,7 @@ describe('the frame data', () => {
     // No event tells the end of the active frames in the air, so this test counts them in the states.
     // A late press can put the landing inside the active frames, so one run does not always have a full play of each air move.
     const active = new Map<string, number>();
-    for (const [id, count] of [1, 2, 3, 4].flatMap((seed) => [...playKeys(seed).active])) active.set(id, Math.max(active.get(id) ?? 0, count));
+    for (const [id, count] of [1, 2, 3, 4].flatMap((seed) => [...watch(seed).active])) active.set(id, Math.max(active.get(id) ?? 0, count));
     expect(Object.fromEntries(active)).toEqual(Object.fromEntries(moves.map((m) => [m.id, m.active])));
   });
 

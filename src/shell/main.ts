@@ -81,7 +81,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   let lastTime: number | null = null;
   const keys = new Set<string>();
   let pad: PadReading = readPad();
-  /** The URL option `bot=1`: the real-input driver plays in place of the keyboard. */
+  /** The URL option `bot=1`: the real-input driver plays in place of the keyboard. It reads its script from the style of `p1`. */
   const bot = options.bot ? makeKeyPlayer(options.seed) : null;
 
   function tick(commands: readonly Command[]): void {

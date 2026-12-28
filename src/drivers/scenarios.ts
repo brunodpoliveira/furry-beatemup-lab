@@ -2,10 +2,12 @@
 
 import fightersJson from '../../content/fighters.json';
 import movesJson from '../../content/moves.json';
+import rulesJson from '../../content/rules.json';
 import stylesJson from '../../content/styles.json';
 import { CONTENT_FILES, type Move } from '../content/schema.ts';
 import { PLAYER, TICK_HZ } from '../core/index.ts';
 import type { Driver } from './driver.ts';
+import { checkRange, type CannotDo, type StartData } from './holds.ts';
 import type { FighterChoice, SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
 import { checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
@@ -26,6 +28,8 @@ export interface Scenario {
   readonly makeDriver?: (seed: number) => Driver;
   /** The seeds of the golden hashes. Default: 1, 2 and 3. */
   readonly goldenSeeds?: readonly number[];
+  /** What the data of the style of the player does not permit. `check` asks that it does not come. */
+  readonly cannot?: readonly CannotDo[];
   /** The failures of one finished run, from its events and its final state. Empty: the run did what the scenario is for. */
   readonly check?: (result: SimResult) => readonly string[];
 }
@@ -35,6 +39,30 @@ function playerMoves(result: SimResult): readonly Move[] {
   const styleId = result.finalState.fighters[PLAYER]?.styleId;
   const ids = CONTENT_FILES.styles.parse(stylesJson).find((s) => s.id === styleId)?.moves ?? [];
   return CONTENT_FILES.moves.parse(movesJson).filter((m) => ids.includes(m.id));
+}
+
+function startData(result: SimResult): StartData {
+  const { movement, training } = CONTENT_FILES.rules.parse(rulesJson);
+  const id = result.finalState.fighters[PLAYER]?.fighterId;
+  const own = CONTENT_FILES.fighters.parse(fightersJson).find((f) => f.id === id)?.movement;
+  return { startGapTmm: training.startGapTmm, walkSpeedX: own?.walkSpeedX ?? movement.walkSpeedX };
+}
+
+/** The training script with real inputs for one more fighter. The driver reads the style of the player, so it needs no change. */
+function trainingKeysOf(fighter: string, ticks: number, cannot: readonly CannotDo[] = []): Scenario {
+  return {
+    name: `training-keys-${fighter}`,
+    description: `Task 0412: the training script with real inputs for the fighter ${fighter}. Each move, the two combos and each hold of its style.`,
+    ticks,
+    fighters: { playerFighter: fighter },
+    driver: makeTrainingKeysDriver(1),
+    makeDriver: makeTrainingKeysDriver,
+    cannot,
+    check: (result) => {
+      const moves = playerMoves(result);
+      return [...checkTrainingKeys(result, moves, cannot), ...checkRange(result, moves, startData(result), cannot)];
+    },
+  };
 }
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -62,6 +90,10 @@ export const SCENARIOS: readonly Scenario[] = [
     makeDriver: makeTrainingKeysDriver,
     check: (result) => checkTrainingKeys(result, playerMoves(result)),
   },
+  // The scripts take about 7000, 7400 and 5800 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+  trainingKeysOf('quad', 130 * TICK_HZ),
+  trainingKeysOf('slime', 135 * TICK_HZ),
+  trainingKeysOf('tentacle', 110 * TICK_HZ),
   {
     name: 'roster',
     description: 'Task 0401: each fighter as the player against each fighter as the dummy. Walk, dash, jump, guard, the full chain and the launcher.',

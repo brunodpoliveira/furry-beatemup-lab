@@ -374,6 +374,16 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
 
+### The proof of the move lists
+
+A bot plays each new fighter with real keys and human limits. It holds each key for 2 ticks or more. The second button of a throw comes up to 2 ticks late.
+
+- The scenarios are `training-keys-quad`, `training-keys-slime` and `training-keys-tentacle`. In the page, `bot=1` plays the script of the fighter of `p1`.
+- The bot reads the style data. It does each move, a ground chain into a special into the hyper, and the air combo of section 7 with the spike and the bounce.
+- It also does each hold: the pin with its bites, the devour with the spit, and the three ends of the undertow line from far away.
+- The style data permits all of this on 20 seeds. A scenario can list a thing that its style cannot do, with the cause. All three lists are empty.
+- After a spike, the bot uses a light or a medium ground normal with a box top of 0.6 m or more. The body passes a lower box in less than 4 ticks, so a late press misses it. The lower ones are the paw swat (0.45 m), the toe lash (0.35 m) and the keel prod (0.5 m).
+
 ## 17. The feral style: move list
 
 **Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.

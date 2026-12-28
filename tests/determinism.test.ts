@@ -1,25 +1,61 @@
 // The same inputs and seed always give the same state hash (ARCHITECTURE.md, section 2).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findScenario, runScenario, SCENARIOS } from '../src/drivers/index.ts';
+import { findScenario, runScenario, SCENARIOS, type SimResult } from '../src/drivers/index.ts';
 import { GOLDEN_FILE, GOLDEN_SEEDS } from '../tools/fb.ts';
 import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
 const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+
+/**
+ * These test files run a scenario for their own tests, so they check its golden hashes too.
+ * This file does not run those pairs again: that keeps `verify` inside its budget.
+ * `seeds` gives the seeds of that file. With no `seeds`, that file has all of them.
+ */
+const GOLDEN_ELSEWHERE: Readonly<Record<string, { file: string; seeds?: readonly number[] }>> = {
+  training: { file: 'drivers-training.test.ts' },
+  'training-keys': { file: 'drivers-keys.test.ts' },
+  roster: { file: 'drivers-roster.test.ts', seeds: [1] },
+};
+
 const pairs = SCENARIOS.flatMap((scenario) =>
   (scenario.goldenSeeds ?? GOLDEN_SEEDS).map((seed) => ({ key: `${scenario.name}@${seed}`, scenario, seed })));
+const here = pairs.filter(({ scenario, seed }) => {
+  const other = GOLDEN_ELSEWHERE[scenario.name];
+  return other === undefined || (other.seeds !== undefined && !other.seeds.includes(seed));
+});
+
+/** Each pair runs one time, and its tests read the result. */
+const results = new Map<string, SimResult>();
+function resultOf({ key, scenario, seed }: (typeof pairs)[number]): SimResult {
+  const result = results.get(key) ?? runScenario(scenario, seed, { ctx });
+  results.set(key, result);
+  return result;
+}
 
 describe('determinism', () => {
   // One test for each pair, so the time limit of a test covers one run and not all the runs.
   // To change a stored hash on purpose: pnpm fb hashes --write, and give the reason in the commit message.
-  it.each(pairs)('matches the stored golden hash of $key', ({ key, scenario, seed }) => {
-    expect(stored[key]).toBeDefined();
-    expect(runScenario(scenario, seed, { ctx }).hash).toBe(stored[key]);
+  it.each(here)('matches the stored golden hash of $key', (pair) => {
+    expect(stored[pair.key]).toBeDefined();
+    expect(resultOf(pair).hash).toBe(stored[pair.key]);
+  });
+
+  it.each(here.filter((p) => p.scenario.check))('passes the check of its scenario in $key', (pair) => {
+    // `pnpm fb run <scenario> --seeds 1..20` does the wide sweep.
+    expect(pair.scenario.check?.(resultOf(pair))).toEqual([]);
   });
 
   it('stores a golden hash for each scenario and seed, and for no other key', () => {
     expect(Object.keys(stored).sort()).toEqual(pairs.map((p) => p.key).sort());
+  });
+
+  it.each(Object.entries(GOLDEN_ELSEWHERE))('leaves golden hashes of %s to its driver file, and that file checks them', (name, { file, seeds }) => {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    const list = seeds === undefined ? 'scenario.goldenSeeds ?? GOLDEN_SEEDS' : `[${seeds.join(', ')}]`;
+    expect(source).toContain(`findScenario('${name}')`);
+    expect(source).toContain(`it.each(${list})('matches the stored golden hash of seed %i'`);
   });
 
   it('gives the same hash for the same seed twice', () => {
@@ -28,8 +64,8 @@ describe('determinism', () => {
   });
 
   it('gives different hashes for different seeds', () => {
-    const idle = findScenario('idle');
-    expect(runScenario(idle, 1, { ctx }).hash).not.toBe(runScenario(idle, 2, { ctx }).hash);
+    const [one, two] = here.filter((p) => p.scenario.name === 'idle');
+    expect(resultOf(one!).hash).not.toBe(resultOf(two!).hash);
   });
 
   it('replays the recorded inputs to the same hash', () => {

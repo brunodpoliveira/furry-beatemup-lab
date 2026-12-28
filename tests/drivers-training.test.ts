@@ -1,14 +1,25 @@
 // The structural driver of the training room and the check of its scenario (milestone M2).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '../src/core/index.ts';
 import { checkTraining, findScenario, runScenario, type SimResult } from '../src/drivers/index.ts';
 import { loadContext } from '../tools/content.ts';
+import { GOLDEN_FILE, GOLDEN_SEEDS } from '../tools/fb.ts';
 
 const ctx = loadContext();
 const scenario = findScenario('training');
 const moves = ctx.movesByStyle.get('brawler') ?? [];
 const run = (seed: number): SimResult => runScenario(scenario, seed, { ctx });
-const first = run(1);
+const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+
+const memo = new Map<number, SimResult>();
+/** Each seed runs one time, and the tests read the result. */
+function resultOf(seed: number): SimResult {
+  const result = memo.get(seed) ?? run(seed);
+  memo.set(seed, result);
+  return result;
+}
+const first = resultOf(1);
 
 /** The same run with changed events. */
 function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
@@ -20,17 +31,16 @@ function moveOrder(result: SimResult): unknown[] {
 }
 
 describe('the training driver', () => {
-  it('does the whole script, with time left at the end', () => {
-    const problems: string[] = [];
-    // `pnpm fb run training --seeds A..B` does a wide sweep.
-    for (let seed = 1; seed <= 5; seed++) {
-      const result = seed === 1 ? first : run(seed);
-      problems.push(...(scenario.check?.(result) ?? ['no check']).map((f) => `seed ${seed}: ${f}`));
-      const lastInput = result.inputs.at(-1)?.tick ?? 0;
-      if (lastInput > scenario.ticks - 300) problems.push(`seed ${seed}: the last input is at tick ${lastInput}`);
-    }
-    expect(problems).toEqual([]);
-  }, 60_000);
+  // `pnpm fb run training --seeds A..B` does a wide sweep.
+  it.each([1, 2, 3, 4, 5])('does the whole script with seed %i, with time left at the end', (seed) => {
+    const result = resultOf(seed);
+    expect(scenario.check?.(result) ?? ['no check']).toEqual([]);
+    expect(result.inputs.at(-1)?.tick ?? 0).toBeLessThanOrEqual(scenario.ticks - 300);
+  });
+
+  it.each(scenario.goldenSeeds ?? GOLDEN_SEEDS)('matches the stored golden hash of seed %i', (seed) => {
+    expect(resultOf(seed).hash).toBe(stored[`${scenario.name}@${seed}`]);
+  });
 
   it('is structural, and it sends only input and training commands with no cheat', () => {
     expect(scenario.makeDriver?.(1).structural).toBe(true);
@@ -41,7 +51,7 @@ describe('the training driver', () => {
 
   it('gives the same run for the same seed, and a different order for a different seed', () => {
     expect(run(1).hash).toBe(first.hash);
-    expect(moveOrder(run(2))).not.toEqual(moveOrder(first));
+    expect(moveOrder(resultOf(2))).not.toEqual(moveOrder(first));
   });
 
   it('never changes the generator of the core', () => {

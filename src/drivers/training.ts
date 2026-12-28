@@ -9,6 +9,7 @@ import {
 } from '../core/index.ts';
 import { movementOf } from '../core/context.ts';
 import type { Driver } from './driver.ts';
+import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, need, type CannotDo } from './holds.ts';
 import type { SimResult } from './sim.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
@@ -370,23 +371,28 @@ interface Combo {
   readonly jumped: boolean;
 }
 
-/** The failures of one finished training run, from its events and its final state. `moves` are the moves of the style. */
-export function checkTraining(result: SimResult, moves: readonly Move[]): string[] {
+/**
+ * The failures of one finished training run, from its events and its final state. `moves` are the moves of the style.
+ * `cannot` lists what the data of the style does not permit.
+ */
+export function checkTraining(result: SimResult, moves: readonly Move[], cannot: readonly CannotDo[] = []): string[] {
   const { events } = result;
-  const failures: string[] = [];
+  const failures: string[] = checkCannotNames(moves, cannot);
   const { hits, combos } = readFight(events, moves);
 
   for (const m of moves) {
     if (!events.some((e) => e.name === 'move_started' && isPlayerMove(e, m))) failures.push(`${m.id} did not start`);
-    if (!hits.some((h) => h.move === m)) failures.push(`${m.id} did not ${m.grab ? 'grab' : 'hit'}`);
+    failures.push(...need(hitOf(m), hits.some((h) => h.move === m), `${m.id} did not ${m.grab ? 'grab' : 'hit'}`, cannot));
   }
   failures.push(...checkStartup(events, moves));
 
-  if (!combos.some(isGroundCombo)) failures.push('no combo with a chain of 3 normals, a special and the hyper has 5 hits or more');
-  if (!combos.some(isAirCombo)) failures.push('no combo with the launcher, a jump and 2 air normals has 3 hits or more');
-  if (!hits.some((h) => h.facing === -1 && h.move.type === 'projectile')) failures.push('no projectile hit with the fighter facing left');
-  if (!hits.some((h) => h.facing === -1 && h.move.input.motion === 'qcb')) failures.push('no back motion hit with the fighter facing left');
-  if (!hits.some((h) => h.move.grab && h.dummyMode === 'guard-all')) failures.push('no throw of a dummy that guards');
+  failures.push(...need(GROUND_COMBO, combos.some(isGroundCombo), 'no combo with a chain of 3 normals, a special and the hyper has 5 hits or more', cannot));
+  // With an entry for the air combo, `checkTrainingKeys` asks that the full one does not come. This shorter one is then no question.
+  if (!cannot.some((c) => c.what === AIR_COMBO) && !combos.some(isAirCombo)) failures.push('no combo with the launcher, a jump and 2 air normals has 3 hits or more');
+  const has = (test: (m: Move) => boolean): boolean => moves.some(test);
+  if (has((m) => m.type === 'projectile') && !hits.some((h) => h.facing === -1 && h.move.type === 'projectile')) failures.push('no projectile hit with the fighter facing left');
+  if (has((m) => m.input.motion === 'qcb') && !hits.some((h) => h.facing === -1 && h.move.input.motion === 'qcb')) failures.push('no back motion hit with the fighter facing left');
+  if (!hits.some((h) => h.move.type === 'grab' && h.dummyMode === 'guard-all')) failures.push('no throw of a dummy that guards');
 
   const rejected = events.filter((e) => e.name === 'command_rejected');
   if (rejected.length > 0) failures.push(`${rejected.length} command_rejected events, the first at tick ${rejected[0]?.time}`);
