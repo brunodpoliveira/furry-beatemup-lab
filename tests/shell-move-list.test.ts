@@ -1,7 +1,7 @@
 // The move list of the training room (GDD, section 10), with the real content. No DOM: only the pure parts.
 
 import { describe, expect, it } from 'vitest';
-import { createGame, PLAYER, type GameState } from '../src/core/index.ts';
+import { createGame, PLAYER, type GameState, type InputMode } from '../src/core/index.ts';
 import type { MoveGroup } from '../src/content/schema.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { inputText, layoutNames, moveList, PAD_NAMES, type MoveKind, type MoveRow } from '../src/shell/move-list.ts';
@@ -19,8 +19,8 @@ function rowOf(styleId: string, name: string): MoveRow {
   return row;
 }
 
-function room(playerFighter: string, facing: 1 | -1 = 1): GameState {
-  const state = createGame({ seed: 1, playerFighter }, ctx);
+function room(playerFighter: string, facing: 1 | -1 = 1, playerInputMode: InputMode = 'manual'): GameState {
+  const state = createGame({ seed: 1, playerFighter, playerInputMode }, ctx);
   const player = state.fighters[PLAYER];
   if (player) player.facing = facing;
   return state;
@@ -81,6 +81,30 @@ describe('moveList', () => {
   });
 });
 
+describe('the easy input of a row', () => {
+  it.each(ctx.content.styles)('$id: each family that the table names has its slot and its chord, and no other row has one', ({ id, easy }) => {
+    const entries = [easy?.ground, easy?.air].flatMap((part) => (['special', 'hyper'] as const).flatMap((chord) =>
+      Object.entries(part?.[chord] ?? {}).map(([slot, moveId]) => ({ name: ctx.moveById.get(moveId ?? '')?.name, slot, chord }))));
+    const rows = moveList(id, ctx).flatMap((r) => (r.easy ? [{ name: r.name, slot: r.easy.slot, chord: r.easy.chord }] : []));
+    const sorted = (list: readonly object[]): string[] => list.map((e) => JSON.stringify(e)).sort();
+    expect(sorted(rows)).toEqual(sorted(entries));
+  });
+
+  it('has the direction and the two keys', () => {
+    const text = (name: string, facing: 1 | -1 = 1, names = ARROWS): string => {
+      const { easy } = rowOf('brawler', name);
+      if (!easy) throw new Error(`${name} has no easy input`);
+      return inputText(easy, facing, names).join(' ');
+    };
+    expect(['Fox fire', 'Dash kicks', 'Rising fang', 'Crescent tail', 'Nine-tail flare'].map((name) => text(name)))
+      .toEqual(['S+D', '→ S+D', '↑ S+D', '↓ S+D', 'X+C']);
+    expect(text('Dash kicks', -1)).toBe('← S+D');
+    expect(text('Rising fang', -1)).toBe('↑ S+D');
+    expect(text('Fox fire', 1, CLASSIC)).toBe('I+O');
+    expect(text('Fox fire', 1, PAD_NAMES)).toBe('Y+RB');
+  });
+});
+
 describe('inputText', () => {
   const foxFire = rowOf('brawler', 'Fox fire');
 
@@ -111,14 +135,26 @@ describe('the panel', () => {
   it('each text fits its column, for each fighter and each set of names', () => {
     for (const { id } of ctx.content.fighters) {
       for (const names of [ARROWS, CLASSIC, PAD_NAMES]) {
-        const model = panel('all', room(id), names);
+        const model = panel('all', room(id, 1, 'easy'), names);
         for (const row of [...model.moves, ...model.normals].flatMap((s) => s.rows)) {
-          for (const column of ['name', 'input', 'kind'] as const) {
+          for (const column of ['name', 'easy', 'input', 'kind'] as const) {
             expect([...row[column]].length, `${id}: ${row[column]}`).toBeLessThanOrEqual(COLUMN_LETTERS[column]);
           }
         }
       }
     }
+  });
+
+  it('has the easy inputs only in the easy mode, and keeps the manual inputs', () => {
+    const easy = panel('moves', room('fox', 1, 'easy'));
+    const manual = panel('moves', room('fox'));
+    const column = (model: PanelModel): string[] => model.moves.flatMap((s) => s.rows.map((r) => r.easy));
+    expect(easy.easy).toBe(true);
+    expect(column(easy).filter((text) => text !== '').sort()).toEqual(['S+D', 'X+C', '↑ S+D', '→ S+D', '↓ S+D'].sort());
+    expect(manual.easy).toBe(false);
+    expect(column(manual).every((text) => text === '')).toBe(true);
+    expect(textOf(easy)).toEqual(textOf(manual));
+    expect(panel('all', room('fox', 1, 'easy')).normals.flatMap((s) => s.rows).every((r) => r.easy === '')).toBe(true);
   });
 
   it('shows the moves of the slime with DEVOUR', () => {

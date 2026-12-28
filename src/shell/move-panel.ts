@@ -15,7 +15,7 @@ const NEXT_VIEW: Readonly<Record<PanelView, PanelView>> = { moves: 'all', all: '
 export const nextView = (view: PanelView): PanelView => NEXT_VIEW[view];
 
 /** The widest text of each column, in letters. */
-export const COLUMN_LETTERS = { name: 16, input: 13, kind: 17 } as const;
+export const COLUMN_LETTERS = { name: 16, easy: 6, input: 13, kind: 17 } as const;
 /** The number of kinds that one row shows. */
 const KINDS_SHOWN = 2;
 
@@ -31,6 +31,8 @@ const KIND_WORDS: Readonly<Record<MoveKind, string>> = {
 
 export interface PanelRow {
   readonly name: string;
+  /** The easy input. Empty for a move with none, and for each move in the manual mode. */
+  readonly easy: string;
   readonly input: string;
   /** The meter cost in bars. Empty for a move with no cost. */
   readonly bars: string;
@@ -46,6 +48,8 @@ export interface PanelModel {
   readonly title: string;
   /** What the next press of the key 9 does. */
   readonly hint: string;
+  /** True: the player is in the easy mode, so the moves have the column of the easy inputs. */
+  readonly easy: boolean;
   readonly moves: readonly PanelSection[];
   /** Empty when the view has no normals. */
   readonly normals: readonly PanelSection[];
@@ -54,7 +58,7 @@ export interface PanelModel {
 }
 
 /** One section for each group. The moves in the air have their own section. */
-function sectionsOf(rows: readonly MoveRow[], facing: 1 | -1, names: ButtonNames): PanelSection[] {
+function sectionsOf(rows: readonly MoveRow[], easy: boolean, facing: 1 | -1, names: ButtonNames): PanelSection[] {
   const sections = new Map<string, PanelRow[]>();
   for (const row of rows) {
     const title = `${GROUP_WORDS[row.group]}${row.stance === 'air' ? ' IN THE AIR' : ''}`;
@@ -62,6 +66,7 @@ function sectionsOf(rows: readonly MoveRow[], facing: 1 | -1, names: ButtonNames
     sections.set(title, list);
     list.push({
       name: row.name.toUpperCase(),
+      easy: easy && row.easy ? inputText(row.easy, facing, names).join(' ') : '',
       input: inputText(row, facing, names).join(' '),
       bars: row.bars > 0 ? String(row.bars) : '',
       kind: row.kinds.slice(0, KINDS_SHOWN).map((kind) => KIND_WORDS[kind]).join(', '),
@@ -91,14 +96,16 @@ export function panelModel(view: PanelView, state: GameState, ctx: StepContext, 
   const player = state.fighters[PLAYER];
   const fighter = player && ctx.fighterById.get(player.fighterId);
   if (view === 'none' || !player || !fighter) return null;
+  const easy = player.inputMode === 'easy';
   const rows = moveList(fighter.styleId, ctx);
   const moves = rows.filter((r) => r.group !== 'normal');
   const normals = view === 'all' ? rows.filter((r) => r.group === 'normal') : [];
   return {
     title: `MOVES OF ${fighter.name.toUpperCase()}`,
     hint: view === 'moves' ? '9 normals' : '9 hide',
-    moves: sectionsOf(moves, player.facing, names),
-    normals: sectionsOf(normals, player.facing, names),
+    easy,
+    moves: sectionsOf(moves, easy, player.facing, names),
+    normals: sectionsOf(normals, easy, player.facing, names),
     notes: notesOf(moves, player.facing, names),
   };
 }
@@ -116,10 +123,12 @@ export interface MovePanel {
 const CSS = `
 #hud .moves { align-self: flex-end; display: flex; gap: 18px; font-size: 11px; line-height: 13px; }
 #hud .moves .list { display: grid; grid-template-columns: repeat(4, auto); column-gap: 10px; align-content: start; }
+#hud .moves .list.easy { grid-template-columns: repeat(5, auto); }
 #hud .moves .wide { grid-column: 1 / -1; }
 #hud .moves .head { display: flex; justify-content: space-between; color: #e8eaf0; }
 #hud .moves .group, #hud .moves .note { color: #9aa2b4; }
-#hud .moves .input { color: #ffd257; }
+#hud .moves .input, #hud .moves .chord { color: #ffd257; }
+#hud .moves .list.easy .input { color: #e8eaf0; }
 `;
 
 function add(parent: HTMLElement, className: string, text = '', tag = 'div'): HTMLElement {
@@ -130,11 +139,15 @@ function add(parent: HTMLElement, className: string, text = '', tag = 'div'): HT
   return el;
 }
 
-function addSections(list: HTMLElement, sections: readonly PanelSection[]): void {
-  sections.forEach(({ title, rows }) => {
-    add(list, 'wide group', title);
+/** `easy`: the list has the column of the easy inputs. */
+function addSections(list: HTMLElement, sections: readonly PanelSection[], easy: boolean): void {
+  sections.forEach(({ title, rows }, i) => {
+    // The names of the two input columns are on the line of the first title, because a long list has no space for one more line.
+    if (easy && i === 0) for (const word of [title, 'EASY', 'MANUAL', '', '']) add(list, 'group', word);
+    else add(list, 'wide group', title);
     for (const row of rows) {
       add(list, '', row.name);
+      if (easy) add(list, 'chord', row.easy);
       add(list, 'input', row.input);
       add(list, '', row.bars === '' ? '' : `${row.bars} BAR${row.bars === '1' ? '' : 'S'}`);
       add(list, '', row.kind);
@@ -156,19 +169,19 @@ export function createMovePanel(root: HTMLElement, ctx: StepContext): MovePanel 
     },
     draw(state, names) {
       const player = state.fighters[PLAYER];
-      const now = [view, player?.fighterId, player?.facing, ...Object.values(names)].join('|');
+      const now = [view, player?.fighterId, player?.facing, player?.inputMode, ...Object.values(names)].join('|');
       if (now === shown) return;
       shown = now;
       const model = panelModel(view, state, ctx, names);
       box.replaceChildren();
       box.style.display = model ? '' : 'none';
       if (!model) return;
-      if (model.normals.length > 0) addSections(add(box, 'list'), model.normals);
-      const list = add(box, 'list');
+      if (model.normals.length > 0) addSections(add(box, 'list'), model.normals, false);
+      const list = add(box, model.easy ? 'list easy' : 'list');
       const head = add(list, 'wide head');
       add(head, '', model.title, 'span');
       add(head, '', model.hint, 'span');
-      addSections(list, model.moves);
+      addSections(list, model.moves, model.easy);
       for (const note of model.notes) add(list, 'wide note', note);
     },
   };

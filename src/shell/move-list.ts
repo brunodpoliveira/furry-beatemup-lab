@@ -2,7 +2,7 @@
 // A family is the moves with one name, for example the light, the medium and the heavy fox fire.
 // The rows come from the content only. A page has its own words for the groups and the kinds (`move-panel.ts`).
 
-import { BUTTONS, type Button, type Motion, type Move, type MoveGroup } from '../content/schema.ts';
+import { BUTTONS, EASY_SLOTS, type Button, type EasySlot, type Motion, type Move, type MoveGroup } from '../content/schema.ts';
 import type { StepContext } from '../core/index.ts';
 import { keyNames, PADMAP, type KeyLayout } from './input.ts';
 
@@ -11,6 +11,13 @@ export type MoveKind =
   | 'devour' | 'throw' | 'air-grab' | 'grab' | 'rush-grab' | 'beam' | 'shot' | 'warp' | 'flight' | 'borrow' | 'buff'
   | 'drain' | 'armor' | 'rush' | 'launcher' | 'strike'
   | 'beatdown' | 'martial';
+
+/** The input of a move in the easy mode: a stick direction with a chord, which is two buttons together. */
+export interface EasyInput {
+  readonly slot: EasySlot;
+  readonly chord: 'special' | 'hyper';
+  readonly buttons: readonly Button[];
+}
 
 export interface MoveRow {
   readonly name: string;
@@ -26,6 +33,8 @@ export interface MoveRow {
   readonly bars: number;
   /** Each kind that fits. The most important one is first. */
   readonly kinds: readonly MoveKind[];
+  /** Null: the easy table of the style does not name the family. */
+  readonly easy: EasyInput | null;
 }
 
 const PUNCHES: readonly Button[] = ['lp', 'mp', 'hp'];
@@ -82,6 +91,22 @@ function buttonsOf(family: readonly Move[]): MoveRow['buttons'] {
   return family[0]?.input.buttons ?? [];
 }
 
+/** The easy input of each move that the table of the style names, by the id of the move. */
+function easyInputs(styleId: string, ctx: StepContext): ReadonlyMap<string, EasyInput> {
+  const table = ctx.styleById.get(styleId)?.easy;
+  const inputs = new Map<string, EasyInput>();
+  for (const part of table ? [table.ground, table.air] : []) {
+    for (const chord of ['special', 'hyper'] as const) {
+      for (const slot of EASY_SLOTS) {
+        const id = part[chord][slot];
+        // The first slot counts for a move that has two.
+        if (id !== undefined && !inputs.has(id)) inputs.set(id, { slot, chord, buttons: ctx.content.rules.easy[chord] });
+      }
+    }
+  }
+  return inputs;
+}
+
 /** The rows of one style, in the order of the input priority. */
 export function moveList(styleId: string, ctx: StepContext): MoveRow[] {
   const families = new Map<string, Move[]>();
@@ -91,11 +116,13 @@ export function moveList(styleId: string, ctx: StepContext): MoveRow[] {
     if (family) family.push(move);
     else families.set(key, [move]);
   }
+  const easy = easyInputs(styleId, ctx);
   return [...families.values()].flatMap((family) => {
     const [first] = family;
     return first ? [{
       name: first.name, group: groupOf(first), stance: first.stance, motion: first.input.motion, buttons: buttonsOf(family),
       fromRun: first.onlyFrom === 'run', bars: first.meterCost / ctx.content.rules.meter.barPoints, kinds: kindsOf(family),
+      easy: family.map((m) => easy.get(m.id)).find((input) => input !== undefined) ?? null,
     }] : [];
   });
 }
@@ -117,14 +144,19 @@ const MOTION_TEXT: Readonly<Record<Motion, string>> = {
   none: '', forward: '→', qcf: '↓↘→', qcb: '↓↙←', rise: '→↓↘', 'qcf-qcf': '↓↘→↓↘→', charge: '(←)→', full: '360',
 };
 
+/** The slot `side` is each of the two sides. The text shows the side of the facing. */
+const SLOT_TEXT: Readonly<Record<EasySlot, string>> = { neutral: '', side: '→', up: '↑', down: '↓' };
+
 const MIRROR: Readonly<Record<string, string>> = { '→': '←', '←': '→', '↘': '↙', '↙': '↘' };
 
-/** The parts of the input: the motion or the word RUN, and then the buttons. `/` means one of them, `+` means all of them. */
-export function inputText(row: Pick<MoveRow, 'motion' | 'buttons' | 'fromRun'>, facing: 1 | -1, names: ButtonNames): string[] {
-  const right = MOTION_TEXT[row.motion];
+/** The parts of the input: the motion or the direction or the word RUN, then the buttons. `/` means one of them, `+` means all of them. */
+export function inputText(
+  row: Pick<MoveRow, 'motion' | 'buttons' | 'fromRun'> | Pick<EasyInput, 'slot' | 'buttons'>, facing: 1 | -1, names: ButtonNames,
+): string[] {
+  const right = 'slot' in row ? SLOT_TEXT[row.slot] : MOTION_TEXT[row.motion];
   const motion = facing === 1 ? right : [...right].map((c) => MIRROR[c] ?? c).join('');
   const buttons = row.buttons === 'punch' ? PUNCHES.map((b) => names[b]).join('/')
     : row.buttons === 'kick' ? KICKS.map((b) => names[b]).join('/')
       : row.buttons.map((b) => names[b]).join('+');
-  return [motion, row.fromRun ? 'RUN' : '', buttons].filter((part) => part !== '');
+  return [motion, 'fromRun' in row && row.fromRun ? 'RUN' : '', buttons].filter((part) => part !== '');
 }

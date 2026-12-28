@@ -238,6 +238,15 @@ describe('the combo, health, meter and motion displays', () => {
     expect(room.model.accepted).toEqual({ input: 'quarter circle forward + LP', name: 'Test shot' });
   });
 
+  it('names the two buttons of an easy start, and not the motion of the move', () => {
+    const context = makeContext(circleBundle());
+    const state = createGame({ seed: 1 }, context);
+    const input = (easy: string): string | undefined => noteHud(EMPTY_MEMORY, [
+      { time: 0, name: 'move_started', detail: { fighter: PLAYER, moveId: 'c-drop', cancelOf: null, easy } },
+    ], state, context).accepted?.input;
+    expect([input('special'), input('hyper')]).toEqual(['easy MP+HP', 'easy MK+HK']);
+  });
+
   it('names the full circle', () => {
     const context = makeContext(circleBundle());
     const state = createGame({ seed: 1 }, context);
@@ -351,6 +360,17 @@ describe('the names of the fighters', () => {
     ['classic', 'move W A S D   punch U I O   kick J K L   jump SPACE   guard + lock SHIFT   0 next key layout'],
   ] as const)('names each key of the layout %s, and the key that changes the layout', (id, text) => {
     expect(keyLines(true, 'Bracken', 'Dollop', LAYOUTS[id])).toContain(text);
+  });
+
+  it('names the keys of the input mode and of the move list in the key line', () => {
+    expect(keyLines(true, 'Bracken', 'Dollop').split('\n')[2]).toBe('7 easy or manual input   9 move list');
+  });
+
+  it('has the word of the input mode', () => {
+    const room = new Room();
+    expect(room.model.player.inputMode).toBe('MANUAL');
+    room.tick([{ kind: 'set-input-mode', fighter: PLAYER, mode: 'easy' }]);
+    expect(room.model.player.inputMode).toBe('EASY');
   });
 
   it('clears the frame data and the motion when the player changes, and keeps them when the dummy changes', () => {
