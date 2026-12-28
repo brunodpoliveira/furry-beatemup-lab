@@ -39,15 +39,15 @@ The fighter `slime` shows as its AI 3D model of the lab, not as a plain box. It 
 
 ## Notes
 
-Run 2 (2026-12-27). Run 1 built the full slime rig, and the critic failed it for one item only: no perf run had the slime on the screen. The perf tool had no option for that. Do this:
+Run 3 (2026-12-27). The work is complete. Run 2 passed each check of its builder, and then the verify of the runner failed because of the PC: the load was 21 on 4 cores, and the unit tests hit their time limits. Do this:
 
-1. Apply the work of run 1, which also has the new perf option: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0404-shell-rig-slime/run1-plus-perf.patch`. If that command is not permitted, read the patch and write each file.
-2. Do not write the rig again. Read the diff, and change only what is wrong.
-3. The patch adds `--query` to `pnpm fb perf` in `tools/browser.ts` and `tools/fb.ts`. The lead wrote and tested it: two slimes gave a p95 of 8.1 ms under high load.
+1. Apply the work of run 2: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0404-shell-rig-slime/run2.patch`. If that command is not permitted, read the patch and write each file.
+2. Do not write the rig again, and do not change it without a failure that you can show.
+3. The patch has the `--query` option of `pnpm fb perf` in `tools/browser.ts` and `tools/fb.ts`. The lead wrote it.
 4. Run `pnpm fb perf --seconds 10 --query 'p1=slime&p2=slime&seed=1&boxes=1'`. Look at `end.png`: it must show two slimes. Put the run id, the p95 and the longest frame in the report.
-5. Run the perf command one more time if the longest frame is above 100 ms. Report both values. A long frame under high load does not fail the task, but say what you found about its cause.
-6. Run `pnpm verify`, and commit on the task branch.
-- The report of run 1 is in `runs/task-0404-shell-rig-slime/20261227-204009/builder-report.md`. The critic report is next to it. Keep the OPEN points of run 1 in your report.
+5. Run `pnpm verify`, and commit on the task branch.
+- If a test fails only with "Test timed out" and the load of the PC is high (`cat /proc/loadavg`), it is not a fault of the code. Run verify one more time. Never change a time limit.
+- The reports of run 1 and run 2 are in `runs/task-0404-shell-rig-slime/20261227-204009/` and `runs/task-0404-shell-rig-slime/20261227-223159/`. Copy the METRICS and the OPEN points of run 2 into your report.
 
 - `README.md`, "The art method test", has the findings of the lab for each body plan. `lab/main.js` shows how the lab joins the parts.
 - The files in `art/plans/` are the models. Vite serves them from the repo root in `pnpm dev`.
@@ -59,10 +59,9 @@ Run 2 (2026-12-27). Run 1 built the full slime rig, and the critic failed it for
 
 ## Open questions
 
-## Runner report (2026-12-28T02:04:35.272Z)
+## Runner report (2026-12-28T04:37:35.954Z)
 
-- Result: FAILED
-- Reason: proof failed: "pnpm verify" (exit 1), see proof-1.log
-- Run folder: runs/task-0404-shell-rig-slime/20261227-223159
-- Time: 32.5 min. Tokens: 2.87 M.
-- The branch task/0404-shell-rig-slime stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-013517-verify-50170 (138.3 s))
+- Run folder: runs/task-0404-shell-rig-slime/20261228-012712
+- Time: 10.4 min. Tokens: 1.24 M.
