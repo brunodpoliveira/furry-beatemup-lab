@@ -1,5 +1,4 @@
 // The quadruped rig (task 0403): the body plan, the sampler, the binder on the real model file, and the size against the box.
-import { ESLint } from 'eslint';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -355,20 +354,4 @@ describe('the rig registry', () => {
   });
 });
 
-describe('the pure modules of the quadruped', () => {
-  it('import no Three.js and use no DOM and no clock', async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-          'no-restricted-globals': ['error', 'window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'],
-        },
-      },
-    });
-    const names = ['chain', 'quad-skeleton', 'quad-sampler', 'quad-poses', 'quad-bind'];
-    const results = await eslint.lintFiles(names.map((n) => `src/shell/rig/${n}.ts`));
-    expect(results).toHaveLength(names.length);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-});
+// The lint scan of the pure modules of the quadruped is in lint-pure-modules.test.ts.

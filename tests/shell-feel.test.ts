@@ -1,6 +1,5 @@
 // The feel cues, the shakes, the flash and the camera (src/shell/feel.ts). All of it is pure.
 
-import { ESLint } from 'eslint';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { STRENGTHS } from '../src/content/schema.ts';
@@ -380,22 +379,7 @@ describe('the camera', () => {
 });
 
 describe('the module', () => {
-  it('imports no Three.js, and uses no DOM, no clock and no random source', async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-          'no-restricted-globals': ['error', 'window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
-          'no-restricted-properties': ['error', { object: 'Math', property: 'random' }],
-        },
-      },
-    });
-    const results = await eslint.lintFiles(['src/shell/feel.ts']);
-    expect(results).toHaveLength(1);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-
+  // The lint scan of the module is in lint-pure-modules.test.ts.
   it('keeps the place of a projectile that is gone', () => {
     const state = game();
     expect(trackProjectiles(state, ctx).size).toBe(0);

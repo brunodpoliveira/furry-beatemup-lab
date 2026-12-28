@@ -1,5 +1,4 @@
 // The slime rig (task 0404): the body plan, the sampler, the bones on the real model file, and the size against the box.
-import { ESLint } from 'eslint';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -344,23 +343,4 @@ describe('the slime model', () => {
   });
 });
 
-describe('the pure modules of the slime', () => {
-  it('import no Three.js and use no DOM and no clock', async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-          'no-restricted-globals': ['error', 'window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'],
-        },
-      },
-    });
-    const files = [
-      ...['slime-skeleton', 'slime-sampler', 'slime-poses', 'slime-bind', 'slime-pod', 'slime-swell'].map((n) => `src/shell/rig/${n}.ts`),
-      ...['slime-animate', 'slime-statuses', 'slime-moves', 'hidden-target'].map((n) => `src/shell/anim/${n}.ts`),
-    ];
-    const results = await eslint.lintFiles(files);
-    expect(results).toHaveLength(files.length);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-});
+// The lint scan of the pure modules of the slime is in lint-pure-modules.test.ts.

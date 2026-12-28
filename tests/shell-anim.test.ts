@@ -1,5 +1,3 @@
-import { ESLint } from 'eslint';
-import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Move } from '../src/content/schema.ts';
 import {
@@ -377,20 +375,4 @@ describe('the floor rule', () => {
   });
 });
 
-describe('the pose modules', () => {
-  it('import no Three.js and use no DOM and no clock', async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-          'no-restricted-globals': ['error', 'window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'],
-        },
-      },
-    });
-    const files = readdirSync('src/shell/anim').map((n) => `src/shell/anim/${n}`);
-    const results = await eslint.lintFiles(files);
-    expect(results).toHaveLength(files.length);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-});
+// The lint scan of the pose modules is in lint-pure-modules.test.ts.

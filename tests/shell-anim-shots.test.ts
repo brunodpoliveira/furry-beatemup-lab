@@ -1,7 +1,6 @@
 // The looks of the shots (src/shell/anim/shot-looks.ts), the effects of the five new styles (src/shell/effects.ts), and how the
 // view draws a shot, a flight and a lent move of another body plan.
 
-import { ESLint } from 'eslint';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Move } from '../src/content/schema.ts';
@@ -338,20 +337,4 @@ describe('a lent move of another body plan', () => {
   });
 });
 
-describe('the modules', () => {
-  it('use no Three.js, no DOM, no clock and no random source', { timeout: 30_000 }, async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-          'no-restricted-globals': ['error', 'window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
-          'no-restricted-properties': ['error', { object: 'Math', property: 'random' }],
-        },
-      },
-    });
-    const results = await eslint.lintFiles(['src/shell/anim/shot-looks.ts', 'src/shell/anim/plain-move.ts']);
-    expect(results).toHaveLength(2);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-});
+// The lint scan of the modules is in lint-pure-modules.test.ts.

@@ -8,14 +8,14 @@ import {
   BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, pushBox, step,
   type Command, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadAndCheckContent, loadContext } from '../tools/content.ts';
+import { loadContext } from '../tools/content.ts';
 import { planBundle } from './helpers/bundle.ts';
 
 type Place = 0 | 1;
 interface Held { x: Sign; z: Sign; buttons: readonly Button[] }
 
 const real = loadContext();
-const realBundle = loadAndCheckContent().bundle as ContentBundle;
+const realBundle: ContentBundle = real.content;
 
 const idle: Held = { x: 0, z: 0, buttons: [] };
 const mask = (buttons: readonly Button[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.indexOf(b)), 0);
