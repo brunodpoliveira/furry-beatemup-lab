@@ -68,6 +68,17 @@ The builders of the roster tasks asked the lead for some changes in lead-only pa
 
 Start:
 
+This is run 2. Run 1 did the whole task in commit `fbbe81e`, and its own `pnpm verify` was CLEAN. Then the proof of the runner failed for one reason: the PC had a high load, and verify killed the unit tests after 180 s. No test failed.
+
+1. Apply the work of run 1: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0621-lead-cleanup/own-run1.patch`. If that command is not permitted, read the patch and write each file.
+2. Read the report of run 1: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0621-lead-cleanup/20261228-143740/builder-report.md`.
+3. Do the lead request of run 1. In `docs/styles/CORE-RULES.md`, one line shows `circleStepTicks: pos.default(12),`. Write `circleStepTicks: pos,` there, and keep the comment of the line. Change nothing more in that file.
+4. Change nothing more of the work of run 1. Do not build a part again.
+5. Run each proof command that the permission mode permits. It does not permit `pnpm build` for you: the runner runs that proof.
+6. Commit. Write the report from the facts of run 1 and of this run. Repeat the tables and the lists of run 1, and name the run folders of this run.
+
+The parts below describe the work of run 1. Use them to check it, not to build it again.
+
 - The cabinet and the roster tasks 1 to 23 are in `main` since 2026-12-28. Your worktree starts from that `main`. Apply no patch.
 - Read `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/LEAD-REQUESTS.md`. It names the task that asked for each change.
 
@@ -136,6 +147,8 @@ Part 7, the opponent that attacks:
 - Do not change `CLAUDE.md`, `tools/verify.ts`, a time limit, a budget or a test limit.
 - Make one commit with your work. Do not make a commit `stack base`.
 - For the critic: the diff against main is the work of this task. If the runner cuts it, read the rest with `git show --stat HEAD` and `git show HEAD -- <path>`.
+- In run 2, `docs/styles/CORE-RULES.md` is also in the list: one line, as the part "Start" says.
+- If verify is DIRTY only because it killed a step after 180 s, the load of the PC is the cause. Wait 2 minutes and run verify one more time. Never change a limit.
 - The `owns` list is wider than this task. In this task, change only: `src/core/index.ts`, `eslint.config.js`, `docs/CONTRACT.md`, `vite.config.ts`, `tools/content.ts`, `content/rules.json`, `src/content/schema.ts`, `tests/helpers/bundle.ts`, `tests/core-rules-e.test.ts`, `tests/lint-boundaries.test.ts`, `tests/content*.test.ts`, `tests/arcade-data.test.ts`, the import lines of part 1 in `src/shell/`, `src/drivers/` and `src/arcade/`, and for part 7: `src/core/contracts/types.ts`, `src/core/game.ts`, `src/drivers/signature.ts`, `src/drivers/sim.ts`, `src/drivers/index.ts`, `src/shell/main.ts`, `tests/drivers-styles.test.ts` and one test file of `tests/core*.test.ts`. The report names each file that this task changed.
 - An old test in a file outside that list can fail because of your change. If the file is in `owns`, repair that test so that it still tests its own rule. Change nothing more in that file, and say the change in the report.
 - If the new lint rule of part 1 or part 2 finds a fault in a module, do not hide it with an exception. Report the module and the import, and leave that module out of the new rule with a comment that names the fault.
@@ -144,3 +157,16 @@ Part 7, the opponent that attacks:
 - Commit on the task branch only with a CLEAN `pnpm verify`.
 
 ## Open questions
+
+## Runner report (2026-12-28T18:31:07.971Z)
+
+- Result: REVIEW (not merged)
+- Reason: reviewed. The trial merge with main 4ce752c is CLEAN (CLEAN runs/20261228-152812-verify-500786 (174.9 s)). Not merged: the branch task/0621-lead-cleanup waits for Bruno (pnpm runner merge 0621-lead-cleanup).
+- Run folder: runs/task-0621-lead-cleanup/20261228-151839
+- Time: 12.5 min. Tokens: 0.99 M.
+
+## Runner report (2026-12-28T19:49:01.561Z)
+
+- Result: DONE (merged by Bruno)
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-164504-verify-538501 (236.9 s))
+- Run folder: runs/task-0621-lead-cleanup/20261228-164454-merge
