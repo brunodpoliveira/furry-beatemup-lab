@@ -45,5 +45,19 @@
       "high-tide-l", "high-tide-m", "high-tide-h"
     ]
   },
-  { "id": "tendril", "name": "Tendril", "moves": [] }
+  {
+    "id": "tendril",
+    "name": "Tendril",
+    "moves": [
+      "feeler-flick", "toe-lash", "long-spar", "keel-prod", "cross-lash", "fathom-sweep",
+      "drift-jab", "hanging-coil", "swell-slap", "trailing-lash", "anchor-drop", "six-heel-stamp",
+      "buoy-toss", "seabed-scythe",
+      "undertow-line-l", "undertow-line-m", "undertow-line-h",
+      "bulkhead-shove-l", "bulkhead-shove-m", "bulkhead-shove-h",
+      "kelp-helix-l", "kelp-helix-m", "kelp-helix-h",
+      "eddy-wheel-l", "eddy-wheel-m", "eddy-wheel-h",
+      "coil-heave",
+      "six-line-squall-l", "six-line-squall-m", "six-line-squall-h"
+    ]
+  }
 ]

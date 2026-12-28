@@ -369,7 +369,7 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 
 ### The rules
 
-- Bracken has the move list of section 17, and Dollop has the move list of section 18. The style `tendril` has no moves yet. Its fighter walks, dashes, jumps, guards, takes hits and falls. A later task adds the moves.
+- Bracken has the move list of section 17, Dollop has the move list of section 18, and Sargasso has the move list of section 19.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
@@ -536,5 +536,88 @@ The rules of the devour:
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | High tide | QCF, QCF + punch | beam | 10 after a freeze of 30 ticks | One bar. The body melts into a wave that runs 4.9 m along the floor for 52 ticks, with 13 hits of 25. Its depth band is wide. A target high in the air is over it. |
+
+The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.
+
+## 19. The tendril style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: one core and six limbs. Sargasso (`tentacle`) stands on four limbs, and it fights with the two free ones and with each leg that it can lift. It keeps the target at the end of its reach, and it decides where the target goes. The signature is the grab at range: a limb takes the target from far and pulls it in.
+
+The style uses the rules of section 7. It needs no rule of its own. A limb is 1.15 m long at rest. The normals use that length and a lean of the core. In a special and in the hyper, the limbs stretch.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| Each ground normal reaches 0.15 to 0.4 m farther than the one of the brawler. | Each ground normal starts 1 tick later than the one of the brawler, and it ends later. |
+| The undertow line takes a target 2.4 to 3.2 m away. It beats the guard. | A miss of the line has 30 to 36 ticks of recovery. Its depth band is narrow, so a step in the depth avoids it. |
+| Control of the place: the line pulls the target in, the shove and the heavy line send it away, and the medium line takes it out of the air. | The lightest hits: the full chain does 335 damage, and the brawler does 360. |
+| Wide sweeps in the depth of the belt, and two specials that also hit behind. | It has no projectile, so a target past 3.2 m is safe from all moves but the hyper. |
+| Low sweeps and high whips touch each body. | No move has safe frames. A target that comes near is faster. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Feeler flick | LP | 5 | 3 | 8 | 30 | The tip of one free limb flicks forward at the height of the core. |
+| Toe lash | LK | 6 | 3 | 10 | 30 | The tip of a front leg snaps forward along the floor. |
+| Long spar | MP | 7 | 4 | 13 | 50 | One free limb goes straight and stiff, and it pokes with its tip. |
+| Keel prod | MK | 8 | 4 | 16 | 55 | A front leg goes straight and pushes low into the target. |
+| Cross lash | HP | 10 | 5 | 20 | 80 | The core leans in, and the two free limbs whip across each other. |
+| Fathom sweep | HK | 12 | 5 | 22 | 90 | The core leans in, and a rear leg swings around and sweeps the floor. The longest reach of the normals. |
+| Drift jab | LP in the air | 4 | 6 | until landing | 30 | One free limb pokes level in front of the core. |
+| Hanging coil | LK in the air | 5 | 6 | until landing | 30 | A front leg hangs down and curls forward. |
+| Swell slap | MP in the air | 6 | 6 | until landing | 50 | The two free limbs slap forward together. |
+| Trailing lash | MK in the air | 7 | 6 | until landing | 50 | The core tilts back, and two legs whip forward from behind. |
+| Anchor drop | HP in the air | 9 | 6 | until landing | 70 | The two free limbs join over the core and come down as one weight. An air finisher with a spike. |
+| Six-heel stamp | HK in the air | 10 | 6 | until landing | 75 | All six limbs close under the core and push down. An air finisher with a spike. |
+
+The full chain does 335 damage before the damage scale. The brawler does 360.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Buoy toss | forward + HP | 9 | 5 | 24 | 75 | The core drops, and two front limbs scoop the target up. The launcher. On hit, JMP follows the target. |
+| Seabed scythe | forward + HK | 11 | 5 | 26 | 75 | The core turns low, and two limbs cut across the floor. Knockdown. Hits a wide depth band. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Undertow line | QCF + punch | grab at range | 14 / 17 / 20 | 40 / 70 / 110 | One limb shoots out along the belt, closes around the target and pulls it in. The grab at range. The three strengths end in a different way. |
+| Bulkhead shove | QCF + kick | strike | 13 / 15 / 17 | 75 / 90 / 105 | Two limbs lie flat together, stretch out and push the target far away. A heavier shove reaches farther and pushes more. |
+| Kelp helix | forward, down, down-forward + punch | strike with motion | 5 / 6 / 7 | 80 / 100 / 120 | The limbs twist around the core, and the body screws up into the air. It launches, it hits on both sides, and it has a long recovery. |
+| Eddy wheel | QCB + kick (hold GRD) | strike | 10 / 12 / 14 | 70 / 85 / 100 | The core spins with all limbs out. It hits in front and behind, in a wide depth band. |
+
+The three ends of the undertow line:
+
+| Strength | Reach | Target | End |
+|---|---|---|---|
+| Light | 2.4 m | on the ground | A pull to close range. The target stands in hit stun, and Sargasso acts 8 ticks before it. So the full chain can follow. |
+| Medium | 2.8 m | on the ground or in the air | The limb lifts the target and slams it on the floor. The target bounces one time, and a ground normal can hit it when it comes down. |
+| Heavy | 3.2 m | on the ground | The limb swings the target and throws it more than 4 m away. The target lies when it lands. |
+
+The rules of the undertow line:
+
+- It is a grab. It beats the guard, and it does not come from a chain. A target in hit stun or block stun on the ground is safe.
+- Sargasso waits for the whole hold. A hit on it breaks the hold, and the target is then free.
+- The hyper can cancel each line after its hold. It hits after the light one and after the medium one. After the heavy one, the target can be too far away.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Coil heave | LP + LK, near the target | grab | 6 | Two limbs close around the target, press it two times and heave it away. It does 60 damage, then 2 hits of 20. The target lands 2 m away. It beats the guard. A miss has 26 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Six-line squall | QCF, QCF + punch | beam | 9 after a freeze of 30 ticks | One bar. The core braces, and all six limbs whip forward one after the other. The storm of limbs fills 4 m in front of the core for 48 ticks, with 12 hits of 27. |
 
 The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.
