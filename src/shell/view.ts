@@ -9,6 +9,7 @@ import {
   type FighterState, type GameState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
+import { hasBody } from '../core/context.ts';
 import { hitBox } from '../core/geometry.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
@@ -293,8 +294,12 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     for (const f of state.fighters) {
       const view = fighters[f.id];
       if (!view) continue;
+      // A grab can hide its target for the hold. Then the fighter has no box, and only the body of the attacker shows it.
+      const shown = hasBody(f, ctx);
+      view.group.visible = shown;
+      view.shadow.visible = shown;
       const box = hurtBox(f, ctx);
-      const w = (box.x1 - box.x0) * M;
+      const w =(box.x1 - box.x0) * M;
       const h = (box.y1 - box.y0) * M;
       const d = (box.z1 - box.z0) * M;
       const lying = f.status === 'knockdown';
@@ -306,7 +311,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       view.group.position.set(f.pos.x * M + shakeX, f.pos.y * M, f.pos.z * M);
       // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
       view.holder?.scale.set(f.facing, 1, 1);
-      view.figure?.show(f, ctx);
+      view.figure?.show(f, ctx, state);
       // A plain body on the floor shows as a low, long box: its long side lies, and its short side is lower.
       const bodyW = lying ? Math.max(w, h) : w;
       const bodyH = lying ? Math.min(w, h) * 0.6 : h;
@@ -319,9 +324,9 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       view.shadow.position.set(f.pos.x * M, 0.004, f.pos.z * M);
       const shrink = 1 / (1 + f.pos.y * M);
       view.shadow.scale.set((shrink * w) / SHADOW_BODY, (shrink * d) / SHADOW_BODY, 1);
-      hurt.push(box);
+      if (shown) hurt.push(box);
       hit.push(...activeHitBoxes(f, ctx));
-      if (f.grounded) push.push(pushBox(f, ctx));
+      if (shown && f.grounded) push.push(pushBox(f, ctx));
     }
 
     sync(projectileMeshes, state.projectiles.map((p) => p.id), () => new THREE.Mesh(projectileGeometry, projectileMaterial));
@@ -337,6 +342,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const mesh = beamMeshes.get(b.id);
       if (!owner || !move?.beam || !mesh) continue;
       const box = placeBox(move.beam.box, owner.pos, owner.facing, bodyScale(owner, ctx));
+      mesh.visible = fighters[owner.id]?.figure?.drawsBeam !== true;
       mesh.scale.set((box.x1 - box.x0) * M, (box.y1 - box.y0) * M * 0.6, 0.3);
       mesh.position.set(((box.x0 + box.x1) / 2) * M, ((box.y0 + box.y1) / 2) * M, owner.pos.z * M);
       hit.push(hitBox(move.beam.box, move.beam.hit, owner.pos, owner.facing, bodyScale(owner, ctx)));

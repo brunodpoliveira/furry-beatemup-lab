@@ -11,6 +11,8 @@ import { lastFrame, moveMotions, type MoveClip, type MoveClips } from '../src/sh
 import { MOVE_CLIPS } from '../src/shell/anim/moves.ts';
 import { quadMoveFrame } from '../src/shell/anim/quad-animate.ts';
 import { QUAD_MOVE_CLIPS } from '../src/shell/anim/quad-moves.ts';
+import { slimeMoveFrame } from '../src/shell/anim/slime-animate.ts';
+import { SLIME_MOVE_CLIPS } from '../src/shell/anim/slime-moves.ts';
 import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import { rotate, type Vec } from '../src/shell/rig/math.ts';
@@ -19,10 +21,12 @@ import { QUAD_STAND } from '../src/shell/rig/quad-poses.ts';
 import { sampleQuad } from '../src/shell/rig/quad-sampler.ts';
 import { sample, type Key, type Motion, type Sample } from '../src/shell/rig/sampler.ts';
 import { BODIES, type Joint } from '../src/shell/rig/skeleton.ts';
+import { SLIME_STAND } from '../src/shell/rig/slime-poses.ts';
+import { sampleSlime } from '../src/shell/rig/slime-sampler.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
-const STYLES_WITH_CLIPS = ['brawler', 'feral'] as const;
+const STYLES_WITH_CLIPS = ['brawler', 'feral', 'ooze'] as const;
 
 const ctx = loadContext();
 const BODY = BODIES.normal;
@@ -120,6 +124,14 @@ const RIGS: Readonly<Record<(typeof STYLES_WITH_CLIPS)[number], StyleRig>> = {
     // The turn of a leg between two key poses can change the last digit of a rotation. So the rotations have 9 decimals here.
     const round = (n: number): number => Math.round(n * 1e9) / 1e9 + 0;
     return { ...s, rot: Object.fromEntries(Object.entries(s.rot).map(([j, q]) => [j, [q.x, q.y, q.z, q.w].map(round)])) };
+  }),
+  // The slime has no limbs. Its whole sample is the pose: the body, its sizes and the pseudopod. The top is the hand, and the base is the foot.
+  ooze: styleRig(SLIME_MOVE_CLIPS, slimeMoveFrame, SLIME_STAND.keys[0], (motion, frame) => {
+    const s = sampleSlime(motion, frame, BODY);
+    const [foot, hand] = [s.points[0], s.points.at(-1)];
+    if (!foot || !hand) throw new Error('the slime has no points');
+    const rounded = JSON.parse(JSON.stringify(s, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0 : v))) as Record<string, unknown>;
+    return { rot: rounded, pos: { handL: hand, footR: foot } };
   }),
 };
 /** Each style with its rig and its moves. */
@@ -219,7 +231,7 @@ describe('the active pose', () => {
   }
 
   it('puts a hand, a foot or the tail in the hit box on each active frame', () => {
-    // `shell-rig-quad.test.ts` checks the style `feral` in the same way, on the vertices of its model.
+    // `shell-rig-quad.test.ts` and `shell-rig-slime.test.ts` check the styles `feral` and `ooze` in the same way, on the vertices of the models.
     const misses: string[] = [];
     for (const m of movesOf('brawler')) {
       for (const { fromFrame, toFrame, box } of m.hits) {

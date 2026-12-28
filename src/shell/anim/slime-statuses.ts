@@ -211,7 +211,7 @@ const THROWN: Clip = {
   },
 };
 
-/** `move` shows for each move, until a later task adds the clips of the moves. */
+/** `move` shows only for a move with no clip. The clips of the moves are in `slime-moves.ts`. */
 export const SLIME_CLIPS: ClipSet<SlimePose> = {
   status: {
     neutral: IDLE,
