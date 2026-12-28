@@ -17,7 +17,7 @@ import { screenModel, tileWay, type ScreenModel, type ScreenName } from '../src/
 import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN } from '../src/shell/arcade/screen-parts.ts';
 import { createRecords, STORE_KEY, type TextStore } from '../src/shell/arcade/storage.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
-import { buttonBit, KEYMAP } from '../src/shell/input.ts';
+import { buttonBit, KEYMAP, LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The real content with four fighters on the select screen. A new fighter of the content changes no test here. */
@@ -131,6 +131,21 @@ describe('the keys of the cabinet', () => {
   it('knows its own keys, and leaves the keys of the page', () => {
     for (const code of ['KeyA', 'Space', 'Enter', 'F2']) expect(isCabinetKey(code), code).toBe(true);
     for (const code of ['KeyP', 'KeyV', 'KeyN', 'F5']) expect(isCabinetKey(code), code).toBe(false);
+  });
+
+  it('reads the game keys of the layout that it gets, and its own buttons with each layout', () => {
+    const keys = new Set(['ArrowDown', 'KeyX', 'Enter']);
+    expect(cabinetInput(keys, undefined, LAYOUTS.arrows)).toEqual({ x: 0, z: 1, buttons: buttonBit('mk'), start: true, coin: false, service: false });
+    expect(cabinetInput(keys)).toMatchObject({ x: 0, z: 0, buttons: 0, start: true });
+  });
+
+  it('knows the keys of the layout that it gets, and not those of another one', () => {
+    for (const code of ['ArrowUp', 'KeyZ', 'Space', 'Enter', 'F2']) expect(isCabinetKey(code, LAYOUTS.arrows), code).toBe(true);
+    for (const code of ['KeyW', 'KeyU', 'KeyP', 'KeyV', 'KeyN']) expect(isCabinetKey(code, LAYOUTS.arrows), code).toBe(false);
+  });
+
+  it.each(Object.entries(LAYOUTS))('the layout %s has no key of a button of the cabinet', (_, layout) => {
+    expect(Object.keys(CABINET_KEYMAP).filter((code) => layout[code] !== undefined)).toEqual([]);
   });
 
   it('reads START and COIN of a controller, and not a button that was down before', () => {

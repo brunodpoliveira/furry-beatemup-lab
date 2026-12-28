@@ -4,7 +4,7 @@
 import type { ArcadeData } from '../../arcade/index.ts';
 import type { Button } from '../../content/schema.ts';
 import { BUTTON_ORDER, type InputState } from '../../core/index.ts';
-import { buttonBit, KEYMAP, PADMAP, type StickKey } from '../input.ts';
+import { buttonBit, KEYMAP, keyNames, PADMAP, type KeyLayout, type StickKey } from '../input.ts';
 import { block, box, line, type Box, type Line } from './screen-parts.ts';
 
 export interface Shapes {
@@ -12,10 +12,9 @@ export interface Shapes {
   readonly boxes: readonly Box[];
 }
 
-/** The name of a key on the screen: KeyU is U, and ShiftLeft is SHIFT. */
-export function keyName(target: StickKey | Button): string {
-  const code = Object.keys(KEYMAP).find((key) => KEYMAP[key] === target) ?? '?';
-  return code.replace(/^Key/, '').replace(/(Left|Right)$/, '').toUpperCase();
+/** The name on the screen of the key that a layout gives to an input: KeyU is U, and ShiftLeft is SHIFT. */
+export function keyName(target: StickKey | Button, layout: KeyLayout = KEYMAP): string {
+  return keyNames(layout, target);
 }
 
 /** The name of a button of a controller. */
@@ -72,14 +71,16 @@ export function inputTest(held: InputState & { readonly start: boolean; readonly
 }
 
 /** The how to play page: each control with the name of its key, or of the controller button, and what it does. */
-export function controlsPage(pad: boolean, { words: { howto } }: ArcadeData): Shapes {
+export function controlsPage(pad: boolean, { words: { howto } }: ArcadeData, layout: KeyLayout = KEYMAP): Shapes {
   const [x, y, unit] = [48, 84, 16];
   const far = unit * 1.5;
   const stick = pad
     ? [line('stick', howto.padStick, y + far + 4, { x, color: 'gold' })]
     : [
-      line('key-up', keyName('up'), y - far - 10, { x, color: 'gold' }), line('key-down', keyName('down'), y + far + 4, { x, color: 'gold' }),
-      line('key-left', keyName('left'), y - 3, { x: x - far - 6, color: 'gold' }), line('key-right', keyName('right'), y - 3, { x: x + far + 7, color: 'gold' }),
+      line('key-up', keyName('up', layout), y - far - 10, { x, color: 'gold' }),
+      line('key-down', keyName('down', layout), y + far + 4, { x, color: 'gold' }),
+      line('key-left', keyName('left', layout), y - 3, { x: x - far - 6, color: 'gold' }),
+      line('key-right', keyName('right', layout), y - 3, { x: x + far + 7, color: 'gold' }),
     ];
   const [left, top, column, row] = [152, 74, 40, 34];
   const places = buttonPlaces(left, top, column, row);
@@ -89,7 +90,7 @@ export function controlsPage(pad: boolean, { words: { howto } }: ArcadeData): Sh
   howto.lines.forEach((text, i) => tips.push(...block(`tip-${i}`, text, 148 + 16 * i)));
   return join([
     { boxes: stickShape(x, y, unit), lines: [...stick, line('move', howto.move, 126, { x, color: 'orange' })] },
-    ...places.map(({ button, x: bx, y: by, wide }) => buttonShape(`button-${button}`, pad ? padName(button) : keyName(button), bx, by, { wide })),
+    ...places.map(({ button, x: bx, y: by, wide }) => buttonShape(`button-${button}`, pad ? padName(button) : keyName(button, layout), bx, by, { wide })),
     {
       boxes: [],
       lines: [
@@ -102,4 +103,16 @@ export function controlsPage(pad: boolean, { words: { howto } }: ArcadeData): Sh
       ],
     },
   ]);
+}
+
+/**
+ * The how to play screen with the key names of a layout. Each other screen stays as it is.
+ * `screenModel` gets no layout, so the page calls this function after it.
+ */
+export function withKeyNames<T extends { readonly name: string; readonly lines: readonly Line[] }>(
+  model: T, pad: boolean, data: ArcadeData, layout: KeyLayout,
+): T {
+  if (model.name !== 'howto') return model;
+  const named = new Map(controlsPage(pad, data, layout).lines.map((l) => [l.id, l]));
+  return { ...model, lines: model.lines.map((l) => named.get(l.id) ?? l) };
 }
