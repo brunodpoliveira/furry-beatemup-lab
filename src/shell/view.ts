@@ -95,7 +95,8 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   // Deep enough for the camera that goes back in an air combo.
   const front = new THREE.Mesh(new THREE.PlaneGeometry(length + 24, 14), new THREE.MeshLambertMaterial({ color: 0x1a1d25 }));
   front.rotation.x = -Math.PI / 2;
-  front.position.set(length / 2, -0.01, depth + 7);
+  // At the height of the floor and next to it. A step between the two shows a body that is in the floor.
+  front.position.set(length / 2, 0, depth + 7);
   scene.add(front);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(length + 16, 5), new THREE.MeshLambertMaterial({ color: COLORS.wall }));
   wall.position.set(length / 2, 2.5, -0.01);

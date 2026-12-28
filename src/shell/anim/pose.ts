@@ -17,3 +17,5 @@ export const P = (over: Partial<Pose> = {}): Pose => ({ ...STANCE, ...over });
  * In the air, `y` moves the hips from the height of straight legs.
  */
 export const R = (x = 0, y = 0, yaw = 55): Key['root'] => ({ x, y, yaw });
+/** The hips of a body on the ground that is `sink` metres in the floor. */
+export const inFloor = (sink: number, x = 0, yaw = 55): Key['root'] => ({ x, y: 0, yaw, sink });

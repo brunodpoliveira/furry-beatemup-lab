@@ -24,7 +24,13 @@ export interface Key<P = Pose> {
   /** The curve from the key before to this key. Default: `io`. */
   readonly e?: Ease;
   /** x and y move the hips, in metres of the normal body. yaw is in degrees: 0 faces the camera, 90 faces along x. */
-  readonly root: { readonly x: number; readonly y: number; readonly yaw: number };
+  readonly root: {
+    readonly x: number;
+    readonly y: number;
+    readonly yaw: number;
+    /** The metres that a biped on the ground goes down into the floor, which hides that part. Default: 0. `sunk` in `anim/ground.ts` uses it. */
+    readonly sink?: number;
+  };
   readonly pose: P;
 }
 

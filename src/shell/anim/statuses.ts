@@ -150,6 +150,13 @@ const BACKDASH: StatusClip = {
   },
 };
 
+/** The pose of a fighter that is free in the air and starts to fall. A dash in the air and a move that ends in the air go back to it. */
+export const DRIFT = P({
+  spine: [['x', 18]], upperArmL: w(0.6, -0.1, -0.75), forearmL: w(0.85, 0.35, -0.2), upperArmR: w(-0.3, -0.2, 0.9), forearmR: w(0.5, 0.2, 0.8),
+  thighL: w(0.92, -0.35, -0.05), shinL: w(-0.35, -0.93, 0), footL: w(0.7, -0.7, 0), thighR: w(0.6, -0.8, 0.1), shinR: w(-0.75, -0.65, 0), footR: w(0.2, -0.98, 0),
+});
+export const DRIFT_ROOT = R(0, -0.25, 62);
+
 /** The apex is at the middle of the frames (`flight` clock). */
 const AIR: StatusClip = {
   clock: 'flight',
@@ -168,18 +175,57 @@ const AIR: StatusClip = {
           thighL: w(0.88, -0.45, -0.05), shinL: w(-0.45, -0.9, 0), footL: w(0.6, -0.8, 0), thighR: w(0.4, -0.9, 0.1), shinR: w(-0.8, -0.6, 0), footR: w(0.1, -1, 0),
         }),
       },
-      {
-        f: 24, root: R(0, -0.25, 62), pose: P({
-          spine: [['x', 18]], upperArmL: w(0.6, -0.1, -0.75), forearmL: w(0.85, 0.35, -0.2), upperArmR: w(-0.3, -0.2, 0.9), forearmR: w(0.5, 0.2, 0.8),
-          thighL: w(0.92, -0.35, -0.05), shinL: w(-0.35, -0.93, 0), footL: w(0.7, -0.7, 0), thighR: w(0.6, -0.8, 0.1), shinR: w(-0.75, -0.65, 0), footR: w(0.2, -0.98, 0),
-        }),
-      },
+      { f: 24, root: DRIFT_ROOT, pose: DRIFT },
       {
         f: 44, root: R(0, 0, 60), pose: P({
           spine: [['x', 10]], upperArmL: w(0.5, 0.25, -0.8), forearmL: w(0.7, 0.6, -0.3), upperArmR: w(-0.3, 0.2, 0.9), forearmR: w(0.2, 0.7, 0.6),
           thighL: w(0.4, -0.9, 0), shinL: w(-0.05, -1, 0), footL: w(0.9, -0.45, 0), thighR: w(-0.1, -1, 0.05), shinR: w(-0.35, -0.93, 0), footR: w(0.6, -0.8, 0.1),
         }),
       },
+    ],
+  },
+};
+
+/** The body lies on the air as a dart: the head goes first, and the arms and the legs trail. */
+const DART = P({
+  hips: [['x', 58]], spine: [['x', 6]], chest: [['x', 4]], neck: [['x', -26]], head: [['x', -26], ['y', 6]],
+  upperArmL: w(-0.8, 0.05, -0.5), forearmL: w(-0.97, 0.1, -0.2), upperArmR: w(-0.85, 0.1, 0.5), forearmR: w(-0.97, 0.15, 0.2),
+  thighL: w(-0.35, -0.9, -0.05), shinL: w(-0.97, -0.1, 0), footL: w(-0.95, -0.3, 0), thighR: w(-0.85, -0.5, 0.05), shinR: w(-1, -0.02, 0), footR: w(-1, -0.1, 0),
+});
+/** The dash in the air has no step and no floor, so it is not the dash of the ground. */
+export const AIR_DASH: StatusClip = {
+  clock: 'span',
+  motion: {
+    name: 'air dash',
+    keys: [
+      {
+        f: 0, root: R(-0.04, -0.2, 66), pose: P({
+          hips: [['x', 18]], spine: [['x', 26]], chest: [['x', 12]], head: [['x', -14], ['y', 12]],
+          upperArmL: w(0.5, -0.6, -0.6), forearmL: w(0.4, 0.6, -0.4), upperArmR: w(0.3, -0.7, 0.6), forearmR: w(0.4, 0.6, 0.4),
+          thighL: w(0.85, -0.5, -0.05), shinL: w(-0.75, -0.65, 0), footL: w(0, -1, 0), thighR: w(0.6, -0.8, 0.1), shinR: w(-0.9, -0.4, 0), footR: w(-0.3, -0.95, 0),
+        }),
+      },
+      { f: 2, e: 'out', root: R(0.1, -0.16, 84), pose: DART },
+      { f: 6.5, e: 'lin', root: R(0.12, -0.16, 84), pose: { ...DART, hips: [['x', 52]], thighL: w(-0.15, -0.95, -0.05), shinL: w(-0.9, -0.4, 0) } },
+      { f: 9, root: DRIFT_ROOT, pose: DRIFT },
+    ],
+  },
+};
+/** The body leans back and pushes the air away in front, with the knees up. */
+const RECOIL = P({
+  hips: [['x', -30]], spine: [['x', 16]], chest: [['x', 14]], neck: [['x', 6]], head: [['x', 10], ['y', 14]],
+  upperArmL: w(0.9, 0.1, -0.35), forearmL: w(0.95, 0.3, 0.05), handL: w(0.5, 0.85, 0), upperArmR: w(0.85, -0.2, 0.4), forearmR: w(0.95, 0.2, 0), handR: w(0.5, 0.85, 0),
+  thighL: w(0.95, 0.15, -0.08), shinL: w(0.35, -0.93, 0), footL: w(0.9, 0.3, 0), thighR: w(0.9, -0.35, 0.12), shinR: w(-0.1, -0.99, 0), footR: w(0.8, -0.5, 0),
+});
+export const AIR_DASH_BACK: StatusClip = {
+  clock: 'span',
+  motion: {
+    name: 'air dash back',
+    keys: [
+      { f: 0, root: R(0.04, -0.2, 60), pose: { ...DRIFT, spine: [['x', 26]], chest: [['x', 14]] } },
+      { f: 2, e: 'out', root: R(-0.06, -0.24, 60), pose: RECOIL },
+      { f: 6.5, e: 'lin', root: R(-0.08, -0.24, 60), pose: { ...RECOIL, hips: [['x', -24]], shinL: w(0.1, -0.99, 0) } },
+      { f: 9, root: DRIFT_ROOT, pose: DRIFT },
     ],
   },
 };

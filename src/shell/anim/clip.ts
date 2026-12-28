@@ -41,6 +41,11 @@ export interface MoveClip<P = Pose> {
    * A move with more than one hit window plays `active` in each window.
    */
   readonly active: Part<P>;
+  /**
+   * The poses of the hit windows after the first, one part for each window, for a move with a pose of its own for each hit.
+   * With more windows than parts, `active` comes again, and then these parts. So the clip does not depend on the number of hits.
+   */
+  readonly more?: readonly Part<P>[];
   /** The ticks of one round of `active`. With it, `active` plays again and again in the active frames: at 1 is the next round. */
   readonly round?: number;
   /** The last hit window, when it differs from the others. */
@@ -49,7 +54,10 @@ export interface MoveClip<P = Pose> {
   readonly between?: Part<P>;
   /** The hold of a grab. Without it, the attacker holds its last active pose. */
   readonly hold?: HoldClip<P>;
-  /** After the active frames, until the landing. Only for a move that ends on landing. The last pose holds. */
+  /**
+   * After the active frames, until the landing. Only for a move that ends on landing. The last pose holds.
+   * With an air recovery, at 1 is the end of that recovery: the fighter is then free in the air.
+   */
   readonly fall?: Part<P>;
   /** at 1: the first frame after the move. */
   readonly recovery: Part<P>;
@@ -58,7 +66,7 @@ export interface MoveClip<P = Pose> {
 /** Clips by move id. */
 export type MoveClips<P = Pose> = Readonly<Partial<Record<string, MoveClip<P>>>>;
 
-/** The ticks that the `fall` part takes. The last pose then holds until the landing. */
+/** The ticks that the `fall` part takes with no air recovery. The last pose then holds until the landing. */
 const FALL_TICKS = 10;
 /** The ticks that a pinned body takes from the blow to the floor. */
 const PIN_FALL_TICKS = 4;
@@ -82,6 +90,9 @@ export interface ClipSet<P = Pose> {
   readonly walk: StatusClip<P>;
   readonly guardWalk: StatusClip<P>;
   readonly guardWalkBack: StatusClip<P>;
+  /** The dash in the air, forward and back. Without them, it shows the clip of the status `air`. */
+  readonly airDash?: StatusClip<P>;
+  readonly airDashBack?: StatusClip<P>;
 }
 
 export const lastFrame = <P>(motion: Motion<P>): number => motion.keys.at(-1)?.f ?? 0;
@@ -149,9 +160,11 @@ function roundKeys<P>(active: Part<P>, ticks: number, move: Move): Key<P>[] {
 function activeKeys<P>(clip: MoveClip<P>, move: Move): Key<P>[] {
   if (clip.round) return roundKeys(clip.active, clip.round, move);
   const windows = activeWindows(move);
+  const parts = [clip.active, ...(clip.more ?? [])];
   return windows.flatMap((w, i) => {
     const next = windows[i + 1];
-    const part = next ? clip.active : (clip.last ?? clip.active);
+    const own = parts[i % parts.length] ?? clip.active;
+    const part = next ? own : (clip.last ?? own);
     return [...place(part, w.from, w.to), ...(next && clip.between ? place(clip.between, w.to, next.from) : [])];
   });
 }
@@ -199,7 +212,8 @@ export function moveMotions<P>(clip: MoveClip<P>, move: Move): MoveMotions<P> {
   // The frames of the recovery count from the landing for a move that ends on it. So its poses after a hold take the ticks of a fall.
   const free = clip.hold?.after;
   const holdEnd = clip.hold?.end;
-  const afterTicks = move.endsOnLanding ? FALL_TICKS : move.recovery;
+  const fallTicks = move.airRecovery ?? FALL_TICKS;
+  const afterTicks = move.endsOnLanding ? fallTicks : move.recovery;
   const after = hold && holdEnd && free
     ? rising(`${move.id} after the hold`, [{ ...(holdEnd.at(-1) ?? holdEnd[0]), f: lastActive }, ...place(free, lastActive, lastActive + afterTicks)])
     : null;
@@ -210,7 +224,7 @@ export function moveMotions<P>(clip: MoveClip<P>, move: Move): MoveMotions<P> {
     const recovery = place(clip.recovery, lastActive, lastActive + move.recovery);
     return { main: rising(move.id, [...startup, ...active, ...recovery]), landing: null, hold, after };
   }
-  const main = rising(move.id, [...startup, ...active, ...(clip.fall ? place(clip.fall, lastActive, lastActive + FALL_TICKS) : [])]);
+  const main = rising(move.id, [...startup, ...active, ...(clip.fall ? place(clip.fall, lastActive, lastActive + fallTicks) : [])]);
   const before = main.keys.at(-1) ?? main.keys[0];
   return { main, landing: rising(`${move.id} landing`, [{ ...before, f: 0 }, ...place(clip.recovery, 0, move.recovery)]), hold, after };
 }

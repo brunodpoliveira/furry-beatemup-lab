@@ -3,7 +3,7 @@
 
 import { STAND } from '../rig/poses.ts';
 import { sample, type Sample } from '../rig/sampler.ts';
-import { hipsHeight, type Body, type Joint } from '../rig/skeleton.ts';
+import { bodyLength, hipsHeight, type Body, type Joint } from '../rig/skeleton.ts';
 
 /** The parts that can touch the floor, with the distance from the joint to the skin in metres. */
 const SUPPORTS: readonly (readonly [Joint, number])[] = [
@@ -33,6 +33,9 @@ export function onGround(s: Sample, body: Body): Sample {
   const lift = Math.max(0, s.pos.hips.y - hipsHeight(body));
   return raise(s, floorOf(body) + lift - lowest(s, body));
 }
+
+/** In the floor: a body on the ground goes `depth` metres of the normal body under the place that the floor rule gives it. */
+export const sunk = (s: Sample, depth: number, body: Body): Sample => raise(s, -depth * bodyLength(body, 'leg'));
 
 /** In the air at `height` metres: the root y moves the hips, and no part goes through the floor. */
 export function inAir(s: Sample, height: number, body: Body): Sample {

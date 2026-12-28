@@ -4,16 +4,18 @@
 import type { Move } from '../../content/schema.ts';
 import { holdOf, movementOf } from '../../core/context.ts';
 import { currentMove, type FighterState, type StepContext } from '../../core/index.ts';
-import { sample, type Motion, type Pose, type Sample } from '../rig/sampler.ts';
+import { lerp } from '../rig/math.ts';
+import { keysAt, sample, type Motion, type Pose, type Sample } from '../rig/sampler.ts';
 import { BODIES } from '../rig/skeleton.ts';
 import { BRUISER_MOVE_CLIPS } from './bruiser-moves.ts';
 import {
   lastFrame, loopFrame, moveMotions, pinClips, type ClipSet, type MoveClips, type MoveMotions, type PinClips, type StatusClip,
 } from './clip.ts';
 import { GRAPPLER_MOVE_CLIPS } from './grappler-moves.ts';
-import { inAir, onGround } from './ground.ts';
+import { inAir, onGround, sunk } from './ground.ts';
 import { MOVE_CLIPS } from './moves.ts';
-import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
+import { SHADOW_MOVE_CLIPS } from './shadow-moves.ts';
+import { AIR_DASH, AIR_DASH_BACK, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
 
 const M = 1 / 10000;
 
@@ -55,9 +57,11 @@ export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
 }
 
 /** The frame map of the moves of all biped styles. The clips of each style are in a file of their own. */
-export const moveFrame = moveFrames({ ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS });
+export const moveFrame = moveFrames({ ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS, ...SHADOW_MOVE_CLIPS });
 
-const BIPED_CLIPS: ClipSet = { status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK };
+const BIPED_CLIPS: ClipSet = {
+  status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK, airDash: AIR_DASH, airDashBack: AIR_DASH_BACK,
+};
 
 const pinsOfSet = new WeakMap<object, unknown>();
 function pinsOf<P>(clips: ClipSet<P>): PinClips<P> {
@@ -73,19 +77,22 @@ function pinClip<P>(f: FighterState, clips: ClipSet<P>, ctx: StepContext): Statu
   return f.status === 'knockdown' && f.heldBy >= 0 ? pinsOf(clips).lie : null;
 }
 
-/** A walk has the clip of its direction. All other states have the clip of their status. */
+/** A walk and a dash in the air have the clip of their direction. All other states have the clip of their status. */
 export function statusClip<P>(f: FighterState, clips: ClipSet<P>): StatusClip<P> {
   if (f.vel.x !== 0 || f.vel.z !== 0) {
     if (f.status === 'neutral') return clips.walk;
     if (f.status === 'guard') return f.vel.x * f.facing < 0 ? clips.guardWalkBack : clips.guardWalk;
   }
+  // The core has no status for a dash in the air: the status is `air`, and `airDashTicks` counts down.
+  if (f.airDashTicks > 0) return (f.vel.x * f.facing < 0 ? clips.airDashBack : clips.airDash) ?? clips.status[f.status];
   return clips.status[f.status];
 }
 
-/** The full time of a status with a fixed time in the rules, or null. */
+/** The full time of a status with a fixed time in the rules, or null. A dash in the air has its time in the same way. */
 function fullTicks(f: FighterState, ctx: StepContext): number | null {
   const { hit } = ctx.content.rules;
   const movement = movementOf(f, ctx);
+  if (f.airDashTicks > 0) return movement.airDash?.ticks ?? null;
   switch (f.status) {
     case 'dash': return movement.dashTicks;
     case 'backdash': return movement.backdashTicks;
@@ -104,7 +111,8 @@ export function clockFrame<P>({ clock, motion }: StatusClip<P>, f: FighterState,
     case 'left': return Math.max(0, end - f.ticksLeft);
     case 'span': {
       const full = fullTicks(f, ctx);
-      return full ? Math.max(0, end * (1 - f.ticksLeft / full)) : f.statusTicks;
+      const left = f.airDashTicks > 0 ? f.airDashTicks : f.ticksLeft;
+      return full ? Math.max(0, end * (1 - left / full)) : f.statusTicks;
     }
     case 'flight': {
       const { jumpSpeedY } = movementOf(f, ctx);
@@ -133,5 +141,7 @@ export function poseOf(f: FighterState, ctx: StepContext): Sample {
   const body = BODIES[f.bodyType];
   const { motion, frame } = motionFrame(f, ctx);
   const s = sample(motion, frame, body);
-  return f.grounded ? onGround(s, body) : inAir(s, f.pos.y * M, body);
+  if (!f.grounded) return inAir(s, f.pos.y * M, body);
+  const { a, b, e } = keysAt(motion, frame);
+  return sunk(onGround(s, body), lerp(a.root.sink ?? 0, b.root.sink ?? 0, e), body);
 }
