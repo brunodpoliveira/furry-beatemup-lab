@@ -8,6 +8,8 @@ owns:
   - src/shell/effects.ts
   - tests/shell-rig*.test.ts
   - tests/shell-anim*.test.ts
+  - tools/browser.ts
+  - tools/fb.ts
 depends: [0403-shell-rig-quad]
 timeout_min: 120
 merge: authorized
@@ -33,9 +35,19 @@ The fighter `slime` shows as its AI 3D model of the lab, not as a plain box. It 
 - `window.__fb.ready` becomes true only after the models of both fighters are in the scene. A model that fails to load adds a line to `errors` and shows the plain body.
 - At least 12 new tests: the bone data of the plan, a pose for each status, the same pose for the same input, the size of the model against the box.
 - Shots with `p1=slime` and with `p2=slime`: stand, walk, jump, guard, a hit taken, launched, knockdown. Use `--play` steps or the bot. Look at each PNG file. The report lists each shot and what it shows.
-- `pnpm fb perf --seconds 10` with this fighter is CLEAN, or "not judged" under load with a p95 below 16.7 ms. This PC has a GPU with 2 GB: load each texture one time.
+- `pnpm fb perf --seconds 10 --query 'p1=slime&p2=slime&seed=1&boxes=1'` is CLEAN, or "not judged" under load with a p95 below 16.7 ms. This PC has a GPU with 2 GB: load each texture one time.
 
 ## Notes
+
+Run 2 (2026-12-27). Run 1 built the full slime rig, and the critic failed it for one item only: no perf run had the slime on the screen. The perf tool had no option for that. Do this:
+
+1. Apply the work of run 1, which also has the new perf option: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0404-shell-rig-slime/run1-plus-perf.patch`. If that command is not permitted, read the patch and write each file.
+2. Do not write the rig again. Read the diff, and change only what is wrong.
+3. The patch adds `--query` to `pnpm fb perf` in `tools/browser.ts` and `tools/fb.ts`. The lead wrote and tested it: two slimes gave a p95 of 8.1 ms under high load.
+4. Run `pnpm fb perf --seconds 10 --query 'p1=slime&p2=slime&seed=1&boxes=1'`. Look at `end.png`: it must show two slimes. Put the run id, the p95 and the longest frame in the report.
+5. Run the perf command one more time if the longest frame is above 100 ms. Report both values. A long frame under high load does not fail the task, but say what you found about its cause.
+6. Run `pnpm verify`, and commit on the task branch.
+- The report of run 1 is in `runs/task-0404-shell-rig-slime/20261227-204009/builder-report.md`. The critic report is next to it. Keep the OPEN points of run 1 in your report.
 
 - `README.md`, "The art method test", has the findings of the lab for each body plan. `lab/main.js` shows how the lab joins the parts.
 - The files in `art/plans/` are the models. Vite serves them from the repo root in `pnpm dev`.
@@ -47,10 +59,10 @@ The fighter `slime` shows as its AI 3D model of the lab, not as a plain box. It 
 
 ## Open questions
 
-## Runner report (2026-12-28T00:04:39.866Z)
+## Runner report (2026-12-28T02:04:35.272Z)
 
 - Result: FAILED
-- Reason: the critic failed it: the perf acceptance item "with this fighter" is not met: both perf runs show only the fox and the training dummy, and the builder report confirms that the frame time with the slime on screen was never measured
-- Run folder: runs/task-0404-shell-rig-slime/20261227-204009
-- Time: 24.5 min. Tokens: 8.20 M.
+- Reason: proof failed: "pnpm verify" (exit 1), see proof-1.log
+- Run folder: runs/task-0404-shell-rig-slime/20261227-223159
+- Time: 32.5 min. Tokens: 2.87 M.
 - The branch task/0404-shell-rig-slime stays for review.
