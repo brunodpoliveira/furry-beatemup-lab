@@ -1,5 +1,5 @@
-// The one table of the rigs, by body plan. The view selects the rig of a fighter here.
-// A body plan with no rig keeps the plain body of the view. To add a rig, add its row to PLAN_RIGS.
+// The one table of the rigs, by body plan. A row of `skins.ts` gives the files, and `rigOf` gives the rig of the row.
+// All species of a body plan share its loader and its poses.
 
 import type * as THREE from 'three';
 import type { BodyPlan } from '../../content/schema.ts';
@@ -13,6 +13,7 @@ import { tentaclePoseOf } from '../anim/tentacle-animate.ts';
 import { loadFighterModel } from './model.ts';
 import { loadQuadModel } from './quad-model.ts';
 import type { Body } from './skeleton.ts';
+import type { Skin } from './skins.ts';
 import { loadSlimeModel } from './slime-model.ts';
 import { loadTentacleModel } from './tentacle-model.ts';
 import type { ToonLook } from './toon.ts';
@@ -41,64 +42,92 @@ export interface Figure {
   setTint: ToonLook['setTint'];
 }
 
-/** Makes the figures of one body plan. They share the geometry and the textures. */
+/** Makes the figures of one model. They share the geometry and the textures. */
 export type FigureMaker = (look: FigureLook) => Figure;
 
-export interface PlanRig {
-  /** The name of the model in an error text. */
-  readonly name: string;
-  /** Loads the files of the model. The view calls it one time. */
-  load(): Promise<FigureMaker>;
+export interface LoadedModel {
+  readonly make: FigureMaker;
+  /** Frees the shared geometry and the textures. No figure of the model can be in the scene after this. */
+  dispose(): void;
 }
 
-export const PLAN_RIGS: Readonly<Partial<Record<BodyPlan, PlanRig>>> = {
+export interface PlanRig {
+  /** The name of the body plan in an error text. */
+  readonly name: string;
+  /** Loads the files of one model, in the order of its row in `skins.ts`. */
+  load(files: Skin['files']): Promise<LoadedModel>;
+}
+
+export interface SkinRig {
+  /** The name of the model in an error text. */
+  readonly name: string;
+  load(): Promise<LoadedModel>;
+}
+
+export const PLAN_RIGS: Readonly<Record<BodyPlan, PlanRig>> = {
   biped: {
-    name: 'fox',
-    async load() {
-      const source = await loadFighterModel(new URL('../../../art/model3d/fox_rigged.glb', import.meta.url).href);
-      return (look) => {
-        const model = source.create(look);
-        return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(poseOf(f, ctx)) };
+    name: 'biped',
+    async load([file]) {
+      const source = await loadFighterModel(file);
+      return {
+        dispose: source.dispose,
+        make(look) {
+          const model = source.create(look);
+          return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(poseOf(f, ctx)) };
+        },
       };
     },
   },
   quad: {
     name: 'quadruped',
-    async load() {
-      const source = await loadQuadModel(new URL('../../../art/plans/quad.glb', import.meta.url).href);
-      return (look) => {
-        const model = source.create(look);
-        return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(quadPoseOf(f, ctx), f.grounded ? null : f.pos.y * M) };
+    async load([file]) {
+      const source = await loadQuadModel(file);
+      return {
+        dispose: source.dispose,
+        make(look) {
+          const model = source.create(look);
+          return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(quadPoseOf(f, ctx), f.grounded ? null : f.pos.y * M) };
+        },
       };
     },
   },
   slime: {
     name: 'slime',
-    async load() {
-      const source = await loadSlimeModel(new URL('../../../art/plans/slime.glb', import.meta.url).href);
-      return (look) => {
-        const model = source.create(look);
-        return {
-          object: model.object, setTint: model.setTint, drawsBeam: true,
-          show: (f, ctx, state) => model.pose(slimePoseOf(f, ctx, hiddenTarget(f, state, ctx)), f.grounded ? null : f.pos.y * M),
-        };
+    async load([file]) {
+      const source = await loadSlimeModel(file);
+      return {
+        dispose: source.dispose,
+        make(look) {
+          const model = source.create(look);
+          return {
+            object: model.object, setTint: model.setTint, drawsBeam: true,
+            show: (f, ctx, state) => model.pose(slimePoseOf(f, ctx, hiddenTarget(f, state, ctx)), f.grounded ? null : f.pos.y * M),
+          };
+        },
       };
     },
   },
   tentacle: {
     name: 'tentacle creature',
-    async load() {
-      const source = await loadTentacleModel(
-        new URL('../../../art/plans/tent_core.glb', import.meta.url).href,
-        new URL('../../../art/plans/tent_arm.glb', import.meta.url).href,
-      );
-      return (look) => {
-        const model = source.create(look);
-        return {
-          object: model.object, setTint: model.setTint, drawsBeam: true,
-          show: (f, ctx, state) => model.pose(tentaclePoseOf(f, ctx, heldTarget(f, state, ctx))),
-        };
+    async load([core, arm]) {
+      if (arm === undefined) throw new Error('the row has no arm file');
+      const source = await loadTentacleModel(core, arm);
+      return {
+        dispose: source.dispose,
+        make(look) {
+          const model = source.create(look);
+          return {
+            object: model.object, setTint: model.setTint, drawsBeam: true,
+            show: (f, ctx, state) => model.pose(tentaclePoseOf(f, ctx, heldTarget(f, state, ctx))),
+          };
+        },
       };
     },
   },
 };
+
+/** The rig of a row of the skins table. */
+export function rigOf({ bodyPlan, species, files }: Skin): SkinRig {
+  const rig = PLAN_RIGS[bodyPlan];
+  return { name: `${species} (${rig.name})`, load: () => rig.load(files) };
+}

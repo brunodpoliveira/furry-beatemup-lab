@@ -1,7 +1,8 @@
 // The 3D view of the training room: a greybox room, the fighters, the boxes of the rules, projectiles and beams.
-// It reads the core state and never writes it. The body plan of a fighter selects its model (`rig/registry.ts`).
-// A fighter with no model is a plain body: a box of the size of its body box, with its name over it.
-// With `greybox=1`, all fighters are plain bodies. When a model does not load, its fighters are plain bodies.
+// It reads the core state and never writes it. The body plan and the species of a fighter select
+// its model (`rig/skins.ts`). `draw` starts the load of a model that a fighter of the state needs. Until the model is there,
+// the fighter is a plain body: a box of the size of its body box, with its name over it.
+// A fighter whose model does not load stays a plain body. With `greybox=1`, no model loads.
 
 import * as THREE from 'three';
 import {
@@ -13,37 +14,16 @@ import { hasBody } from '../core/context.ts';
 import { hitBox } from '../core/geometry.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
-import { PLAN_RIGS, type Figure, type FigureMaker } from './rig/registry.ts';
+import { createModelStore } from './rig/model-store.ts';
+import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/registry.ts';
 import { BODIES } from './rig/skeleton.ts';
+import { skinOf, type Skin } from './rig/skins.ts';
 import type { Tint } from './rig/toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
 
-interface LoadedRigs {
-  readonly makers: ReadonlyMap<BodyPlan, FigureMaker>;
-  readonly errors: readonly string[];
-}
-
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** Loads the model of each body plan one time. The keys 5 and 6 can put any fighter in the room, so all of them load. */
-async function loadRigs(): Promise<LoadedRigs> {
-  const makers = new Map<BodyPlan, FigureMaker>();
-  const errors: string[] = [];
-  if (parseShellOptions(window.location.search).greybox) return { makers, errors };
-  await Promise.all(Object.entries(PLAN_RIGS).map(async ([plan, rig]) => {
-    try {
-      makers.set(plan as BodyPlan, await rig.load());
-    } catch (e) {
-      errors.push(`the ${rig.name} model did not load: ${errorText(e)}`);
-    }
-  }));
-  return { makers, errors };
-}
-
-/** This module waits for the files. Thus `main.ts` starts the game, and sets `ready`, only after the models are here. */
-const rigs = await loadRigs();
 
 const COLORS = {
   floor: 0x2a2f3a, floorLine: 0x4a5264, depthLine: 0x39404e, wall: 0x1f232c,
@@ -63,6 +43,8 @@ const FLASHES: Readonly<Record<Flash, Tint>> = {
 
 interface FighterView {
   readonly fighterId: string;
+  /** The loaded model at the time of the build. Null: it was not there. */
+  readonly model: LoadedModel | null;
   readonly group: THREE.Group;
   /** The name over a plain body. Null for a fighter with a model. */
   readonly label: THREE.Sprite | null;
@@ -82,7 +64,17 @@ export interface View {
   setBoxes(on: boolean): void;
   /** The group of a fighter, at its `pos` plus the shake of a hit. It holds the model, or the greybox body. */
   fighterGroup(id: number): THREE.Group | undefined;
+  /** True while a fighter of the last `draw` waits for its model. */
+  loading(): boolean;
   readonly scene: THREE.Scene;
+}
+
+export interface ViewOptions {
+  readonly boxes: boolean;
+  /** Loads the model of a row of the skins table. A test gives its own. */
+  readonly load?: (skin: Skin) => Promise<LoadedModel>;
+  /** Makes the pictures. A test has no graphics card and gives its own. */
+  readonly renderer?: Pick<THREE.WebGLRenderer, 'render' | 'setPixelRatio' | 'setSize'>;
 }
 
 function lines(points: number[], color: number): THREE.LineSegments {
@@ -161,10 +153,10 @@ function buildLabel(text: string): THREE.Sprite {
   return label;
 }
 
-/** Takes a fighter that the player replaced out of the scene. The model file keeps its shared parts. */
+/** Takes the picture of a fighter out of the scene. The model keeps its shared parts. */
 function removeFighter(scene: THREE.Scene, view: FighterView): void {
   scene.remove(view.group, view.shadow);
-  view.body.geometry.dispose();
+  for (const { geometry } of [view.body, view.nose, view.shadow]) geometry.dispose();
   view.body.material.dispose();
   view.label?.material.map?.dispose();
   view.label?.material.dispose();
@@ -173,7 +165,7 @@ function removeFighter(scene: THREE.Scene, view: FighterView): void {
   });
 }
 
-function buildFighter(scene: THREE.Scene, f: FighterState, figure: Figure | null, ctx: StepContext): FighterView {
+function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | null, figure: Figure | null, ctx: StepContext): FighterView {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
   // The greybox view of the biped keeps its two colors.
@@ -190,7 +182,7 @@ function buildFighter(scene: THREE.Scene, f: FighterState, figure: Figure | null
   else group.add(body, nose);
   if (label) group.add(label);
   scene.add(group, shadow);
-  return { fighterId: f.fighterId, group, label, body, nose, shadow, holder, figure };
+  return { fighterId: f.fighterId, model, group, label, body, nose, shadow, holder, figure };
 }
 
 /** The 12 edges of a box, as line segment points. */
@@ -224,8 +216,8 @@ function activeHitBoxes(f: FighterState, ctx: StepContext): WorldBox[] {
   return move.hits.filter((h) => frame >= h.fromFrame && frame <= h.toFrame).map((h) => hitBox(h.box, h, f.pos, f.facing, bodyScale(f, ctx)));
 }
 
-export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options: { boxes: boolean }): View {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options: ViewOptions): View {
+  const renderer = options.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x14161c);
@@ -267,14 +259,21 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   const reportError = (text: string): void => {
     window.__fb?.errors.push(text);
   };
-  rigs.errors.forEach(reportError);
+  const models = createModelStore(
+    options.load ?? ((skin) => rigOf(skin).load()),
+    (skin, e) => reportError(`the ${rigOf(skin).name} model did not load: ${errorText(e)}`),
+  );
+  const { greybox } = parseShellOptions(window.location.search);
 
-  function figureOf(f: FighterState): Figure | null {
-    const plan = ctx.fighterById.get(f.fighterId)?.bodyPlan;
-    const make = plan && rigs.makers.get(plan);
-    if (!make) return null;
+  function skinOfFighter({ fighterId }: FighterState): Skin | undefined {
+    const def = ctx.fighterById.get(fighterId);
+    return def && !greybox ? skinOf(def) : undefined;
+  }
+
+  function figureOf(f: FighterState, model: LoadedModel | null): Figure | null {
+    if (!model) return null;
     try {
-      return buildFigure(make, f, ctx);
+      return buildFigure(model.make, f, ctx);
     } catch (e) {
       reportError(`the model of "${f.fighterId}" did not start: ${errorText(e)}`);
       return null;
@@ -282,11 +281,14 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   }
 
   function draw(state: GameState, feel: Pick<Feel, 'camera' | 'body'>): void {
+    models.use(state.fighters.flatMap((f) => skinOfFighter(f) ?? []));
     for (const f of state.fighters) {
+      const skin = skinOfFighter(f);
+      const model = skin ? models.get(skin) : null;
       const old = fighters[f.id];
-      if (old?.fighterId === f.fighterId) continue;
+      if (old?.fighterId === f.fighterId && old.model === model) continue;
       if (old) removeFighter(scene, old);
-      fighters[f.id] = buildFighter(scene, f, figureOf(f), ctx);
+      fighters[f.id] = buildFighter(scene, f, model, figureOf(f, model), ctx);
     }
     const hurt: WorldBox[] = [];
     const hit: WorldBox[] = [];
@@ -373,6 +375,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       boxesOn = on;
     },
     fighterGroup: (id) => fighters[id]?.group,
+    loading: models.loading,
     scene,
   };
 }

@@ -1,4 +1,4 @@
-// Loads the two models of the tentacle creature and drives them with the samples of its body plan.
+// Loads the two models of a tentacle creature and drives them with the samples of its body plan.
 // One tentacle model makes all six chains. They share its geometry, its weights and its texture.
 
 import * as THREE from 'three';
@@ -8,7 +8,7 @@ import { bindCore, bindTentacle, placeCore, placeTentacle, thickEndIsUp, type Pa
 import { TENTACLE_STAND } from './tentacle-poses.ts';
 import { sampleTentacle, type TentacleSample } from './tentacle-sampler.ts';
 import { CHAIN_NAMES, tentacleHeight } from './tentacle-skeleton.ts';
-import { outlineMaterial, type ToonLook } from './toon.ts';
+import { freeTexture, outlineMaterial, type ToonLook } from './toon.ts';
 
 /** The width of the outline in units of the mesh geometry. */
 const OUTLINE = 0.008;
@@ -31,6 +31,8 @@ export interface TentacleModel {
 export interface TentacleModelSource {
   /** Makes a fighter. All fighters share the geometry, the weights and the textures. */
   create(look: TentacleLook): TentacleModel;
+  /** Frees the geometry and the textures. No fighter of this source can be in the scene after this. */
+  dispose(): void;
 }
 
 function partOf(geometry: THREE.BufferGeometry, bind: PartBind, name: string, look: Pick<SkinParts, 'map' | 'tone'>): SkinParts {
@@ -52,6 +54,12 @@ export function tentacleSource(core: MeshFile, tentacle: MeshFile, tone?: THREE.
   const coreParts = partOf(coreGeometry, bindCore(vertexArray(coreGeometry)), 'core', { map: core.map });
   const armParts = partOf(armGeometry, bindTentacle(vertexArray(armGeometry)), 'tentacle', { map: tentacle.map, ...(tone ? { tone } : {}) });
   return {
+    dispose() {
+      for (const { geometry, map } of [coreParts, armParts]) {
+        geometry.dispose();
+        freeTexture(map);
+      }
+    },
     create({ body, height, color }) {
       const object = new THREE.Group();
       object.scale.setScalar(height / tentacleHeight(body));

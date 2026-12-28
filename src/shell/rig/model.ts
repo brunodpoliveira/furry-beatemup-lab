@@ -1,4 +1,4 @@
-// Loads the rigged fox (Mixamo bone names) and drives it with the samples of the skeleton.
+// Loads a rigged biped (Mixamo bone names) and drives it with the samples of the skeleton.
 // Retarget rule for each bone: rotation = (rotation of our joint) x (swing from the rest direction of the model
 // to our rest direction) x (rest rotation of the model). A body type changes the inverse bone matrices,
 // so a scale on one bone does not pass to its children.
@@ -10,7 +10,7 @@ import { add, scale as scaleVec, type Triple } from './math.ts';
 import { STAND } from './poses.ts';
 import { sample, type Sample } from './sampler.ts';
 import { bodyLength, SKELETON, type Body, type LengthGroup, type RotJoint } from './skeleton.ts';
-import { outlineMaterial, toonMaterial, type Tint } from './toon.ts';
+import { freeTexture, outlineMaterial, toonMaterial, type Tint } from './toon.ts';
 
 /** Our joint, and the bone of the model that it drives. A bone comes after its parent. */
 const DRIVE: readonly (readonly [RotJoint, string])[] = [
@@ -33,6 +33,9 @@ const REST_DIRECTIONS: readonly (readonly [string, string, string, Triple])[] = 
     [`${s}Foot`, `${s}Foot`, `${s}ToeBase`, SKELETON.toeL.offset],
   ] as const;
 });
+
+/** Each bone that a biped file must have, with no `mixamorig` prefix. */
+export const MODEL_BONES: readonly string[] = [...new Set([...DRIVE.map(([, bone]) => bone), ...REST_DIRECTIONS.flatMap(([, from, to]) => [from, to])])];
 
 /** The leg length of our skeleton, from the thigh to the foot. */
 const LEG_M = -(SKELETON.shinL.offset[1] + SKELETON.footL.offset[1]);
@@ -75,6 +78,8 @@ export interface FighterModel {
 export interface FighterModelSource {
   /** Makes a fighter. All fighters share the geometry and the texture. */
   create(look: FighterLook): FighterModel;
+  /** Frees the geometry and the texture. No fighter of this source can be in the scene after this. */
+  dispose(): void;
 }
 
 function skinnedMesh(root: THREE.Object3D): THREE.SkinnedMesh {
@@ -249,5 +254,11 @@ export async function loadFighterModel(url: string): Promise<FighterModelSource>
   const gltf = await new GLTFLoader().loadAsync(url);
   const template = makeTemplate(gltf.scene);
   const outline = outlineMaterial(OUTLINE);
-  return { create: (look) => createFighter(template, outline, look) };
+  return {
+    create: (look) => createFighter(template, outline, look),
+    dispose() {
+      skinnedMesh(template.root).geometry.dispose();
+      freeTexture(template.map);
+    },
+  };
 }

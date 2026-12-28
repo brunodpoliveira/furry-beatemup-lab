@@ -1,4 +1,4 @@
-// Loads the quadruped model of the lab and drives it with the samples of its skeleton.
+// Loads a quadruped model and drives it with the samples of its skeleton.
 // The model file has no rig. The binder (`quad-bind.ts`) finds the joints and the weights in its shape.
 
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { bindQuad, isTailBone, placeBones, QUAD_BONES, type QuadBind } from './q
 import { QUAD_STAND } from './quad-poses.ts';
 import { sampleQuad, type QuadSample } from './quad-sampler.ts';
 import type { Body } from './skeleton.ts';
-import { outlineMaterial, type ToonLook } from './toon.ts';
+import { freeTexture, outlineMaterial, type ToonLook } from './toon.ts';
 
 /** The width of the outline in units of the mesh geometry (the lab value). */
 const OUTLINE = 0.004;
@@ -31,6 +31,8 @@ export interface QuadModel {
 export interface QuadModelSource {
   /** Makes a fighter. All fighters share the geometry, the weights and the texture. */
   create(look: QuadLook): QuadModel;
+  /** Frees the geometry and the texture. No fighter of this source can be in the scene after this. */
+  dispose(): void;
 }
 
 function createQuad(parts: SkinParts, bind: QuadBind, look: QuadLook): QuadModel {
@@ -62,7 +64,13 @@ export function quadSource(source: THREE.BufferGeometry, map: THREE.Texture | nu
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(bind.weights.index, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(bind.weights.weight, 4));
   const parts: SkinParts = { geometry, boneNames: QUAD_BONES, rest: bind.rest, map, outline: outlineMaterial(OUTLINE) };
-  return { create: (look) => createQuad(parts, bind, look) };
+  return {
+    create: (look) => createQuad(parts, bind, look),
+    dispose() {
+      geometry.dispose();
+      freeTexture(map);
+    },
+  };
 }
 
 /** Loads the model file one time. */

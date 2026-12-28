@@ -79,6 +79,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   let boxes = options.boxes;
   let accMs = 0;
   let lastTime: number | null = null;
+  /** True until the models of the two first fighters are there, or did not load. The clock stands until then. */
+  let starting = true;
   const keys = new Set<string>();
   let pad: PadReading = readPad();
   /** The URL option `bot=1`: the real-input driver plays in place of the keyboard. It reads its script from the style of `p1`. */
@@ -166,7 +168,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     pad = readPad();
     if ((pad.input.buttons & ~before) !== 0) sound.wake();
     showPad(pad.status);
-    if (!paused) {
+    if (!paused && !starting) {
       const due = ticksDue(accMs, dt);
       accMs = due.accMs;
       for (let i = 0; i < due.ticks; i++) oneTick();
@@ -175,12 +177,13 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     }
     effects.draw(state.tick);
     view.draw(state, feel);
+    if (!view.loading()) starting = false;
     hook.sounds = sound.played;
     hud.draw(state, boxes, paused, sound);
     recordFrame(hook, performance.now() - t0);
     hook.tick = state.tick;
     hook.statuses = [state.fighters[PLAYER]?.status ?? 'neutral', state.fighters[DUMMY]?.status ?? 'neutral'];
-    hook.ready = true;
+    hook.ready = !starting;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

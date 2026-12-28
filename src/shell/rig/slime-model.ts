@@ -1,4 +1,4 @@
-// Loads the slime model of the lab and drives it with the samples of its chain.
+// Loads a slime model and drives it with the samples of its chain.
 // The model file has no rig. `slime-bind.ts` puts a row of bones in it.
 // The pseudopod is a second mesh (`slime-pod.ts`). It has the color of the body.
 
@@ -10,7 +10,7 @@ import { placePod, POD_BONES, podMesh } from './slime-pod.ts';
 import { SLIME_STAND } from './slime-poses.ts';
 import { sampleSlime, type SlimeSample } from './slime-sampler.ts';
 import { SLIME_BONES } from './slime-skeleton.ts';
-import { outlineMaterial, type ToonLook } from './toon.ts';
+import { freeTexture, outlineMaterial, type ToonLook } from './toon.ts';
 
 /** The width of the outline in units of the mesh geometry. The lab value, 0.004, is half a pixel at the camera distance of the game. */
 const OUTLINE = 0.009;
@@ -35,6 +35,8 @@ export interface SlimeModel {
 export interface SlimeModelSource {
   /** Makes a fighter. All fighters share the geometry, the weights and the texture. */
   create(look: SlimeLook): SlimeModel;
+  /** Frees the geometry and the texture. No fighter of this source can be in the scene after this. */
+  dispose(): void;
 }
 
 function createSlime(parts: SkinParts, podParts: SkinParts, bind: SlimeBind, look: SlimeLook): SlimeModel {
@@ -94,7 +96,14 @@ export function slimeSource(source: THREE.BufferGeometry, map: THREE.Texture | n
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(bind.weight, 4));
   const parts: SkinParts = { geometry, boneNames: SLIME_BONES, rest: bind.rest, map, outline: outlineMaterial(OUTLINE) };
   const podParts = podSkin(geometry, bind, map);
-  return { create: (look) => createSlime(parts, podParts, bind, look) };
+  return {
+    create: (look) => createSlime(parts, podParts, bind, look),
+    dispose() {
+      geometry.dispose();
+      podParts.geometry.dispose();
+      freeTexture(map);
+    },
+  };
 }
 
 /** Loads the model file one time. */

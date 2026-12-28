@@ -14,6 +14,14 @@ function gradient(): THREE.DataTexture {
   return steps;
 }
 
+/** Frees a texture of a model file on the graphics card, and its decoded picture. */
+export function freeTexture(map: THREE.Texture | null): void {
+  if (!map) return;
+  map.dispose();
+  const image: unknown = map.image;
+  if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
+}
+
 /** One flat color over the whole body. `amount` 1 hides the look under it. */
 export interface Tint {
   readonly color: number;
