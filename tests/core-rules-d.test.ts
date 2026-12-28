@@ -689,7 +689,8 @@ describe('random play with two players keeps the invariants', () => {
     sim.dummy.control = 'player';
     const rng = createRng(seed);
     const queue: Command[][] = [[], []];
-    for (let t = 0; t < 900; t++) {
+    // With seed 1, the first borrow from the style of the other player comes at tick 1258.
+    for (let t = 0; t < 1500; t++) {
       const commands: Command[] = [];
       for (const fighter of [PLAYER, DUMMY]) {
         const f = sim.state.fighters[fighter]!;

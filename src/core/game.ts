@@ -10,7 +10,7 @@ import {
 import { buffTick } from './buff.ts';
 import { reject } from './emit.ts';
 import { hitsTick, stunTick } from './hits.ts';
-import { inputCommand, inputTick } from './input.ts';
+import { inputCommand, inputTick, stopTick } from './input.ts';
 import { movementTick, pushTick } from './movement.ts';
 import { isInLaunch, moveSelect, moveTick } from './moves.ts';
 import { objectsTick } from './objects.ts';
@@ -53,13 +53,13 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     heldBy: -1,
     heldMove: -1,
     combo: { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 },
-    input: { held: { x: 0, z: 0, buttons: 0 }, history: [], presses: [] },
+    input: { held: { x: 0, z: 0, buttons: 0 }, stopTicks: 0, history: [], presses: [] },
   };
 }
 
 export function createGame(config: GameConfig, ctx: StepContext): GameState {
   return {
-    version: 9,
+    version: 10,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),
@@ -137,13 +137,15 @@ export function step(state: GameState, commands: readonly Command[], ctx: StepCo
   const events: GameEvent[] = [];
   for (const command of commands) applyCommand(next, command, ctx, events);
 
-  // 1. Inputs always count: in a freeze and in hit stop too, so a buffered press is not lost.
+  // 1. Inputs always count: in a freeze and in hit stop too. Those ticks do not use the life of an input (`stopTick`),
+  // so a buffered press is not lost.
   for (const f of next.fighters) inputTick(next, f, ctx, events);
   // 2. The dummy acts and the room resets.
   trainingTick(next, ctx, events);
 
   if (next.freeze > 0) {
     next.freeze -= 1;
+    for (const f of next.fighters) stopTick(f);
   } else {
     // 3. Each fighter that is not in hit stop. First all buffs count, so a hit in a hold sees the same buff of its attacker
     // in each place of `state.fighters`.
@@ -154,6 +156,7 @@ export function step(state: GameState, commands: readonly Command[], ctx: StepCo
     for (const f of next.fighters) {
       if (f.hitStop > 0) {
         f.hitStop -= 1;
+        stopTick(f);
         continue;
       }
       stunTick(next, f, ctx, events);

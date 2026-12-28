@@ -54,17 +54,29 @@ export interface InputState {
 export interface InputSample extends InputState {
   tick: number;
   fwd: Sign;
+  /** `stopTicks` of the fighter input at `tick`. */
+  stopTicks: number;
 }
 
-/** A new button press, kept for `rules.input.bufferTicks`. `used` is true after it started a move, a jump or a dash. */
+/**
+ * A new button press, kept for `rules.input.bufferTicks` ticks that are not stop ticks.
+ * `used` is true after it started a move, a jump or a dash.
+ */
 export interface ButtonPress {
   button: Button;
   tick: number;
   used: boolean;
+  /** `stopTicks` of the fighter input at `tick`. */
+  stopTicks: number;
 }
 
 export interface FighterInput {
   held: InputState;
+  /**
+   * The stop ticks of this fighter since the start of the game. A stop tick is a tick in which the fighter is in a hit stop,
+   * or the game is in a freeze. A stop tick does not use the life of an input (GDD, section 4).
+   */
+  stopTicks: number;
   /** The last `rules.input.historySize` changes. The newest is last. */
   history: InputSample[];
   presses: ButtonPress[];
@@ -207,7 +219,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 9;
+  version: 10;
   seed: number;
   tick: number;
   rng: RngState;

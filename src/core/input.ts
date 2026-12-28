@@ -64,19 +64,30 @@ export function inputCommand(state: GameState, f: FighterState, command: InputCo
   const before = input.held;
   if (before.x === x && before.z === z && before.buttons === buttons) return;
   input.held = { x, z, buttons };
-  input.history.push({ x, z, buttons, tick: state.tick, fwd: relativeX(x, f.facing) });
+  const { stopTicks } = input;
+  input.history.push({ x, z, buttons, tick: state.tick, fwd: relativeX(x, f.facing), stopTicks });
   trimHistory(input, ctx.content.rules.input.historySize);
   const added = buttons & ~before.buttons;
   BUTTON_ORDER.forEach((button, bit) => {
-    if (added & (1 << bit)) input.presses.push({ button, tick: state.tick, used: false });
+    if (added & (1 << bit)) input.presses.push({ button, tick: state.tick, used: false, stopTicks });
   });
 }
 
-/** Each tick: drop the presses that are older than `rules.input.bufferTicks`, and keep the history at `historySize`. */
+/** Each tick: drop the presses with an age above `rules.input.bufferTicks`, and keep the history at `historySize`. */
 export function inputTick(state: GameState, f: FighterState, ctx: StepContext, _events: GameEvent[]): void {
   const { bufferTicks, historySize } = ctx.content.rules.input;
-  f.input.presses = f.input.presses.filter((p) => state.tick - p.tick <= bufferTicks);
+  f.input.presses = f.input.presses.filter((p) => ageOf(p, f.input, state.tick) <= bufferTicks);
   trimHistory(f.input, historySize);
+}
+
+/** Counts one stop tick: the fighter is in a hit stop, or the game is in a freeze, so `moveSelect` does not run for it. */
+export function stopTick(f: FighterState): void {
+  f.input.stopTicks += 1;
+}
+
+/** The ticks from a press or a sample to `tick`, without the stop ticks of the fighter in that time. */
+function ageOf(from: Pick<InputSample, 'tick' | 'stopTicks'>, input: FighterInput, tick: number): number {
+  return tick - from.tick - (input.stopTicks - from.stopTicks);
 }
 
 /** True: the button is held now. */
@@ -89,9 +100,10 @@ export function isHeld(input: FighterInput, button: Button): boolean {
  * and the last one at most `motionButtonTicks` before `tick`. `fits` tells if a sample is a step.
  * The stick can stay at the first step for any time: the time to the second step counts from the end of that hold.
  * The time after each later step counts from the tick at which the stick came to it.
+ * The time between two steps counts each tick. The time from the last step to `tick` does not count the stop ticks.
  */
 function stepsDone<Step extends object>(
-  history: readonly InputSample[], steps: readonly Step[], fits: (sample: InputSample, step: Step) => boolean,
+  input: FighterInput, steps: readonly Step[], fits: (sample: InputSample, step: Step) => boolean,
   stepTicks: number, tick: number, ctx: StepContext,
 ): boolean {
   const { motionButtonTicks } = ctx.content.rules.input;
@@ -99,7 +111,8 @@ function stepsDone<Step extends object>(
   // The newest one is always the best start for the next step.
   const lastTick: (number | null)[] = steps.map(() => null);
   let hold: InputSample | null = null; // The newest sample of the first step, while the stick stays there.
-  for (const sample of history) {
+  let end: InputSample | null = null; // The newest sample that was the last step in time.
+  for (const sample of input.history) {
     // A new button does not end the hold. A change of the stick ends it, and the tick before was its last tick.
     if (hold && !isPlace(sample, hold)) {
       lastTick[0] = Math.max(hold.tick, sample.tick - 1);
@@ -111,39 +124,44 @@ function stepsDone<Step extends object>(
       if (!step || !fits(sample, step)) continue;
       const before = i === 0 ? sample.tick : (lastTick[i - 1] ?? null);
       // The one check of the time between two steps, for each motion that has steps.
-      if (before !== null && sample.tick - before <= stepTicks) lastTick[i] = sample.tick;
+      if (before !== null && sample.tick - before <= stepTicks) {
+        lastTick[i] = sample.tick;
+        if (i === steps.length - 1) end = sample;
+      }
       if (i === 0) hold = sample;
     }
   }
-  const end = lastTick.at(-1) ?? null;
-  return end !== null && tick - end <= motionButtonTicks;
+  return end !== null && ageOf(end, input, tick) <= motionButtonTicks;
 }
 
 /** `stepsDone` for a motion that is relative to the facing. */
-function directionsDone(history: readonly InputSample[], steps: readonly Direction[], tick: number, ctx: StepContext): boolean {
-  return stepsDone(history, steps, isDirection, ctx.content.rules.input.motionStepTicks, tick, ctx);
+function directionsDone(input: FighterInput, steps: readonly Direction[], tick: number, ctx: StepContext): boolean {
+  return stepsDone(input, steps, isDirection, ctx.content.rules.input.motionStepTicks, tick, ctx);
 }
 
 /** True: the stick made one full turn, from one of the four main directions and one of the two ways. */
-function fullTurnDone(history: readonly InputSample[], tick: number, ctx: StepContext): boolean {
+function fullTurnDone(input: FighterInput, tick: number, ctx: StepContext): boolean {
   const { circleStepTicks } = ctx.content.rules.input;
-  return FULL_TURNS.some((turn) => stepsDone(history, turn, isPlace, circleStepTicks, tick, ctx));
+  return FULL_TURNS.some((turn) => stepsDone(input, turn, isPlace, circleStepTicks, tick, ctx));
 }
 
-/** True: back was held for `chargeTicks` without a break, then forward came in time. */
-function chargeDone(history: readonly InputSample[], tick: number, ctx: StepContext): boolean {
+/**
+ * True: back was held for `chargeTicks` without a break, then forward came in time.
+ * The hold counts each tick, also a stop tick. The time from forward to `tick` does not count the stop ticks.
+ */
+function chargeDone(input: FighterInput, tick: number, ctx: StepContext): boolean {
   const { chargeTicks, motionStepTicks, motionButtonTicks } = ctx.content.rules.input;
   let back: InputSample | null = null; // The start of the back hold that continues now.
   let chargeEnd: number | null = null; // The tick when the newest full charge ended.
-  let forwardTick: number | null = null; // The newest forward that came in time after a full charge.
-  for (const sample of history) {
+  let forward: InputSample | null = null; // The newest forward that came in time after a full charge.
+  for (const sample of input.history) {
     // A new button does not break the hold. A change of the stick breaks it.
     if (back && isDirection(sample, BACK) && sample.x === back.x) continue;
     if (back && sample.tick - back.tick >= chargeTicks) chargeEnd = sample.tick;
     back = isDirection(sample, BACK) ? sample : null;
-    if (chargeEnd !== null && isDirection(sample, FORWARD) && sample.tick - chargeEnd <= motionStepTicks) forwardTick = sample.tick;
+    if (chargeEnd !== null && isDirection(sample, FORWARD) && sample.tick - chargeEnd <= motionStepTicks) forward = sample;
   }
-  return forwardTick !== null && tick - forwardTick <= motionButtonTicks;
+  return forward !== null && ageOf(forward, input, tick) <= motionButtonTicks;
 }
 
 /**
@@ -156,12 +174,12 @@ export function motionDone(input: FighterInput, motion: Motion, tick: number, ct
   switch (motion) {
     case 'none': return true;
     case 'forward': return input.history.at(-1)?.fwd === 1;
-    case 'qcf': return directionsDone(input.history, QCF, tick, ctx);
-    case 'qcb': return directionsDone(input.history, QCB, tick, ctx);
-    case 'rise': return directionsDone(input.history, RISE, tick, ctx);
-    case 'qcf-qcf': return directionsDone(input.history, QCF_QCF, tick, ctx);
-    case 'charge': return chargeDone(input.history, tick, ctx);
-    case 'full': return fullTurnDone(input.history, tick, ctx);
+    case 'qcf': return directionsDone(input, QCF, tick, ctx);
+    case 'qcb': return directionsDone(input, QCB, tick, ctx);
+    case 'rise': return directionsDone(input, RISE, tick, ctx);
+    case 'qcf-qcf': return directionsDone(input, QCF_QCF, tick, ctx);
+    case 'charge': return chargeDone(input, tick, ctx);
+    case 'full': return fullTurnDone(input, tick, ctx);
   }
 }
 

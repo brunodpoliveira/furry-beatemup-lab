@@ -30,15 +30,24 @@ const PAD: Record<number, readonly [Sign, Sign]> = {
   1: [-1, 1], 2: [0, 1], 3: [1, 1], 4: [-1, 0], 5: [0, 0], 6: [1, 0], 8: [0, -1],
 };
 type Script = readonly (readonly [tick: number, pad: number, ...buttons: Button[]])[];
+/** The first stop tick, and the number of stop ticks. */
+interface Stop {
+  readonly from: number;
+  readonly ticks: number;
+}
 
-/** Plays the script with x mirrored for the facing, and reads the motion at `tick`. */
-function read(motion: Motion, script: Script, tick: number, facing: Facing): boolean {
+/** Plays the script with x mirrored for the facing, and reads the motion at `tick`. `stop` is a hit stop or a freeze in that time. */
+function read(motion: Motion, script: Script, tick: number, facing: Facing, stop: Stop = { from: 0, ticks: 0 }): boolean {
   const { state, f } = setup(facing);
+  // `step` counts a stop tick after the input of that tick.
+  const stopTicksAt = (at: number): number => Math.min(Math.max(at - stop.from, 0), stop.ticks);
   for (const [at, pad, ...buttons] of script) {
     const [x, z] = PAD[pad] ?? [0, 0];
     state.tick = at;
+    f.input.stopTicks = stopTicksAt(at);
     send(state, f, x === 0 ? 0 : x === facing ? 1 : -1, z, ...buttons);
   }
+  f.input.stopTicks = stopTicksAt(tick);
   return motionDone(f.input, motion, tick, ctx);
 }
 
@@ -46,7 +55,7 @@ describe('inputCommand', () => {
   it('changes nothing when the command equals the held input', () => {
     const { state, f } = setup();
     send(state, f, 0, 0);
-    expect(f.input).toEqual({ held: { x: 0, z: 0, buttons: 0 }, history: [], presses: [] });
+    expect(f.input).toEqual({ held: { x: 0, z: 0, buttons: 0 }, stopTicks: 0, history: [], presses: [] });
     send(state, f, 1, 0, 'lp');
     const before = structuredClone(f.input);
     state.tick = 3;
@@ -63,8 +72,8 @@ describe('inputCommand', () => {
     send(state, f, 0, 0);
     // toEqual tells 0 from -0.
     expect(f.input.history).toEqual([
-      { x: -1, z: 1, buttons: mask('hk'), tick: 7, fwd: 1 },
-      { x: 0, z: 0, buttons: 0, tick: 8, fwd: 0 },
+      { x: -1, z: 1, buttons: mask('hk'), tick: 7, fwd: 1, stopTicks: 0 },
+      { x: 0, z: 0, buttons: 0, tick: 8, fwd: 0, stopTicks: 0 },
     ]);
   });
 
@@ -76,9 +85,9 @@ describe('inputCommand', () => {
     state.tick = 3;
     send(state, f, 0, 0);
     expect(f.input.presses).toEqual([
-      { button: 'lp', tick: 0, used: false },
-      { button: 'lk', tick: 2, used: false },
-      { button: 'guard', tick: 2, used: false },
+      { button: 'lp', tick: 0, used: false, stopTicks: 0 },
+      { button: 'lk', tick: 2, used: false, stopTicks: 0 },
+      { button: 'guard', tick: 2, used: false, stopTicks: 0 },
     ]);
   });
 
@@ -101,6 +110,21 @@ describe('the press buffer', () => {
     state.tick = 10;
     send(state, f, 0, 0, 'mp');
     state.tick = 10 + rules.bufferTicks;
+    inputTick(state, f, ctx, []);
+    expect(freshPresses(f.input)).toEqual(['mp']);
+    state.tick += 1;
+    inputTick(state, f, ctx, []);
+    expect(f.input.presses).toEqual([]);
+  });
+
+  it('does not count the stop ticks of the fighter in the age of a press', () => {
+    const { state, f } = setup();
+    f.input.stopTicks = 5; // The stop ticks before the press give it no more time.
+    state.tick = 10;
+    send(state, f, 0, 0, 'mp');
+    expect(f.input.presses).toEqual([{ button: 'mp', tick: 10, used: false, stopTicks: 5 }]);
+    f.input.stopTicks += 12;
+    state.tick = 10 + rules.bufferTicks + 12;
     inputTick(state, f, ctx, []);
     expect(freshPresses(f.input)).toEqual(['mp']);
     state.tick += 1;
@@ -133,7 +157,7 @@ describe('the press buffer', () => {
   it('works through step', () => {
     let state = createGame({ seed: 1 }, ctx);
     state = step(state, [{ kind: 'input', fighter: PLAYER, x: 1, z: 0, buttons: mask('guard') }], ctx).state;
-    expect(state.fighters[PLAYER]?.input.presses).toEqual([{ button: 'guard', tick: 0, used: false }]);
+    expect(state.fighters[PLAYER]?.input.presses).toEqual([{ button: 'guard', tick: 0, used: false, stopTicks: 0 }]);
     for (let i = 0; i <= rules.bufferTicks; i++) state = step(state, [], ctx).state;
     expect(state.fighters[PLAYER]?.input.presses).toEqual([]);
     expect(state.fighters[PLAYER]?.input.held).toEqual({ x: 1, z: 0, buttons: mask('guard') });
@@ -222,6 +246,35 @@ describe.each([1, -1] as const)('motionDone with facing %i', (facing) => {
   ];
   it.each(cases)('%s (%s)', (_name, motion, script, tick, want) => {
     expect(read(motion, script, tick, facing)).toBe(want);
+  });
+
+  const STOP = 12;
+  const CHARGE: Script = [[0, 4, 'guard'], [rules.chargeTicks, 6, 'guard']];
+  const withSteps = STEPS.map(([motion, pads, held]): [name: string, Motion, Script] =>
+    [`${motion} from ${pads[0]}`, motion, [[0, pads[0], ...held], ...restOf(pads, held, 2)]]);
+  it.each([...withSteps, ['charge', 'charge', CHARGE] as [string, Motion, Script]])('%s: the stop ticks after the last step do not count', (_name, motion, script) => {
+    const last = lastOf(script);
+    const inTime = last + rules.motionButtonTicks;
+    const stop: Stop = { from: last + 1, ticks: STOP };
+    expect(read(motion, script, inTime, facing)).toBe(true);
+    expect(read(motion, script, inTime + 1, facing)).toBe(false);
+    expect(read(motion, script, inTime + STOP, facing, stop)).toBe(true);
+    expect(read(motion, script, inTime + STOP + 1, facing, stop)).toBe(false);
+    // The stop ticks before the last step give no more time after it.
+    expect(read(motion, script, inTime + 1, facing, { from: 0, ticks: last })).toBe(false);
+  });
+
+  it('the stop ticks between two steps count', () => {
+    const late = 4 + rules.motionStepTicks + 1;
+    const script: Script = [[0, 2], [4, 3], [late, 6]];
+    expect(read('qcf', script, late, facing, { from: 4, ticks: STOP })).toBe(false);
+    expect(read('qcf', [[0, 2], [4, 3], [late - 1, 6]], late, facing, { from: 4, ticks: STOP })).toBe(true);
+  });
+
+  it('the hold of a charge counts its stop ticks', () => {
+    const stop: Stop = { from: 10, ticks: STOP };
+    expect(read('charge', CHARGE, rules.chargeTicks + 1, facing, stop)).toBe(true);
+    expect(read('charge', [[0, 4, 'guard'], [rules.chargeTicks - 1, 6, 'guard']], rules.chargeTicks, facing, stop)).toBe(false);
   });
 
   it('with no guard, the fighter turns on back, so there is no qcb', () => {

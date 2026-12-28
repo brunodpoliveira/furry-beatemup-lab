@@ -94,7 +94,7 @@ It is null in these cases:
 `src/core/game.ts` owns the order. A task does not change it.
 
 1. Apply the commands of the tick.
-2. `inputTick` for each fighter. Inputs count in a freeze and in hit stop too.
+2. `inputTick` for each fighter. Inputs count in a freeze and in hit stop too. Those ticks do not use the life of an input (see "The life of an input" below).
 3. `trainingTick`: the dummy acts, and the room resets.
 4. In a freeze: the freeze counter goes down, and the step ends here.
 5. For each fighter that is not in hit stop: `buffTick`. After that, for each fighter that is not in hit stop: `stunTick`, `moveSelect`, `movementTick`, `moveTick`. A fighter in hit stop only counts its hit stop down. A follow jump reads its target as it was before this point, so each place in `state.fighters` gives the same jump.
@@ -103,6 +103,18 @@ It is null in these cases:
 8. `hitsTick`: the held targets go with their attackers. Then the strikes, the grabs that their hits start, and the moves of the type `grab`. These moves find all their targets before one of them connects.
 
 A body that a grab hides has no box. Code that looks for a body asks `hasBody` of `src/core/context.ts` first.
+
+### The life of an input
+
+PROPOSED (task 0624): Bruno did not confirm this rule.
+
+- A stop tick of a fighter is a tick in which that fighter is in a hit stop, or the game is in a freeze. `step` does not call `moveSelect` for the fighter in that tick.
+- `input.stopTicks` of a fighter counts its stop ticks. `step` adds 1 in the points 4 and 5 above. The count never goes down.
+- Each press and each history sample stores that count in its own `stopTicks`, next to `tick`. `tick` is the real tick.
+- The age of an input is the real ticks since its `tick`, minus the stop ticks since then.
+- `bufferTicks` and `motionButtonTicks` read the age.
+- `motionStepTicks`, `circleStepTicks`, `chargeTicks`, `dashTapTicks` and `multiPressTicks` do not read `stopTicks`.
+- The state version is 10 since this rule.
 
 ## 4. Budgets
 

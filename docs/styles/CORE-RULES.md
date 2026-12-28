@@ -123,7 +123,7 @@ A move can need one full turn of the stick before its button. The parser looks f
 - A sample between two main directions does not break the turn. So a turn through the diagonals fits, and a turn with no diagonals fits too.
 - Each main direction comes at most `circleStepTicks` after the one before it.
 - The player can hold the first main direction for any time (task 0623, PROPOSED). The time to the second one counts from the last tick of that hold.
-- The button comes at most `motionButtonTicks` after the fourth direction.
+- The button comes at most `motionButtonTicks` after the fourth direction. The ticks of a hit stop of the fighter and of a freeze do not count for that time (task 0624, PROPOSED). They count for the time between two directions.
 
 ### Data
 

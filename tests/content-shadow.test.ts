@@ -982,4 +982,95 @@ describe('shadow in play: the combos (section 6 of the design)', () => {
     sim.settle();
     expect(sim.combos()).toEqual([[6, 238]]);
   });
+
+  // The same combos with each cancel press in the hit stop: `late` ticks after the tick of the hit (GDD, section 4, "Input buffer").
+  // Combo 2 is not here. Its hyper motion comes right after the button of the needle, so the two quarter circles are complete
+  // on the first free tick, and the hyper starts in place of the needle. `core-input-stop.test.ts` tests that rule.
+
+  /** A press in the hit stop of the last hit. `sim` is right after the tick of that hit. */
+  function pressAtHit(sim: Sim, late: number, ...buttons: Button[]): void {
+    sim.tick(late);
+    expect(sim.f.hitStop).toBeGreaterThan(0);
+    sim.press(...buttons);
+  }
+
+  /** `chain` with each press after the first one in the hit stop. */
+  function chainAtHit(sim: Sim, ids: readonly string[], late: number): void {
+    for (const [i, id] of ids.entries()) {
+      const { buttons } = move(id).input;
+      if (i > 0) pressAtHit(sim, late, ...buttons);
+      else sim.press(...buttons);
+      if (i < ids.length - 1) sim.untilHit(id);
+    }
+  }
+
+  /** `cancelInto` with the button in the hit stop of `from`, which did not hit yet. The motion takes 6 ticks, so it starts before the hit. */
+  function cancelAtHit(sim: Sim, from: Move, m: Move, late: number): void {
+    const frame = onlyHit(from).fromFrame - 6 + late;
+    sim.until(() => sim.f.move?.moveId === from.id && sim.f.move.frame === frame, `frame ${frame} of ${from.id}`);
+    sim.motion(m);
+    expect([sim.f.move?.moveId, sim.f.move?.result, sim.f.hitStop]).toEqual([from.id, 'hit', rules.hit.hitStop[from.strength] - late]);
+    sim.finish(m);
+  }
+
+  it.each(LATE)('combo 1 with each press in the hit stop, %i ticks after the hit', (late) => {
+    const sim = new Sim({ distance: START });
+    chainAtHit(sim, chainIds, late);
+    cancelAtHit(sim, move('midnight-heel'), move('murmuration-h'), late);
+    expectCombo(sim, [...chainIds, ...times(6, 'murmuration-h')], [25, 30, 40, 40, 52, 51, 10, 8, 6, 6, 6, 6], 280);
+  });
+
+  it.each(LATE)('combo 3 with each press in the hit stop, %i ticks after the hit', (late) => {
+    const sim = new Sim({ distance: START });
+    const [rush, launcher] = [move('murmuration-l'), move('moonrise-claw')];
+    chainAtHit(sim, ['sliver-claw', 'veil-kick'], late);
+    cancelAtHit(sim, move('veil-kick'), rush, late);
+    // The launcher is no cancel: it starts after the end of the rush, as in the first form.
+    sim.until(() => sim.f.move?.moveId === rush.id && sim.f.move.frame === rush.startup + rush.active + rush.recovery - 2, 'the end of the rush');
+    sim.motion(launcher);
+    if (late > 0) sim.hold(1, 0, [], late);
+    sim.finish(launcher);
+    expectCombo(sim, ['sliver-claw', 'veil-kick', ...times(4, rush.id), launcher.id], [45, 50, 18, 16, 14, 12, 32], 187);
+  });
+
+  it.each(LATE)('the air route with each press in the hit stop, %i ticks after the hit', (late) => {
+    const sim = new Sim({ distance: START });
+    let hits = 0;
+    const untilNextHit = (what: string): void => {
+      hits += 1;
+      sim.until(() => sim.hits().length >= hits, `hit ${hits} (${what}), ${late} late`);
+    };
+    /** The jump cancel in the hit stop, then the air normals. The first one comes after the jump, and each other one in a hit stop. */
+    const jumpInto = (buttons: readonly Button[]): void => {
+      const jumps = sim.all('jumped').length;
+      pressAtHit(sim, late, 'jump');
+      sim.until(() => sim.all('jumped').length > jumps, 'the jump');
+      sim.tick(late);
+      for (const [i, button] of buttons.entries()) {
+        if (i > 0) pressAtHit(sim, late, button);
+        else sim.press(button);
+        untilNextHit(button);
+      }
+    };
+    sim.input(move('moonrise-claw'));
+    untilNextHit('the launcher');
+    jumpInto(['lp', 'lk', 'mp', 'mk']);
+    jumpInto(['lk', 'mk', 'hp']);
+    sim.until(() => sim.all('bounced').length === 1, 'the bounce');
+    sim.until(() => sim.f.grounded && sim.f.status === 'neutral', 'the landing');
+    sim.until(() => sim.dummy.vel.y < 0 && sim.dummy.pos.y < 16000, 'the fall');
+    sim.press('lp');
+    expect(sim.all('jumped').map((e) => e.detail.kind)).toEqual(['follow', 'air']);
+    expectCombo(sim, ['moonrise-claw', 'air-flick', 'shade-knee', 'air-sliver', 'veil-spin', 'shade-knee', 'veil-spin', 'eclipse-drop', 'dusk-flick'],
+      [65, 25, 27, 36, 35, 18, 25, 26, 7], 264);
+  });
+
+  it.each(soft)('the full chain with each press in the hit stop is one combo of 6 hits on %s', (dummy) => {
+    for (const late of LATE) {
+      const sim = new Sim({ dummy });
+      chainAtHit(sim, chainIds, late);
+      sim.settle();
+      expect(sim.combos(), `${late} ticks after the hit`).toEqual([[6, 238]]);
+    }
+  });
 });

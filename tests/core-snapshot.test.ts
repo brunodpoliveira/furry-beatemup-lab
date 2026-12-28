@@ -71,8 +71,9 @@ function fullState(): GameState {
     f.move = { moveId: 'lp', frame: 3, result: 'hit', hitLog: [{ hit: 0, target: DUMMY }], landedAtFrame: 0, armorLeft: 0 };
     f.buff = { move: 0, ticksLeft: 30, style: -1 };
     f.chainUsed = ['lp', 'mp'];
-    f.input.history = [{ x: 1, z: 0, buttons: 1, tick: 5, fwd: 1 }, { x: 0, z: -1, buttons: 0, tick: 9, fwd: 0 }];
-    f.input.presses = [{ button: 'lp', tick: 5, used: true }];
+    f.input.stopTicks = 4;
+    f.input.history = [{ x: 1, z: 0, buttons: 1, tick: 5, fwd: 1, stopTicks: 2 }, { x: 0, z: -1, buttons: 0, tick: 9, fwd: 0, stopTicks: 3 }];
+    f.input.presses = [{ button: 'lp', tick: 5, used: true, stopTicks: 2 }];
   }
   state.projectiles = [{ id: 1, owner: PLAYER, moveId: 'fireball', pos: { x: 100, y: 200, z: 300 }, facing: 1, ticksLeft: 40 }];
   state.beams = [{ id: 2, owner: PLAYER, moveId: 'beam', ticksLeft: 30, nextHitIn: 4 }];
@@ -154,7 +155,7 @@ describe('snapshot', () => {
     player.pos.x += 1;
     player.move.hitLog.push({ hit: 1, target: DUMMY });
     player.chainUsed.push('hp');
-    player.input.history[0] = { x: -1, z: 1, buttons: 7, tick: 1, fwd: -1 };
+    player.input.history[0] = { x: -1, z: 1, buttons: 7, tick: 1, fwd: -1, stopTicks: 1 };
     player.input.presses.length = 0;
     shot.pos.y = 0;
     state.beams.length = 0;
