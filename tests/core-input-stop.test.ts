@@ -101,9 +101,11 @@ const special = (m: Move, at: number): Key[] => [...QCF.map((place, i): Key => (
 /** Both fighters are near, and only the player acts. */
 const near = (keys: readonly Key[], steps = 90): Sim => new Sim().play(steps, [[PLAYER, keys]]);
 
-/** The step of the hit of a normal. Its press is on step `at`, and the hit stop has the ticks of its strength. */
-function hitStep(m: Move, at = 0): number {
-  const hit = only(near([press(m, at)]).all('hit')[0], `hit of ${m.id}`);
+const hits = new Map<string, GameEvent>();
+/** The step of the hit of a normal. Its press is on step 0, and the hit stop has the ticks of its strength. Each normal runs one time. */
+function hitStep(m: Move): number {
+  const hit = hits.get(m.id) ?? only(near([press(m, 0)]).all('hit')[0], `hit of ${m.id}`);
+  hits.set(m.id, hit);
   expect(hit.detail.hitStop).toBe(rules.hit.hitStop[m.strength]);
   return hit.time;
 }

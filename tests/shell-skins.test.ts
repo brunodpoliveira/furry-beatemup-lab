@@ -1,6 +1,5 @@
 // The skins table and the model loading (task 0602): each fighter has a row, each file has the parts that its loader reads,
 // `draw` starts the loads, and the page keeps at most 4 models.
-import { ESLint } from 'eslint';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
@@ -450,19 +449,4 @@ describe('the freed parts of a model', () => {
   });
 });
 
-describe('the pure modules of the skins', () => {
-  it('import no Three.js and use no DOM and no clock', async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-          'no-restricted-globals': ['error', 'window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'],
-        },
-      },
-    });
-    const results = await eslint.lintFiles(['src/shell/rig/skins.ts', 'src/shell/rig/model-store.ts']);
-    expect(results).toHaveLength(2);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-});
+// The lint scan of the pure modules of the skins is in lint-pure-modules.test.ts.

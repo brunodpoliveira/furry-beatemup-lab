@@ -1,4 +1,3 @@
-import { ESLint } from 'eslint';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { axisAngle, between, length, multiply, normalize, rotate, slerp, sub, vec, type Quat, type Vec } from '../src/shell/rig/math.ts';
@@ -146,19 +145,4 @@ describe('the standing pose', () => {
   });
 });
 
-describe('the pure rig modules', () => {
-  it('import no Three.js and use no DOM', async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-          'no-restricted-globals': ['error', 'window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'],
-        },
-      },
-    });
-    const results = await eslint.lintFiles(['math', 'skeleton', 'sampler', 'poses'].map((n) => `src/shell/rig/${n}.ts`));
-    expect(results).toHaveLength(4);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-});
+// The lint scan of the pure rig modules is in lint-pure-modules.test.ts.

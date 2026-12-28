@@ -170,13 +170,20 @@ const NEAR = 0.1;
 const M = 1 / 10000;
 
 const inAir = (m: Move, frame: number): boolean => m.stance === 'air' || m.selfMotion.some((s) => s.vy > 0 && frame >= s.fromFrame);
-/** The pose on a frame of a move. The fighter is at `height` when the move needs the air. */
+const shownInMove = new Map<string, Shown>();
+/** The pose on a frame of a move. The fighter is at `height` when the move needs the air. The tests read each pose, and none changes it. */
 function inMove(m: Move, frame: number, height = 0.9): Shown {
   const air = inAir(m, frame);
-  return pose({
-    status: 'move', grounded: !air, pos: { x: 0, y: air ? height / M : 0, z: 0 },
+  const y = air ? height / M : 0;
+  const key = `${m.id} ${frame} ${y}`;
+  const known = shownInMove.get(key);
+  if (known) return known;
+  const shown = pose({
+    status: 'move', grounded: !air, pos: { x: 0, y, z: 0 },
     move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
   });
+  shownInMove.set(key, shown);
+  return shown;
 }
 /** The largest angle between two segments of a chain that follow each other, in degrees. */
 function sharpest(points: readonly Vec[]): number {

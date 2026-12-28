@@ -1,6 +1,5 @@
 // The sound cues (src/shell/sound-cues.ts), and the player (src/shell/sound.ts) when the browser gives no sound.
 
-import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import {
   BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, step, type Command, type GameEvent, type GameState, type Sign,
@@ -310,19 +309,4 @@ describe('the player with no sound from the browser', () => {
   });
 });
 
-describe('the module', () => {
-  it('uses no DOM, no clock and no random source', { timeout: 30_000 }, async () => {
-    const eslint = new ESLint({
-      cwd: process.cwd(),
-      overrideConfig: {
-        rules: {
-          'no-restricted-globals': ['error', 'window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'AudioContext', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
-          'no-restricted-properties': ['error', { object: 'Math', property: 'random' }],
-        },
-      },
-    });
-    const results = await eslint.lintFiles(['src/shell/sound-cues.ts']);
-    expect(results).toHaveLength(1);
-    expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-});
+// The lint scan of the module is in lint-pure-modules.test.ts.

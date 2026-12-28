@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Button, Hit, Motion, Move } from '../src/content/schema.ts';
-import { BUTTON_ORDER, createGame, DUMMY, PLAYER, step, type Command, type GameEvent, type Sign } from '../src/core/index.ts';
-import { loadAndCheckContent, loadContext } from '../tools/content.ts';
+import { BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameEvent, type Sign } from '../src/core/index.ts';
+import { loadAndCheckContent } from '../tools/content.ts';
 
 const { bundle, problems } = loadAndCheckContent();
 if (!bundle) throw new Error(`content/ is not valid: ${JSON.stringify(problems)}`);
@@ -246,7 +246,7 @@ describe('brawler: move types', () => {
 
 describe('brawler in play: the beam hyper', () => {
   it('hits a standing target 17 times: 374 damage before the scale, and 181 with it', () => {
-    const ctx = loadContext();
+    const ctx = makeContext(bundle);
     let state = createGame({ seed: 1, playerFighter: 'fox', dummyFighter: 'dummy' }, ctx);
     const [player, dummy] = [state.fighters[PLAYER]!, state.fighters[DUMMY]!];
     dummy.pos.x = player.pos.x + player.facing * 10000;

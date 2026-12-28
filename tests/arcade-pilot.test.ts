@@ -59,7 +59,8 @@ describe('the demo pilot', () => {
   });
 
   it.each(data.demo.fighters.flatMap(({ id, seeds }) => seeds.map((seed) => [id, seed] as const)))('lands a combo of 3 hits or more with %s on seed %i of the data', (id, seed) => {
-    const played = watch(TITLE_TICKS + DEMO_TICKS, [{ id, seeds: [seed] }]);
+    // `one` is the run of the fox on seed 1.
+    const played = id === 'fox' && seed === 1 ? one : watch(TITLE_TICKS + DEMO_TICKS, [{ id, seeds: [seed] }]);
     expect(bestCombo(played)).toBeGreaterThanOrEqual(3);
     expect(played.coreEvents.filter((e) => e.name === 'command_rejected')).toEqual([]);
   });
