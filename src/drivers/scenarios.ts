@@ -65,8 +65,8 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: 'roster',
     description: 'Task 0401: each fighter as the player against each fighter as the dummy. Walk, dash, jump, guard, the full chain and the launcher.',
-    // The script takes the time of about 25 pairs. After it, the driver sends nothing.
-    ticks: 300 * TICK_HZ,
+    // The script plays 25 pairs in about 18,700 ticks. After it, the driver sends nothing.
+    ticks: 360 * TICK_HZ,
     driver: makeRosterDriver(1),
     makeDriver: makeRosterDriver,
     check: (result) => checkRoster(result, {

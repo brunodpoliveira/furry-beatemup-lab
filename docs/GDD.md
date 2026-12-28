@@ -369,7 +369,7 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 
 ### The rules
 
-- Bracken has the move list of section 17. The styles `ooze` and `tendril` have no moves yet. Their fighters walk, dash, jump, guard, take hits and fall. Later tasks add the moves.
+- Bracken has the move list of section 17, and Dollop has the move list of section 18. The style `tendril` has no moves yet. Its fighter walks, dashes, jumps, guards, takes hits and falls. A later task adds the moves.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
@@ -457,5 +457,84 @@ The rules of the pounces:
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Bramble frenzy | QCF, QCF + punch | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. The body charges 3 m and hits for 50. Then it holds the target for 7 hits of 30 with claws and teeth, and throws it. It also takes a target in the air. The guard stops it. |
+
+The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.
+
+## 18. The ooze style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: a soft body with no bones. Dollop (`slime`) fights slow and heavy. It pushes out pseudopods that reach far, and it drops its whole weight on the target. The signature is the devour: the target goes inside the body, takes hits there, and flies out again.
+
+The style uses the rules of section 7. It needs no rule of its own. The slime mass rule (section 14) is not in this version.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| The longest reach on the ground. The tidal slump reaches 1.7 m from the centre, and the roundhouse of the brawler reaches 1.35 m. | Each ground normal starts 1 to 2 ticks later than the one of the brawler, and it ends later. |
+| The heaviest chain: 400 damage, and the brawler does 360. | The slowest fighter: the walk, the dash and the jump are all short. A target can walk away from it. |
+| The devour hides the target, so nothing else can hit it. After a gulp lunge, the hyper continues the combo. | The guard stops the gulp lunge, and Dollop is then late by 8 to 23 ticks. |
+| The lowest body. Some attacks from the air miss it. The heavy puddle ring also goes under strikes for 8 ticks. | The body is wide and deep, so an attack from the side of the belt finds it easily. |
+| The wide depth bands of the slick spill, the puddle ring and the high tide. | It has no projectile. The normals stay under its own height, and only the launcher and the cellar spout hit high. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Goo prod | LP | 5 | 3 | 8 | 35 | A short blunt pseudopod pushes straight forward. |
+| Puddle lap | LK | 6 | 3 | 10 | 40 | The edge of the base runs forward across the floor and back. |
+| Taffy reach | MP | 7 | 4 | 14 | 60 | A thin pseudopod stretches far and pulls back. |
+| Belly bulge | MK | 8 | 4 | 16 | 65 | The front of the body swells and pushes the target away. |
+| Syrup lash | HP | 11 | 5 | 20 | 95 | A thick pseudopod swings level from the side. |
+| Tidal slump | HK | 13 | 6 | 22 | 105 | The whole body rises and falls forward along the floor. The longest reach. |
+| Side blot | LP in the air | 5 | 6 | until landing | 30 | A round lump comes out of the front. |
+| Low drip | LK in the air | 6 | 6 | until landing | 35 | The base stretches down and forward in a thick drop. |
+| Sky ladle | MP in the air | 7 | 6 | until landing | 55 | A pseudopod with a wide end swings up from below. |
+| Skirt flare | MK in the air | 8 | 6 | until landing | 55 | The base opens into a flat ring. It hits in front and behind. |
+| Gob hammer | HP in the air | 9 | 6 | until landing | 80 | The top of the body becomes one heavy lump and comes down. An air finisher with a spike. |
+| Splat drop | HK in the air | 10 | 6 | until landing | 85 | The body goes wide and flat and pushes the target down. An air finisher with a spike. |
+
+The full chain does 400 damage before the damage scale. The brawler does 360.
+
+After a spike, a light or a medium ground normal hits the target in the bounce. The boxes are low, so the player waits for the body to come down before a light one.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Geyser hoist | forward + HP | 10 | 5 | 24 | 85 | A column comes up from the front of the base and pushes the target into the air. The launcher. On hit, JMP follows the target. |
+| Slick spill | forward + HK | 12 | 6 | 26 | 85 | A wide thin sheet runs over the floor, and the target slips on it. Knockdown. Hits a wide depth band. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Gulp lunge | QCF + punch | rush, grab on hit | 11 / 13 / 15 | 40, then 3, 4 or 5 hits of 20 | The front opens, and the body slides over the target. The devour. A heavier lunge goes farther. |
+| Slab drop | QCF + kick | rush | 15 / 18 / 21 | 90 / 110 / 130 | A hop, and then the whole weight lands on the target. Knockdown. A heavier drop goes higher and farther. |
+| Cellar spout | forward, down, down-forward + punch | strike with motion | 6 / 7 / 8 | 85 / 105 / 125 | The body shoots up as a thin column. It launches, and it has a long recovery. |
+| Puddle ring | QCB + kick (hold GRD) | strike | 11 / 13 / 15 | 75 / 90 / 105 | The body falls flat, and a ring runs out along the floor. It hits in front and behind, in a wide depth band. No strike touches the heavy one on the frames 5 to 12. A throw does. |
+
+The rules of the devour:
+
+- The gulp lunge is a strike first. The guard stops it, and it can come from a chain. The throw beats the guard.
+- The target is inside the body for the whole hold. It has no body box, and the shell does not show it.
+- The hits in the hold come every 9 ticks. Then the target flies out in front, and it lies when it lands.
+- A target in the air takes only the strike of the gulp lunge. There is no hold.
+- The hyper can cancel a gulp lunge when the target flies out, and it hits the target.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Swallow whole | LP + LK, near the target | grab | 6 | The devour with no strike. The body closes over the target, presses it three times and spits it out. It does 40 damage, then 3 hits of 20. The target lands 2 m away. It beats the guard. A miss has 26 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| High tide | QCF, QCF + punch | beam | 10 after a freeze of 30 ticks | One bar. The body melts into a wave that runs 4.9 m along the floor for 52 ticks, with 13 hits of 25. Its depth band is wide. A target high in the air is over it. |
 
 The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.

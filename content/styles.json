@@ -30,6 +30,20 @@
       "bramble-frenzy-l", "bramble-frenzy-m", "bramble-frenzy-h"
     ]
   },
-  { "id": "ooze", "name": "Ooze", "moves": [] },
+  {
+    "id": "ooze",
+    "name": "Ooze",
+    "moves": [
+      "goo-prod", "puddle-lap", "taffy-reach", "belly-bulge", "syrup-lash", "tidal-slump",
+      "side-blot", "low-drip", "sky-ladle", "skirt-flare", "gob-hammer", "splat-drop",
+      "geyser-hoist", "slick-spill",
+      "gulp-lunge-l", "gulp-lunge-m", "gulp-lunge-h",
+      "slab-drop-l", "slab-drop-m", "slab-drop-h",
+      "cellar-spout-l", "cellar-spout-m", "cellar-spout-h",
+      "puddle-ring-l", "puddle-ring-m", "puddle-ring-h",
+      "swallow-whole",
+      "high-tide-l", "high-tide-m", "high-tide-h"
+    ]
+  },
   { "id": "tendril", "name": "Tendril", "moves": [] }
 ]
