@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
-  type Command, type GameEvent, type GameState, type Sign,
+  type Command, type FighterState, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
-import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { loadContext } from '../tools/content.ts';
 import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
 
 const ctx = testContext();
@@ -241,6 +242,93 @@ describe('the combo, health, meter and motion displays', () => {
     const state = createGame({ seed: 1 }, context);
     const start: GameEvent = { time: 0, name: 'move_started', detail: { fighter: PLAYER, moveId: 'c-drop', cancelOf: null } };
     expect(noteHud(EMPTY_MEMORY, [start], state, context).accepted).toEqual({ input: 'full circle + MP', name: 'Circle drop' });
+  });
+});
+
+describe('the buff, the flight, the armor and the borrow displays', () => {
+  const full = loadContext();
+  const { moves, styles } = full.content;
+  const indexOf = (moveId: string): number => moves.findIndex((m) => m.id === moveId);
+  /** A room of the real content with a change of the player. */
+  function shown(change: (player: FighterState) => void, events: readonly GameEvent[] = []): HudModel {
+    const state = createGame({ seed: 1, playerFighter: 'wolf' }, full);
+    const player = state.fighters[PLAYER];
+    if (!player) throw new Error('no player');
+    change(player);
+    const model = hudModel(state, noteHud(EMPTY_MEMORY, events, state, full), full);
+    if (!model) throw new Error('no model');
+    return model;
+  }
+  const inMove = (f: FighterState, moveId: string, frame: number, armorLeft: number): void => {
+    f.status = 'move';
+    f.move = { moveId, frame, armorLeft } as FighterState['move'];
+  };
+  const event = (name: GameEvent['name'], detail: Record<string, unknown>): GameEvent => ({ time: 0, name, detail: { fighter: PLAYER, ...detail } });
+
+  it('shows nothing more for a fighter with no buff and no armor', () => {
+    const { player, dummy } = shown(() => undefined);
+    for (const { now } of [player, dummy]) {
+      expect(now).toEqual({ doing: 'neutral', buff: null, borrow: null, armor: null });
+      expect(nowLines(now)).toEqual([]);
+    }
+  });
+
+  it('shows the name of a buff and its ticks left', () => {
+    const { now } = shown((f) => { f.buff = { move: indexOf('whetted-fang-l'), ticksLeft: 217, style: -1 }; }).player;
+    expect(now.buff).toEqual({ kind: 'buff', name: 'Whetted fang', ticksLeft: 217 });
+    expect(nowLines(now)).toEqual(['buff Whetted fang', '  217 ticks left']);
+  });
+
+  it('shows the time left of a flight, and names the flight', () => {
+    const { now } = shown((f) => {
+      f.buff = { move: indexOf('burner-lift-h'), ticksLeft: 90, style: -1 };
+      f.status = 'air';
+    }).player;
+    expect(now.doing).toBe('flight');
+    expect(nowLines(now)).toEqual(['flight 90 ticks left']);
+  });
+
+  it('shows the style of a borrow and its lent move, for each strength and each style that lends', () => {
+    for (const [style, { name, lends }] of styles.entries()) {
+      if (!lends) continue;
+      for (const [slot, strength] of ['l', 'm', 'h'].entries()) {
+        const { now } = shown((f) => { f.buff = { move: indexOf(`sheepskin-${strength}`), ticksLeft: 12, style }; }).player;
+        const lent = full.moveById.get(lends[slot] ?? '')?.name;
+        expect(now.borrow).toEqual({ style: name, move: lent });
+        expect(nowLines(now)).toEqual([`borrows ${name}`, `  ${lent}`, '  12 ticks left']);
+      }
+    }
+  });
+
+  it('shows the armor hits left of the move of now, until its armor frames are over', () => {
+    const move = moves.find((m) => (m.armor?.hits ?? 0) > 1);
+    if (!move?.armor) throw new Error('no move with armor');
+    const { hits, toFrame } = move.armor;
+    const at = (frame: number): HudModel['player']['now'] => shown((f) => inMove(f, move.id, frame, hits - 1)).player.now;
+    expect(at(toFrame).armor).toEqual({ left: hits - 1, hits });
+    expect(nowLines(at(toFrame))).toEqual([`armor ${hits - 1} / ${hits} hits left`]);
+    expect(at(toFrame + 1).armor).toBeNull();
+    expect(shown((f) => inMove(f, 'jab', 1, 0)).player.now.armor).toBeNull();
+  });
+
+  it('shows the same for the dummy', () => {
+    const state = createGame({ seed: 1, dummyFighter: 'wolf' }, full);
+    const dummy = state.fighters[DUMMY];
+    if (dummy) dummy.buff = { move: indexOf('whetted-fang-l'), ticksLeft: 5, style: -1 };
+    expect(hudModel(state, EMPTY_MEMORY, full)?.dummy.now.buff?.ticksLeft).toBe(5);
+  });
+
+  it('gives the dash in the air its own names', () => {
+    expect(shown((f) => { f.airDashTicks = 4; f.status = 'air'; }).player.now.doing).toBe('air dash');
+    const named = (back: boolean, air?: boolean): string | undefined => shown(() => undefined, [event('dash_started', { back, air })]).accepted?.name;
+    expect([named(false), named(true), named(false, true), named(true, true)]).toEqual(['Dash', 'Back dash', 'Air dash', 'Air back dash']);
+  });
+
+  it('names a warp as the result of its move', () => {
+    const start = event('move_started', { moveId: 'eventide-step-l', cancelOf: null });
+    const warp = event('warped', { moveId: 'eventide-step-l' });
+    expect(shown((f) => inMove(f, 'eventide-step-l', 9, 0), [start]).frames?.result).toBe('no hit');
+    expect(shown((f) => inMove(f, 'eventide-step-l', 9, 0), [start, warp]).frames).toMatchObject({ name: 'Eventide step', result: 'warp' });
   });
 });
 

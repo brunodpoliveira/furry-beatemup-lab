@@ -3,7 +3,8 @@
 // The recipes are data too: each sound is a list of basic waves and filtered noise. No sample and no sound of another game.
 
 import type { Move, Strength } from '../content/schema.ts';
-import { clamp, type GameEvent, type GameState, type StepContext } from '../core/index.ts';
+import { bodyScale, clamp, placeBox, type FighterState, type GameEvent, type GameState, type StepContext } from '../core/index.ts';
+import { shotLook, STRIKE_LOOKS, type ShotShape, type StrikeLook } from './anim/shot-looks.ts';
 import type { CueKind, FeelCue } from './feel.ts';
 
 // --- the cues ---------------------------------------------------------------------------------------------------
@@ -11,6 +12,8 @@ import type { CueKind, FeelCue } from './feel.ts';
 export const SOUND_NAMES = [
   'hit-light', 'hit-medium', 'hit-heavy', 'hit-armor', 'guard', 'whiff', 'jump', 'land', 'dash', 'fall', 'bounce', 'throw',
   'fire', 'fire-hit', 'beam', 'beam-hit', 'freeze',
+  'armor', 'warp', 'air-dash', 'air-stop', 'buff', 'buff-end', 'flight', 'flight-end', 'drain', 'pillar',
+  'dart', 'dart-hit', 'bolt', 'bolt-hit', 'quake', 'quake-hit',
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
 
@@ -25,7 +28,14 @@ export interface SoundCue {
 /** The feel cues that have one sound. A hit depends on its move. A launch and a spike come with a hit, so they add no sound. */
 const FEEL_SOUNDS: Readonly<Partial<Record<CueKind, SoundName>>> = {
   guard: 'guard', hyper: 'freeze', land: 'land', fall: 'fall', bounce: 'bounce', jump: 'jump', dash: 'dash',
+  'air-dash': 'air-dash',
 };
+/** The start and the hit of a shot, by its shape. */
+const SHOT_SOUNDS: Readonly<Record<ShotShape, { readonly start: SoundName; readonly hit: SoundName }>> = {
+  ball: { start: 'fire', hit: 'fire-hit' }, dart: { start: 'dart', hit: 'dart-hit' }, bolt: { start: 'bolt', hit: 'bolt-hit' },
+  wave: { start: 'quake', hit: 'quake-hit' },
+};
+const STRIKE_SOUNDS: Readonly<Record<StrikeLook['shape'], SoundName>> = { column: 'pillar' };
 const HIT_SOUNDS: Readonly<Record<Strength, SoundName>> = {
   light: 'hit-light', medium: 'hit-medium', heavy: 'hit-heavy', special: 'hit-heavy', hyper: 'hit-heavy',
 };
@@ -34,6 +44,12 @@ const AIR_JUMP_POWER = 250;
 const THROW_POWER = 600;
 const FIRE_POWER = 600;
 const BEAM_POWER = 840;
+const PILLAR_POWER = 700;
+const WARP_POWER = 550;
+const AIR_STOP_POWER = 150;
+const BUFF_POWER = 600;
+const BUFF_END_POWER = 300;
+const DRAIN_POWER = 450;
 /** The part of the strength that one more hit of the same move keeps. A beam gives many. */
 const REPEAT_PART = 0.6;
 
@@ -43,7 +59,15 @@ export function panAt(x: number, ctx: StepContext): number {
 
 function hitSound(move: Move): SoundName {
   if (move.beam) return 'beam-hit';
-  return move.projectile ? 'fire-hit' : HIT_SOUNDS[move.strength];
+  return move.projectile ? SHOT_SOUNDS[shotLook(move.id).shape].hit : HIT_SOUNDS[move.strength];
+}
+
+/** The middle of the first hit box of a move along the stage. */
+function boxX(f: FighterState, move: Move, ctx: StepContext): number {
+  const [hit] = move.hits;
+  if (!hit) return f.pos.x;
+  const box = placeBox(hit.box, f.pos, f.facing, bodyScale(f, ctx));
+  return (box.x0 + box.x1) / 2;
 }
 
 /**
@@ -59,19 +83,25 @@ export function soundCues(
     // A launched body lies on the next tick. The fall is its sound.
     if (c.kind === 'land' && state.fighters[c.fighter]?.status === 'launched') continue;
     const move = c.kind === 'hit' && c.moveId !== null ? ctx.moveById.get(c.moveId) : undefined;
-    const name = c.armor ? 'hit-armor' : move ? hitSound(move) : FEEL_SOUNDS[c.kind];
+    // The armor of a move rings like stone. The armor of a body gives a dull thud.
+    const name = c.armorLeft !== null ? 'armor' : c.armor ? 'hit-armor' : move ? hitSound(move) : FEEL_SOUNDS[c.kind];
     if (name) cues.push({ name, strength: Math.round(c.power * (c.repeat ? REPEAT_PART : 1)), pan: panAt(c.at.x, ctx) });
   }
   for (const { name, detail } of events) {
     const id = Number(detail.fighter ?? detail.attacker ?? detail.owner);
     const f = state.fighters[id];
     if (!f) continue;
-    const add = (sound: SoundName, strength: number): void => {
-      cues.push({ name: sound, strength, pan: panAt(f.pos.x, ctx) });
+    const add = (sound: SoundName, strength: number, x = f.pos.x): void => {
+      cues.push({ name: sound, strength, pan: panAt(x, ctx) });
     };
     const move = ctx.moveById.get(String(detail.moveId));
     switch (name) {
       case 'move_active': {
+        const look = move && STRIKE_LOOKS[move.id];
+        if (look) {
+          add(STRIKE_SOUNDS[look.shape], PILLAR_POWER, boxX(f, move, ctx));
+          break;
+        }
         const strikes = move?.type === 'strike' || move?.type === 'rush';
         const touches = events.some((e) => (e.name === 'hit' || e.name === 'guarded') && e.detail.attacker === id && e.detail.moveId === move?.id);
         if (move && strikes && !touches) add('whiff', WHIFF_POWER[move.strength]);
@@ -84,7 +114,24 @@ export function soundCues(
         add('throw', THROW_POWER);
         break;
       case 'projectile_spawned':
-        add('fire', FIRE_POWER);
+        if (move) add(SHOT_SOUNDS[shotLook(move.id).shape].start, FIRE_POWER);
+        break;
+      case 'warped':
+        add('warp', WARP_POWER);
+        break;
+      case 'air_dash_ended':
+        // A jump, a hit and a landing have a sound of their own on this tick.
+        if (detail.reason === 'time' || detail.reason === 'move') add('air-stop', AIR_STOP_POWER);
+        break;
+      case 'buff_started':
+        add(move?.buff?.flight ? 'flight' : 'buff', BUFF_POWER);
+        break;
+      case 'buff_ended':
+        // After `replaced`, the start of the new buff comes on the same tick. Only the start has a sound.
+        if (detail.reason !== 'replaced') add(move?.buff?.flight ? 'flight-end' : 'buff-end', BUFF_END_POWER);
+        break;
+      case 'drained':
+        add('drain', DRAIN_POWER);
         break;
       case 'beam_started':
         add('beam', BEAM_POWER);
@@ -211,6 +258,84 @@ export const RECIPES: Readonly<Record<SoundName, readonly Layer[]>> = {
     { source: 'sine', from: 1480, to: 1470, peak: 0.35, attack: 0.002, decay: 0.45 },
     { source: 'sawtooth', from: 82, to: 330, peak: 0.2, attack: 0.38, decay: 0.12 },
     { source: 'noise', from: 400, to: 4200, q: 2, peak: 0.4, attack: 0.4, decay: 0.1 },
+  ],
+  // A pick on a rock: a hard click, a short ring and a low knock.
+  armor: [
+    { source: 'noise', filter: 'highpass', from: 2600, to: 1900, peak: 0.45, attack: 0.001, decay: 0.03 },
+    { source: 'triangle', from: 1240, to: 1190, peak: 0.35, attack: 0.001, decay: 0.16 },
+    { source: 'sine', from: 210, to: 120, peak: 0.8, attack: 0.002, decay: 0.12 },
+  ],
+  // The pitch falls into the floor. Then it comes up at the other place.
+  warp: [
+    { source: 'sine', from: 520, to: 70, peak: 0.6, attack: 0.004, decay: 0.12 },
+    { source: 'noise', filter: 'lowpass', from: 1500, to: 200, peak: 0.5, attack: 0.004, decay: 0.12 },
+    { source: 'triangle', from: 110, to: 740, peak: 0.4, delay: 0.1, attack: 0.05, decay: 0.14 },
+  ],
+  // A thin rush of air with no floor in it.
+  'air-dash': [{ source: 'noise', from: 900, to: 3600, q: 1.1, peak: 0.8, attack: 0.02, decay: 0.18 }],
+  'air-stop': [{ source: 'noise', from: 1700, to: 500, q: 1.3, peak: 0.6, attack: 0.01, decay: 0.09 }],
+  // Three steps up on a rough tone.
+  buff: [
+    { source: 'sawtooth', from: 147, to: 156, peak: 0.24, attack: 0.01, decay: 0.12 },
+    { source: 'sawtooth', from: 220, to: 233, peak: 0.24, delay: 0.09, attack: 0.01, decay: 0.12 },
+    { source: 'sawtooth', from: 330, to: 349, peak: 0.26, delay: 0.18, attack: 0.01, decay: 0.26 },
+  ],
+  // One soft step down.
+  'buff-end': [
+    { source: 'triangle', from: 330, to: 311, peak: 0.35, attack: 0.01, decay: 0.12 },
+    { source: 'triangle', from: 208, to: 147, peak: 0.35, delay: 0.1, attack: 0.01, decay: 0.24 },
+  ],
+  // The feet take fire: a cough, then a stream of hot air.
+  flight: [
+    { source: 'sine', from: 60, to: 120, peak: 0.7, attack: 0.01, decay: 0.2 },
+    { source: 'noise', from: 500, to: 1300, q: 0.7, peak: 0.8, attack: 0.04, decay: 0.55 },
+    { source: 'sawtooth', from: 95, to: 190, peak: 0.16, attack: 0.05, decay: 0.45 },
+  ],
+  // The stream stops, with two small coughs.
+  'flight-end': [
+    { source: 'noise', from: 1100, to: 260, q: 0.8, peak: 0.7, attack: 0.005, decay: 0.16 },
+    { source: 'sine', from: 130, to: 60, peak: 0.45, delay: 0.12, attack: 0.004, decay: 0.07 },
+    { source: 'sine', from: 105, to: 50, peak: 0.35, delay: 0.23, attack: 0.004, decay: 0.08 },
+  ],
+  // A sip: the pitch goes up in a narrow tube.
+  drain: [
+    { source: 'sine', from: 240, to: 980, peak: 0.4, attack: 0.05, decay: 0.2 },
+    { source: 'noise', from: 600, to: 2600, q: 5, peak: 0.9, attack: 0.06, decay: 0.2 },
+  ],
+  // A bright chord that stands up from a low blow.
+  pillar: [
+    { source: 'sine', from: 70, to: 140, peak: 0.7, attack: 0.003, decay: 0.26 },
+    { source: 'square', from: 523, to: 1046, peak: 0.12, attack: 0.01, decay: 0.3 },
+    { source: 'triangle', from: 784, to: 1568, peak: 0.26, attack: 0.01, decay: 0.34 },
+  ],
+  // A thin thing that leaves the paw, and then a dry point in cloth.
+  dart: [
+    { source: 'noise', filter: 'highpass', from: 5200, to: 2800, peak: 0.35, attack: 0.002, decay: 0.09 },
+    { source: 'triangle', from: 1500, to: 620, peak: 0.2, attack: 0.002, decay: 0.08 },
+  ],
+  'dart-hit': [
+    { source: 'noise', from: 3400, to: 2200, q: 1.6, peak: 0.6, attack: 0.001, decay: 0.04 },
+    { source: 'triangle', from: 420, to: 240, peak: 0.45, attack: 0.001, decay: 0.07 },
+  ],
+  // A short electric chirp, and its burst.
+  bolt: [
+    { source: 'square', from: 1800, to: 520, peak: 0.16, attack: 0.001, decay: 0.12 },
+    { source: 'sine', from: 900, to: 300, peak: 0.4, attack: 0.001, decay: 0.12 },
+  ],
+  'bolt-hit': [
+    { source: 'square', from: 420, to: 1300, peak: 0.15, attack: 0.001, decay: 0.07 },
+    { source: 'noise', from: 2400, to: 900, q: 0.9, peak: 0.7, attack: 0.001, decay: 0.13 },
+    { source: 'sine', from: 190, to: 80, peak: 0.6, attack: 0.001, decay: 0.14 },
+  ],
+  // The floor breaks: a low blow, then stones that roll.
+  quake: [
+    { source: 'sine', from: 85, to: 38, peak: 0.95, attack: 0.003, decay: 0.32 },
+    { source: 'noise', filter: 'lowpass', from: 420, to: 170, peak: 0.8, delay: 0.03, attack: 0.03, decay: 0.42 },
+  ],
+  'quake-hit': [
+    { source: 'noise', filter: 'lowpass', from: 1500, to: 240, peak: 0.9, attack: 0.001, decay: 0.16 },
+    { source: 'square', from: 120, to: 46, peak: 0.3, attack: 0.001, decay: 0.12 },
+    { source: 'noise', from: 900, to: 500, q: 1.2, peak: 0.5, delay: 0.08, attack: 0.004, decay: 0.12 },
   ],
 };
 

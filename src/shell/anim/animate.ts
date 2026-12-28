@@ -11,12 +11,13 @@ import { BODIES } from '../rig/skeleton.ts';
 import { BEAMTECH_MOVE_CLIPS } from './beamtech-moves.ts';
 import { BRUISER_MOVE_CLIPS } from './bruiser-moves.ts';
 import {
-  lastFrame, loopFrame, moveMotions, pinClips, type ClipSet, type MoveClips, type MoveMotions, type PinClips, type StatusClip,
+  lastFrame, loopFrame, moveMotions, pinClips, type ClipSet, type MoveClip, type MoveClips, type MoveMotions, type PinClips, type StatusClip,
 } from './clip.ts';
 import { GRAPPLER_MOVE_CLIPS } from './grappler-moves.ts';
 import { inAir, onGround, sunk } from './ground.ts';
 import { LEECH_MOVE_CLIPS } from './leech-moves.ts';
 import { MOVE_CLIPS } from './moves.ts';
+import { PLAIN_MOVE } from './plain-move.ts';
 import { SHADOW_MOVE_CLIPS } from './shadow-moves.ts';
 import { AIR_DASH, AIR_DASH_BACK, FLIGHT, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
 
@@ -33,14 +34,14 @@ export type MoveFrame<P = Pose> = (f: FighterState, move: Move) => MotionFrame<P
 /**
  * Makes the frame map for the move clips of a body plan: `move.frame` before the landing, and the frames after the landing
  * for a move that ends on it. While the attacker waits for its hold, the frame is the tick of the hold.
- * After a hold, a clip can have a recovery of its own.
+ * After a hold, a clip can have a recovery of its own. `plain` is the clip of each move with no row in `clips`.
  */
-export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
+export function moveFrames<P>(clips: MoveClips<P>, plain?: MoveClip<P>): MoveFrame<P> {
   const motionsOfMove = new WeakMap<Move, MoveMotions<P> | null>();
   const motionsOf = (move: Move): MoveMotions<P> | null => {
     let motions = motionsOfMove.get(move);
     if (motions === undefined) {
-      const clip = clips[move.id];
+      const clip = clips[move.id] ?? plain;
       motionsOfMove.set(move, motions = clip ? moveMotions(clip, move) : null);
     }
     return motions;
@@ -63,6 +64,9 @@ export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
 export const moveFrame = moveFrames({
   ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS, ...SHADOW_MOVE_CLIPS, ...BEAMTECH_MOVE_CLIPS, ...LEECH_MOVE_CLIPS,
 });
+
+/** The frame map of a move that no biped style has a clip for: a borrow can lend a move of another body plan. */
+const plainFrame = moveFrames<Pose>({}, PLAIN_MOVE);
 
 const BIPED_CLIPS: ClipSet = {
   status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK, airDash: AIR_DASH, airDashBack: AIR_DASH_BACK,
@@ -148,7 +152,8 @@ export function planFrame<P>(f: FighterState, ctx: StepContext, clips: ClipSet<P
 }
 
 /** The motion and the frame that a biped shows now. */
-export const motionFrame = (f: FighterState, ctx: StepContext): MotionFrame => planFrame(f, ctx, BIPED_CLIPS, moveFrame);
+export const motionFrame = (f: FighterState, ctx: StepContext): MotionFrame =>
+  planFrame(f, ctx, BIPED_CLIPS, (g, move) => moveFrame(g, move) ?? plainFrame(g, move));
 
 /** The pose that a biped shows now. */
 export function poseOf(f: FighterState, ctx: StepContext): Sample {

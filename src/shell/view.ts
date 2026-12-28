@@ -7,11 +7,14 @@
 import * as THREE from 'three';
 import {
   bodyScale, currentMove, hurtBox, placeBox, PLAYER, pushBox,
-  type FighterState, type GameState, type StepContext, type WorldBox,
+  type FighterState, type GameState, type ProjectileState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
+import { flightOf } from '../core/buff.ts';
 import { hasBody } from '../core/context.ts';
 import { hitBox } from '../core/geometry.ts';
+import { shotAngle, shotLook, type ShotLook } from './anim/shot-looks.ts';
+import { flameGeometry } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
 import { createModelStore } from './rig/model-store.ts';
@@ -28,7 +31,7 @@ const errorText = (e: unknown): string => (e instanceof Error ? e.message : Stri
 const COLORS = {
   floor: 0x2a2f3a, floorLine: 0x4a5264, depthLine: 0x39404e, wall: 0x1f232c,
   player: 0xe8842c, dummy: 0x8a93a6, nose: 0xf4f1e8,
-  hurt: 0x39d98a, hit: 0xff4d4d, push: 0x4d9bff, projectile: 0xffc247, beam: 0xfff0a8,
+  hurt: 0x39d98a, hit: 0xff4d4d, push: 0x4d9bff, beam: 0xfff0a8,
 };
 
 /** The color of a plain body, by the body plan. The dummy has a darker one, so two equal fighters are not the same. */
@@ -186,6 +189,102 @@ function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | 
   return { fighterId: f.fighterId, model, group, label, body, nose, shadow, holder, figure };
 }
 
+/** The stones of a wave: [along the path, height, width, lean]. The highest one is near the front. */
+const STONES = [[-0.5, 0.35, 0.16, 0.1], [-0.28, 0.6, 0.2, -0.1], [-0.05, 0.8, 0.22, -0.2], [0.2, 1, 0.25, -0.35], [0.42, 0.55, 0.18, -0.6]] as const;
+const STONE_NAME = 'stone';
+
+/**
+ * Makes the picture of a shot from its look. Its child 0 turns with the path, and the shot goes to +x.
+ * All shots of one look share the geometry and the materials.
+ */
+function shotMaker(): (look: ShotLook) => THREE.Object3D {
+  const ball = new THREE.SphereGeometry(0.5, 16, 12);
+  const sharp = new THREE.OctahedronGeometry(0.5);
+  const stone = new THREE.ConeGeometry(0.5, 1, 5).translate(0, 0.5, 0);
+  /** Four corners: the crack ends in a point at the front and at the back. */
+  const crack = new THREE.CircleGeometry(0.5, 4).rotateX(-Math.PI / 2);
+  const materials = new Map<string, THREE.Material>();
+  const material = (key: string, make: () => THREE.Material): THREE.Material => {
+    const found = materials.get(key) ?? make();
+    materials.set(key, found);
+    return found;
+  };
+  const flat = (color: number): THREE.Material => material(`flat ${color}`, () => new THREE.MeshBasicMaterial({ color }));
+  /** Only the far side of the hull shows, so it is an outline round the dark body. */
+  const outline = (color: number): THREE.Material => material(`outline ${color}`, () => new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
+  const glow = (color: number): THREE.Material =>
+    material(`glow ${color}`, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false }));
+  const rock = (color: number): THREE.Material => material(`rock ${color}`, () => new THREE.MeshLambertMaterial({ color, flatShading: true }));
+  const mesh = (geometry: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
+    const made = new THREE.Mesh(geometry, m);
+    made.scale.set(x, y, z);
+    return made;
+  };
+
+  function parts({ shape, color, edge, length, height }: ShotLook): THREE.Object3D[] {
+    switch (shape) {
+      case 'ball': return [mesh(ball, flat(color), length, height, height)];
+      case 'dart': return [mesh(sharp, flat(color), length, height, height), mesh(sharp, outline(edge), length + 0.12, height + 0.06, height + 0.06)];
+      case 'bolt': {
+        const tail = mesh(sharp, glow(edge), length * 1.5, height * 0.7, height * 0.7);
+        tail.position.x = -length * 0.45;
+        return [mesh(sharp, flat(color), length, height, height), mesh(ball, glow(edge), length * 1.05, height * 1.9, height * 1.9), tail];
+      }
+      case 'wave': {
+        const floor = mesh(crack, flat(edge), length * 1.9, 1, 0.42);
+        floor.position.set(-length * 0.3, 0.006, 0);
+        const stones = STONES.map(([x, h, w, lean], i) => {
+          const s = mesh(stone, rock(color), w, h * height, w);
+          s.name = STONE_NAME;
+          s.position.set(x * length, 0, i % 2 === 0 ? 0.08 : -0.08);
+          s.rotation.z = lean;
+          s.userData.height = h * height;
+          return s;
+        });
+        return [floor, ...stones];
+      }
+    }
+  }
+  return (look) => new THREE.Group().add(new THREE.Group().add(...parts(look)));
+}
+
+/** The stones of a wave go up and down one after the other. The time is the life of the shot, so a pause holds the picture. */
+function moveStones(shot: THREE.Object3D | undefined, ticksLeft: number): void {
+  shot?.children[0]?.children.filter((o) => o.name === STONE_NAME).forEach((o, i) => {
+    o.scale.y = Number(o.userData.height) * (0.8 + 0.2 * Math.sin(ticksLeft * 0.8 + i * 1.9));
+  });
+}
+
+/** Two flames, one for each foot. Each one has a light core. */
+function fireMaker(): () => THREE.Object3D {
+  const geometry = flameGeometry();
+  const outer = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+  const core = new THREE.MeshBasicMaterial({ color: 0xfff0a8, depthWrite: false, side: THREE.DoubleSide, transparent: true });
+  const flame = (): THREE.Group => {
+    const light = new THREE.Mesh(geometry, core);
+    light.scale.set(0.5, 0.55, 1);
+    light.position.z = 0.01;
+    return new THREE.Group().add(new THREE.Mesh(geometry, outer), light);
+  };
+  return () => new THREE.Group().add(flame(), flame());
+}
+
+const FOOT_BONE = /Foot$/;
+
+/** Puts the flames under the feet of the drawn body, or under the box of a body with no feet. The flicker comes from the tick. */
+function placeFire(fire: THREE.Object3D, view: FighterView, tick: number): void {
+  const feet: THREE.Vector3[] = [];
+  view.figure?.object.traverse((o) => {
+    if (o instanceof THREE.Bone && FOOT_BONE.test(o.name)) feet.push(o.getWorldPosition(new THREE.Vector3()));
+  });
+  fire.children.forEach((flame, i) => {
+    const foot = feet[i] ?? view.group.position.clone().add(new THREE.Vector3(i === 0 ? -0.12 : 0.12, 0.05, 0));
+    flame.position.copy(foot).add(new THREE.Vector3(0, -0.06, 0.04));
+    const flicker = 0.85 + 0.15 * Math.sin(tick * 1.7 + i * 2.1);
+    flame.scale.set(0.15 * (1.9 - flicker), 0.42 * flicker, 1);
+  });
+}
+
 /** The 12 edges of a box, as line segment points. */
 function boxEdges(b: WorldBox, out: number[]): void {
   const [x0, x1, y0, y1, z0, z1] = [b.x0 * M, b.x1 * M, b.y0 * M, b.y1 * M, b.z0 * M, b.z1 * M];
@@ -234,17 +333,18 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   let boxesOn = options.boxes;
   for (const layer of Object.values(layers)) scene.add(layer.object);
 
-  const projectileMeshes = new Map<number, THREE.Mesh>();
+  const shotObjects = new Map<string, THREE.Object3D>();
   const beamMeshes = new Map<number, THREE.Mesh>();
-  const projectileGeometry = new THREE.SphereGeometry(0.16, 16, 12);
-  const projectileMaterial = new THREE.MeshBasicMaterial({ color: COLORS.projectile });
+  const fires = new Map<number, THREE.Object3D>();
+  const makeShot = shotMaker();
+  const makeFire = fireMaker();
   const beamMaterial = new THREE.MeshBasicMaterial({ color: COLORS.beam, transparent: true, opacity: 0.85 });
 
-  /** Makes a mesh for each new id and removes the mesh of each id that is gone. */
-  function sync(meshes: Map<number, THREE.Mesh>, ids: readonly number[], make: () => THREE.Mesh): void {
+  /** Makes an object for each new id and removes the object of each id that is gone. */
+  function sync<K, O extends THREE.Object3D>(meshes: Map<K, O>, ids: readonly K[], make: (id: K) => O): void {
     for (const id of ids) {
       if (!meshes.has(id)) {
-        const mesh = make();
+        const mesh = make(id);
         meshes.set(id, mesh);
         scene.add(mesh);
       }
@@ -332,12 +432,29 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       if (shown && f.grounded) push.push(pushBox(f, ctx));
     }
 
-    sync(projectileMeshes, state.projectiles.map((p) => p.id), () => new THREE.Mesh(projectileGeometry, projectileMaterial));
+    // A new game can use an old id again, so the key also has the move.
+    const shotKey = (p: ProjectileState): string => `${p.id} ${p.moveId}`;
+    const shots = new Map(state.projectiles.map((p) => [shotKey(p), p] as const));
+    sync(shotObjects, [...shots.keys()], (key) => makeShot(shotLook(shots.get(key)?.moveId ?? '')));
     for (const p of state.projectiles) {
-      projectileMeshes.get(p.id)?.position.set(p.pos.x * M, p.pos.y * M, p.pos.z * M);
       const move = ctx.moveById.get(p.moveId);
+      const shot = shotObjects.get(shotKey(p));
+      shot?.position.set(p.pos.x * M, p.pos.y * M, p.pos.z * M);
+      // The shot points along its path. The mirror comes after the turn, as for a fighter.
+      if (shot && move) shot.scale.x = p.facing;
+      shot?.children[0]?.rotation.set(0, 0, move ? shotAngle(move) : 0);
+      moveStones(shot, p.ticksLeft);
       if (move?.projectile) hit.push(hitBox(move.projectile.hit.box, move.projectile.hit, p.pos, p.facing, 1000));
     }
+    // The feet of a fighter in flight burn. The fire is a picture of the state, as a beam is.
+    const flying = state.fighters.filter((f) => flightOf(f, ctx) && hasBody(f, ctx));
+    sync(fires, flying.map((f) => f.id), makeFire);
+    for (const f of flying) {
+      const view = fighters[f.id];
+      const fire = fires.get(f.id);
+      if (view && fire) placeFire(fire, view, state.tick);
+    }
+
     sync(beamMeshes, state.beams.map((b) => b.id), () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), beamMaterial));
     for (const b of state.beams) {
       const owner = state.fighters[b.owner];

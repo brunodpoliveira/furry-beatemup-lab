@@ -127,6 +127,62 @@ describe('the sound cues', () => {
   });
 });
 
+describe('the sounds of the five new styles', () => {
+  const spawned = (moveId: string): GameEvent => event('projectile_spawned', { id: 1, owner: PLAYER, moveId });
+  const buff = (name: 'buff_started' | 'buff_ended', moveId: string, reason?: string): GameEvent => event(name, { fighter: PLAYER, moveId, reason });
+  const moveArmor = (moveId: string, damage: number, armorLeft: number): GameEvent => event('hit', { ...hit(moveId, damage).detail, armor: 'move', armorLeft });
+  const place = { x: 50000, y: 0, z: 15000 };
+
+  it.each([
+    ['a hit that the armor of a move takes', moveArmor('jab', 30, 1), 'armor'],
+    ['the last hit that the armor of a move takes', moveArmor('hook', 85, 0), 'armor'],
+    ['a warp', event('warped', { fighter: PLAYER, moveId: 'eventide-step-l', from: place, to: place }), 'warp'],
+    ['a dash in the air', event('dash_started', { fighter: PLAYER, back: false, air: true }), 'air-dash'],
+    ['a dash in the air that uses all its ticks', event('air_dash_ended', { fighter: PLAYER, reason: 'time' }), 'air-stop'],
+    ['a dash in the air that a move ends', event('air_dash_ended', { fighter: PLAYER, reason: 'move' }), 'air-stop'],
+    ['the start of a buff', buff('buff_started', 'whetted-fang-l'), 'buff'],
+    ['the start of a borrow', buff('buff_started', 'sheepskin-l'), 'buff'],
+    ['the end of a buff', buff('buff_ended', 'whetted-fang-l', 'time'), 'buff-end'],
+    ['the start of a flight', buff('buff_started', 'burner-lift-l'), 'flight'],
+    ['the end of a flight', buff('buff_ended', 'burner-lift-l', 'landing'), 'flight-end'],
+    ['a drain', event('drained', { attacker: PLAYER, target: DUMMY, moveId: 'hunger-lunge-m', health: 15, meter: 0 }), 'drain'],
+    ['the column of the pillar', active('beacon-pillar-m'), 'pillar'],
+    ['the start of a needle', spawned('night-needle-l'), 'dart'],
+    ['the start of a needle from the air', spawned('falling-needle-l'), 'dart'],
+    ['the hit of a needle', hit('night-needle-l', 35), 'dart-hit'],
+    ['the start of a bolt', spawned('glint-bolt-l'), 'bolt'],
+    ['the hit of a bolt', hit('slant-bolt-l', 50), 'bolt-hit'],
+    ['the start of the fault', spawned('creeping-fault-l'), 'quake'],
+    ['the hit of the fault', hit('creeping-fault-l', 70), 'quake-hit'],
+  ] as const)('gives one sound for %s', (_, e, name) => {
+    expect(names(e)).toEqual([name]);
+  });
+
+  it('gives only the start sound when a new buff replaces the old one', () => {
+    expect(names(buff('buff_ended', 'whetted-fang-l', 'replaced'), buff('buff_started', 'whetted-fang-m'))).toEqual(['buff']);
+    expect(names(buff('buff_ended', 'sheepskin-l', 'replaced'), buff('buff_started', 'whetted-fang-m'))).toEqual(['buff']);
+  });
+
+  it('gives no stop sound for a dash that ends with a jump, a hit or a landing: they have their own', () => {
+    for (const reason of ['jump', 'hit', 'landing']) expect(names(event('air_dash_ended', { fighter: PLAYER, reason })), reason).toEqual([]);
+  });
+
+  it('puts the sound of the pillar at its box, and gives no whiff with it', () => {
+    const [pillar] = cuesOf([active('beacon-pillar-h')], game((s) => {
+      const player = s.fighters[PLAYER];
+      if (player) player.pos.x = ROOM / 2;
+    }));
+    expect(pillar?.name).toBe('pillar');
+    expect(pillar?.pan).toBeGreaterThan(0);
+    expect(names(active('beacon-pillar-m'), hit('beacon-pillar-m', 85))).toEqual(['hit-heavy', 'pillar']);
+  });
+
+  it('gives the armor of a body and the armor of a move two different sounds', () => {
+    expect(names(event('hit', { ...hit('jab', 30).detail, armor: true }))).toEqual(['hit-armor']);
+    expect(names(moveArmor('jab', 30, 2))).toEqual(['armor']);
+  });
+});
+
 describe('the sounds of a real game', () => {
   const small = testContext();
   type Hold = readonly [x: Sign, z: Sign, buttons: readonly Button[], ticks: number];

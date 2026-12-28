@@ -3,9 +3,10 @@
 // `createHud` puts the model on the page. Nothing here writes the core state.
 
 import type { Button, Motion, Move } from '../content/schema.ts';
+import { flightOf } from '../core/buff.ts';
 import {
-  BUTTON_ORDER, DUMMY, PLAYER,
-  type DummyMode, type FighterStatus, type GameEvent, type GameState, type InputSample, type StepContext,
+  BUTTON_ORDER, currentMove, DUMMY, PLAYER,
+  type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputSample, type StepContext,
 } from '../core/index.ts';
 
 // --- the model (pure) -------------------------------------------------------------------------------------------
@@ -33,6 +34,8 @@ export interface MoveRecord {
   readonly advantage: number | null;
   /** The frames of this move with a contact. */
   readonly marks: readonly { readonly frame: number; readonly contact: Contact }[];
+  /** True: the move took its fighter to a new place with a warp. */
+  readonly warped?: boolean;
 }
 
 /** What the parser accepted last. `input` is the motion with the buttons, `name` is the move or the dash. */
@@ -58,10 +61,23 @@ export interface FrameCell {
   readonly mark: Contact | null;
 }
 
+/** What the buff and the move of now give to a fighter. */
+export interface FighterNow {
+  /** The status as text. A dash in the air and a flight have no status of their own in the core, so they have a name here. */
+  readonly doing: string;
+  /** The timed buff with its ticks left. `kind` is `flight` or `borrow` for these two, and `buff` for each other one. */
+  readonly buff: { readonly kind: 'buff' | 'flight' | 'borrow'; readonly name: string; readonly ticksLeft: number } | null;
+  /** The style that lends its moves, and the name of the lent move. */
+  readonly borrow: { readonly style: string; readonly move: string } | null;
+  /** The hits that the armor of the move of now can still take. Null: the move has no armor, or its armor frames are over. */
+  readonly armor: { readonly left: number; readonly hits: number } | null;
+}
+
 export interface HudModel {
   readonly player: {
     /** The name of the fighter. */
     readonly name: string;
+    readonly now: FighterNow;
     readonly status: FighterStatus;
     readonly meter: number;
     readonly fullBars: number;
@@ -70,6 +86,7 @@ export interface HudModel {
   };
   readonly dummy: {
     readonly name: string;
+    readonly now: FighterNow;
     readonly status: FighterStatus;
     readonly health: number;
     readonly healthMax: number;
@@ -145,7 +162,12 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
       }
       case 'dash_started':
         if (d.fighter !== PLAYER) break;
-        accepted = d.back === true ? { input: 'GRD + double tap back', name: 'Back dash' } : { input: 'double tap forward', name: 'Dash' };
+        accepted = d.back === true
+          ? { input: 'GRD + double tap back', name: d.air === true ? 'Air back dash' : 'Back dash' }
+          : { input: 'double tap forward', name: d.air === true ? 'Air dash' : 'Dash' };
+        break;
+      case 'warped':
+        if (d.fighter === PLAYER && last && last.moveId === d.moveId) last = { ...last, warped: true };
         break;
       case 'move_recovery':
         if (d.fighter === PLAYER && last) last = { ...last, recoveryFrom: Number(d.frame) };
@@ -204,8 +226,8 @@ export function frameCells(move: Move, record: MoveRecord): FrameCell[] {
   }));
 }
 
-function resultText({ contact, advantage }: MoveRecord): string {
-  if (contact === null) return 'no hit';
+function resultText({ contact, advantage, warped }: MoveRecord): string {
+  if (contact === null) return warped ? 'warp' : 'no hit';
   if (contact === 'grab') return 'grab';
   const name = contact === 'hit' ? 'on hit' : 'on guard';
   return advantage === null ? `${name}: no advantage value` : `${name}: ${advantage > 0 ? '+' : ''}${advantage}`;
@@ -218,6 +240,33 @@ function inputRows(history: readonly InputSample[], tick: number): HudModel['inp
     buttons: BUTTON_ORDER.filter((_, bit) => (s.buttons & (1 << bit)) !== 0).map((b) => BUTTON_NAMES[b]).join('+'),
   }));
   return rows.slice(-HISTORY_ROWS).reverse();
+}
+
+/** The buff, the borrow and the armor of a fighter now. */
+export function fighterNow(f: FighterState, ctx: StepContext): FighterNow {
+  const giver = f.buff ? ctx.content.moves[f.buff.move] : undefined;
+  const flight = flightOf(f, ctx) !== undefined;
+  const lender = f.buff && f.buff.style >= 0 ? ctx.content.styles[f.buff.style] : undefined;
+  const slot = giver?.buff?.borrow?.slot;
+  const lent = lender && slot !== undefined ? ctx.moveById.get(lender.lends?.[slot] ?? '') : undefined;
+  const armor = currentMove(f, ctx)?.armor;
+  return {
+    doing: f.airDashTicks > 0 ? 'air dash' : flight && f.status === 'air' ? 'flight' : f.status,
+    buff: f.buff && giver ? { kind: flight ? 'flight' : lender ? 'borrow' : 'buff', name: giver.name, ticksLeft: f.buff.ticksLeft } : null,
+    borrow: lender && lent ? { style: lender.name, move: lent.name } : null,
+    armor: armor && f.move && f.move.frame <= armor.toFrame ? { left: f.move.armorLeft, hits: armor.hits } : null,
+  };
+}
+
+/** The lines of the panel of a fighter under its status. A fighter with no buff and no armor has none. */
+export function nowLines({ buff, borrow, armor }: FighterNow): string[] {
+  const time = `${buff?.ticksLeft ?? 0} ticks left`;
+  return [
+    ...(buff?.kind === 'buff' ? [`buff ${buff.name}`, `  ${time}`] : []),
+    ...(buff?.kind === 'flight' ? [`flight ${time}`] : []),
+    ...(borrow ? [`borrows ${borrow.style}`, `  ${borrow.move}`, `  ${time}`] : []),
+    ...(armor ? [`armor ${armor.left} / ${armor.hits} hits left`] : []),
+  ];
 }
 
 /** The whole display, from the state and the memory. */
@@ -233,6 +282,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
   return {
     player: {
       name: nameOf(player.fighterId),
+      now: fighterNow(player, ctx),
       status: player.status,
       meter: player.meter,
       fullBars: Math.floor(player.meter / barPoints),
@@ -240,6 +290,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
     },
     dummy: {
       name: nameOf(dummy.fighterId),
+      now: fighterNow(dummy, ctx),
       status: dummy.status,
       health: dummy.health,
       healthMax: ctx.fighterById.get(dummy.fighterId)?.health ?? dummy.health,
@@ -300,6 +351,7 @@ const CSS = `
 #hud .health .track { height: 14px; }
 #hud .health .fill { background: #0aac23; }
 #hud .big { font-size: 24px; line-height: 1.2; }
+#hud .now { color: #ffd257; }
 #hud .wrap { white-space: normal; }
 #hud .row { display: flex; line-height: 16px; height: 16px; }
 #hud .row :nth-child(1) { width: 34px; text-align: right; color: #9aa2b4; }
@@ -361,6 +413,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
   const meterBars = add(playerBox, 'bars');
   const meterFills = Array.from({ length: ctx.content.rules.meter.bars }, () => add(add(meterBars, 'track'), 'fill'));
   const meterText = add(playerBox, '');
+  const playerNow = add(playerBox, 'now');
 
   const inputBox = add(left, 'panel');
   add(inputBox, 'title', 'INPUTS (ticks held)');
@@ -373,6 +426,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
   const dummyText = add(dummyBox, '');
   const healthFill = add(add(add(dummyBox, 'bars'), 'track'), 'fill');
   const dummyInfo = add(dummyBox, '');
+  const dummyNow = add(dummyBox, 'now');
 
   const comboBox = add(right, 'panel');
   const comboTitle = add(comboBox, 'title');
@@ -426,7 +480,8 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     if (!model) return;
     const { player, dummy, combo, accepted } = model;
 
-    setText(playerText, `PLAYER  ${player.name}\n${player.status}`);
+    setText(playerText, `PLAYER  ${player.name}\n${player.now.doing}`);
+    setText(playerNow, nowLines(player.now).join('\n'));
     meterFills.forEach((el, i) => {
       const part = player.bars[i] ?? 0;
       setWidth(el, `${part * 100}%`);
@@ -442,7 +497,8 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
       setText(buttons, entry?.buttons ?? '');
     });
 
-    setText(dummyText, `DUMMY  ${dummy.name}\n${dummy.status}`);
+    setText(dummyText, `DUMMY  ${dummy.name}\n${dummy.now.doing}`);
+    setText(dummyNow, nowLines(dummy.now).join('\n'));
     setWidth(healthFill, `${(dummy.health / Math.max(dummy.healthMax, 1)) * 100}%`);
     setText(dummyInfo, `health ${dummy.health} / ${dummy.healthMax}\nmode ${dummy.mode}\nmeter mode ${dummy.meterMode}`);
 

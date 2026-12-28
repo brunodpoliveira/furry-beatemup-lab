@@ -211,6 +211,58 @@ describe('a hit that armor takes', () => {
   });
 });
 
+describe('the feel of the five new styles', () => {
+  const moveArmor = (moveId: string, damage: number, armorLeft: number): GameEvent =>
+    event('hit', { ...hit(moveId, damage).detail, armor: 'move', armorLeft });
+
+  it('shakes the picture less for a hit that the armor of a move takes, with no flash and no launch', () => {
+    for (const [moveId, damage] of [['jab', 30], ['hook', 85], ['roundhouse', 95], ['rising-fang-h', 130]] as const) {
+      const [cue, clean] = [one([moveArmor(moveId, damage, 1)]), one([hit(moveId, damage)])];
+      expect(peak(cue), moveId).toBeLessThan(peak(clean));
+      expect(cue.ticks, moveId).toBeLessThan(clean.ticks);
+      expect(cue).toMatchObject({ armor: true, armorLeft: 1, flashTicks: 0 });
+      expect(bodyFeel([cue], DUMMY, cue.tick).flash).toBeNull();
+      expect(bodyFeel([cue], DUMMY, cue.tick).shakeX).toBeGreaterThan(0);
+    }
+    expect(cuesOf([launched(1300), moveArmor('sky-upper', 80, 0)]).map((c) => c.kind)).toEqual(['hit']);
+  });
+
+  it('knows the armor left of a move, and gives null for a clean hit and for the armor of a body', () => {
+    expect(one([moveArmor('jab', 30, 0)]).armorLeft).toBe(0);
+    expect(LIGHT.armorLeft).toBeNull();
+    expect(one([event('hit', { ...hit('jab', 30).detail, armor: true })]).armorLeft).toBeNull();
+  });
+
+  it('gives a dash in the air its own cue at the body, with no dust and no shake', () => {
+    for (const [back, dir] of [[false, 1], [true, -1]] as const) {
+      const state = game();
+      const player = state.fighters[PLAYER];
+      if (!player) throw new Error('no player');
+      player.pos.y = 9000;
+      player.grounded = false;
+      const cues = cuesOf([event('dash_started', { fighter: PLAYER, back, air: true })], state);
+      expect(cues).toHaveLength(1);
+      expect(cues[0]).toMatchObject({ kind: 'air-dash', fighter: PLAYER, dir });
+      expect(cues[0]?.at.y).toBeGreaterThan(9000);
+      expect(dustOf(cues)).toEqual([]);
+      expect(shakeAt(cues, state.tick)).toEqual({ x: 0, y: 0 });
+    }
+  });
+
+  it('follows a shot that goes down, and never puts its place under the floor', () => {
+    const state = game();
+    const move = ctx.moveById.get('falling-needle-l');
+    const { speed = 0, speedY = 0 } = move?.projectile ?? {};
+    expect(speedY).toBeLessThan(0);
+    const place = (y: number): object | undefined => {
+      state.projectiles = [{ id: 1, owner: PLAYER, moveId: 'falling-needle-l', pos: { x: 50000, y, z: 15000 }, facing: -1, ticksLeft: 9 }] as unknown as GameState['projectiles'];
+      return trackProjectiles(state, ctx).get(1)?.pos;
+    };
+    expect(place(9000)).toEqual({ x: 50000 - speed, y: 9000 + speedY, z: 15000 });
+    expect(place(1)).toEqual({ x: 50000 - speed, y: 0, z: 15000 });
+  });
+});
+
 // --- the camera, in the real script of the bot ---------------------------------------------------------------------
 
 interface Shown {

@@ -1,0 +1,357 @@
+// The looks of the shots (src/shell/anim/shot-looks.ts), the effects of the five new styles (src/shell/effects.ts), and how the
+// view draws a shot, a flight and a lent move of another body plan.
+
+import { ESLint } from 'eslint';
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Move } from '../src/content/schema.ts';
+import {
+  bodyScale, createGame, DUMMY, hashState, PLAYER, placeBox, type Facing, type FighterState, type GameEvent, type GameState,
+} from '../src/core/index.ts';
+import { motionFrame, moveFrame, poseOf } from '../src/shell/anim/animate.ts';
+import { DEFAULT_SHOT, shotAngle, shotLook, SHOT_LOOKS, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
+import { createEffects, effectAge, effectsOf, type Effect, type EffectKind } from '../src/shell/effects.ts';
+import { createFeel, feelCues } from '../src/shell/feel.ts';
+import { createView, type View } from '../src/shell/view.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const M = 1 / 10000;
+const { moves, styles } = ctx.content;
+const NEW_STYLES = ['beamtech', 'bruiser', 'grappler', 'shadow', 'leech'];
+
+function moveOf(id: string): Move {
+  const move = ctx.moveById.get(id);
+  if (!move) throw new Error(`no move ${id}`);
+  return move;
+}
+const shotsOf = (isNew: boolean): string[] =>
+  styles.filter((s) => NEW_STYLES.includes(s.id) === isNew).flatMap((s) => s.moves).filter((id) => moveOf(id).projectile);
+
+/** A room with the player at a place in the air, or on the floor for y 0. */
+function game(facing: Facing = 1, y = 0): GameState {
+  const state = createGame({ seed: 1 }, ctx);
+  state.tick = 100;
+  const [player, dummy] = state.fighters;
+  if (!player || !dummy) throw new Error('no fighters');
+  Object.assign(player, { facing, grounded: y === 0, pos: { x: 60000, y, z: 15000 } });
+  dummy.pos = { x: 60000 + facing * 9000, y: 0, z: 15000 };
+  return state;
+}
+function fighterOf(state: GameState, id: number): FighterState {
+  const f = state.fighters[id];
+  if (!f) throw new Error('no fighter');
+  return f;
+}
+
+const event = (name: GameEvent['name'], detail: Record<string, unknown>): GameEvent => ({ time: 99, name, detail });
+const effectsFrom = (events: readonly GameEvent[], state = game()): Effect[] => effectsOf(events, state, new Map(), ctx);
+function one(events: readonly GameEvent[], state = game()): Effect {
+  const effects = effectsFrom(events, state);
+  expect(effects).toHaveLength(1);
+  return effects[0] as Effect;
+}
+/** The number of frames that show the effect. */
+const lifeOf = (e: Effect): number => Array.from({ length: 200 }, (_, i) => effectAge(e, e.bornTick + i)).filter((a) => a !== null).length;
+
+describe('the looks of the shots', () => {
+  it('has a row for each move of the five new styles with a shot, and no other row', () => {
+    const shots = shotsOf(true);
+    expect(shots.length).toBeGreaterThan(0);
+    expect(shots.filter((id) => !SHOT_LOOKS[id])).toEqual([]);
+    expect(Object.keys(SHOT_LOOKS).sort()).toEqual([...shots].sort());
+  });
+
+  it('keeps the ball for the old styles', () => {
+    const shots = shotsOf(false);
+    expect(shots).toContain('fox-fire-l');
+    for (const id of shots) expect(shotLook(id), id).toBe(DEFAULT_SHOT);
+  });
+
+  it('gives a needle a thin dark body with a lighter edge, and the fault a low wave', () => {
+    const light = (color: number): number => new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l;
+    const needle = shotLook('night-needle-l');
+    expect(needle.shape).toBe('dart');
+    expect(needle.length).toBeGreaterThan(5 * needle.height);
+    expect(light(needle.color)).toBeLessThan(0.15);
+    expect(light(needle.edge)).toBeGreaterThan(0.7);
+    const fault = shotLook('creeping-fault-l');
+    expect(fault.shape).toBe('wave');
+    expect(fault.height).toBeLessThan(0.5);
+  });
+
+  it('points a shot along its path', () => {
+    expect(shotAngle(moveOf('night-needle-l'))).toBe(0);
+    expect(shotAngle(moveOf('jab'))).toBe(0);
+    for (const id of ['falling-needle-l', 'slant-bolt-l']) {
+      const { speed, speedY = 0 } = moveOf(id).projectile ?? { speed: 0 };
+      expect(shotAngle(moveOf(id)), id).toBeLessThan(0);
+      expect(Math.tan(shotAngle(moveOf(id)))).toBeCloseTo(speedY / speed);
+    }
+  });
+
+  it('names only strikes with a hit box in the table of the strikes', () => {
+    expect(Object.keys(STRIKE_LOOKS)).toEqual(['beacon-pillar-l', 'beacon-pillar-m', 'beacon-pillar-h']);
+    for (const id of Object.keys(STRIKE_LOOKS)) expect(moveOf(id).hits.length, id).toBeGreaterThan(0);
+  });
+});
+
+describe('the effects of the five new styles', () => {
+  const started = (moveId: string, name: 'buff_started' | 'buff_ended' = 'buff_started', reason?: string): GameEvent =>
+    event(name, { fighter: PLAYER, moveId, reason });
+
+  it('shows stone for a hit that the armor of a move takes, and the old spark for the armor of a body', () => {
+    const hit = { attacker: DUMMY, target: PLAYER, moveId: 'jab', damage: 30, hitStop: 9 };
+    expect(one([event('hit', { ...hit, armor: 'move', armorLeft: 1 })])).toMatchObject({ kind: 'armor', cue: { armorLeft: 1 } });
+    expect(one([event('hit', { ...hit, armor: true })]).kind).toBe('hit');
+    expect(one([event('hit', hit)]).kind).toBe('hit');
+  });
+
+  it('opens the pool of a warp for the ticks before the warp frame, at the feet', () => {
+    const state = game();
+    const { warp } = moveOf('eventide-step-l');
+    const sink = one([event('move_started', { fighter: PLAYER, moveId: 'eventide-step-l', cancelOf: null })], state);
+    expect(sink).toMatchObject({ kind: 'warp_sink', at: fighterOf(state, PLAYER).pos });
+    expect(lifeOf(sink)).toBe((warp?.frame ?? 0) - 1);
+    expect(effectsFrom([event('move_started', { fighter: PLAYER, moveId: 'jab', cancelOf: null })])).toEqual([]);
+  });
+
+  it('shows both ends of a warp, and the far end lives until the move ends', () => {
+    const [from, to] = [{ x: 60000, y: 0, z: 15000 }, { x: 82000, y: 17000, z: 15000 }];
+    const move = moveOf('eventide-step-h');
+    const [out, come] = effectsFrom([event('warped', { fighter: PLAYER, moveId: move.id, from, to })]);
+    expect([out?.kind, out?.at, come?.kind, come?.at]).toEqual(['warp_out', from, 'warp_in', to]);
+    expect(come && lifeOf(come)).toBe(move.startup + move.active + move.recovery - (move.warp?.frame ?? 0) + 1);
+  });
+
+  it.each([1, -1] as const)('sends the lines of a dash in the air with the dash, for the facing %i', (facing) => {
+    const state = game(facing, 9000);
+    const dash = (back: boolean): Effect => one([event('dash_started', { fighter: PLAYER, back, air: true })], state);
+    expect(dash(false)).toMatchObject({ kind: 'air_dash', dir: facing });
+    expect(dash(true).dir).toBe(-facing);
+    expect(dash(false).at.y).toBeGreaterThan(9000);
+    const end = one([event('air_dash_ended', { fighter: PLAYER, reason: 'time' })], state);
+    expect(end).toMatchObject({ kind: 'air_dash_ended', dir: facing });
+    expect(effectsFrom([event('dash_started', { fighter: PLAYER, back: false })], state)).toEqual([]);
+  });
+
+  it.each([['whetted-fang-l', 'plain'], ['burner-lift-l', 'flight'], ['sheepskin-l', 'borrow']] as const)(
+    'gives the buff of %s its own start and end', (moveId, buff) => {
+      expect(one([started(moveId)])).toMatchObject({ kind: 'buff_started', buff });
+      for (const reason of ['time', 'hit', 'landing', 'input']) expect(one([started(moveId, 'buff_ended', reason)])).toMatchObject({ kind: 'buff_ended', buff });
+    });
+
+  it('shows only the start when a new buff replaces the old one', () => {
+    expect(one([started('sheepskin-l', 'buff_ended', 'replaced'), started('whetted-fang-m')])).toMatchObject({ kind: 'buff_started', buff: 'plain' });
+  });
+
+  it('sends the drain from the body of the target to the body of the attacker', () => {
+    const state = game();
+    const drained = (health: number, meter: number): Effect =>
+      one([event('drained', { attacker: PLAYER, target: DUMMY, moveId: 'hunger-lunge-m', health, meter })], state);
+    const effect = drained(15, 0);
+    expect(effect).toMatchObject({ kind: 'drained', drain: { health: true, meter: false } });
+    expect([effect.at.x, effect.to?.x]).toEqual([fighterOf(state, DUMMY).pos.x, fighterOf(state, PLAYER).pos.x]);
+    expect(Math.min(effect.at.y, effect.to?.y ?? 0)).toBeGreaterThan(0);
+    expect(drained(0, 200).drain).toEqual({ health: false, meter: true });
+  });
+
+  it('reads the place of a target from the state, so the effect goes with a body in a hold', () => {
+    const state = game();
+    fighterOf(state, DUMMY).pos = { x: 71000, y: 8000, z: 14000 };
+    const effect = one([event('drained', { attacker: PLAYER, target: DUMMY, moveId: 'hunger-lunge-m', health: 15, meter: 0 })], state);
+    expect(effect.at).toMatchObject({ x: 71000, z: 14000 });
+    expect(effect.at.y).toBeGreaterThan(8000);
+  });
+
+  it.each([1, -1] as const)('puts the spark of a new shot at its start place, for the facing %i, and none for a ball', (facing) => {
+    const state = game(facing);
+    const spawned = (moveId: string): GameEvent => event('projectile_spawned', { id: 4, owner: PLAYER, moveId });
+    const { offset } = moveOf('glint-bolt-l').projectile ?? { offset: { x: 0, y: 0 } };
+    expect(one([spawned('glint-bolt-l')], state)).toMatchObject({ kind: 'shot_spark', dir: facing, at: { x: 60000 + facing * offset.x, y: offset.y } });
+    expect(effectsFrom([spawned('fox-fire-l')], state)).toEqual([]);
+  });
+
+  it.each([1, -1] as const)('fills the hit box of the pillar with light, for the facing %i', (facing) => {
+    const state = game(facing);
+    const move = moveOf('beacon-pillar-m');
+    const player = fighterOf(state, PLAYER);
+    const effect = one([event('move_active', { fighter: PLAYER, moveId: move.id, frame: move.startup + 1 })], state);
+    const [hit] = move.hits;
+    if (!hit) throw new Error('no hit');
+    const box = placeBox(hit.box, player.pos, facing, bodyScale(player, ctx));
+    expect(effect).toMatchObject({ kind: 'strike', at: { x: (box.x0 + box.x1) / 2, y: box.y0 }, box: { w: box.x1 - box.x0, h: box.y1 - box.y0 } });
+    expect(Math.sign(effect.at.x - player.pos.x)).toBe(facing);
+    // The light is there on each active frame.
+    expect(lifeOf(effect)).toBeGreaterThanOrEqual(move.active);
+    expect(effectsFrom([event('move_active', { fighter: PLAYER, moveId: 'jab', frame: 5 })], state)).toEqual([]);
+  });
+
+  it('makes a shape for each new effect, removes it at its end, and never changes the state', () => {
+    const at = { x: 60000, y: 0, z: 15000 };
+    const armor = (armorLeft: number): GameEvent => event('hit', { attacker: DUMMY, target: PLAYER, moveId: 'jab', damage: 30, hitStop: 9, armor: 'move', armorLeft });
+    const sets: readonly (readonly GameEvent[])[] = [
+      [armor(2)], [armor(1)], [armor(0)],
+      [event('move_started', { fighter: PLAYER, moveId: 'eventide-step-l', cancelOf: null })],
+      [event('warped', { fighter: PLAYER, moveId: 'eventide-step-h', from: at, to: { ...at, y: 17000 } })],
+      [event('dash_started', { fighter: PLAYER, back: false, air: true })],
+      [event('air_dash_ended', { fighter: PLAYER, reason: 'time' })],
+      ...['whetted-fang-l', 'burner-lift-l', 'sheepskin-l'].flatMap((id) => [[started(id)], [started(id, 'buff_ended', 'time')]]),
+      [event('drained', { attacker: PLAYER, target: DUMMY, moveId: 'hunger-lunge-m', health: 15, meter: 200 })],
+      ...['night-needle-l', 'glint-bolt-l', 'creeping-fault-l'].map((moveId) => [event('projectile_spawned', { id: 1, owner: PLAYER, moveId })]),
+      [event('move_active', { fighter: PLAYER, moveId: 'beacon-pillar-l', frame: 13 })],
+    ];
+    const seen = new Set<EffectKind>();
+    for (const events of sets) {
+      const state = game(1, 9000);
+      const hash = hashState(state);
+      const scene = new THREE.Scene();
+      const effects = createEffects(scene, ctx);
+      const made = effectsFrom(events, state);
+      made.forEach((e) => seen.add(e.kind));
+      effects.note(events, state, feelCues(events, state, new Map(), ctx));
+      const life = Math.max(...made.map(lifeOf));
+      for (let i = 0; i < life; i++) {
+        effects.draw(state.tick + i);
+        expect(scene.children.length).toBeGreaterThan(0);
+        scene.traverse((o) => {
+          expect([...o.position.toArray(), ...o.scale.toArray()].every(Number.isFinite)).toBe(true);
+          if (o instanceof THREE.Mesh) expect((o.material as THREE.Material).opacity).toBeGreaterThanOrEqual(0);
+        });
+      }
+      effects.draw(state.tick + life);
+      expect(scene.children).toEqual([]);
+      expect(hashState(state)).toBe(hash);
+    }
+    expect([...seen].sort()).toEqual([
+      'air_dash', 'air_dash_ended', 'armor', 'buff_ended', 'buff_started', 'drained', 'shot_spark', 'strike', 'warp_in', 'warp_out', 'warp_sink',
+    ]);
+  });
+});
+
+describe('the view of a shot and of a flight', () => {
+  beforeEach(() => {
+    const context2d = { measureText: () => ({ width: 100 }), strokeText: () => undefined, fillText: () => undefined };
+    vi.stubGlobal('window', { location: { search: '?greybox=1' }, devicePixelRatio: 1, __fb: { errors: [] } });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => context2d }) });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const renderer = { render: () => undefined, setPixelRatio: () => undefined, setSize: () => undefined };
+  const makeView = (): View => createView({} as HTMLCanvasElement, ctx, { boxes: false, renderer });
+  const draw = (view: View, state: GameState): void => view.draw(state, createFeel(ctx, state));
+  /** The objects that `change` adds to the scene of a room that the view drew before. */
+  function added(state: GameState, change: () => void): { view: View; objects: THREE.Object3D[] } {
+    const view = makeView();
+    draw(view, state);
+    const old = new Set(view.scene.children);
+    change();
+    draw(view, state);
+    return { view, objects: view.scene.children.filter((o) => !old.has(o)) };
+  }
+  const shoot = (state: GameState, moveId: string, facing: Facing): void => {
+    state.projectiles = [{ id: 1, owner: PLAYER, moveId, pos: { x: 65000, y: 9000, z: 15000 }, facing, ticksLeft: 20 }];
+  };
+
+  it.each([1, -1] as const)('turns a shot along its path and mirrors it, for the facing %i', (facing) => {
+    for (const id of ['falling-needle-l', 'night-needle-l', 'slant-bolt-l', 'creeping-fault-l']) {
+      const state = game();
+      const { objects: [shot] } = added(state, () => shoot(state, id, facing));
+      if (!shot) throw new Error(`no shot for ${id}`);
+      shot.updateMatrixWorld(true);
+      const { speed, speedY = 0 } = moveOf(id).projectile ?? { speed: 0 };
+      const front = new THREE.Vector3(1, 0, 0).applyMatrix4(shot.children[0]?.matrixWorld ?? new THREE.Matrix4()).sub(shot.position);
+      expect(front.x, id).toBeCloseTo((facing * speed) / Math.hypot(speed, speedY));
+      expect(front.y, id).toBeCloseTo(speedY / Math.hypot(speed, speedY));
+      expect(shot.position.y).toBeCloseTo(9000 * M);
+    }
+  });
+
+  it('takes a shot out of the scene at its end, and makes a new one when its id has another move', () => {
+    const state = game();
+    const { view, objects } = added(state, () => shoot(state, 'night-needle-l', 1));
+    expect(objects).toHaveLength(1);
+    shoot(state, 'fox-fire-l', 1);
+    draw(view, state);
+    expect(view.scene.children).not.toContain(objects[0]);
+    state.projectiles = [];
+    draw(view, state);
+    expect(added(game(), () => undefined).objects).toEqual([]);
+    expect(view.scene.children).toHaveLength(makeRoomSize());
+  });
+  /** The number of objects of a room with two plain bodies. */
+  function makeRoomSize(): number {
+    const view = makeView();
+    draw(view, game());
+    return view.scene.children.length;
+  }
+
+  it('shows fire at the feet only in a flight, and the floor shadow stays on the floor', () => {
+    const state = game(1, 12000);
+    const player = fighterOf(state, PLAYER);
+    player.status = 'air';
+    const { view, objects } = added(state, () => {
+      player.buff = { move: moves.findIndex((m) => m.id === 'burner-lift-l'), ticksLeft: 60, style: -1 };
+    });
+    expect(objects).toHaveLength(1);
+    const [fire] = objects;
+    expect(fire?.children).toHaveLength(2);
+    for (const flame of fire?.children ?? []) {
+      expect(flame.position.x).toBeCloseTo(6, 0);
+      expect(flame.position.y).toBeGreaterThan(1);
+      expect(flame.position.y).toBeLessThan(1.3);
+    }
+    const shadows = view.scene.children.filter((o) => o instanceof THREE.Mesh && o.geometry instanceof THREE.CircleGeometry && o.visible);
+    const shadow = shadows.find((o) => Math.abs(o.position.x - 6) < 0.01);
+    expect(shadow?.position.y).toBeLessThan(0.02);
+    player.buff = { move: moves.findIndex((m) => m.id === 'whetted-fang-l'), ticksLeft: 60, style: -1 };
+    draw(view, state);
+    expect(view.scene.children).not.toContain(fire);
+  });
+});
+
+describe('a lent move of another body plan', () => {
+  const lent = styles.flatMap((s) => s.lends ?? []);
+  const inMove = (move: Move, frame: number): FighterState => ({
+    ...fighterOf(game(), PLAYER), status: 'move', move: { moveId: move.id, frame, landedFrame: null, hold: null } as unknown as FighterState['move'],
+  });
+
+  it('shows a plain blow of a biped on its active frames', () => {
+    const plain = lent.map(moveOf).filter((move) => !moveFrame(inMove(move, 1), move));
+    expect(plain.length).toBeGreaterThan(0);
+    for (const move of plain) {
+      const total = move.startup + move.active + move.recovery;
+      const poses = Array.from({ length: total }, (_, i) => JSON.stringify(poseOf(inMove(move, i + 1), ctx)));
+      expect(new Set(poses).size, move.id).toBeGreaterThan(3);
+      // The first active frame is a blow: no frame of the startup and no frame after the active part looks like it.
+      const others = [...poses.slice(0, move.startup), ...poses.slice(move.startup + move.active)];
+      expect(others, move.id).not.toContain(poses[move.startup]);
+    }
+  });
+
+  it('keeps the clip of a lent move that a biped has', () => {
+    const own = lent.map(moveOf).filter((move) => moveFrame(inMove(move, 1), move));
+    expect(own.map((m) => m.id)).toContain('fox-fire-l');
+    for (const move of own) expect(motionFrame(inMove(move, 1), ctx).motion).toBe(moveFrame(inMove(move, 1), move)?.motion);
+  });
+});
+
+describe('the modules', () => {
+  it('use no Three.js, no DOM, no clock and no random source', { timeout: 30_000 }, async () => {
+    const eslint = new ESLint({
+      cwd: process.cwd(),
+      overrideConfig: {
+        rules: {
+          'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
+          'no-restricted-globals': ['error', 'window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
+          'no-restricted-properties': ['error', { object: 'Math', property: 'random' }],
+        },
+      },
+    });
+    const results = await eslint.lintFiles(['src/shell/anim/shot-looks.ts', 'src/shell/anim/plain-move.ts']);
+    expect(results).toHaveLength(2);
+    expect(results.flatMap((r) => r.messages)).toEqual([]);
+  });
+});

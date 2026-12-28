@@ -16,9 +16,9 @@ const M = 1 / 10000;
 
 /**
  * hit, guard: one hit on a body. launch, spike: the same hit also sends the body up or down. hyper: the first frame of a hyper.
- * land, fall, bounce, jump, dash: a body and the floor.
+ * land, fall, bounce, jump, dash: a body and the floor. air-dash: a dash that touches no floor.
  */
-export type CueKind = 'hit' | 'guard' | 'launch' | 'spike' | 'hyper' | 'land' | 'fall' | 'bounce' | 'jump' | 'dash';
+export type CueKind = 'hit' | 'guard' | 'launch' | 'spike' | 'hyper' | 'land' | 'fall' | 'bounce' | 'jump' | 'dash' | 'air-dash';
 
 export interface FeelCue {
   readonly kind: CueKind;
@@ -43,8 +43,10 @@ export interface FeelCue {
   readonly stopTicks: number;
   /** One more hit of the same move, soon after the last one. A beam gives many. It is a rumble, not a new blow. */
   readonly repeat: boolean;
-  /** True: the armor of the body took this hit. The body flinches one time: it does not flash and it does not shake. */
+  /** True: the armor of the body or of its move took this hit. The body flinches one time: it does not flash and it does not shake. */
   readonly armor: boolean;
+  /** The hits that the armor of the move can still take after this one. Null: the armor of a move did not take this hit. */
+  readonly armorLeft: number | null;
 }
 
 /** No shake is longer than this. */
@@ -80,7 +82,16 @@ export type ProjectileTracks = ReadonlyMap<number, ProjectileTrack>;
 
 /** The place after one more tick of flight. A projectile moves before it ends. */
 function flown(pos: Vec3, facing: Facing, move: Move): Vec3 {
-  return { ...pos, x: pos.x + facing * (move.projectile?.speed ?? 0) };
+  const { speed = 0, speedY = 0 } = move.projectile ?? {};
+  // A shot that goes down ends at the floor and not under it.
+  return { ...pos, x: pos.x + facing * speed, y: Math.max(0, pos.y + speedY) };
+}
+
+/** The place where the shot of a move starts, or null for a move with no shot. */
+export function shotStart(owner: FighterState, move: Move): Vec3 | null {
+  if (!move.projectile) return null;
+  const { x, y } = move.projectile.offset;
+  return { x: owner.pos.x + owner.facing * x, y: owner.pos.y + y, z: owner.pos.z };
 }
 
 /** The place where each projectile of the state is on the next tick. */
@@ -100,9 +111,8 @@ export function withSpawned(before: ProjectileTracks, events: readonly GameEvent
     if (name !== 'projectile_spawned') continue;
     const owner = state.fighters[Number(detail.owner)];
     const move = ctx.moveById.get(String(detail.moveId));
-    if (!owner || !move?.projectile) continue;
-    const { x, y } = move.projectile.offset;
-    const start = { x: owner.pos.x + owner.facing * x, y: owner.pos.y + y, z: owner.pos.z };
+    const start = owner && move ? shotStart(owner, move) : null;
+    if (!owner || !move || !start) continue;
     tracks.set(Number(detail.id), { owner: owner.id, moveId: move.id, pos: flown(start, owner.facing, move) });
   }
   return tracks;
@@ -135,6 +145,7 @@ const FLOOR_CUES: Readonly<Partial<Record<GameEvent['name'], { kind: CueKind; po
   jumped: { kind: 'jump', power: 350 },
   dash_started: { kind: 'dash', power: 300 },
 };
+const AIR_DASH_POWER = 300;
 const DUST_TICKS = 18;
 /** The camera stays near for these ticks. Then it goes back. */
 const NEAR_TICKS = { launch: 12, spike: 14, hyper: 24 } as const;
@@ -158,7 +169,7 @@ export function feelCues(
 ): FeelCue[] {
   const cues: FeelCue[] = [];
   const tracks = withSpawned(before, events, state, ctx);
-  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false, armor: false } as const;
+  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false, armor: false, armorLeft: null } as const;
   for (const { name, detail } of events) {
     const move = ctx.moveById.get(String(detail.moveId));
     if (name === 'hit' || name === 'guarded') {
@@ -167,7 +178,8 @@ export function feelCues(
       if (!attacker || !target || !move) continue;
       const guarded = name === 'guarded';
       const { strength } = move;
-      const armor = detail.armor === true;
+      const moveArmor = detail.armor === 'move';
+      const armor = moveArmor || detail.armor === true;
       const full = hitPower(strength, Number(guarded ? detail.chip : detail.damage), guarded);
       const power = armor ? Math.round(full * ARMOR_PART) : full;
       const same = recent.filter((c) => c.moveId === move.id && c.fighter === target.id && (c.kind === 'hit' || c.kind === 'guard'));
@@ -179,7 +191,7 @@ export function feelCues(
         flashTicks: armor || same.some((c) => c.flashTicks > 0 && state.tick - c.tick < REPEAT_TICKS) ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
         stopTicks: Number(detail.hitStop),
         repeat: same.some((c) => state.tick - c.tick < REPEAT_TICKS),
-        armor,
+        armor, armorLeft: moveArmor ? Number(detail.armorLeft) : null,
       };
       cues.push(cue);
       const send = guarded || armor ? null : sendOf(events, target.id, move);
@@ -197,6 +209,13 @@ export function feelCues(
       // A jump in the air touches no floor.
       if (!floor || !f || (name === 'jumped' && detail.kind === 'air')) continue;
       const dir = floor.kind === 'dash' ? ((detail.back === true ? -f.facing : f.facing) as Facing) : 0;
+      if (name === 'dash_started' && detail.air === true) {
+        // It touches no floor, so it gives no dust. The place is the middle of the body.
+        const body = hurtBox(f, ctx);
+        const at = { x: f.pos.x, y: Math.round((body.y0 + body.y1) / 2), z: f.pos.z };
+        cues.push({ ...plain, kind: 'air-dash', power: AIR_DASH_POWER, ticks: DUST_TICKS, at, fighter: f.id, dir });
+        continue;
+      }
       cues.push({ ...plain, ...floor, ticks: DUST_TICKS, at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, dir });
     }
   }
