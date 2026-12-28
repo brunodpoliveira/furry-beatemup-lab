@@ -28,6 +28,10 @@ export interface GameConfig {
   readonly dummyFighter?: string;
   /** Default: "dummy". With "player", the dummy takes `input` commands. */
   readonly dummyControl?: FighterState['control'];
+  /** The input mode of the player at the start. Default: "manual". The other fighter always starts with "manual". */
+  readonly playerInputMode?: InputMode;
+  /** The meter of the player at the start, in points (an integer). Default: 0. `createGame` keeps it from 0 to the full meter. */
+  readonly playerMeter?: number;
 }
 
 export interface Vec3 {
@@ -41,6 +45,8 @@ export interface Vec3 {
 
 export type Sign = -1 | 0 | 1;
 export type Facing = -1 | 1;
+/** How the core reads the inputs of a fighter. `easy` is for the easy inputs. No rule of the core reads the mode yet. */
+export type InputMode = 'manual' | 'easy';
 
 /** What a player holds at one moment. */
 export interface InputState {
@@ -138,6 +144,8 @@ export interface FighterState {
   styleId: string;
   bodyType: BodyType;
   control: 'player' | 'dummy';
+  /** The command `set-input-mode` changes it. A reset of the room and a change of the fighter keep it. */
+  inputMode: InputMode;
   pos: Vec3;
   vel: Vec3;
   /**
@@ -224,7 +232,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 10;
+  version: 11;
   seed: number;
   tick: number;
   rng: RngState;
@@ -246,6 +254,8 @@ export type Command =
   | { readonly kind: 'training-reset'; readonly dummyPlace: DummyPlace }
   | { readonly kind: 'set-dummy-mode'; readonly mode: DummyMode }
   | { readonly kind: 'set-meter-mode'; readonly mode: MeterMode }
+  /** The input mode of a fighter with the control "player". The core rejects it for a dummy: a dummy always has "manual". */
+  | { readonly kind: 'set-input-mode'; readonly fighter: number; readonly mode: InputMode }
   /** The fighter in the place `fighter` (PLAYER or DUMMY) becomes this one of fighters.json, and the room starts again. */
   | { readonly kind: 'select-fighter'; readonly fighter: number; readonly fighterId: string };
 export type CommandKind = Command['kind'];

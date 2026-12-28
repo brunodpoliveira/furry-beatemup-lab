@@ -85,7 +85,7 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `grab_missed` | attacker, moveId. Two fighters that grab each other on one tick both emit it. A strike or a rush with grab data does not emit it. | core: hits |
 | `grab_ended` | attacker, target, moveId, hide, end (`throw`, `slam`, `release`, `pin`, or `broken`: a hit took the move of the attacker) | core: hits |
 | `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
-| `training_setting_changed` | setting (dummy-mode, meter-mode), value | core: training |
+| `training_setting_changed` | setting (dummy-mode, meter-mode, input-mode), value, fighter (only for `input-mode`) | core: training |
 | `fighter_changed` | fighter (the place), from, to (fighter ids). A `training_reset` with the cause `command` follows on the same tick. | core: training |
 
 Add an event here before code emits it. The M2 contract of 2026-12-27 added the rows from `motion_read` down.
@@ -127,6 +127,21 @@ PROPOSED (task 0624): Bruno did not confirm this rule.
 - `bufferTicks` and `motionButtonTicks` read the age.
 - `motionStepTicks`, `circleStepTicks`, `chargeTicks`, `dashTapTicks` and `multiPressTicks` do not read `stopTicks`.
 - The state version is 10 since this rule.
+
+### The input mode and the start meter
+
+Proposal, not confirmed by Bruno (task 0706).
+
+- `FighterState.inputMode` is `manual` or `easy`. No rule of the core reads it yet.
+- `GameConfig.playerInputMode` sets the mode of the player at the start. The default is `manual`.
+- The command `{ kind: 'set-input-mode', fighter, mode }` changes the mode in a game.
+- The command emits `training_setting_changed` with the setting `input-mode`, the fighter, and the new mode as `value`.
+- A dummy always has `manual`. For a fighter with the control `dummy`, the core rejects the command with the reason `not_a_player`.
+- For a place with no fighter, the core rejects the command with the reason `no_such_fighter`.
+- `training-reset` and `select-fighter` keep the mode.
+- `GameConfig.playerMeter` is the meter of the player at the start, in points. It is an integer, and the default is 0. `createGame` keeps it from 0 to the full meter.
+- The start meter emits no `meter_changed`. In the meter mode `normal`, a `training-reset` empties the meter, as before.
+- The state version is 11 since this change.
 
 ## 4. Budgets
 
