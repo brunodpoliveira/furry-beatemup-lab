@@ -7,6 +7,7 @@ import {
   type Command, type FighterState, type FighterStatus, type GameState,
 } from '../src/core/index.ts';
 import { motionFrame, moveFrame, poseOf, type MoveFrame } from '../src/shell/anim/animate.ts';
+import { BRUISER_MOVE_CLIPS } from '../src/shell/anim/bruiser-moves.ts';
 import { lastFrame, moveMotions, type MoveClip, type MoveClips } from '../src/shell/anim/clip.ts';
 import { MOVE_CLIPS } from '../src/shell/anim/moves.ts';
 import { quadMoveFrame } from '../src/shell/anim/quad-animate.ts';
@@ -30,7 +31,7 @@ import { sampleTentacle } from '../src/shell/rig/tentacle-sampler.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
-const STYLES_WITH_CLIPS = ['brawler', 'feral', 'ooze', 'tendril'] as const;
+const STYLES_WITH_CLIPS = ['brawler', 'bruiser', 'feral', 'ooze', 'tendril'] as const;
 
 const ctx = loadContext();
 const BODY = BODIES.normal;
@@ -123,6 +124,7 @@ function styleRig<P>(clips: MoveClips<P>, frameOf: MoveFrame<P>, stand: Key<P>, 
 
 const RIGS: Readonly<Record<(typeof STYLES_WITH_CLIPS)[number], StyleRig>> = {
   brawler: styleRig(MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
+  bruiser: styleRig(BRUISER_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
   feral: styleRig(QUAD_MOVE_CLIPS, quadMoveFrame, QUAD_STAND.keys[0], (motion, frame) => {
     const s = sampleQuad(motion, frame, BODY);
     // The turn of a leg between two key poses can change the last digit of a rotation. So the rotations have 9 decimals here.

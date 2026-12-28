@@ -6,6 +6,7 @@ import { holdOf, movementOf } from '../../core/context.ts';
 import { currentMove, type FighterState, type StepContext } from '../../core/index.ts';
 import { sample, type Motion, type Pose, type Sample } from '../rig/sampler.ts';
 import { BODIES } from '../rig/skeleton.ts';
+import { BRUISER_MOVE_CLIPS } from './bruiser-moves.ts';
 import {
   lastFrame, loopFrame, moveMotions, pinClips, type ClipSet, type MoveClips, type MoveMotions, type PinClips, type StatusClip,
 } from './clip.ts';
@@ -52,8 +53,8 @@ export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
   };
 }
 
-/** The frame map of the moves of the biped. */
-export const moveFrame = moveFrames(MOVE_CLIPS);
+/** The frame map of the moves of all biped styles. The clips of each style are in a file of their own. */
+export const moveFrame = moveFrames({ ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS });
 
 const BIPED_CLIPS: ClipSet = { status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK };
 
