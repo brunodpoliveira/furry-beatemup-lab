@@ -19,6 +19,8 @@ const NEW_IDS = ['quad', 'slime', 'tentacle'];
 const LARGE = ctx.content.fighters.find((f) => f.bodyType === 'large')!.id;
 /** The large fighter with the style `grappler`. */
 const LARGE_GRAPPLER = ctx.content.fighters.find((f) => f.bodyType === 'large' && f.styleId === 'grappler')!.id;
+/** The fighter with an air dash. Its style has moves of the type `self` and shots from the air. */
+const AIR_DASHER = ctx.content.fighters.find((f) => f.movement?.airDash)!.id;
 /** A large fighter with the style of the fox. The content has none, so it is in this context only. */
 const LARGE_BRAWLER = 'large-fox';
 const brawlerCtx = makeContext({
@@ -134,9 +136,9 @@ describe('the kinds of a content', () => {
   };
   const box = fox.boxes;
 
-  it('are six players and five dummies in the roster, and the fox stands for the training dummy', () => {
+  it('are seven players and five dummies in the roster, and the fox stands for the training dummy', () => {
     const { players, dummies } = kindsOf(ctx.content.fighters);
-    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE, LARGE_GRAPPLER]);
+    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE, AIR_DASHER, LARGE_GRAPPLER]);
     expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
   });
 
@@ -201,6 +203,21 @@ describe('a run with other fighters', () => {
     const result = runScenario({ ...script, ticks: Math.max(script.ticks, 7500) }, 1, { ctx: brawlerCtx, ...choice });
     expect(checkStuck(result)).toEqual([]);
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
+  });
+
+  // The cabinet can pick this fighter, and its demo plays with the key driver. `checkStuck` does not fit it: its hyper has
+  // 74 frames, a freeze of 30 ticks and 9 hit stops of 16. That is 248 ticks, and the cap of a status is 240.
+  it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the air dash, and only its hyper is long, seed %i', (seed) => {
+    const moves = ctx.movesByStyle.get(ctx.fighterById.get(AIR_DASHER)!.styleId)!;
+    const result = runScenario({ ...findScenario('training-keys'), ticks: 9000 }, seed, { ctx, playerFighter: AIR_DASHER });
+    expect(result.inputs.at(-1)?.tick ?? 0).toBeLessThan(9000 - 300);
+    expect(result.finalState.fighters.map((f) => f.status)).toEqual(['neutral', 'neutral']);
+    expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
+    const plays = result.events.filter((e) => e.detail.fighter === 0 && (e.name === 'move_started' || e.name === 'move_ended'));
+    expect(moves.filter((m) => !plays.some((e) => e.detail.moveId === m.id)).map((m) => m.id)).toEqual([]);
+    const tooLong = plays.filter((e, i) => e.name === 'move_ended' && e.time - plays[i - 1]!.time > 240).map((e) => e.detail.moveId);
+    const hypers = moves.filter((m) => m.group === 'hyper').map((m) => m.id);
+    expect(tooLong.filter((id) => !hypers.includes(String(id)))).toEqual([]);
   });
 
   it('the key driver does each move with the charge motion, to the right and to the left, and it hits', () => {

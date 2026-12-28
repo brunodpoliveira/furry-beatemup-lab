@@ -90,5 +90,21 @@
       "windthrow",
       "heartwood-crush-l", "heartwood-crush-m", "heartwood-crush-h"
     ]
+  },
+  {
+    "id": "shadow",
+    "name": "Shadow",
+    "moves": [
+      "dusk-flick", "shade-stamp", "sliver-claw", "veil-kick", "eclipse-palm", "midnight-heel",
+      "air-flick", "shade-knee", "air-sliver", "veil-spin", "eclipse-drop", "midnight-axe",
+      "moonrise-claw", "dusk-slide",
+      "night-needle-l", "night-needle-m", "night-needle-h",
+      "murmuration-l", "murmuration-m", "murmuration-h",
+      "skyward-gyre-l", "skyward-gyre-m", "skyward-gyre-h",
+      "eventide-step-l", "eventide-step-m", "eventide-step-h",
+      "falling-needle-l", "falling-needle-m", "falling-needle-h",
+      "nightfall-toss",
+      "longest-night-l", "longest-night-m", "longest-night-h"
+    ]
   }
 ]

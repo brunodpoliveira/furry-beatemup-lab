@@ -133,12 +133,18 @@
     "species": "sergal",
     "bodyType": "normal",
     "bodyPlan": "biped",
-    "styleId": "brawler",
-    "health": 1000,
+    "styleId": "shadow",
+    "health": 850,
     "boxes": {
       "stand": { "w": 5000, "h": 17000, "depth": 2500 },
       "air": { "w": 5000, "h": 12000, "depth": 2500 },
       "push": { "w": 4500, "depth": 2500 }
+    },
+    "movement": {
+      "walkSpeedX": 460, "walkSpeedZ": 300,
+      "dashSpeed": 1050, "dashTicks": 16, "backdashSpeed": 900, "backdashTicks": 12,
+      "jumpSpeedY": 1240, "jumpSpeedX": 460,
+      "airDash": { "speed": 1100, "backSpeed": 950, "ticks": 9, "max": 2 }
     }
   },
   {

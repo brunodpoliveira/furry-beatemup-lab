@@ -12,7 +12,7 @@ Archetype: very fast rushdown with a teleport, multi-hit rushes, a small shot an
 ## 1. Identity
 
 - **How it wins:** It is in the face of the opponent all the time. Many small hits, a throw when the opponent guards, and a step behind when it attacks.
-- **Strong points:** The fastest walk, dash and normals. A teleport with safe frames. Two air dashes. A needle shot that covers the way in.
+- **Strong points:** The fastest walk and dash of the bipeds. No normal of the game starts sooner than its light normals. A teleport with safe frames. Two air dashes. A needle shot that covers the way in.
 - **Weak points:** The lowest health. The lowest damage for each hit, so the damage scale takes most of a long combo. Light rush hits do not stop a large body.
 
 ## 2. The fighter
@@ -34,7 +34,7 @@ The health is the lowest of the roster. The speed is the defense: Gloam must not
 
 | Value | Fox | Gloam | Reason |
 |---|---|---|---|
-| Walk along the stage | `400` | `460` | The fastest walk. It decides the distance. |
+| Walk along the stage | `400` | `460` | The fastest walk of the bipeds. It decides the distance. |
 | Walk in depth | `267` | `300` | The same part of the walk. |
 | Dash | `917` for `18` ticks | `1050` for `16` ticks | A dash of 1.7 m in less time. |
 | Back dash | `800` for `14` ticks, safe `6` | `900` for `12` ticks, safe `6` | In and out in a moment. |
@@ -130,6 +130,11 @@ The stun, the speeds and the meter:
 - A guarded hit gives half of the meter. No move has a meter value of its own.
 - A ground normal has the push of the brawler normal on the same button: 240, 240, 360, 360, 540 and 600.
 - An air normal has a push of 400, as each air normal of the brawler has.
+- PROPOSED: the other values come from the like moves of the brawler (task 0609):
+  - Each command normal and each hit of Skyward gyre has a push of 300.
+  - Each hit of Murmuration has a push of 240, and the last hit has 360. Each hit of Longest night has a push of 60.
+  - The two air finishers have a hit stun of 20 on a target on the ground. The knockdown takes its place.
+  - Each record of Falling needle has 1 shot in the room.
 
 Gloam has the normal body, so no scale changes the boxes.
 
@@ -235,7 +240,8 @@ The last hit sends the target up. A fast normal or the launcher can hit it befor
 | Meter | `80 for each hit` | same | same |
 
 It does 75, 105 or 130 damage in 2, 3 or 4 hits. The rising fang of the brawler does 90, 110 or 130 in one hit.
-Gloam lands 20 to 30 ticks after a guard and is open for the recovery. This is the big risk of the style.
+After the last guarded hit, Gloam lands 26, 30 or 32 ticks later, and then it is open for the recovery.
+The frame advantage on guard is -35, -41 or -45. This is the big risk of the style.
 The hyper is a ground move, so the cancel works after the landing only.
 
 ### Eventide step
@@ -304,8 +310,8 @@ The throw is half of the game of this style. The guard stops the hits, and the t
 | Meter | `0` |
 
 It does 330 damage before the scale, as the hyper of the brawler does.
-The startup is the shortest of all hypers. So it punishes a mistake at close range.
-The hit stop of the class `hyper` is 16 ticks for each hit. Nine hits add 2.4 s. A playtest must decide if that is too long.
+Only the hyper grab of the grappler starts sooner, in 3 ticks. So this hyper punishes a mistake at close range.
+The hit stop of the class `hyper` is 16 ticks for each hit. Nine hits add 2.4 s. The whole move takes 248 ticks, or 4.1 s, with the freeze. A playtest must decide if that is too long.
 
 ### Balance against the brawler
 
@@ -369,7 +375,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 ## 6. Combos
 
-No bot played these combos, because the core has no data for this style yet. PROPOSED: each one comes from the frame data.
+`tests/content-shadow.test.ts` plays each combo with exact inputs. Each one connects when each press comes 0 to 3 ticks late. No bot plays them yet.
 
 - The dummy stands and does not guard.
 - A test passes when one `combo_ended` event shows the hits and the damage of the result line.
@@ -407,7 +413,7 @@ No bot played these combos, because the core has no data for this style yet. PRO
 - Why it connects: the last hit of the rush sends the target up with a speed of 1000.
 - Gloam is free about 23 ticks later. The target is then about 0.9 m over the floor.
 - The launcher starts in 7 and hits a target in the air. The air route can follow from here.
-- This is the least sure combo of the file. A bot must prove it.
+- The player holds forward for the last frames of the recovery. The button must come with forward still held.
 
 ### Air route
 

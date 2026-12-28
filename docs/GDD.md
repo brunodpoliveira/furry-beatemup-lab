@@ -455,7 +455,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 
 ## 16. The roster
 
-This section has the first fighter of each body plan and the two fighters with the large body type. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
+This section has the first fighter of each body plan, the two fighters with the large body type, and Gloam, which has its own health and movement. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
 
 ### The bodies
 
@@ -469,10 +469,11 @@ Sizes are in metres. The width is along the stage. The depth is the full depth i
 | Sargasso | `tentacle` | tentacle | tendril | 0.60 x 1.16 x 0.60 | 0.60 x 1.00 x 0.60 | 0.55 x 0.60 |
 | Scoria | `dragon` | biped | bruiser | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 | Burl | `bear` | biped | grappler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
+| Gloam | `sergal` | biped | shadow | 0.50 x 1.70 x 0.50 | 0.50 x 1.20 x 0.50 | 0.45 x 0.50 |
 
 - The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
 - Scoria and Burl have the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. They have the armor of section 7.
-- Scoria has 1,100 health, and Burl has 1,200. Each other fighter has 1,000 health.
+- Scoria has 1,100 health, Burl has 1,200, and Gloam has 850. Each other fighter has 1,000 health.
 
 ### The movement
 
@@ -486,10 +487,13 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Sargasso | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
 | Scoria | 300, 200 | 780 for 18 ticks | 650 for 14 ticks, with 4 safe ticks and not 6 | 1,100, 340 |
 | Burl | 280, 190 | 760 for 18 ticks | 600 for 14 ticks, with 4 safe ticks and not 6 | 1,120, 360 |
+| Gloam | 460, 300 | 1,050 for 16 ticks | 900 for 12 ticks | 1,240, 460 |
+
+Only Gloam has an air dash (section 7): 1,100 forward or 950 back for 9 ticks, 2 for each time in the air.
 
 ### The rules
 
-- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, and Burl has the move list of section 22.
+- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, Burl has the move list of section 22, and Gloam has the move list of section 23.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
 - The scale of the large body lifts the low edge of its strikes. With the brawler style on a large body, five normals and the dash kicks go over the slimes. No fighter has this pair now. The strikes of Scoria and Burl reach down farther, so each of their ground strikes touches each body.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
@@ -769,7 +773,7 @@ The content has 17 fighters, in this order:
 | Diode | `protogen` | protogen | biped | normal | `brawler` | PROPOSED |
 | Tithe | `wolf` | wolf | biped | normal | `brawler` | PROPOSED |
 | Scoria | `dragon` | dragon | biped | large | `bruiser` | PROPOSED |
-| Gloam | `sergal` | sergal | biped | normal | `brawler` | PROPOSED |
+| Gloam | `sergal` | sergal | biped | normal | `shadow` | PROPOSED |
 | Burl | `bear` | bear | biped | large | `grappler` | PROPOSED |
 | Saffron | `tiger` | tiger | biped | normal | `brawler` | PROPOSED |
 | Clover | `rabbit` | rabbit | biped | normal | `brawler` | PROPOSED |
@@ -779,10 +783,10 @@ The content has 17 fighters, in this order:
 | Tarn | `slime-dragon` | dragon | slime | normal | `ooze` | PROPOSED |
 | Brine | `tent-kraken` | kraken | tentacle | normal | `tendril` | PROPOSED |
 
-- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Scoria and Burl have only the boxes: their health and their movement are their own.
+- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Scoria, Burl and Gloam have only the boxes: their health and their movement are their own.
 - Scoria and Burl have the large body type, so they have its scale and its armor (section 7).
-- Scoria has the bruiser style (section 21), and Burl has the grappler style (section 22).
-- Diode, Tithe and Gloam fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
+- Scoria has the bruiser style (section 21), Burl has the grappler style (section 22), and Gloam has the shadow style (section 23).
+- Diode and Tithe fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
 - A fighter of a new species shows the model of its body plan until it has its own model.
 - The keys 5 and 6 of the training room go through all 17 fighters.
 - The scenario `roster` plays each kind of player against each kind of dummy one time. Two fighters with the same style, body and movement are one kind of player.
@@ -970,5 +974,106 @@ The tests play each combo on the training dummy with real inputs, from 0.7 m.
 | Launcher, follow jump, heavy bough breaker | 2 | 235 |
 
 The two air routes connect when each press comes 0 to 2 ticks after the first possible tick. The other combos permit 3.
+
+A playtest must tune every number in this section.
+
+## 23. The shadow style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: a fast body that is not where the hit is. Gloam (`sergal`) stays in the face of the opponent. It hits with many small strikes, throws an opponent that guards, and steps behind one that attacks. The signature is the teleport: the body sinks into its own shadow and comes out at another place.
+
+The style uses the rules of section 7. `docs/styles/shadow.md` has the full data: the boxes, the stun, the cancels and the combos.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| The fastest walk and dash of the bipeds. No normal of the game starts sooner than its light normals. | The lowest health of the roster: 850. |
+| A teleport with safe frames, over or behind the opponent. | The teleport has no hit. Gloam is open for its first 4 frames and its last 8 frames. |
+| Two air dashes, and air moves that end in the air. So one jump holds more than one attack. | The lightest chain: 310 damage, and the brawler does 360. The damage scale takes most of a long combo. |
+| The needle covers the way in. A second needle comes from the air. | The needle does half of the damage of the fox fire, and it flies 3.6 to 5.2 m. |
+| The hyper starts in 6 ticks and has safe frames, so it punishes a mistake at close range. | The armor of a large body takes each hit of the murmuration. The skyward gyre is at -35 to -45 on guard. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Dusk flick | LP | 4 | 3 | 6 | 25 | The lead paw flicks out and back. |
+| Shade stamp | LK | 4 | 3 | 8 | 30 | The front foot stamps on the foot of the target. |
+| Sliver claw | MP | 5 | 4 | 11 | 45 | The claws cut across in one thin line. |
+| Veil kick | MK | 6 | 4 | 13 | 50 | The body turns side-on, and the leg snaps out at the ribs. |
+| Eclipse palm | HP | 8 | 5 | 17 | 75 | One step in, and the palm drives up under the chin. |
+| Midnight heel | HK | 10 | 5 | 19 | 85 | One full turn, and the heel comes around high. The longest reach of the normals. |
+| Air flick | LP in the air | 4 | 6 | 6 in the air | 25 | One paw flicks forward. |
+| Shade knee | LK in the air | 4 | 6 | 6 in the air | 30 | One knee pushes forward under the body. |
+| Air sliver | MP in the air | 5 | 6 | 8 in the air | 45 | The claws cut down and forward. |
+| Veil spin | MK in the air | 6 | 6 | 8 in the air | 50 | The body spins one time with one leg out. |
+| Eclipse drop | HP in the air | 7 | 6 | 12 in the air | 65 | Both paws come down from over the head. An air finisher with a spike. |
+| Midnight axe | HK in the air | 8 | 6 | 12 in the air | 70 | The leg goes straight up and cuts straight down. An air finisher with a spike. |
+
+- The full chain does 310 damage before the damage scale. That is 13.9 percent less than the brawler, on purpose.
+- The light normals are at 0 and -1 on guard. The heavy normals are at -6 and -7, as with the brawler.
+- After its recovery in the air, Gloam is free in the same jump. A landing before that ends the move with a landing recovery of 4 to 6 ticks.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Moonrise claw | forward + HP | 7 | 5 | 21 | 65 | The body drops low, and the claws rise in a long arc. The launcher. On hit, JMP follows the target. |
+| Dusk slide | forward + HK | 9 | 6 | 22 | 60 | The body slides 0.66 m along the floor, feet first. Knockdown. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Night needle | QCF + punch | projectile | 9 / 10 / 11 | 35 | The paw throws one thin dart of shadow. A heavier dart is faster, and it flies 3.6, 4.4 or 5.2 m. |
+| Murmuration | QCF + kick | rush | 8 / 9 / 10 | 4, 5 or 6 hits of 20 | The body goes forward in a blur of small kicks, like a flock of birds. The last hit launches. A heavier rush goes farther: 1.1, 1.5 or 2.0 m. |
+| Skyward gyre | forward, down, down-forward + punch | strike with motion | 4 / 5 / 6 | 75 / 105 / 130 in 2, 3 or 4 hits | The body spins up off the floor with the claws out. No hit touches the heavy one for its first 6 ticks. Long recovery. |
+| Eventide step | forward, down, down-forward + kick | self | 8 | none | The body sinks into its own shadow and comes out at another place. The teleport. |
+| Falling needle | QCF + punch in the air | projectile | 8 | 30 | The paw throws one dart down and forward. The light dart goes down steeply, and the heavy dart goes far. The floor ends it. |
+
+The three places of the eventide step:
+
+| Strength | Place | Facing after it |
+|---|---|---|
+| Light | 2.2 m forward, on the floor | It turns. From 1.0 m, Gloam is 1.2 m behind the target and faces it. |
+| Medium | 1.1 m forward and 1.7 m up | It stays. |
+| Heavy | 2.2 m forward and 1.7 m up | It turns. |
+
+- The step comes on frame 9. No hit and no grab touches Gloam on the frames 5 to 11. The move has 19 frames.
+- It looks for no target. The walls stop it.
+- After the medium and the heavy step, Gloam is free in the air. An air dash, an air normal or a falling needle can follow.
+- A ground normal can cancel into the step, on hit and on guard.
+- Each hit of the murmuration has the hit stop and the meter of a light hit. So the armor of a large body takes it.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Nightfall toss | LP + LK, near the target | grab | 5 | The paws take the collar of the target. The body drops back and throws it over one foot. It does 90 damage. The target lands about 2 m away. It beats the guard. A miss has 24 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Longest night | QCF, QCF + punch | rush | 6 after a freeze of 30 ticks | One bar. The body goes through the target again and again from all sides, and one last cut ends it. It does 8 hits of 30, then 90. No hit touches Gloam on its first 8 frames. The guard stops it. |
+
+The three punches give the same hyper, as with the brawler. With its hit stop, the whole move takes about 4 s.
+
+### The combos
+
+The tests play each combo on the training dummy with real inputs, from 0.6 m.
+
+| Combo | Hits | Damage |
+|---|---|---|
+| The full ground chain, heavy murmuration | 12 | 280 |
+| MP, MK, HP, heavy night needle, hyper | 13 | 319 |
+| MP, MK, light murmuration, launcher after the recovery | 7 | 187 |
+| Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 264 |
+
+Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
 
 A playtest must tune every number in this section.
