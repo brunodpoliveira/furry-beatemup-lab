@@ -216,7 +216,9 @@ describe('a hit on each body', () => {
   };
 
   it.each(IDS)('uses the own width and depth of %s', (id) => {
-    const { w, depth } = standOf(id);
+    // The body type scales the box.
+    const scale = rules.bodyScalePermille[ctx.fighterById.get(id)?.bodyType ?? 'normal'] / 1000;
+    const [w, depth] = [standOf(id).w * scale, standOf(id).depth * scale];
     const edge = reach + w / 2;
     expect(jab(id, edge - 1).named('hit')).toHaveLength(1);
     expect(jab(id, edge).named('hit')).toEqual([]);

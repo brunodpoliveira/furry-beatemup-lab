@@ -222,11 +222,12 @@ describe('the devour', () => {
   it('gives each target a ball with the volume of its standing box', () => {
     const m = devours[0];
     if (!m) throw new Error('no devour');
-    for (const { id, boxes: { stand } } of ctx.content.fighters) {
+    for (const { id, bodyType, boxes: { stand } } of ctx.content.fighters) {
+      const scale = ctx.content.rules.bodyScalePermille[bodyType] / 1000;
       const inside = playHold(m, id).states.map((s) => hiddenTarget(player(s), s, ctx)).find((x) => x?.pulled === 1);
       if (!inside) throw new Error(`no hold on ${id}`);
       // The depth of a box is half of its size along z.
-      expect((4 / 3) * Math.PI * inside.radius ** 3, id).toBeCloseTo((stand.w * stand.h * stand.depth * 2) / 1e12, 6);
+      expect((4 / 3) * Math.PI * inside.radius ** 3, id).toBeCloseTo(((stand.w * stand.h * stand.depth * 2) / 1e12) * scale ** 3, 6);
     }
   });
 });

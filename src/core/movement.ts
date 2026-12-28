@@ -24,6 +24,9 @@ export function movementTick(state: GameState, f: FighterState, ctx: StepContext
   // A jump that starts on this tick moves on this tick too.
   if (f.grounded) groundTick(state, f, ctx, events);
   else airTick(state, f, ctx, events);
+  // The slide has the speed and the friction of a push on a target, so an armored hit opens the same distance as a normal one.
+  f.pos.x += f.recoilX;
+  f.recoilX = slowDown(f.recoilX, movementOf(f, ctx).friction);
 }
 
 /** The held input of a free fighter on the ground: guard, turn, jump, dash, then the walk speed. */

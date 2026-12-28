@@ -389,6 +389,8 @@ class Sim {
 
 const groundIds = listed.filter((id) => move(id).stance === 'ground');
 const dummies = fighters.map((f) => f.id);
+/** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
+const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
 
 describe.each([1, -1] as const)('ooze in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
@@ -442,7 +444,7 @@ describe('ooze in play: guard and combos', () => {
     expect(sim.all('combo_ended')[0]!.detail.damage).toBeGreaterThanOrEqual(94);
   });
 
-  it.each(dummies)('the full chain is one combo of 6 hits on %s', (dummy) => {
+  function fullChain(dummy: string): Sim {
     const sim = new Sim({ dummy });
     for (const [id, , button] of GROUND) {
       // The hit stop of a medium hit is longer than the input buffer.
@@ -452,10 +454,18 @@ describe('ooze in play: guard and combos', () => {
       sim.until(() => sim.f.move?.moveId === id && sim.f.move.result === 'hit', id);
     }
     sim.settle();
-    expect(sim.combos()).toEqual([6]);
+    return sim;
+  }
+
+  it.each(soft)('the full chain is one combo of 6 hits on %s', (dummy) => {
+    expect(fullChain(dummy).combos()).toEqual([6]);
   });
 
-  it.each(dummies)('chain, gulp lunge: the chain goes into the hold on %s', (dummy) => {
+  it('the full chain on the large body: armor takes four hits, and the two heavy ones are a combo', () => {
+    expect(fullChain('large').combos()).toEqual([1, 1, 1, 1, 2]);
+  });
+
+  it.each(soft)('chain, gulp lunge: the chain goes into the hold on %s', (dummy) => {
     const sim = new Sim({ dummy });
     for (const [id, , button] of GROUND.slice(0, 3)) {
       sim.hold(0, 0, [button]);
@@ -505,7 +515,7 @@ describe('ooze in play: guard and combos', () => {
     return sim;
   }
 
-  it.each(dummies)('the air combo of round 6 has 8 hits on %s, with the spike and the bounce', (dummy) => {
+  it.each(soft)('the air combo of round 6 has 8 hits on %s, with the spike and the bounce', (dummy) => {
     for (const finisher of ['hp', 'hk'] as const) {
       for (const late of [0, 1, 2, 3]) {
         const sim = airCombo(dummy, finisher, late);
@@ -518,7 +528,7 @@ describe('ooze in play: guard and combos', () => {
   });
 
   // The light normals are low and fast: the player must wait before a press. The medium ones work at the first free tick.
-  it.each(dummies)('a medium ground normal hits %s in the bounce', (dummy) => {
+  it.each(soft)('a medium ground normal hits %s in the bounce', (dummy) => {
     for (const finisher of ['hp', 'hk'] as const) {
       for (const button of ['mp', 'mk'] as const) {
         const sim = airCombo(dummy, finisher, 0);

@@ -2,10 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '../src/core/index.ts';
-import { checkRoster, findScenario, runScenario, type SimResult } from '../src/drivers/index.ts';
+import type { FighterDef } from '../src/content/schema.ts';
+import { checkRoster, findScenario, kindsOf, runScenario, type SimResult } from '../src/drivers/index.ts';
 import { checkStuck } from '../src/drivers/keys.ts';
 import { loadContext } from '../tools/content.ts';
 import { GOLDEN_FILE } from '../tools/fb.ts';
+import { testFighter } from './helpers/bundle.ts';
 
 const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
 const ctx = loadContext();
@@ -20,9 +22,10 @@ function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
 }
 
 describe('the roster driver', () => {
-  it('plays each pair of fighters, with time left at the end', () => {
+  it('plays each pair of kinds, with time left at the end', () => {
     expect(check(first)).toEqual([]);
-    expect(first.events.filter((e) => e.name === 'fighter_changed')).toHaveLength(2 * ctx.content.fighters.length ** 2);
+    const { players, dummies } = kindsOf(ctx.content.fighters);
+    expect(first.events.filter((e) => e.name === 'fighter_changed')).toHaveLength(2 * players.length * dummies.length);
     expect(first.inputs.at(-1)?.tick ?? 0).toBeLessThan(scenario.ticks - 300);
   });
 
@@ -53,6 +56,55 @@ describe('the check of the roster scenario', () => {
     const missing = check(edited((e) => (e.name === 'fighter_changed' && e.detail.to === 'tentacle' ? null : e)));
     expect(missing).toContain('tentacle against tentacle: 0 plays, and not 1');
   });
+
+  it('finds an armor that did not work, and one that nobody has', () => {
+    const none = check(edited((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, armor: undefined } } : e)));
+    expect(none).toContain('fox against large: the armor did not take jab');
+    expect(none.filter((f) => !f.includes('against large'))).toEqual([]);
+    const all = check(edited((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, armor: true } } : e)));
+    expect(all).toContain('fox against large: the armor took hook');
+    expect(all).toContain('large against fox: the armor took jab');
+  });
+
+  it('asks for the combo of the heavy normals after the armor', () => {
+    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 2 ? null : e)))).toContain('fox against large: no combo of the chain after the armor, 2 hits');
+    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 6 ? null : e)))).toContain('large against quad: no combo of the full chain, 6 hits');
+  });
+});
+
+describe('the kinds of a content', () => {
+  const fox = testFighter('fox');
+  const ids = (...others: FighterDef[]): { players: string[]; dummies: string[] } => {
+    const { players, dummies } = kindsOf([fox, ...others]);
+    return { players: players.map((f) => f.id), dummies: dummies.map((f) => f.id) };
+  };
+  const box = fox.boxes;
+
+  it('are five players and five dummies in the roster, and the fox stands for the training dummy', () => {
+    const { players, dummies } = kindsOf(ctx.content.fighters);
+    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', 'large']);
+    expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', 'large']);
+  });
+
+  it('are one kind for two fighters with the same data, with any id, name, species, health and order of the keys', () => {
+    const twin = testFighter('twin', {
+      name: 'Twin', species: 'slime', health: 5, movement: {},
+      boxes: { push: { depth: 2500, w: 4500 }, air: { ...box.air }, stand: { ...box.stand } },
+    });
+    expect(ids(twin)).toEqual({ players: ['fox'], dummies: ['fox'] });
+  });
+
+  it.each([
+    ['style', { styleId: 'other' }, false],
+    ['movement', { movement: { walkSpeedX: 401 } }, false],
+    ['body plan', { bodyPlan: 'quad' }, true],
+    ['body type', { bodyType: 'large' }, true],
+    ['standing box', { boxes: { ...box, stand: { ...box.stand, h: 17001 } } }, true],
+    ['box in the air', { boxes: { ...box, air: { ...box.air, w: 5001 } } }, true],
+    ['push box', { boxes: { ...box, push: { ...box.push, depth: 2501 } } }, true],
+  ] as const)('are two player kinds after a change of the %s', (_, change, isDummyKind) => {
+    expect(ids(testFighter('other', change))).toEqual({ players: ['fox', 'other'], dummies: isDummyKind ? ['fox', 'other'] : ['fox'] });
+  });
 });
 
 describe('a run with other fighters', () => {
@@ -65,11 +117,15 @@ describe('a run with other fighters', () => {
 
   // `training-keys` with a new fighter as the player is the scenario of that fighter. determinism.test.ts runs it with the
   // same seeds, and its check asks for no stuck state and no rejected command too.
-  it.each(NEW_IDS.flatMap((id) => [
-    { name: 'training', choice: { dummyFighter: id } },
-    { name: 'training', choice: { playerFighter: id } },
-    { name: 'training-keys', choice: { dummyFighter: id } },
-  ]))('has no stuck state in $name with $choice', ({ name, choice }) => {
+  // The large fighter has the style of the fox and no scenario of its own, so it plays the script here.
+  it.each([
+    ...[...NEW_IDS, 'large'].flatMap((id) => [
+      { name: 'training', choice: { dummyFighter: id } },
+      { name: 'training', choice: { playerFighter: id } },
+      { name: 'training-keys', choice: { dummyFighter: id } },
+    ]),
+    { name: 'training-keys', choice: { playerFighter: 'large' } },
+  ])('has no stuck state in $name with $choice', ({ name, choice }) => {
     const script = findScenario(name);
     // A slow fighter needs more time for the script of `training-keys`. The scenario keeps its own ticks and hashes.
     const result = runScenario({ ...script, ticks: Math.max(script.ticks, 7500) }, 1, { ctx, ...choice });

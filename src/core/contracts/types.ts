@@ -111,6 +111,11 @@ export interface FighterState {
   control: 'player' | 'dummy';
   pos: Vec3;
   vel: Vec3;
+  /**
+   * The slide of an attacker after armor took its strike, along the stage. It adds to `vel`, so the move keeps its own speed.
+   * Friction stops it. 0: no slide.
+   */
+  recoilX: number;
   facing: Facing;
   grounded: boolean;
   status: FighterStatus;
@@ -184,7 +189,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 5;
+  version: 6;
   seed: number;
   tick: number;
   rng: RngState;

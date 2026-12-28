@@ -27,6 +27,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     control,
     pos: startPoint(id, 'center', ctx),
     vel: { x: 0, y: 0, z: 0 },
+    recoilX: 0,
     facing: id === PLAYER ? 1 : -1,
     grounded: true,
     status: 'neutral',
@@ -54,7 +55,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
 
 export function createGame(config: GameConfig, ctx: StepContext): GameState {
   return {
-    version: 5,
+    version: 6,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),

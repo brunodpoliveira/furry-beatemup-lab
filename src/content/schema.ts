@@ -103,6 +103,11 @@ export const RulesSchema = z.strictObject({
      * of the gravity pulls it. `ticks` 0: no hang, and the speeds stay.
      */
     hang: z.strictObject({ speedY: int, ticks: nat, gravityPermille: permille, carryXPermille: permille }),
+    /**
+     * The strengths of a hit that the armor of each body type takes. The target gets the damage and the hit stop, and it
+     * goes on with what it does. The attacker gets the push. A guard and a grab do not read this. Empty: no armor.
+     */
+    armor: z.strictObject({ cub: z.array(z.enum(STRENGTHS)), normal: z.array(z.enum(STRENGTHS)), large: z.array(z.enum(STRENGTHS)) }),
   }),
   meter: z.strictObject({
     barPoints: pos,

@@ -43,6 +43,8 @@ export interface FeelCue {
   readonly stopTicks: number;
   /** One more hit of the same move, soon after the last one. A beam gives many. It is a rumble, not a new blow. */
   readonly repeat: boolean;
+  /** True: the armor of the body took this hit. The body flinches one time: it does not flash and it does not shake. */
+  readonly armor: boolean;
 }
 
 /** No shake is longer than this. */
@@ -56,6 +58,11 @@ const DAMAGE_PART = 150;
 const GUARD_PART = 0.4;
 const FLASH: Readonly<Record<Strength, number>> = { light: 2, medium: 3, heavy: 4, special: 4, hyper: 4 };
 const GUARD_FLASH = 3;
+/** An armored hit has this part of the power of a normal hit. */
+const ARMOR_PART = 0.6;
+/** The time of the flinch of an armored body in ticks, and its size in metres for a power of 0 and of 1000. */
+export const FLINCH_TICKS = 8;
+const FLINCH_SIZE = [0.05, 0.12] as const;
 
 /** The strength of one hit, from 0 to 1000. `damage` is the damage that the hit did, or the chip damage. */
 export function hitPower(strength: Strength, damage: number, guarded = false): number {
@@ -151,7 +158,7 @@ export function feelCues(
 ): FeelCue[] {
   const cues: FeelCue[] = [];
   const tracks = withSpawned(before, events, state, ctx);
-  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false } as const;
+  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false, armor: false } as const;
   for (const { name, detail } of events) {
     const move = ctx.moveById.get(String(detail.moveId));
     if (name === 'hit' || name === 'guarded') {
@@ -160,19 +167,22 @@ export function feelCues(
       if (!attacker || !target || !move) continue;
       const guarded = name === 'guarded';
       const { strength } = move;
-      const power = hitPower(strength, Number(guarded ? detail.chip : detail.damage), guarded);
+      const armor = detail.armor === true;
+      const full = hitPower(strength, Number(guarded ? detail.chip : detail.damage), guarded);
+      const power = armor ? Math.round(full * ARMOR_PART) : full;
       const same = recent.filter((c) => c.moveId === move.id && c.fighter === target.id && (c.kind === 'hit' || c.kind === 'guard'));
       const cue: FeelCue = {
         kind: guarded ? 'guard' : 'hit', tick: state.tick, ticks: shakeTicks(power),
         at: contactPoint(attacker, target, move, tracks, ctx), fighter: target.id, power,
         dir: target.pos.x === attacker.pos.x ? attacker.facing : target.pos.x > attacker.pos.x ? 1 : -1,
         moveId: move.id, strength,
-        flashTicks: same.some((c) => c.flashTicks > 0 && state.tick - c.tick < REPEAT_TICKS) ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
+        flashTicks: armor || same.some((c) => c.flashTicks > 0 && state.tick - c.tick < REPEAT_TICKS) ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
         stopTicks: Number(detail.hitStop),
         repeat: same.some((c) => state.tick - c.tick < REPEAT_TICKS),
+        armor,
       };
       cues.push(cue);
-      const send = guarded ? null : sendOf(events, target.id, move);
+      const send = guarded || armor ? null : sendOf(events, target.id, move);
       if (send) cues.push({ ...cue, kind: send, ticks: NEAR_TICKS[send], flashTicks: 0, stopTicks: 0 });
     } else if (name === 'freeze_started') {
       const f = state.fighters[Number(detail.fighter)];
@@ -250,6 +260,14 @@ export function bodyFeel(cues: readonly FeelCue[], fighter: number, tick: number
   let shakeX = 0;
   for (const c of cues) {
     if (c.fighter !== fighter || (c.kind !== 'hit' && c.kind !== 'guard')) continue;
+    if (c.armor) {
+      // One lean away from the blow, and back. A normal hit shakes the body to both sides.
+      const leaned = ageOf(c, tick, FLINCH_TICKS);
+      if (leaned === null) continue;
+      const lean = (FLINCH_SIZE[0] + (FLINCH_SIZE[1] - FLINCH_SIZE[0]) * (c.power / 1000)) * (c.repeat ? 0.5 : 1);
+      shakeX = ((c.dir || 1) * lean * (1 - leaned / FLINCH_TICKS) * percent) / 100;
+      continue;
+    }
     if (ageOf(c, tick, c.flashTicks) !== null) flash = c.kind;
     const age = ageOf(c, tick, c.stopTicks);
     if (age === null) continue;

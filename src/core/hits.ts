@@ -24,6 +24,7 @@ const RESULT_ORDER: readonly ActiveMove['result'][] = ['whiff', 'guard', 'hit'];
  * It handles the safe frames, the guard, damage with the scale, chip, stun, push, launch, knockdown, hit stop,
  * the combo counter and meter gain. `from.x` is the x of the thing that hit: the push goes away from it.
  * `from.attackerStops` is true for a strike: the attacker gets the hit stop too. A projectile and a beam give false.
+ * Armor (`rules.hit.armor`) takes the stun, the push, the launch and the knockdown away. The rest of the hit stays.
  */
 export function applyHit(
   state: GameState, attacker: FighterState, target: FighterState, move: Move, hit: HitData,
@@ -46,6 +47,7 @@ export function applyHit(
     const chip = chips ? mulPermille(hit.damage, rules.hit.chipPermille) : 0;
     target.health = Math.max(target.health - chip, 0);
     target.vel = { x: away * mulPermille(hit.push, rules.hit.guardPushPermille) || 0, y: 0, z: 0 }; // Never -0.
+    target.recoilX = 0;
     setStatus(state, target, 'blockstun', hit.blockStun, events);
     emit(state, events, 'guarded', { ...shared, chip, blockStun: hit.blockStun, hitStop, advantage: advantage(attacker, target, ctx) });
     gainMeter(state, attacker, mulPermille(gain, rules.meter.guardGainPermille), 'guard', ctx, events);
@@ -53,13 +55,21 @@ export function applyHit(
   }
 
   const { damage, scalePermille } = comboDamage(state, target, hit.damage, ctx);
-  react(state, attacker, target, hit, away, ctx, events);
+  const armored = hasArmor(target, move, ctx);
+  // An attacker that lost its move on this tick has the push of that hit. An object is not the body of its owner.
+  if (!armored) react(state, attacker, target, hit, away, ctx, events);
+  else if (from.attackerStops && attacker.move) attacker.recoilX = -away * hit.push || 0;
   emit(state, events, 'hit', {
-    ...shared, damage, scalePermille, comboHits: target.combo.hits, hitStun: hit.hitStun, hitStop,
-    advantage: advantage(attacker, target, ctx),
+    ...shared, damage, scalePermille, comboHits: target.combo.hits, hitStun: armored ? 0 : hit.hitStun, hitStop,
+    advantage: advantage(attacker, target, ctx), ...(armored ? { armor: true } : {}),
   });
   gainMeter(state, attacker, gain, 'hit', ctx, events);
   return 'hit';
+}
+
+/** True: the body type of the target has armor against the strength of this move. The guard comes before the armor. */
+function hasArmor(target: FighterState, move: Move, ctx: StepContext): boolean {
+  return ctx.content.rules.hit.armor[target.bodyType].includes(move.strength);
 }
 
 /** Keeps the best result of a move. */
@@ -117,6 +127,7 @@ function react(
 ): void {
   const rules = ctx.content.rules.hit;
   breakMove(state, target, events);
+  target.recoilX = 0;
   if (!target.grounded || hit.launch) {
     if (!target.grounded) target.combo.gravityPermille += rules.gravityStepPermille;
     if (!target.grounded && hit.spike) {
@@ -405,7 +416,8 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
     }
     active.hitLog.push({ hit: index, target: target.id });
     raiseResult(active, result);
-    if (hit.grabs && result === 'hit') grabs.push(overlapNow);
+    // Armor keeps the status of the target, so the hold does not start.
+    if (hit.grabs && result === 'hit' && !hasArmor(target, move, ctx)) grabs.push(overlapNow);
   }
   // "On hit, grab" comes after all strikes: a hit on the attacker on this tick took its move, so it grabs nobody.
   for (const { attacker, target, move, active } of grabs) {
@@ -478,6 +490,7 @@ function connectGrab(state: GameState, attacker: FighterState, target: FighterSt
   const { move, grab } = hold;
   emit(state, events, 'grab_connected', { ...grabDetail(attacker, target, hold), holdTicks: grab.holdTicks });
   breakMove(state, target, events);
+  target.recoilX = 0;
   if (grab.damage > 0) comboDamage(state, target, grab.damage, ctx);
   // A grab in the air makes the next fall faster, as a hit does, so a juggle ends. The strike of "on hit, grab" did it before.
   if (!target.grounded && move.type === 'grab') target.combo.gravityPermille += ctx.content.rules.hit.gravityStepPermille;
@@ -496,6 +509,7 @@ function connectGrab(state: GameState, attacker: FighterState, target: FighterSt
   attacker.waitTicks = grab.holdTicks + 1;
   attacker.move.frame = move.startup + move.active;
   if (attacker.grounded) attacker.vel = { x: 0, y: 0, z: 0 };
+  attacker.recoilX = 0;
   // Both start the hold on one tick.
   attacker.hitStop = Math.max(attacker.hitStop, target.hitStop);
   target.hitStop = attacker.hitStop;

@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { STRENGTHS } from '../src/content/schema.ts';
 import { createGame, DUMMY, hashState, PLAYER, step, type GameEvent, type GameState } from '../src/core/index.ts';
 import { findScenario, runScenario } from '../src/drivers/index.ts';
-import { dustOf } from '../src/shell/effects.ts';
+import { dustOf, effectsOf } from '../src/shell/effects.ts';
 import {
-  bodyFeel, CAMERA_FOV, CAMERA_STEP, createFeel, feelCues, hitPower, MAX_SHAKE_TICKS, nearBy, shakeAt, shakeSize, shakeTicks,
+  bodyFeel, CAMERA_FOV, CAMERA_STEP, createFeel, feelCues, FLINCH_TICKS, hitPower, MAX_SHAKE_TICKS, nearBy, shakeAt, shakeSize, shakeTicks,
   trackProjectiles, type CameraPose, type CueKind, type FeelCue,
 } from '../src/shell/feel.ts';
 import { loadContext } from '../tools/content.ts';
@@ -172,6 +172,42 @@ describe('the body that takes the hit', () => {
     expect(white.slice(4, 12).some(Boolean)).toBe(false);
     expect(live[0]?.repeat).toBe(false);
     expect(live.slice(1).every((c) => c.repeat)).toBe(true);
+  });
+});
+
+describe('a hit that armor takes', () => {
+  const armored = (moveId: string, damage: number, hitStop = 9): GameEvent =>
+    event('hit', { ...hit(moveId, damage, hitStop).detail, armor: true });
+  const moves = (cue: FeelCue, percent = 100): number[] =>
+    Array.from({ length: 20 }, (_, i) => bodyFeel([cue], DUMMY, cue.tick + i, percent).shakeX);
+
+  it('has its own mark on the cue, and only this hit has it', () => {
+    expect(one([armored('jab', 30)])).toMatchObject({ kind: 'hit', armor: true, fighter: DUMMY, strength: 'light' });
+    for (const cue of [LIGHT, one([guarded('jab', 0)]), one([event('landed', { fighter: DUMMY })])]) expect(cue.armor).toBe(false);
+  });
+
+  it('gives a short flinch: one lean away from the blow that goes back, and no flash', () => {
+    const cue = one([armored('cross', 55)]);
+    const path = moves(cue);
+    expect(path.slice(0, FLINCH_TICKS).every((x, i) => x > 0 && (i === 0 || x < (path[i - 1] ?? 0)))).toBe(true);
+    expect(path.slice(FLINCH_TICKS).every((x) => x === 0)).toBe(true);
+    expect(FLINCH_TICKS).toBeLessThanOrEqual(10);
+    for (let i = 0; i < 20; i++) expect(bodyFeel([cue], DUMMY, cue.tick + i).flash).toBeNull();
+    expect(bodyFeel([cue], PLAYER, cue.tick)).toEqual({ flash: null, shakeX: 0 });
+    // A normal hit of the same move goes to both sides, and it flashes.
+    expect(moves(MEDIUM).some((x) => x < 0)).toBe(true);
+    expect(moves(cue, 0).every((x) => x === 0)).toBe(true);
+  });
+
+  it('shakes the picture less than a normal hit of the same move', () => {
+    expect(peak(one([armored('jab', 30)]))).toBeLessThan(peak(LIGHT));
+    expect(peak(one([armored('cross', 55)]))).toBeLessThan(peak(MEDIUM));
+  });
+
+  it('keeps one spark for each hit event, in the order of the events', () => {
+    const events = [armored('jab', 30), guarded('hook', 0)];
+    const effects = effectsOf(events, game(), new Map(), ctx);
+    expect(effects.map((e) => [e.kind, e.cue?.moveId, e.cue?.armor])).toEqual([['hit', 'jab', true], ['guarded', 'hook', false]]);
   });
 });
 

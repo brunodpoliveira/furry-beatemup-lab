@@ -41,6 +41,8 @@ describe('the sound cues', () => {
     ['a special strike', hit('rising-fang-h', 130), 'hit-heavy'],
     ['the hit of the fire ball', hit('fox-fire-l', 70), 'fire-hit'],
     ['a hit of the beam', hit('nine-tail-flare-l', 22), 'beam-hit'],
+    ['a light hit that armor takes', event('hit', { ...hit('jab', 30).detail, armor: true }), 'hit-armor'],
+    ['a medium hit that armor takes', event('hit', { ...hit('cross', 55).detail, armor: true }), 'hit-armor'],
     ['a guarded hit', event('guarded', { attacker: PLAYER, target: DUMMY, moveId: 'jab', chip: 0, hitStop: 6 }), 'guard'],
     ['a grab that misses', event('grab_missed', { attacker: PLAYER, moveId: 'scruff-toss' }), 'whiff'],
     ['a jump', event('jumped', { fighter: PLAYER, vx: 0, kind: 'ground' }), 'jump'],
@@ -61,6 +63,7 @@ describe('the sound cues', () => {
     expect(names(active('jab'))).toEqual(['whiff']);
     expect(names(active('dash-kicks-l'))).toEqual(['whiff']);
     expect(names(active('jab'), hit('jab', 30))).toEqual(['hit-light']);
+    expect(names(active('jab'), event('hit', { ...hit('jab', 30).detail, armor: true }))).toEqual(['hit-armor']);
     expect(names(active('fox-fire-l'))).toEqual([]);
     expect(names(active('nine-tail-flare-l'))).toEqual([]);
   });
@@ -193,6 +196,17 @@ describe('the recipes', () => {
     expect(soundLength('hit-heavy')).toBeGreaterThan(soundLength('hit-medium'));
     expect(lowest('hit-medium')).toBeLessThan(lowest('hit-light'));
     expect(lowest('hit-heavy')).toBeLessThan(lowest('hit-medium'));
+  });
+
+  it('makes the armored hit dull: no part of it is as high as the lowest start of a light or a medium hit', () => {
+    const starts = (name: SoundName): number[] => RECIPES[name].map((l) => Math.max(l.from, l.to));
+    const noise = (name: SoundName): number[] => RECIPES[name].filter((l) => l.source === 'noise').map((l) => Math.max(l.from, l.to));
+    for (const name of ['hit-light', 'hit-medium'] as const) {
+      expect(Math.max(...noise('hit-armor')), name).toBeLessThan(Math.min(...noise(name)) / 2);
+      expect(lowest('hit-armor'), name).toBeLessThan(lowest(name));
+    }
+    expect(Math.max(...starts('hit-armor'))).toBeLessThan(500);
+    expect(soundLength('hit-armor')).toBeLessThan(0.2);
   });
 
   it('never lets the limit reach the clip level', () => {
