@@ -3,7 +3,8 @@ import { createGamepadReader, type PadSource } from '../src/shell/gamepad.ts';
 import { FIGHTER_KEYS, fighterKeyCommand, trainingKeyCommand } from '../src/drivers/index.ts';
 import { fighterErrors, parseShellOptions } from '../src/shell/hook.ts';
 import {
-  buttonBit, gamepadLayoutText, inputCommand, inputFromGamepad, inputFromKeys, joinInputs, KEYMAP, PADMAP, type GamepadRecord,
+  buttonBit, DEFAULT_LAYOUT, gamepadLayoutText, inputCommand, inputFromGamepad, inputFromKeys, joinInputs, keyLabel, KEYMAP, keyNames, LAYOUTS,
+  nextLayout, PADMAP, RESERVED_KEYS, type GamepadRecord,
 } from '../src/shell/input.ts';
 import { MAX_TICKS_PER_FRAME, TICK_MS, ticksDue } from '../src/shell/loop.ts';
 import { BUTTON_ORDER, createGame, DUMMY, PLAYER, type InputState } from '../src/core/index.ts';
@@ -34,6 +35,57 @@ describe('the keyboard mapping', () => {
     const a = inputFromKeys(new Set(['KeyD']));
     expect(inputCommand(0, a, a)).toBeNull();
     expect(inputCommand(0, { x: 0, z: 0, buttons: 0 }, a)).toEqual({ kind: 'input', fighter: 0, x: 1, z: 0, buttons: 0 });
+  });
+});
+
+describe('the key layouts', () => {
+  const inputs = [...BUTTON_ORDER, 'left', 'right', 'up', 'down'].sort();
+
+  it('has the old layout as the preset classic, and starts with arrows', () => {
+    expect(LAYOUTS.classic).toBe(KEYMAP);
+    expect(DEFAULT_LAYOUT).toBe('arrows');
+    expect(nextLayout('arrows')).toBe('classic');
+    expect(nextLayout('classic')).toBe('arrows');
+  });
+
+  it.each(Object.entries(LAYOUTS))('%s has 12 keys, one for each input, and no reserved key', (_, layout) => {
+    expect(Object.keys(layout)).toHaveLength(12);
+    expect(Object.values(layout).sort()).toEqual(inputs);
+    expect(Object.keys(layout).filter((code) => RESERVED_KEYS.has(code))).toEqual([]);
+  });
+
+  it('gives each key of arrows its input', () => {
+    expect(LAYOUTS.arrows).toEqual({
+      ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+      KeyA: 'lp', KeyS: 'mp', KeyD: 'hp', KeyZ: 'lk', KeyX: 'mk', KeyC: 'hk', Space: 'jump', ShiftLeft: 'guard',
+    });
+  });
+
+  it('reads the same keys by the layout, and by classic with no layout', () => {
+    const keys = new Set(['ArrowRight', 'KeyA']);
+    expect(inputFromKeys(keys, LAYOUTS.arrows)).toEqual({ x: 1, z: 0, buttons: buttonBit('lp') });
+    expect(inputFromKeys(keys)).toEqual({ x: -1, z: 0, buttons: 0 });
+  });
+
+  it('reserves the keys of the pages, the browser and the system', () => {
+    const codes = [
+      'Enter', 'KeyP', 'KeyN', 'KeyV', 'KeyB', 'KeyR', 'KeyM', 'Minus', 'Equal', 'Digit0', 'Digit1', 'Digit9', 'F1', 'F2', 'F12',
+      'Escape', 'Tab', 'MetaLeft', 'MetaRight', 'ContextMenu', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight',
+      'CapsLock', 'NumLock', 'ScrollLock', ...Object.keys(FIGHTER_KEYS),
+    ];
+    expect(codes.filter((code) => !RESERVED_KEYS.has(code))).toEqual([]);
+  });
+
+  it.each([
+    ['KeyA', 'A'], ['Digit7', '7'], ['Numpad4', 'NUM 4'], ['ArrowUp', '↑'], ['ArrowDown', '↓'], ['ArrowLeft', '←'], ['ArrowRight', '→'],
+    ['Space', 'SPACE'], ['ShiftLeft', 'SHIFT'], ['ShiftRight', 'R SHIFT'], ['Comma', 'COMMA'], ['Semicolon', 'SEMICOL'],
+  ])('names the key %s as %s', (code, name) => {
+    expect(keyLabel(code)).toBe(name);
+  });
+
+  it('names the keys of some inputs', () => {
+    expect(keyNames(LAYOUTS.arrows, 'up', 'lp', 'guard')).toBe('↑ A SHIFT');
+    expect(keyNames({}, 'up')).toBe('?');
   });
 });
 

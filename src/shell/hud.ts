@@ -7,6 +7,7 @@ import {
   BUTTON_ORDER, currentMove, DUMMY, flightOf, PLAYER,
   type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputSample, type StepContext,
 } from '../core/index.ts';
+import { KEYMAP, keyNames, type KeyLayout } from './input.ts';
 
 // --- the model (pure) -------------------------------------------------------------------------------------------
 
@@ -322,12 +323,15 @@ export interface SoundStatus {
 export interface Hud {
   /** Takes the events of one tick, and the state after it. */
   note(events: readonly GameEvent[], state: GameState): void;
-  draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus): void;
+  /** `layout` is the key layout of now. The key line shows its names. */
+  draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout): void;
 }
 
-/** The key line. The keys 5 and 6 are `FIGHTER_KEYS` of the key driver. */
-export const keyLines = (soundOn: boolean, player: string, dummy: string): string => [
-  `move W A S D   punch U I O   kick J K L   jump Space   guard + lock Left Shift   next fighter: 5 player (${player})  6 dummy (${dummy})`,
+/** The key line, with the key names of the layout. The keys 5 and 6 are `FIGHTER_KEYS` of the key driver. */
+export const keyLines = (soundOn: boolean, player: string, dummy: string, layout: KeyLayout = KEYMAP): string => [
+  `move ${keyNames(layout, 'up', 'left', 'down', 'right')}   punch ${keyNames(layout, 'lp', 'mp', 'hp')}   kick ${keyNames(layout, 'lk', 'mk', 'hk')}`
+  + `   jump ${keyNames(layout, 'jump')}   guard + lock ${keyNames(layout, 'guard')}   0 next key layout`
+  + `   next fighter: 5 player (${player})  6 dummy (${dummy})`,
   `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
 ].join('\n');
 
@@ -473,7 +477,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     });
   }
 
-  function draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus): void {
+  function draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout): void {
     if (!on) return;
     const model = hudModel(state, memory, ctx);
     if (!model) return;
@@ -509,7 +513,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     setText(acceptedInput, accepted?.input ?? '');
 
     setText(clock, `tick ${state.tick}${paused ? '  PAUSED' : ''}${boxes ? `  boxes on  sounds ${sound.played}` : ''}${state.freeze > 0 ? '  FREEZE' : ''}`);
-    setText(keyBox, keyLines(sound.on, player.name, dummy.name));
+    setText(keyBox, keyLines(sound.on, player.name, dummy.name, layout));
     drawFrames(model.frames);
   }
 
