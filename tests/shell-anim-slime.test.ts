@@ -1,0 +1,141 @@
+// The clips of the slime (task 0404): a pose for each status, the crawl, and the pose for a core state.
+import { describe, expect, it } from 'vitest';
+import { movementOf } from '../src/core/context.ts';
+import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameState } from '../src/core/index.ts';
+import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
+import { lastFrame } from '../src/shell/anim/clip.ts';
+import { slimeMotionFrame, slimePoseOf } from '../src/shell/anim/slime-animate.ts';
+import { SLIME_CLIPS } from '../src/shell/anim/slime-statuses.ts';
+import { SLIME_SWAY_FRAMES } from '../src/shell/rig/slime-sampler.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+/** The compiler wants every status here, so a new status needs a clip. */
+const STATUSES = Object.keys({
+  neutral: 0, dash: 0, backdash: 0, air: 0, guard: 0, move: 0, hitstun: 0, blockstun: 0, launched: 0, knockdown: 0, getup: 0, thrown: 0,
+} satisfies Record<FighterStatus, 0>) as FighterStatus[];
+
+function slime(over: Partial<FighterState> = {}): FighterState {
+  const f = createGame({ seed: 1, playerFighter: 'slime' }, ctx).fighters[PLAYER];
+  if (!f) throw new Error('no player');
+  return { ...f, ...over };
+}
+const { walkSpeedX, jumpSpeedY, lockWalkPermille, dashTicks, backdashTicks } = movementOf(slime(), ctx);
+const guardSpeed = (walkSpeedX * lockWalkPermille) / 1000;
+const vel = (x: number, y = 0): FighterState['vel'] => ({ x, y, z: 0 });
+const pose = (over: Partial<FighterState>): ReturnType<typeof slimePoseOf> => slimePoseOf(slime(over), ctx);
+/** How far the top is in front of the base, in metres. */
+const leanOf = ({ points }: ReturnType<typeof slimePoseOf>): number => (points.at(-1)?.x ?? 0) - (points[0]?.x ?? 0);
+
+describe('the clips of the slime', () => {
+  it('cover each fighter status, with a pose of its own', () => {
+    expect(Object.keys(SLIME_CLIPS.status).sort()).toEqual([...STATUSES].sort());
+    // A later task adds the clips of the moves. Until then, a move shows the stand.
+    const poses = STATUSES.filter((s) => s !== 'move').map((status) => JSON.stringify(pose({ status, statusTicks: 8, ticksLeft: 8 })));
+    expect(new Set(poses).size).toBe(STATUSES.length - 1);
+  });
+
+  it('have rising frame numbers', () => {
+    for (const { motion: { name, keys } } of [...Object.values(SLIME_CLIPS.status), SLIME_CLIPS.walk, SLIME_CLIPS.guardWalk, SLIME_CLIPS.guardWalkBack]) {
+      keys.slice(1).forEach((k, i) => expect(k.f, name).toBeGreaterThan(keys[i]?.f ?? Infinity));
+    }
+  });
+
+  it('close each loop, also for the sway', () => {
+    const states: Partial<FighterState>[] = [
+      { status: 'neutral' }, { status: 'guard' }, { vel: vel(walkSpeedX) }, { status: 'guard', vel: vel(guardSpeed) }, { status: 'guard', vel: vel(-guardSpeed) },
+    ];
+    for (const over of states) {
+      const { motion } = slimeMotionFrame(slime(over), ctx);
+      const round = lastFrame(motion) / 2;
+      if (motion.keys.some((k) => (k.pose.body.sway ?? 0) !== 0)) expect(round % SLIME_SWAY_FRAMES, motion.name).toBe(0);
+      expect(pose({ ...over, statusTicks: 3 }), motion.name).toEqual(pose({ ...over, statusTicks: 3 + round }));
+    }
+  });
+});
+
+describe('the pose of the slime for a core state', () => {
+  it('selects the walk and the two walks of the guard, for both facings', () => {
+    const motionOf = (over: Partial<FighterState>): unknown => slimeMotionFrame(slime(over), ctx).motion;
+    for (const facing of [1, -1] as const) {
+      expect(motionOf({ facing, vel: vel(walkSpeedX * facing) })).toBe(SLIME_CLIPS.walk.motion);
+      expect(motionOf({ facing, status: 'guard', vel: vel(guardSpeed * facing) })).toBe(SLIME_CLIPS.guardWalk.motion);
+      expect(motionOf({ facing, status: 'guard', vel: vel(-guardSpeed * facing) })).toBe(SLIME_CLIPS.guardWalkBack.motion);
+    }
+  });
+
+  it('moves a base that holds the floor back as fast as the body goes forward', () => {
+    for (const [clip, speed] of [[SLIME_CLIPS.walk, walkSpeedX], [SLIME_CLIPS.guardWalk, guardSpeed]] as const) {
+      const { motion } = clip;
+      const round = lastFrame(motion) / 2;
+      const held = motion.keys.filter((k) => k.f <= round / 2);
+      held.slice(1).forEach((k, i) => {
+        const before = held[i] ?? k;
+        expect(((before.root.x - k.root.x) / (k.f - before.f)) * 10000 / speed, motion.name).toBeCloseTo(1, 1);
+      });
+    }
+  });
+
+  it('walks with a stretch and a squash', () => {
+    const round = lastFrame(SLIME_CLIPS.walk.motion) / 2;
+    const long = Array.from({ length: round }, (_, statusTicks) => pose({ vel: vel(walkSpeedX), statusTicks }).long);
+    expect(Math.max(...long)).toBeGreaterThan(1.1);
+    expect(Math.min(...long)).toBeLessThan(0.9);
+  });
+
+  it('jumps with a stretch up, and is a ball at the apex of its own jump speed', () => {
+    const at = (y: number): Partial<FighterState> => ({ status: 'air', grounded: false, vel: vel(0, y) });
+    expect(slimeMotionFrame(slime(at(0)), ctx).frame).toBe(lastFrame(SLIME_CLIPS.status.air.motion) / 2);
+    const [up, apex, down] = [jumpSpeedY, 0, -jumpSpeedY].map((y) => pose(at(y)).long);
+    expect(up).toBeGreaterThan(1.3);
+    expect(apex).toBeLessThan(0.95);
+    expect(down).toBeGreaterThan(1.1);
+  });
+
+  it('leans forward in a dash and back in a back dash', () => {
+    expect(leanOf(pose({ status: 'dash', ticksLeft: Math.round(dashTicks * 0.6) }))).toBeGreaterThan(0.3);
+    expect(leanOf(pose({ status: 'backdash', ticksLeft: Math.round(backdashTicks * 0.8) }))).toBeLessThan(-0.2);
+  });
+
+  it('bends back from a hit, is low in the guard, and is a puddle after a knockdown', () => {
+    expect(leanOf(pose({ status: 'hitstun', ticksLeft: 13 }))).toBeLessThan(-0.25);
+    expect(pose({ status: 'guard' }).long).toBeLessThan(0.8);
+    const puddle = pose({ status: 'knockdown', ticksLeft: 5 });
+    expect(puddle.long).toBeLessThan(0.35);
+    expect(Math.min(...puddle.wide)).toBeGreaterThan(1.2);
+  });
+
+  it('stands at the end of the getup and of the hit stun', () => {
+    const stand = pose({ status: 'move' });
+    for (const status of ['getup', 'hitstun'] as const) {
+      const end = pose({ status, ticksLeft: 0 });
+      expect(end.long, status).toBeCloseTo(stand.long, 6);
+      expect(end.points.at(-1)?.y, status).toBeCloseTo(stand.points.at(-1)?.y ?? 0, 1);
+    }
+  });
+
+  it('holds in hit stop, and is the same for the same input, in a real fight', () => {
+    const player = makeKeyPlayer(1);
+    let held = { x: 0, z: 0, buttons: 0 } as FighterState['input']['held'];
+    let state: GameState = createGame({ seed: 1, dummyFighter: 'slime' }, ctx);
+    const seen = new Set<FighterStatus>();
+    let holds = 0;
+    for (let i = 0; i < 600; i++) {
+      const before = state.fighters[DUMMY];
+      const next = keyFrameCommands(player.next(state, ctx), held, state);
+      held = next.held;
+      state = step(state, next.commands, ctx).state;
+      const now = state.fighters[DUMMY];
+      if (!before || !now) throw new Error('no dummy');
+      seen.add(now.status);
+      const shown = slimePoseOf(now, ctx);
+      expect(slimePoseOf(structuredClone(now), ctx)).toEqual(shown);
+      if (before.hitStop > 0 && now.hitStop === before.hitStop - 1 && now.status === before.status) {
+        expect(shown).toEqual(slimePoseOf(before, ctx));
+        holds += 1;
+      }
+    }
+    expect(holds).toBeGreaterThan(10);
+    expect([...seen]).toEqual(expect.arrayContaining(['neutral', 'hitstun', 'launched', 'knockdown', 'getup']));
+  });
+});
