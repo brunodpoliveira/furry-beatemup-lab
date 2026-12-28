@@ -54,11 +54,16 @@ function freeTick(state: GameState, f: FighterState, ctx: StepContext, events: G
   f.vel.z = mulPermille(buffedSpeed(f, held.z * rules.walkSpeedZ, ctx), part) || 0;
 }
 
-/** The stick turns a free fighter. The held guard button locks the facing. */
+/**
+ * The stick turns a free fighter. The held guard button locks the facing.
+ * The newest sample holds the stick that made the turn, so it reads as forward from now on. Each older sample keeps its `fwd`.
+ */
 function turn(state: GameState, f: FighterState, events: GameEvent[]): void {
   const { x } = f.input.held;
   if (x === 0 || x === f.facing || isHeld(f.input, 'guard')) return;
   f.facing = x;
+  const newest = f.input.history.at(-1);
+  if (newest?.x === x) newest.fwd = 1;
   emit(state, events, 'facing_changed', { fighter: f.id, facing: x });
 }
 
@@ -79,14 +84,16 @@ function tryJump(state: GameState, f: FighterState, ctx: StepContext, events: Ga
 }
 
 /**
- * True: the stick changed to `fwd` two times inside `maxTicks`, the second time on this tick.
+ * True: the stick changed to `fwd` two times inside `maxTicks`, the second time on this tick, and both times to the same side.
+ * After a turn, a tap to each side can be a tap forward. Those two are not a double tap.
  * A sample with the same x is not a tap: a button press after a turn changes `fwd`, but the stick did not move.
  */
 function doubleTap(history: readonly InputSample[], fwd: Sign, tick: number, maxTicks: number): boolean {
   const taps = history.filter((s, i) => s.fwd === fwd && s.x !== (history[i - 1]?.x ?? 0));
   const last = taps.at(-1);
   const first = taps.at(-2);
-  return last !== undefined && first !== undefined && last.tick === tick && last.tick - first.tick <= maxTicks;
+  return last !== undefined && first !== undefined && last.x === first.x
+    && last.tick === tick && last.tick - first.tick <= maxTicks;
 }
 
 function startDash(state: GameState, f: FighterState, back: boolean, ctx: StepContext, events: GameEvent[]): void {

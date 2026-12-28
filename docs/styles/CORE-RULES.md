@@ -135,8 +135,6 @@ export const MOTIONS = ['none', 'forward', 'qcf', 'qcb', 'rise', 'qcf-qcf', 'cha
 circleStepTicks: pos,   // ticks from one main direction of the turn to the next. PROPOSED: 12
 ```
 
-`content/rules.json` does not have the value yet, because task 0617 did not own that file. The schema gives 12 until then.
-
 ### Events
 
 - `motion_read` with the motion `full`. The event exists.

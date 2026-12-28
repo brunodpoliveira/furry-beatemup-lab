@@ -52,7 +52,10 @@ export interface InputState {
   buttons: number;
 }
 
-/** One change of the held input. `fwd` is x relative to the facing at that tick: 1 forward, -1 back. */
+/**
+ * One change of the held input. `fwd` is x relative to the facing at that tick: 1 forward, -1 back.
+ * When the stick of that sample turns the fighter, `fwd` becomes 1.
+ */
 export interface InputSample extends InputState {
   tick: number;
   fwd: Sign;
