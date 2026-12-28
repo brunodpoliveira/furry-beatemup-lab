@@ -10,6 +10,7 @@ const moves = new Map(CONTENT_FILES.moves.parse(movesJson).map((m) => [m.id, m])
 /** The style and the special that it lends. The style `tendril` is open for Bruno, so it lends nothing. */
 const LENDS = {
   brawler: 'fox-fire', feral: 'thicket-ram', ooze: 'slab-drop', beamtech: 'lumen-lance', bruiser: 'creeping-fault', grappler: 'long-haul', shadow: 'eventide-step',
+  leech: 'bone-picker',
 };
 
 describe('the lent moves of the styles', () => {

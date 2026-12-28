@@ -106,13 +106,14 @@
     "species": "wolf",
     "bodyType": "normal",
     "bodyPlan": "biped",
-    "styleId": "brawler",
-    "health": 1000,
+    "styleId": "leech",
+    "health": 950,
     "boxes": {
       "stand": { "w": 5000, "h": 17000, "depth": 2500 },
       "air": { "w": 5000, "h": 12000, "depth": 2500 },
       "push": { "w": 4500, "depth": 2500 }
-    }
+    },
+    "movement": { "walkSpeedX": 420, "walkSpeedZ": 280 }
   },
   {
     "id": "dragon",

@@ -129,5 +129,21 @@
       "prism-flood-l", "prism-flood-m", "prism-flood-h"
     ],
     "lends": ["lumen-lance-l", "lumen-lance-m", "lumen-lance-h"]
+  },
+  {
+    "id": "leech",
+    "name": "Leech",
+    "moves": [
+      "lean-jab", "heel-nick", "hungry-paw", "gaunt-kick", "famine-claw", "winter-heel",
+      "sky-nick", "lean-knee", "hungry-swipe", "gaunt-spin", "famine-drop", "winter-stamp",
+      "hackle-raise", "hock-cut",
+      "hunger-lunge-l", "hunger-lunge-m", "hunger-lunge-h",
+      "bone-picker-l", "bone-picker-m", "bone-picker-h",
+      "whetted-fang-l", "whetted-fang-m", "whetted-fang-h",
+      "sheepskin-l", "sheepskin-m", "sheepskin-h",
+      "rag-shake",
+      "lean-season-l", "lean-season-m", "lean-season-h"
+    ],
+    "lends": ["bone-picker-l", "bone-picker-m", "bone-picker-h"]
   }
 ]

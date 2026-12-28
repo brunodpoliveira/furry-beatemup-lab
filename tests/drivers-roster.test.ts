@@ -23,6 +23,8 @@ const LARGE_GRAPPLER = ctx.content.fighters.find((f) => f.bodyType === 'large' &
 const AIR_DASHER = ctx.content.fighters.find((f) => f.movement?.airDash && f.styleId === 'shadow')!.id;
 /** The fighter with a flight. Its style has beams, shots from the air and moves of the type `self`. */
 const FLYER = ctx.content.fighters.find((f) => ctx.movesByStyle.get(f.styleId)!.some((m) => m.buff?.flight))!.id;
+/** The fighter with a borrow. Its style has drains, a damage buff and a rush that grabs on hit. */
+const BORROWER = ctx.content.fighters.find((f) => ctx.movesByStyle.get(f.styleId)!.some((m) => m.buff?.borrow))!.id;
 /** A large fighter with the style of the fox. The content has none, so it is in this context only. */
 const LARGE_BRAWLER = 'large-fox';
 const brawlerCtx = makeContext({
@@ -120,7 +122,7 @@ describe('the species scenario', () => {
 
   it('finds a hit of another move, a play that is missing and a stuck state', () => {
     expect(checkRun(run.events.map((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, moveId: 'cross' } } : e))))
-      .toContain('wolf against dummy: the hits are [cross], and not one jab');
+      .toContain('wolf against dummy: the hits are [cross], and not one lean-jab');
     expect(checkRun(run.events.filter((e) => !(e.name === 'fighter_changed' && e.detail.to === 'tent-kraken'))))
       .toContain('fox against tent-kraken: 0 plays, and not 1');
     // The dummy goes into hit stun and never comes out.
@@ -138,9 +140,9 @@ describe('the kinds of a content', () => {
   };
   const box = fox.boxes;
 
-  it('are eight players and five dummies in the roster, and the fox stands for the training dummy', () => {
+  it('are nine players and five dummies in the roster, and the fox stands for the training dummy', () => {
     const { players, dummies } = kindsOf(ctx.content.fighters);
-    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', FLYER, LARGE, AIR_DASHER, LARGE_GRAPPLER]);
+    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', FLYER, BORROWER, LARGE, AIR_DASHER, LARGE_GRAPPLER]);
     expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
   });
 
@@ -234,6 +236,16 @@ describe('a run with other fighters', () => {
     const count = (name: GameEvent['name']): number => result.events.filter((e) => e.name === name).length;
     expect(count('buff_started')).toBeGreaterThanOrEqual(3);
     expect(count('buff_ended')).toBe(count('buff_started'));
+  });
+
+  it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the borrow, with no stuck state, seed %i', (seed) => {
+    const moves = ctx.movesByStyle.get(ctx.fighterById.get(BORROWER)!.styleId)!;
+    const result = runScenario({ ...findScenario('training-keys'), ticks: 9000 }, seed, { ctx, playerFighter: BORROWER });
+    expect(checkStuck(result)).toEqual([]);
+    expect(result.finalState.fighters.map((f) => f.status)).toEqual(['neutral', 'neutral']);
+    expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
+    const started = new Set(result.events.filter((e) => e.name === 'move_started' && e.detail.fighter === 0).map((e) => e.detail.moveId));
+    expect(moves.filter((m) => !started.has(m.id)).map((m) => m.id)).toEqual([]);
   });
 
   it('the key driver does each move with the charge motion, to the right and to the left, and it hits', () => {

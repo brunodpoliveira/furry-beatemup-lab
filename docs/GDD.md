@@ -535,7 +535,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 
 ## 16. The roster
 
-This section has the first fighter of each body plan, the two fighters with the large body type, and Gloam and Diode, which have their own health and movement. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
+This section has the first fighter of each body plan, the two fighters with the large body type, and Gloam, Diode and Tithe, which have their own health and movement. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
 
 ### The bodies
 
@@ -551,6 +551,7 @@ Sizes are in metres. The width is along the stage. The depth is the full depth i
 | Burl | `bear` | biped | grappler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 | Gloam | `sergal` | biped | shadow | 0.50 x 1.70 x 0.50 | 0.50 x 1.20 x 0.50 | 0.45 x 0.50 |
 | Diode | `protogen` | biped | beamtech | 0.50 x 1.70 x 0.50 | 0.50 x 1.20 x 0.50 | 0.45 x 0.50 |
+| Tithe | `wolf` | biped | leech | 0.50 x 1.70 x 0.50 | 0.50 x 1.20 x 0.50 | 0.45 x 0.50 |
 
 - The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
 - Scoria and Burl have the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. They have the armor of section 7.
@@ -570,6 +571,7 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Burl | 280, 190 | 760 for 18 ticks | 600 for 14 ticks, with 4 safe ticks and not 6 | 1,120, 360 |
 | Gloam | 460, 300 | 1,050 for 16 ticks | 900 for 12 ticks | 1,240, 460 |
 | Diode | 360, 240 | 850 for 16 ticks | 850 for 14 ticks | 1,150, 360 |
+| Tithe | 420, 280 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
 
 Two fighters have an air dash (section 7), 2 for each time in the air:
 
@@ -578,7 +580,7 @@ Two fighters have an air dash (section 7), 2 for each time in the air:
 
 ### The rules
 
-- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, Burl has the move list of section 22, Gloam has the move list of section 23, and Diode has the move list of section 24.
+- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, Burl has the move list of section 22, Gloam has the move list of section 23, Diode has the move list of section 24, and Tithe has the move list of section 25.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
 - The scale of the large body lifts the low edge of its strikes. With the brawler style on a large body, five normals and the dash kicks go over the slimes. No fighter has this pair now. The strikes of Scoria and Burl reach down farther, so each of their ground strikes touches each body.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
@@ -856,7 +858,7 @@ The content has 17 fighters, in this order:
 | Dollop | `slime` | slime | slime | normal | `ooze` | PROPOSED |
 | Sargasso | `tentacle` | tentacle | tentacle | normal | `tendril` | PROPOSED |
 | Diode | `protogen` | protogen | biped | normal | `beamtech` | PROPOSED |
-| Tithe | `wolf` | wolf | biped | normal | `brawler` | PROPOSED |
+| Tithe | `wolf` | wolf | biped | normal | `leech` | PROPOSED |
 | Scoria | `dragon` | dragon | biped | large | `bruiser` | PROPOSED |
 | Gloam | `sergal` | sergal | biped | normal | `shadow` | PROPOSED |
 | Burl | `bear` | bear | biped | large | `grappler` | PROPOSED |
@@ -868,10 +870,9 @@ The content has 17 fighters, in this order:
 | Tarn | `slime-dragon` | dragon | slime | normal | `ooze` | PROPOSED |
 | Brine | `tent-kraken` | kraken | tentacle | normal | `tendril` | PROPOSED |
 
-- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Diode, Scoria, Burl and Gloam have only the boxes: their health and their movement are their own.
+- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Diode, Tithe, Scoria, Burl and Gloam have only the boxes: their health and their movement are their own.
 - Scoria and Burl have the large body type, so they have its scale and its armor (section 7).
-- Scoria has the bruiser style (section 21), Burl has the grappler style (section 22), Gloam has the shadow style (section 23), and Diode has the beamtech style (section 24).
-- Tithe fights as the fox does for now. A later task gives it its own style, health and movement. `docs/styles/` has the design.
+- Scoria has the bruiser style (section 21), Burl has the grappler style (section 22), Gloam has the shadow style (section 23), Diode has the beamtech style (section 24), and Tithe has the leech style (section 25).
 - A fighter of a new species shows the model of its body plan until it has its own model.
 - The keys 5 and 6 of the training room go through all 17 fighters.
 - The scenario `roster` plays each kind of player against each kind of dummy one time. Two fighters with the same style, body and movement are one kind of player.
@@ -1252,6 +1253,100 @@ The tests play each combo on the training dummy with real inputs. Combo 3 starts
 | MP, MK, HP, heavy glint bolt, hyper | 24 | 347 |
 | Medium beacon pillar, hyper | 21 | 261 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 271 |
+
+Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
+
+A playtest must tune every number in this section.
+
+## 25. The leech style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: a hungry fighter that gets paid for each trade. Tithe (`wolf`) stays close. Its hits take health and meter from the opponent, and one bite takes a special move. The signature is the borrow: for 8 to 12 seconds, Tithe uses one special of the opponent.
+
+The style uses the rules of section 7. `docs/styles/leech.md` has the full data: the boxes, the stun, the cancels and the combos.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| Five moves drain. Two give back health, and three take meter from the opponent. | Each drain is small. A heavy hunger lunge alone gives back 34 health. A guarded hit drains nothing. |
+| A buff of 6 to 8 seconds: 10 to 20 percent more damage, and a faster walk and dash. | The buff needs a hit of the whetted fang, and that move has no safe frames. |
+| One special of the opponent for 8, 10 or 12 seconds. | It has no shot of its own. The tendril style lends nothing now. |
+| The frames and the advantage of the normals of the brawler, and a faster walk. | The shortest ground normals of the bipeds. The chain does 345 damage, and the health is 950. |
+| The sheepskin works in a combo: a chain can cancel into it. | The guard stops the sheepskin, and then Tithe is at -15 to -19. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Lean jab | LP | 4 | 3 | 7 | 30 | The lead paw snaps out a short way. |
+| Heel nick | LK | 5 | 3 | 9 | 35 | The front foot cuts low at the heel of the target. |
+| Hungry paw | MP | 6 | 4 | 12 | 50 | The open paw reaches for the chest and pulls back. |
+| Gaunt kick | MK | 7 | 4 | 14 | 55 | A thin, straight kick to the belly. |
+| Famine claw | HP | 9 | 5 | 18 | 80 | The claws come down from the shoulder to the hip of the target. |
+| Winter heel | HK | 11 | 5 | 20 | 95 | The body turns, and the heel swings around at head height. The longest reach of the normals: 1.25 m. |
+| Sky nick | LP in the air | 4 | 6 | until landing | 30 | One paw snaps forward. |
+| Lean knee | LK in the air | 5 | 6 | until landing | 35 | One knee pushes forward under the body. |
+| Hungry swipe | MP in the air | 6 | 6 | until landing | 50 | The claws swipe down and forward. |
+| Gaunt spin | MK in the air | 7 | 6 | until landing | 55 | The body spins one time with one leg out. |
+| Famine drop | HP in the air | 8 | 6 | until landing | 75 | Both paws come down from over the head. An air finisher with a spike. |
+| Winter stamp | HK in the air | 9 | 6 | until landing | 80 | Both feet stamp straight down. An air finisher with a spike. |
+
+- The full chain does 345 damage before the damage scale. That is 4.2 percent less than the brawler, on purpose.
+- The six ground normals have the frames of the brawler. Four of them are 5 to 10 cm shorter.
+- The light normals are at -1 and -2 on guard, and the heavy normals are at -6 and -7, as with the brawler.
+- The air normals have the frames and the damage of the brawler.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Hackle raise | forward + HP | 8 | 5 | 22 | 80 | The back rises, and one paw rips up from the knee to the sky. The launcher. On hit, JMP follows the target. |
+| Hock cut | forward + HK | 10 | 5 | 24 | 75 | The body drops low, and the claws cut across the back of the legs. Knockdown. Hits a wide depth band. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Hunger lunge | QCF + punch | rush | 9 / 10 / 11 | 2 hits of 40 / 2 hits of 50 / 3 hits of 40 | A low jump forward with the jaws open. The last hit is a knockdown. Tithe gets 30 percent of the damage as health. |
+| Bone picker | QCF + kick | strike | 10 / 12 / 14 | 60 / 70 / 80 | A low turn with the leg out. It moves 100, 150 or 200 meter points from the target to Tithe. |
+| Whetted fang | forward, down, down-forward + punch | strike | 5 / 6 / 7 | 70 / 85 / 100 | A jump straight up with one claw high. The hit launches, and the target lies after it. On a hit, the buff starts. |
+| Sheepskin | forward, down, down-forward + kick | rush, grab on hit | 10 / 12 / 14 | 30, then 2 hits of 20 | A short lunge and a bite that holds. It takes 120 meter points, and the borrow starts with the hold. |
+
+- The buff of the whetted fang lasts 360, 420 or 480 ticks. The damage is 110, 115 or 120 percent. The walk and the dash are at 110 percent.
+- The borrow lasts 480, 600 or 720 ticks. While it runs, the input of the sheepskin gives the special that the style of the opponent lends. LK gives its light record, MK the medium one and HK the heavy one.
+- A fighter has one buff at a time, so a borrow ends the buff of the whetted fang.
+- A target in the air takes only the first hit of the sheepskin. No hold and no borrow start.
+- The leech style lends the bone picker, for the mirror match.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Rag shake | LP + LK, near the target | grab | 5 | The jaws take the target by the collar, shake it three times and drop it. It does 40 damage, then 3 hits of 20: 94 with the damage scale. It takes 120 meter points. It beats the guard. A miss has 24 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Lean season | QCF, QCF + punch | rush | 8 after a freeze of 30 ticks | One bar. Tithe runs through the target with bite after bite: 7 hits of 30, then 80. The last hit launches. Tithe gets 25 percent of the damage as health. |
+
+The three punches give the same hyper, as with the brawler. The whole move takes 226 ticks with its freeze and its hit stops.
+
+### The combos
+
+The tests play each combo on the training dummy with real inputs, from 0.6 m.
+
+| Combo | Hits | Damage |
+|---|---|---|
+| The full ground chain, heavy bone picker. It takes 200 meter points. | 7 | 307 |
+| The same combo in the time of the heavy buff | 7 | 367 |
+| MP, MK, HP, light sheepskin. The borrow starts. | 6 | 227 |
+| The full ground chain, light hunger lunge, hyper. It gives back 27 health. | 15 | 377 |
+| Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 306 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
 

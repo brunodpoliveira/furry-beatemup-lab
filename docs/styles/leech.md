@@ -13,7 +13,7 @@ Archetype: close-range fighter that drains health and meter, gets short buffs, a
 
 - **How it wins:** It trades at close range, and each trade pays. Its hits give it health, meter and a buff, and they take meter from the opponent.
 - **Strong points:** Drains on five moves. A damage buff. One special of the opponent for 8 to 12 seconds. The first full bar of the two fighters.
-- **Weak points:** The shortest reach of the normal bodies. No shot of its own. No move with safe frames. Each drain is small, so a short fight gives it nothing.
+- **Weak points:** The shortest ground normals of the bipeds. No shot of its own. No move with safe frames. Each drain is small, so a short fight gives it nothing.
 
 ## 2. The fighter
 
@@ -191,7 +191,7 @@ The frames and the damage are the ones of the air normals of the brawler. Then t
 | Meter | `80 for each hit` | same | same |
 
 The drain counts the damage after the damage scale. A guarded hit gives nothing.
-A heavy lunge with no scale gives 36 health: 12 for each hit.
+A heavy lunge with no scale gives 36 health: 12 for each hit. Alone, it gives 34, because the scale takes a part of the third hit.
 
 ### Bone picker
 
@@ -199,7 +199,7 @@ A heavy lunge with no scale gives 36 health: 12 for each hit.
 |---|---|---|---|
 | Frames | `10 / 5 / 20` | `12 / 5 / 22` | `14 / 5 / 24` |
 | Damage | `60` | `70` | `80` |
-| Box | `x 0.10 to 1.20, y 0.20 to 0.90, depth 0.45` | same | same |
+| Box | `x 0.10 to 1.40, y 0.20 to 0.90, depth 0.45` | same | same |
 | On hit | `stun 22 (-2)` | `stun 24 (-2)` | `stun 26 (-2)` |
 | On guard | `stun 15 (-9)` | `stun 15 (-11)` | `stun 15 (-13)` |
 | Drain | `meter: 100 points` | `meter: 150 points` | `meter: 200 points` |
@@ -208,6 +208,7 @@ A heavy lunge with no scale gives 36 health: 12 for each hit.
 
 The target loses the points, and Tithe gets them. A target with less meter gives what it has.
 One bar is 1000 points. So the heavy kick moves a fifth of a bar.
+The box ended at 1.20 m at first. The full chain pushes the target to 1.57 m, so the kick missed it in combo 1.
 
 ### Whetted fang
 
@@ -247,7 +248,7 @@ The hyper is a ground move. So the cancel works after the landing only.
 | Cancels | `none` | same | same |
 | Meter | `80 for each hit` | same | same |
 
-It does 70 damage and takes 120 meter points. The target lands about 1.2 m away and lies.
+It does 70 damage before the scale, and 68 with it. It takes 120 meter points. The target lands about 1.4 m away and lies.
 While the buff runs, the input `rise + kick` does not give this move. It gives the special that the style of the target lends.
 LK gives the light record of that special, MK the medium record and HK the heavy record.
 A target in the air takes only the strike. Then no hold starts, and no borrow starts.
@@ -262,9 +263,10 @@ A target in the air takes only the strike. Then no hold starts, and no borrow st
 | Hold | `30 ticks, hits on the hold ticks 8, 16 and 24` |
 | End | `throw 450 / 750` |
 | Drain | `meter: 30 points for each hit` |
-| Meter | `50 for each hit` |
+| Meter | `50 for each hold hit` |
 
-It does 100 damage, as the throw of the fox does, and it takes 120 meter points.
+It does 100 damage before the scale, and 94 with it. The throw of the fox does 100 in one hit.
+It takes 120 meter points. The hold is longer than the recovery, so the attacker waits for it.
 
 ### Lean season (hyper)
 
@@ -282,8 +284,24 @@ It does 100 damage, as the throw of the fox does, and it takes 120 meter points.
 | Cancels | `none` |
 | Meter | `0` |
 
-It does 290 damage before the scale. The hyper of the brawler does 330.
-With no scale, the drain gives back about 70 health. In a combo, the scale makes it much less.
+It does 290 damage before the scale. The hyper of the brawler does 374 (measured in the core).
+Alone, it does 197 damage with the scale, and the drain gives back 46 health. In a combo, the scale makes it much less.
+The whole move takes 226 ticks with its freeze and its 8 hit stops. It is the longest move of the style.
+
+### Values from like moves
+
+The first design did not give these values. The data has the value of a like move:
+
+| Value | Data | Like move |
+|---|---|---|
+| Push of the two command normals and Whetted fang | `300` | Sky upper, Tail sweep and Rising fang |
+| Push of Hunger lunge | `240`, and `360` for the last hit | Dash kicks |
+| Push of Bone picker | `540` | Crescent tail |
+| Push of Sheepskin | `0` | Long haul |
+| Push of Lean season | `60` | Longest night |
+| Hit stun of the two air finishers | `20` | Hammer fist and Drop kick |
+| Hit stun of a hit with a launch or a knockdown on the ground | `0` | The moves of the brawler |
+| Pull of the holds of Sheepskin and Rag shake | `4 ticks, to 0.60 m` | Long haul |
 
 ### Balance against the brawler
 
@@ -333,7 +351,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### What each style lends
 
 PROPOSED: one special for each style. The lent move plays with the body of the fighter that borrows it.
-The data is `lends` in `content/styles.json` (task 0614). The row of `leech` comes with the content of that style.
+The data is `lends` in `content/styles.json` (task 0614). The row of `leech` is in the content too.
 
 | Style | Lent moves | What the borrow gives |
 |---|---|---|
@@ -349,7 +367,7 @@ The data is `lends` in `content/styles.json` (task 0614). The row of `leech` com
 
 ## 6. Combos
 
-No bot played these combos, because the core has no data for this style yet. PROPOSED: each one comes from the frame data.
+The test `tests/content-leech.test.ts` plays each combo in the core with real inputs. Each one connects when each press comes 0 to 3 ticks after the first possible tick.
 
 - The dummy stands and does not guard.
 - A test passes when one `combo_ended` event shows the hits and the damage of the result line.
@@ -363,7 +381,7 @@ No bot played these combos, because the core has no data for this style yet. PRO
 - Moves: `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `famine-claw`, `winter-heel`, `bone-picker-h`
 - Result: `7` hits and `307` damage with the damage scale. The sum before the scale is `425`.
 - Each hit: `30, 35, 45, 44, 56, 57, 40`.
-- Why it connects: the hit stun of Winter heel is 24, and the heavy Bone picker starts in 14.
+- Why it connects: the hit stun of Winter heel is 24, and the heavy Bone picker starts in 14. Its box reaches the target at 1.57 m.
 - The last hit takes 200 meter points from the dummy. Give the dummy a full bar first.
 - The events: one `drained` event with 200 meter, and one `meter_changed` for each fighter with the cause `drain`.
 

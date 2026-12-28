@@ -70,12 +70,12 @@ describe('the schema of a fighter', () => {
 });
 
 /** The fighters with a style, a health and a movement of their own. The test of that style proves the values. */
-const OWN_VALUES: ReadonlySet<string> = new Set(['protogen', 'dragon', 'sergal', 'bear']);
+const OWN_VALUES: ReadonlySet<string> = new Set(['protogen', 'wolf', 'dragon', 'sergal', 'bear']);
 
 /** The fighters of task 0601, in the order of the content: id, name, species, body plan, body type, style, base fighter. */
 const NEW_FIGHTERS = [
   ['protogen', 'Diode', 'protogen', 'biped', 'normal', 'beamtech', 'fox'],
-  ['wolf', 'Tithe', 'wolf', 'biped', 'normal', 'brawler', 'fox'],
+  ['wolf', 'Tithe', 'wolf', 'biped', 'normal', 'leech', 'fox'],
   ['dragon', 'Scoria', 'dragon', 'biped', 'large', 'bruiser', 'fox'],
   ['sergal', 'Gloam', 'sergal', 'biped', 'normal', 'shadow', 'fox'],
   ['bear', 'Burl', 'bear', 'biped', 'large', 'grappler', 'fox'],
