@@ -369,7 +369,93 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 
 ### The rules
 
-- The three new styles have no moves yet. Their fighters walk, dash, jump, guard, take hits and fall. Later tasks add the moves.
+- Bracken has the move list of section 17. The styles `ooze` and `tendril` have no moves yet. Their fighters walk, dash, jump, guard, take hits and fall. Later tasks add the moves.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
+
+## 17. The feral style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: an animal on four legs. Bracken (`quad`) fights fast, low and direct, with bites, claws, body checks and its tail. The run replaces the dash, and three moves work only from the run. The signature is the pounce: it pins the target on the floor and bites it there.
+
+The style uses the rules of section 7. It needs no rule of its own.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| The run is faster than the dash of the fox, and it has no fixed end. Three attacks come from it. | The reach is short. The nose is already 0.6 m in front of the centre, and the normals reach only 0.2 to 0.5 m past it. |
+| Each ground normal steps forward, so the chain stays close to the target. | It has no projectile and no beam. It must go to the target. |
+| The boxes are low. Each ground move touches each standing body, and none needs a reach down. | The boxes of the normals end near its own height. Only the launcher and the treetop snap hit high. |
+| The pounce does damage and leaves the target on the floor. | The guard stops each pounce and the hyper. After a guard, Bracken cannot act for a long time. |
+| The body is low, so some attacks from the air miss it. | The body is long, so it is easy to hit from the front and from behind. No move has safe frames. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Nip | LP | 4 | 3 | 7 | 30 | The neck stretches, and the front teeth snap one time. |
+| Paw swat | LK | 5 | 3 | 8 | 35 | One front paw swings low across the floor. |
+| Raking claw | MP | 6 | 4 | 12 | 50 | A front paw goes up and pulls its claws down through the target. |
+| Shoulder bump | MK | 7 | 4 | 13 | 60 | The head turns away, and the shoulder pushes into the target. |
+| Deep bite | HP | 9 | 4 | 19 | 90 | The body jumps forward half a step, and the full jaw closes. |
+| Buck kick | HK | 11 | 5 | 20 | 90 | The body turns around on its front paws, and both rear legs kick. The longest reach. |
+| Air nip | LP in the air | 4 | 6 | until landing | 30 | The teeth snap in front of the nose. |
+| Paw tap | LK in the air | 5 | 6 | until landing | 35 | Both front paws tap down and forward. |
+| Air rake | MP in the air | 6 | 6 | until landing | 50 | Both front paws pull their claws down. |
+| Brush flick | MK in the air | 7 | 6 | until landing | 55 | The body rolls, and the tail whips forward. |
+| Jaw slam | HP in the air | 8 | 6 | until landing | 75 | The jaw takes the target from above and throws it down. An air finisher with a spike. |
+| Four-paw stomp | HK in the air | 9 | 6 | until landing | 80 | All four paws push down together. An air finisher with a spike. |
+
+The full chain does 355 damage before the damage scale. The brawler does 360.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Snout heave | forward + HP | 8 | 5 | 22 | 80 | The head goes under the target, and the front legs push it up. The launcher. On hit, JMP follows the target. |
+| Ankle snap | forward + HK | 10 | 4 | 24 | 80 | The chest slides low, and the jaw bites at the feet. Knockdown. |
+
+### Moves from the run
+
+These moves start only from the run. In the run they win over the standing moves on the same buttons. The other buttons give their usual moves.
+
+| Move | Input | Type | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|---|
+| Passing bite | MP in the run | rush | 6 | 6 | 13 | 55 | The jaw snaps to the side at full speed. A special or the hyper can cancel it. |
+| Belly slide | MK in the run | rush | 7 | 12 | 20 | 65 | The body drops flat and slides into the feet of the target. Knockdown. |
+| Full-tilt pounce | HK in the run | rush, grab on hit | 8 | 10 | 22 | 45, then 3 bites of 25 | A low jump at full speed. It pins the target. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Thicket ram | QCF + punch | rush | 9 / 11 / 13 | 75 / 95 / 115 | The head goes down, and the body runs into the target. A heavier ram goes farther. |
+| Pinning pounce | QCF + kick | rush, grab on hit | 10 / 12 / 14 | 40, then 2, 3 or 4 bites of 25 | A low jump. The front paws push the target to the floor, and the jaw bites it there. |
+| Treetop snap | forward, down, down-forward + punch | strike with motion | 5 / 6 / 7 | 85 / 105 / 125 | A steep jump with a snap of the jaw. It launches, and it has a long recovery. |
+| Brush whirl | QCB + kick (hold GRD) | strike | 10 / 12 / 14 | 75 / 90 / 105 | The body turns in a full circle with the tail out. It hits in front and behind, in a wide depth band. |
+
+The rules of the pounces:
+
+- The pounce is a strike first. The guard stops it. The pinning pounce can come from a chain.
+- On a hit, the target is under Bracken for the hold. The bites come every 8 ticks. Then the target lies on the floor.
+- A target in the air takes only the strike. There is no hold.
+- The hyper can cancel a pinning pounce only on guard. After a hit, the target lies on the floor, and the hyper would miss it.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Jaw fling | LP + LK, near the target | grab | 5 | The jaw takes the target, shakes it two times and throws it. It does 60 damage, then 2 hits of 20. The target lands 2 m away. It beats the guard. A miss has 24 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Bramble frenzy | QCF, QCF + punch | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. The body charges 3 m and hits for 50. Then it holds the target for 7 hits of 30 with claws and teeth, and throws it. It also takes a target in the air. The guard stops it. |
+
+The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.

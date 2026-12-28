@@ -14,7 +14,22 @@
       "nine-tail-flare-l", "nine-tail-flare-m", "nine-tail-flare-h"
     ]
   },
-  { "id": "feral", "name": "Feral", "moves": [] },
+  {
+    "id": "feral",
+    "name": "Feral",
+    "moves": [
+      "nip", "paw-swat", "raking-claw", "shoulder-bump", "deep-bite", "buck-kick",
+      "air-nip", "paw-tap", "air-rake", "brush-flick", "jaw-slam", "four-paw-stomp",
+      "snout-heave", "ankle-snap",
+      "passing-bite", "belly-slide", "full-tilt-pounce",
+      "thicket-ram-l", "thicket-ram-m", "thicket-ram-h",
+      "pinning-pounce-l", "pinning-pounce-m", "pinning-pounce-h",
+      "treetop-snap-l", "treetop-snap-m", "treetop-snap-h",
+      "brush-whirl-l", "brush-whirl-m", "brush-whirl-h",
+      "jaw-fling",
+      "bramble-frenzy-l", "bramble-frenzy-m", "bramble-frenzy-h"
+    ]
+  },
   { "id": "ooze", "name": "Ooze", "moves": [] },
   { "id": "tendril", "name": "Tendril", "moves": [] }
 ]
