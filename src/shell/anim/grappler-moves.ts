@@ -2,8 +2,7 @@
 // The brief is the column "What the body does" in `docs/styles/grappler.md`, section 3.
 // The light, the medium and the heavy form of a special share one clip. Their frame data makes them different.
 // The poses use only the parts that each biped has. No key moves the tail: it follows the hips.
-// In a hold, the paws stay where the core puts the target. A hold with no pull can have its target near or far,
-// so the arms close at the middle of that range.
+// In a hold, the paws stay where the core puts the target. Each hold has a pull, so that place is always the same.
 
 import type { Pose } from '../rig/sampler.ts';
 import type { FreeKey, HoldClip, MoveClip, MoveClips, PartKey } from './clip.ts';

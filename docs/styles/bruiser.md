@@ -269,11 +269,11 @@ The heavy leap goes over a target that is near. It is the leap for a target abou
 | Frames | `7 / 1 / 28` |
 | Range | `0.85, depth 0.30` |
 | Damage | `120` |
-| Hold | `24 ticks` |
+| Hold (PROPOSED) | `24 ticks. Pull in 4 ticks to x 0.60` |
 | End | `throw 400 / 700` |
 | Meter | `50` |
 
-The target lands about 1.5 m away and lies. The throw of the fox does 100 damage.
+PROPOSED: the target stands 0.75 m in front of Scoria in the hold, because the body scale multiplies the place. It lands about 1.8 m away and lies. The throw of the fox does 100 damage.
 The body scale does not change the range of a grab. The range is the true distance between the two fighters.
 
 ### Bedrock breaker (hyper)
@@ -292,7 +292,7 @@ The body scale does not change the range of a grab. The range is the true distan
 | Cancels | `none` |
 | Meter | `0` |
 
-It does 350 damage before the scale. The hyper of the brawler does 330.
+It does 350 damage before the scale. The hyper of the brawler does 374 (measured in the core).
 The box is 3.25 m long after the body scale. It does not reach across the room, as a beam does.
 
 ### Balance against the brawler

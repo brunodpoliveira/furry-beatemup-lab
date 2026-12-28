@@ -861,8 +861,8 @@ describe('beamtech in play: the throw, the guard and the meter', () => {
     sim.settle();
     expect(sim.all('guarded')).toEqual([]);
     expect(sim.combos()).toEqual([[3, 78]]);
-    // The design says about 2.8 m.
-    expect(Math.abs(sim.gap - 28000)).toBeLessThanOrEqual(1500);
+    // The design says about 3.0 m.
+    expect(Math.abs(sim.gap - 30000)).toBeLessThanOrEqual(1500);
   });
 
   it.each([

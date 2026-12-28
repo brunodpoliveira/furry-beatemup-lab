@@ -121,9 +121,18 @@ describe('a move with a pose for each hit', () => {
     poses.forEach((a, i) => poses.slice(i + 1).forEach((b, k) => expect(gap(a, b), `hits ${i + 1} and ${i + k + 2}`).toBeGreaterThan(0.2)));
   });
 
-  it('goes through the target: the hits come in turn from the front and from behind', () => {
-    const hips = m.hits.slice(0, -1).map((h) => placeOf(at(m, h.fromFrame), 'hips').x);
-    hips.forEach((x, i) => (i % 2 === 0 ? expect(x, `hit ${i + 1}`).toBeLessThan(0.3) : expect(x, `hit ${i + 1}`).toBeGreaterThan(0.7)));
+  it('goes in and out: the hits come in turn from the front and from a deep place at the side of the target', () => {
+    const hips = m.hits.slice(0, -1).map((h) => at(m, h.fromFrame).pos.hips.x);
+    hips.forEach((x, i) => (i % 2 === 0 ? expect(x, `hit ${i + 1}`).toBeLessThan(0.2) : expect(x, `hit ${i + 1}`).toBeGreaterThan(0.3)));
+  });
+
+  it('keeps the body within 0.4 m of the place that the core knows, on each frame of the hyper', () => {
+    const clip = clipOf(m.id);
+    const roots = [clip.startup, clip.active, ...(clip.more ?? []), clip.last ?? [], clip.recovery].flat().map((k) => Math.abs(k.root.x));
+    expect(Math.max(...roots)).toBeLessThanOrEqual(0.4);
+    for (const frame of range(1, m.startup + m.active + m.recovery)) {
+      expect(Math.abs(at(m, frame).pos.hips.x), `frame ${frame}`).toBeLessThanOrEqual(0.4);
+    }
   });
 
   it.each([1, 3, 5, 9, 14])('plays with %i hits: each hit has a key pose, and the last hit has the last cut', (count) => {

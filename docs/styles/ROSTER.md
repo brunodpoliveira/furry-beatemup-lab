@@ -9,11 +9,11 @@ This file puts the fox, the five new biped fighters and the three creature fight
 | Fighter | Id | Species | Body plan | Body type | Style | Health | State |
 |---|---|---|---|---|---|---|---|
 | Fox | `fox` | fox | biped | normal | `brawler` | 1000 | In the game. |
-| Diode | `protogen` | protogen | biped | normal | `beamtech` | 900 | Design: `beamtech.md`. |
-| Scoria | `dragon` | dragon | biped | large | `bruiser` | 1100 | Design: `bruiser.md`. |
-| Burl | `bear` | bear | biped | large | `grappler` | 1200 | Design: `grappler.md`. |
-| Gloam | `sergal` | sergal | biped | normal | `shadow` | 850 | Design: `shadow.md`. |
-| Tithe | `wolf` | wolf | biped | normal | `leech` | 950 | Design: `leech.md`. |
+| Diode | `protogen` | protogen | biped | normal | `beamtech` | 900 | In the game, with moves and poses. Not confirmed by Bruno. Design: `beamtech.md`. |
+| Scoria | `dragon` | dragon | biped | large | `bruiser` | 1100 | In the game, with moves and poses. Not confirmed by Bruno. Design: `bruiser.md`. |
+| Burl | `bear` | bear | biped | large | `grappler` | 1200 | In the game, with moves and poses. Not confirmed by Bruno. Design: `grappler.md`. |
+| Gloam | `sergal` | sergal | biped | normal | `shadow` | 850 | In the game, with moves and poses. Not confirmed by Bruno. Design: `shadow.md`. |
+| Tithe | `wolf` | wolf | biped | normal | `leech` | 950 | In the game, with moves and poses. Not confirmed by Bruno. Design: `leech.md`. |
 | Bracken | `quad` | fox | quad | normal | `feral` | 1000 | In the game. |
 | Dollop | `slime` | slime | slime | normal | `ooze` | 1000 | In the game. |
 | Sargasso | `tentacle` | tentacle | tentacle | normal | `tendril` | 1000 | In the game with no moves. Task 0408 writes the style now. |
@@ -54,11 +54,11 @@ The values of the fox, of Bracken and of Dollop come from the content. The other
 
 | Fighter | Walk | Fastest normal | Longest normal | Ground chain | One combo with one bar | Hyper |
 |---|---|---|---|---|---|---|
-| Fox | 400 | 4 | 1.35 m | 360 | 420 | beam, 330 |
+| Fox | 400 | 4 | 1.35 m | 360 | 432 | beam, 374 |
 | Diode | 360 | 5 | 1.40 m | 315 | 402 | beam, 400 |
 | Scoria | 300 | 6 | 1.50 m | 435 | 555 | strike, 350 |
 | Burl | 280 | 5 | 1.44 m | 380 | 401 | grab, 400 |
-| Gloam | 460 | 4 | 1.30 m | 310 | 371 | rush, 330 |
+| Gloam | 460 | 4 | 1.30 m | 310 | 377 | rush, 330 |
 | Tithe | 420 | 4 | 1.25 m | 345 | 386 | rush, 290 |
 | Bracken | 500, and a run of 1150 | 4 | 1.10 m | 355 | not counted | rush |
 | Dollop | 260 | 5 | 1.70 m | 400 | not counted | beam, 325 |
@@ -76,7 +76,7 @@ How to read the table:
 What the numbers say:
 
 - Four of the five new chains are in the limit of 15 percent around the brawler. The chain of Scoria is 21 percent over it, on purpose.
-- The combo of Scoria does 32 percent more than the combo of the fox. This is the "huge damage" of its archetype.
+- The combo of Scoria does 28 percent more than the combo of the fox. This is the "huge damage" of its archetype.
 - No normal starts in less than 4 ticks. The content check asks for this.
 - The health goes from 850 to 1200. The fast fighters have less, and the slow fighters have more.
 
@@ -161,7 +161,7 @@ Each question has the answer that this design recommends.
    Recommended: yes. It is then the same against one opponent and against a crowd.
 6. **The borrow.** Each style lends one special (the table in `leech.md`). A biped shows a plain pose for a move of another body plan. Is that right?
    Recommended: yes to both, for the first version.
-7. **The damage of the bruiser.** Its chain does 435, and its combo with one bar does about 555. The fox does 360 and 420. Is that the right size of "huge"?
+7. **The damage of the bruiser.** Its chain does 435, and its combo with one bar does about 555. The fox does 360 and 432. Is that the right size of "huge"?
    Recommended: keep it for the first playtest. The body armor changes the feel more than these numbers.
 8. **The build order.** The order by new rules is bruiser, grappler, shadow, beamtech, leech. Is that right?
    Recommended: yes. The bruiser needs one new rule and task 0413, so it is the first to play.

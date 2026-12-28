@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Button, Hit, Motion, Move } from '../src/content/schema.ts';
-import { loadAndCheckContent } from '../tools/content.ts';
+import { BUTTON_ORDER, createGame, DUMMY, PLAYER, step, type Command, type GameEvent, type Sign } from '../src/core/index.ts';
+import { loadAndCheckContent, loadContext } from '../tools/content.ts';
 
 const { bundle, problems } = loadAndCheckContent();
 if (!bundle) throw new Error(`content/ is not valid: ${JSON.stringify(problems)}`);
@@ -240,6 +241,37 @@ describe('brawler: move types', () => {
     expect(box.x).toBeLessThan(-contact);
     expect(box.x + box.w).toBeGreaterThan(contact);
     expect(box.depth).toBeGreaterThanOrEqual(2 * onlyHit(move('roundhouse')).box.depth);
+  });
+});
+
+describe('brawler in play: the beam hyper', () => {
+  it('hits a standing target 17 times: 374 damage before the scale, and 181 with it', () => {
+    const ctx = loadContext();
+    let state = createGame({ seed: 1, playerFighter: 'fox', dummyFighter: 'dummy' }, ctx);
+    const [player, dummy] = [state.fighters[PLAYER]!, state.fighters[DUMMY]!];
+    dummy.pos.x = player.pos.x + player.facing * 10000;
+    player.meter = ctx.content.rules.meter.barPoints;
+    const events: GameEvent[] = [];
+    const tick = (commands: Command[] = []): void => {
+      const result = step(state, commands, ctx);
+      state = result.state;
+      events.push(...result.events);
+    };
+    const input = (x: Sign, z: Sign, buttons: number): Command => ({ kind: 'input', fighter: PLAYER, x: (x * player.facing || 0) as Sign, z, buttons });
+    tick([{ kind: 'set-dummy-mode', mode: 'stand' }]);
+    for (const [x, z] of [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]] as const) {
+      tick([input(x, z, 0)]);
+      tick();
+    }
+    tick([input(1, 0, 1 << BUTTON_ORDER.indexOf('lp'))]);
+    tick([input(0, 0, 0)]);
+    for (let i = 0; i < 600; i++) tick();
+
+    expect(events.filter((e) => e.name === 'move_started').map((e) => e.detail.moveId)).toEqual(['nine-tail-flare-l']);
+    const hits = events.filter((e) => e.name === 'hit');
+    expect(hits).toHaveLength(17);
+    expect(hits.length * (move('nine-tail-flare-l').beam?.hit.damage ?? 0)).toBe(374);
+    expect(hits.reduce((n, e) => n + Number(e.detail.damage), 0)).toBe(181);
   });
 });
 

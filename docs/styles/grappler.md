@@ -196,7 +196,7 @@ The rolling log has a self motion: forward 400 in the frames 5 to 18.
 | Range | `1.10, depth 0.35` | `1.00, depth 0.35` | `0.90, depth 0.35` |
 | Targets | `ground` | same | same |
 | Damage | `160` | `180` | `200` |
-| Hold | `40 ticks. The attacker waits` | same | same |
+| Hold (PROPOSED) | `40 ticks. The attacker waits. Pull in 4 ticks to x 0.60, y 0.20` | same | same |
 | End | `throw 150 / 600` | same | same |
 | Cancels | `none` | same | same |
 | Meter | `80` | same | same |
@@ -234,7 +234,7 @@ A target in the air takes only the strike. This is the rule of the core for a gr
 | Range | `0.85, depth 0.35` | same | same |
 | Targets | `ground` | same | same |
 | Damage | `120` | `130` | `140` |
-| Hold | `30 ticks. The attacker waits` | same | same |
+| Hold (PROPOSED) | `30 ticks. The attacker waits. Pull in 4 ticks to x 0.60` | same | same |
 | End | `throw 200 / 700` | same | same |
 | Cancels | `none` | same | same |
 | Meter | `80` | same | same |
@@ -286,11 +286,11 @@ In the hold, the two bodies fall straight down at the same height. The slam then
 | Frames | `6 / 1 / 26` |
 | Range | `0.85, depth 0.30` |
 | Damage | `110` |
-| Hold | `22 ticks` |
+| Hold (PROPOSED) | `22 ticks. Pull in 4 ticks to x 0.60` |
 | End | `throw 450 / 800` |
 | Meter | `50` |
 
-The target lands about 1.8 m away and lies. The throw of the fox does 100 damage.
+PROPOSED: the target stands 0.75 m in front of Burl in the hold. It lands about 2.1 m away and lies. The throw of the fox does 100 damage.
 
 ### Heartwood crush (hyper)
 
@@ -311,7 +311,7 @@ The target lands about 1.8 m away and lies. The throw of the fox does 100 damage
 | Meter | `0` |
 
 Burl stands on frame 4 for the whole hold. So the armor ends on frame 3, and a heavy hit of a second opponent breaks the hold.
-It does 400 damage before the scale. The hyper of the brawler does 330, and the guard stops that one.
+It does 400 damage before the scale. The hyper of the brawler does 374 (measured in the core), and the guard stops that one.
 The target has 3 ticks after the freeze. A jump in that time is still inside the height band.
 A back dash with safe frames gets out. A target in hit stun on the floor is safe, as from each grab.
 

@@ -819,12 +819,12 @@ describe('grappler in play: the armor (section 5.6 of the design)', () => {
 });
 
 describe('grappler in play: the throw and the meter', () => {
-  it('windthrow does 110 damage, and the target lands 1.8 m away', () => {
+  it('windthrow does 110 damage, and the target lands 2.1 m away', () => {
     const sim = new Sim({ mode: 'guard-all', slack: 0 });
     sim.input(move('windthrow'));
     sim.settle();
     expect(sim.combos()).toEqual([[1, 110]]);
-    expect(Math.abs(sim.gap - 18000)).toBeLessThanOrEqual(1500);
+    expect(Math.abs(sim.gap - 21000)).toBeLessThanOrEqual(1500);
   });
 
   // The core gives the meter for each hit, and for no connection of a grab.

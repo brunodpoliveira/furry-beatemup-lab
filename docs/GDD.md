@@ -375,6 +375,18 @@ The four ends:
 
 A release and a pin need a pull.
 
+PROPOSED: each grab has a pull, or it hides its target. So a held target stands in front of the attacker, and the two body boxes do not go into each other. The table shows the hold place of the grabs that got one in task 0622. Each pull takes 4 ticks. The body scale of the attacker multiplies the place.
+
+| Grab | Style | Data | Place in front of the fighter of the style |
+|---|---|---|---|
+| Scruff toss | `brawler` | `x 0.60` | 0.60 m |
+| Quarry toss | `bruiser` | `x 0.60` | 0.75 m |
+| Windthrow | `grappler` | `x 0.60` | 0.75 m |
+| Salmon scoop | `grappler` | `x 0.60` | 0.75 m |
+| Deadfall drop | `grappler` | `x 0.60, y 0.20` | 0.75 m, and 0.25 m over the floor |
+| Nightfall toss | `shadow` | `x 0.60` | 0.60 m |
+| Static hurl | `beamtech` | `x 0.60` | 0.60 m |
+
 The rules of all grabs:
 
 - A throw beats the guard, and no cancel goes into a move of the type `grab`. This is true in each group, so a special grab does not come from a chain.
@@ -479,13 +491,13 @@ Style idea: a fast fox that fights with fists, feet, tail and fox fire. All name
 
 | Move | Input | Type | Startup | Note |
 |---|---|---|---|---|
-| Scruff toss | LP + LK, near the target | grab | 5 | Beats the guard. 100 damage, knockdown, the target lands 2 m away. A miss has 24 ticks of recovery. |
+| Scruff toss | LP + LK, near the target | grab | 5 | Beats the guard. 100 damage, knockdown. PROPOSED: the target lands about 2.2 m away. A miss has 24 ticks of recovery. |
 
 ### Hyper
 
 | Move | Input | Type | Startup | Note |
 |---|---|---|---|---|
-| Nine-tail flare | QCF, QCF + punch | beam | 8 after a freeze of 30 ticks | One bar. A beam 6 m long for 50 ticks, 15 hits of 22. Its depth band is wide. |
+| Nine-tail flare | QCF, QCF + punch | beam | 8 after a freeze of 30 ticks | One bar. A beam 6 m long for 50 ticks, 17 hits of 22 (measured in the core). Its depth band is wide. |
 
 A playtest must tune every number in this section.
 
@@ -961,7 +973,7 @@ After a full charge, a quick QCF + punch gives the rubble run and not the standi
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Quarry toss | LP + LK, near the target | grab | 7 | One paw lifts the target, and both paws throw it down the stage. It does 120 damage. The target lands 1.5 m away. It beats the guard. A miss has 28 ticks of recovery. |
+| Quarry toss | LP + LK, near the target | grab | 7 | One paw lifts the target, and both paws throw it down the stage. It does 120 damage. PROPOSED: the target lands about 1.8 m away. It beats the guard. A miss has 28 ticks of recovery. |
 
 ### Hyper
 
@@ -1049,7 +1061,7 @@ The full chain does 380 damage before the damage scale. That is 5.6 percent more
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Windthrow | LP + LK, near the target | grab | 6 | The paws take the target by the shoulders and turn it over one hip. It does 110 damage. The target lands about 1.8 m away. It beats the guard. A miss has 26 ticks of recovery. |
+| Windthrow | LP + LK, near the target | grab | 6 | The paws take the target by the shoulders and turn it over one hip. It does 110 damage. PROPOSED: the target lands about 2.1 m away. It beats the guard. A miss has 26 ticks of recovery. |
 
 ### Hyper
 
@@ -1153,15 +1165,15 @@ The three places of the eventide step:
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Nightfall toss | LP + LK, near the target | grab | 5 | The paws take the collar of the target. The body drops back and throws it over one foot. It does 90 damage. The target lands about 2 m away. It beats the guard. A miss has 24 ticks of recovery. |
+| Nightfall toss | LP + LK, near the target | grab | 5 | The paws take the collar of the target. The body drops back and throws it over one foot. It does 90 damage. PROPOSED: the target lands about 2.2 m away. It beats the guard. A miss has 24 ticks of recovery. |
 
 ### Hyper
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Longest night | QCF, QCF + punch | rush | 6 after a freeze of 30 ticks | One bar. The body goes through the target again and again from all sides, and one last cut ends it. It does 8 hits of 30, then 90. No hit touches Gloam on its first 8 frames. The guard stops it. |
+| Longest night | QCF, QCF + punch | rush | 6 after a freeze of 30 ticks | One bar. The body goes in and out of the target and cuts from all sides, and one last cut ends it. PROPOSED: it does 6 hits of 40, then 90. No hit touches Gloam on its first 8 frames. The guard stops it. |
 
-The three punches give the same hyper, as with the brawler. With its hit stop, the whole move takes about 4 s.
+The three punches give the same hyper, as with the brawler. PROPOSED: with its freeze and its hit stop, the whole move takes 208 ticks, or about 3.5 s.
 
 ### The combos
 
@@ -1170,7 +1182,7 @@ The tests play each combo on the training dummy with real inputs, from 0.6 m.
 | Combo | Hits | Damage |
 |---|---|---|
 | The full ground chain, heavy murmuration | 12 | 280 |
-| MP, MK, HP, heavy night needle, hyper | 13 | 319 |
+| MP, MK, HP, heavy night needle, hyper (PROPOSED) | 11 | 329 |
 | MP, MK, light murmuration, launcher after the recovery | 7 | 187 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 264 |
 
@@ -1247,7 +1259,7 @@ The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the br
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Static hurl | LP + LK, near the target | grab | 6 | The paws take the target, shock it two times and push it far away. It does 40 damage, then 2 hits of 20. The target lands about 2.8 m away. It beats the guard. A miss has 26 ticks of recovery. |
+| Static hurl | LP + LK, near the target | grab | 6 | The paws take the target, shock it two times and push it far away. It does 40 damage, then 2 hits of 20. PROPOSED: the target lands about 3.0 m away. It beats the guard. A miss has 26 ticks of recovery. |
 
 ### Hyper
 

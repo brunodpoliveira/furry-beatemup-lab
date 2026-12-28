@@ -209,9 +209,10 @@ describe('a run with other fighters', () => {
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
   });
 
-  // The cabinet can pick this fighter, and its demo plays with the key driver. `checkStuck` does not fit it: its hyper has
-  // 74 frames, a freeze of 30 ticks and 9 hit stops of 16. That is 248 ticks, and the cap of a status is 240.
-  it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the air dash, and only its hyper is long, seed %i', (seed) => {
+  // The cabinet can pick this fighter, and its demo plays with the key driver. Its longest move is its hyper: 66 frames, a
+  // freeze of 30 ticks and 7 hit stops of 16. That is 208 ticks, and the cap of a status is 240. It is not in the rows of
+  // `checkStuck`: a chain, a special and the hyper are one status `move` with no break, and that takes 262 ticks or more.
+  it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the air dash, and no move is longer than 240 ticks, seed %i', (seed) => {
     const moves = ctx.movesByStyle.get(ctx.fighterById.get(AIR_DASHER)!.styleId)!;
     const result = runScenario({ ...findScenario('training-keys'), ticks: 9000 }, seed, { ctx, playerFighter: AIR_DASHER });
     expect(result.inputs.at(-1)?.tick ?? 0).toBeLessThan(9000 - 300);
@@ -220,8 +221,7 @@ describe('a run with other fighters', () => {
     const plays = result.events.filter((e) => e.detail.fighter === 0 && (e.name === 'move_started' || e.name === 'move_ended'));
     expect(moves.filter((m) => !plays.some((e) => e.detail.moveId === m.id)).map((m) => m.id)).toEqual([]);
     const tooLong = plays.filter((e, i) => e.name === 'move_ended' && e.time - plays[i - 1]!.time > 240).map((e) => e.detail.moveId);
-    const hypers = moves.filter((m) => m.group === 'hyper').map((m) => m.id);
-    expect(tooLong.filter((id) => !hypers.includes(String(id)))).toEqual([]);
+    expect(tooLong).toEqual([]);
   });
 
   it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the flight, with no stuck state, seed %i', (seed) => {

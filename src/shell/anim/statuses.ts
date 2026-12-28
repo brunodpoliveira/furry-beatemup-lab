@@ -394,7 +394,10 @@ const GETUP: StatusClip = {
   },
 };
 
-/** The attacker holds it by the scruff: it folds forward, then it goes up. */
+/**
+ * The attacker holds it by the scruff: it hangs with its chin down, then it goes up. The trunk stays near upright.
+ * A hold place is 0.6 m from the attacker, so a trunk that folds forward goes into the body of the attacker.
+ */
 const THROWN: StatusClip = {
   clock: 'elapsed',
   motion: {
@@ -402,13 +405,13 @@ const THROWN: StatusClip = {
     keys: [
       {
         f: 0, root: R(0, 0, 62), pose: P({
-          spine: [['x', 22]], chest: [['x', 18]], neck: [['x', 14]], head: [['x', 10], ['y', 16]],
-          upperArmL: w(0.5, -0.75, -0.45), forearmL: w(0.7, -0.6, 0), upperArmR: w(0.2, -0.8, 0.5), forearmR: w(0.6, -0.7, 0.2), ...GUARD_LEGS,
+          spine: [['x', 4]], chest: [['x', 4]], neck: [['x', 6]], head: [['x', 6], ['y', 16]],
+          upperArmL: w(0.2, -0.85, -0.45), forearmL: w(0.4, -0.85, 0), upperArmR: w(0.1, -0.85, 0.5), forearmR: w(0.3, -0.9, 0.2), ...GUARD_LEGS,
         }),
       },
       {
-        f: 7, root: R(0.08, 0.05, 74), pose: P({
-          hips: [['x', 14]], spine: [['x', 30]], chest: [['x', 24]], neck: [['x', 16]], head: [['x', 16], ['y', 8]],
+        f: 7, root: R(0, 0.05, 74), pose: P({
+          hips: [['x', -6]], spine: [['x', 2]], chest: [['x', 4]], neck: [['x', 10]], head: [['x', 12], ['y', 8]],
           upperArmL: w(0.35, -0.92, -0.2), forearmL: w(0.15, -1, 0), upperArmR: w(0.3, -0.92, 0.25), forearmR: w(0.05, -1, 0),
           thighL: w(0.35, -0.93, -0.05), shinL: w(-0.4, -0.9, 0), footL: w(0.3, -0.95, 0), thighR: w(0.05, -1, 0.1), shinR: w(-0.45, -0.88, 0), footR: w(0.1, -1, 0),
         }),

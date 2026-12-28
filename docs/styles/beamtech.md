@@ -275,11 +275,11 @@ After the air recovery, Diode is free in the air again.
 | Frames | `6 / 1 / 26` |
 | Range | `0.75, depth 0.30` |
 | Damage | `40, then 2 hold hits of 20` |
-| Hold | `24 ticks, hits on the hold ticks 8 and 16` |
+| Hold (PROPOSED) | `24 ticks, hits on the hold ticks 8 and 16. Pull in 4 ticks to x 0.60` |
 | End | `throw 700 / 900` |
 | Meter | `50 for each hit` |
 
-It beats the guard. The target lands about 2.8 m away, at the distance that this style wants.
+It beats the guard. PROPOSED: the target lands about 3.0 m away, at the distance that this style wants.
 It does 80 damage before the scale, and 78 with it, because it has three hits. The throw of the fox does 100.
 The range is the range of the throw of the fox. With 0.70 m, it missed the long body of a quad 0.05 m after the contact.
 

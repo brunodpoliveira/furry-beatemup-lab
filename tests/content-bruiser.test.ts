@@ -735,12 +735,12 @@ describe('bruiser in play: the leap (section 5.5 of the design)', () => {
 });
 
 describe('bruiser in play: the throw and the guard', () => {
-  it('quarry toss beats the guard, does 120 damage and throws the target 1.5 m away', () => {
+  it('quarry toss beats the guard, does 120 damage and throws the target 1.8 m away', () => {
     const sim = new Sim({ mode: 'guard-all', slack: 0 });
     sim.input(move('quarry-toss'));
     sim.settle();
     expect(sim.combos()).toEqual([[1, 120]]);
-    expect(Math.abs(sim.gap - 15000)).toBeLessThanOrEqual(1000);
+    expect(Math.abs(sim.gap - 18000)).toBeLessThanOrEqual(1000);
   });
 
   it('the guard stops the hyper, and each hit does its chip', () => {

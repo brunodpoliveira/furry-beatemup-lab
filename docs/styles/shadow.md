@@ -103,7 +103,7 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Longest night | `longest-night-l`, `longest-night-m`, `longest-night-h` | QCF, QCF + punch | rush | The body goes through the target again and again from all sides. One last cut ends it. |
+| Longest night | `longest-night-l`, `longest-night-m`, `longest-night-h` | QCF, QCF + punch | rush | The body goes in and out of the target and cuts from all sides. One last cut ends it. |
 
 The three punches give the same hyper. It costs one bar.
 
@@ -286,10 +286,11 @@ After the air recovery, Gloam is free in the air again: an air dash or an air no
 | Frames | `5 / 1 / 24` |
 | Range | `0.75, depth 0.30` |
 | Damage | `90` |
-| Hold | `18 ticks` |
+| Hold | `18 ticks. Pull in 4 ticks to x 0.60` (PROPOSED) |
 | End | `throw 517 / 810` |
 | Meter | `50` |
 
+PROPOSED: the target stands 0.60 m in front of Gloam in the hold, and it lands about 2.2 m away.
 The frames and the range are the ones of the throw of the fox. The damage is 10 lower.
 The throw is half of the game of this style. The guard stops the hits, and the throw beats the guard.
 
@@ -297,21 +298,23 @@ The throw is half of the game of this style. The guard stops the hits, and the t
 
 | Field | Value |
 |---|---|
-| Frames | `6 / 38 / 30, after a freeze of 30 ticks` |
+| Frames (PROPOSED) | `6 / 30 / 30, after a freeze of 30 ticks` |
 | Cost | `1 bar` |
-| Self motion | `forward 500, frames 7 to 40` |
-| Damage | `8 hits of 30, then 90` |
-| Hit frames | `one hit every 4 ticks from frame 7, then the last hit on the frames 41 to 44` |
+| Self motion (PROPOSED) | `forward 500, frames 7 to 32` |
+| Damage (PROPOSED) | `6 hits of 40, then 90` |
+| Hit frames (PROPOSED) | `one hit every 4 ticks from frame 7, then the last hit on the frames 33 to 36` |
 | Box | `x 0.10 to 1.20, y 0.40 to 1.60, down 0.20, depth 0.45` |
 | On hit | `stun 14. The last hit: launch 500 / 1100, then the target lies` |
-| On guard | `stun 12, chip 3 for each hit, 9 for the last hit` |
+| On guard (PROPOSED) | `stun 12, chip 4 for each hit, 9 for the last hit` |
 | Safe frames | `1 to 8, against all` |
 | Cancels | `none` |
 | Meter | `0` |
 
-It does 330 damage before the scale, as the hyper of the brawler does.
+PROPOSED: it does 330 damage before the scale, and 245 alone with it. The hyper of the brawler does 374 before the scale (measured in the core).
 Only the hyper grab of the grappler starts sooner, in 3 ticks. So this hyper punishes a mistake at close range.
-The hit stop of the class `hyper` is 16 ticks for each hit. Nine hits add 2.4 s. The whole move takes 248 ticks, or 4.1 s, with the freeze. A playtest must decide if that is too long.
+The hit stop of the class `hyper` is 16 ticks for each hit. Seven hits add 1.9 s.
+PROPOSED: the whole move takes 208 ticks, or 3.5 s, with the freeze. Before task 0622 it had 9 hits and took 248 ticks.
+In the poses, the body stays within 0.4 m of its place in the core. It cuts in turn from the front and from the side of the target.
 
 ### Balance against the brawler
 
@@ -397,9 +400,9 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - Start: 0.6 m from the dummy, with one bar or the refill meter.
 - Inputs: `MP, MK, HP, QCF + HP, QCF QCF + LP`
-- Moves: `sliver-claw`, `veil-kick`, `eclipse-palm`, `night-needle-h`, `longest-night-l` (9 hits)
-- Result: `13` hits and `319` damage with the damage scale. The sum before the scale is `535`.
-- Each hit: `45, 50, 67, 28, 21, 18, 15, 12, 9, 9, 9, 9, 27`.
+- Moves: `sliver-claw`, `veil-kick`, `eclipse-palm`, `night-needle-h`, `longest-night-l` (7 hits)
+- Result (PROPOSED): `11` hits and `329` damage with the damage scale. The sum before the scale is `535`.
+- Each hit: `45, 50, 67, 28, 28, 24, 20, 16, 12, 12, 27`.
 - Why it connects: the hit stun of Eclipse palm is 21, and the heavy needle starts in 11.
 - The hyper cancels the needle in the frames 12 to 20, after the needle hits. It starts in 6.
 
