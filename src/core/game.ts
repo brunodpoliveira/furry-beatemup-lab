@@ -9,6 +9,7 @@ import {
 } from './contracts/types.ts';
 import { buffTick } from './buff.ts';
 import { reject } from './emit.ts';
+import { clamp } from './geometry.ts';
 import { hitsTick, stunTick } from './hits.ts';
 import { inputCommand, inputTick, stopTick } from './input.ts';
 import { movementTick, pushTick } from './movement.ts';
@@ -26,6 +27,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     styleId: def.styleId,
     bodyType: def.bodyType,
     control,
+    inputMode: 'manual',
     pos: startPoint(id, 'center', ctx),
     vel: { x: 0, y: 0, z: 0 },
     recoilX: 0,
@@ -58,13 +60,17 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
 }
 
 export function createGame(config: GameConfig, ctx: StepContext): GameState {
+  const { bars, barPoints } = ctx.content.rules.meter;
+  const player = createFighter(PLAYER, config.playerFighter ?? 'fox', 'player', ctx);
+  player.inputMode = config.playerInputMode ?? 'manual';
+  player.meter = clamp(config.playerMeter ?? 0, 0, bars * barPoints);
   return {
-    version: 10,
+    version: 11,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),
     fighters: [
-      createFighter(PLAYER, config.playerFighter ?? 'fox', 'player', ctx),
+      player,
       createFighter(DUMMY, config.dummyFighter ?? 'dummy', config.dummyControl ?? 'dummy', ctx),
     ],
     projectiles: [],

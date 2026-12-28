@@ -21,7 +21,7 @@ export function startPoint(fighter: number, place: DummyPlace, ctx: StepContext)
   return { x: fighter === PLAYER ? dummyX - training.startGapTmm : dummyX, y: 0, z };
 }
 
-/** The commands of the training room: the reset, the two settings and the fighter selection. */
+/** The commands of the training room: the reset, the dummy mode, the meter mode, the input mode and the fighter selection. */
 export function trainingCommand(state: GameState, command: TrainingCommand, ctx: StepContext, events: GameEvent[]): void {
   switch (command.kind) {
     case 'training-reset':
@@ -38,12 +38,20 @@ export function trainingCommand(state: GameState, command: TrainingCommand, ctx:
       emit(state, events, 'training_setting_changed', { setting: 'meter-mode', value: command.mode });
       refillMeter(state, ctx, events);
       return;
+    case 'set-input-mode': {
+      const f = state.fighters[command.fighter];
+      if (!f) return reject(state, events, command.kind, 'no_such_fighter');
+      if (f.control !== 'player') return reject(state, events, command.kind, 'not_a_player');
+      f.inputMode = command.mode;
+      emit(state, events, 'training_setting_changed', { setting: 'input-mode', fighter: f.id, value: command.mode });
+      return;
+    }
     case 'select-fighter':
       return selectFighter(state, command.fighter, command.fighterId, ctx, events);
   }
 }
 
-/** Puts another fighter in this place, then starts the room again. The held input, the two modes and the dummy place stay. */
+/** Puts another fighter in this place, then starts the room again. The held input, the modes and the dummy place stay. */
 function selectFighter(state: GameState, index: number, fighterId: string, ctx: StepContext, events: GameEvent[]): void {
   const f = state.fighters[index];
   if (!f) return reject(state, events, 'select-fighter', 'no_such_fighter');
@@ -65,7 +73,7 @@ export function trainingTick(state: GameState, ctx: StepContext, events: GameEve
   dummyAct(state, dummy, ctx, events);
 }
 
-/** Puts the whole room back: both fighters, the objects, the freeze and the meter. The two modes stay. */
+/** Puts the whole room back: both fighters, the objects, the freeze and the meter. The dummy mode, the meter mode and the input modes stay. */
 function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events: GameEvent[]): void {
   state.training.dummyPlace = place;
   state.training.comboEndedTick = -1;
