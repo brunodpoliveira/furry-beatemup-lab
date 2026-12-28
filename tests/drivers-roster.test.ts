@@ -261,6 +261,26 @@ describe('a run with other fighters', () => {
     }
   });
 
+  // The key driver turns through the diagonals and does one more from the other side. The structural driver uses the four main directions.
+  it.each([1, 2, 3].flatMap((seed) => [['training-keys', 1, seed], ['training', 0, seed]] as const))(
+    '%s does each move with the circle motion, and it grabs, with %i more to the left, seed %i', (name, left, seed) => {
+      const circles = ctx.movesByStyle.get(ctx.fighterById.get(LARGE_GRAPPLER)!.styleId)!.filter((m) => m.input.motion === 'full').map((m) => m.id);
+      expect(circles).toHaveLength(3);
+      const result = runScenario({ ...findScenario(name), ticks: 9000 }, seed, { ctx, playerFighter: LARGE_GRAPPLER });
+      const of = (event: GameEvent['name']): GameEvent[] => result.events.filter((e) => e.name === event && circles.includes(String(e.detail.moveId)));
+      expect(circles.filter((id) => !of('grab_connected').some((e) => e.detail.moveId === id))).toEqual([]);
+      expect(of('grab_missed')).toEqual([]);
+      const read = of('motion_read');
+      expect(new Set(read.map((e) => e.detail.motion))).toEqual(new Set(['full']));
+      // Each one from the start points, and `left` from the other side.
+      expect(read).toHaveLength(circles.length + left);
+      const facingAt = (tick: number): unknown => result.events.findLast((e) => e.time <= tick
+        && ((e.name === 'facing_changed' && e.detail.fighter === 0) || (e.name === 'training_reset' && e.detail.cause === 'command')))?.detail.facing ?? 1;
+      expect(read.filter((e) => facingAt(e.time) === -1)).toHaveLength(left);
+      expect(checkStuck(result)).toEqual([]);
+      expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
+    });
+
   it.each(NEW_IDS)('the scenario of %s plays the script of `training-keys` with that fighter, and it has a check', (id) => {
     const own = findScenario(`training-keys-${id}`);
     expect(own.fighters).toEqual({ playerFighter: id });

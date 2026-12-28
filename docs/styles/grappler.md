@@ -86,7 +86,7 @@ The chain order is LP, LK, MP, MK, HP, HK, on the ground and in the air.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Deadfall drop | `deadfall-drop-l`, `deadfall-drop-m`, `deadfall-drop-h` | QCB + punch, with GRD held | grab | The arms close around the target, lift it and drop it flat on its back. |
+| Deadfall drop | `deadfall-drop-l`, `deadfall-drop-m`, `deadfall-drop-h` | circle + punch | grab | The arms close around the target, lift it and drop it flat on its back. |
 | Long haul | `long-haul-l`, `long-haul-m`, `long-haul-h` | QCF + punch | rush, grab on hit | A lunge with one paw hooks the target and pulls it in. Three squeezes, and then a toss. |
 | Salmon scoop | `salmon-scoop-l`, `salmon-scoop-m`, `salmon-scoop-h` | QCF + kick | grab | A low run on all fours. Then both paws scoop the target off the floor. |
 | Canopy catch | `canopy-catch-l`, `canopy-catch-m`, `canopy-catch-h` | rise + punch | grab | Both paws reach up and take the target out of the air. Then they bring it down on the floor. |
@@ -94,9 +94,8 @@ The chain order is LP, LK, MP, MK, HP, HK, on the ground and in the air.
 
 - Punch means LP, MP or HP. Kick means LK, MK or HK. The button gives the strength.
 - Rise is the motion forward, down, down-forward.
-- QCB is the motion down, down-back, back. On the floor, the fighter turns when the stick passes back. So the player holds GRD.
-- The aim for Deadfall drop is the new motion `full`: one full turn of the stick (rule 2). The core does not have it yet.
-- When the core gets rule 2, the input becomes circle + punch. The circle can start at each direction and go each way.
+- Circle is the motion `full`: one full turn of the stick (rule 2). It can start at each main direction and go each way.
+- On the floor, the fighter turns when the stick passes back. With GRD held, the facing stays. With no GRD, the grab goes toward the last side of the circle.
 
 ### Throw
 
@@ -342,8 +341,8 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A move can need one full turn of the stick before the button.
 - The parser reads the four main directions in turn order. The turn can start at each of them, and it can go each way.
-- Core: NEW, rule 2: the value `full` of `MOTIONS`. The core does not have it yet.
-- Moves: Deadfall drop. Until the core has the rule, the input is QCB + punch with GRD held.
+- Core: it has this now: rule 2, the value `full` of `MOTIONS` (task 0617).
+- Moves: Deadfall drop.
 
 ### 5.3 The running grab
 
@@ -432,11 +431,10 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 Deadfall drop is not in a combo, because no cancel goes into it. Test it alone:
 
 - Start: 0.9 m from a dummy that guards.
-- Inputs with GRD held: down, down-back, back, then `LP` in 10 ticks. Each direction comes at most 10 ticks after the one before.
-- Result: one `motion_read` with the motion `qcb`, one `grab_connected` for `deadfall-drop-l`, and 160 damage.
+- Inputs with GRD held: left, down, right, up, then `LP` in 10 ticks. Each direction comes at most 12 ticks after the one before.
+- Result: one `motion_read` with the motion `full`, one `grab_connected` for `deadfall-drop-l`, and 160 damage.
 - Then the same from 1.2 m: one `grab_missed`, and Burl is open for 36 ticks.
 - Then the same against a dummy that jumps: one `grab_missed`.
-- With rule 2, the inputs are left, down, right, up, then `LP`. The motion is then `full`.
 
 ## 7. Changes of task 0606
 
@@ -444,7 +442,7 @@ The data of the content differs from the first design in these values. PROPOSED:
 
 | Value | First design | Now | Cause |
 |---|---|---|---|
-| Input of Deadfall drop | circle + punch | QCB + punch with GRD held | The core has no rule 2 yet. This design had the QCB input as its second choice. |
+| Input of Deadfall drop | circle + punch | circle + punch | From task 0606 to task 0617 it was QCB + punch with GRD held, because the core had no rule 2. |
 | Armor of Heartwood crush | frames 1 to 4 | frames 1 to 3 | Burl stands on frame 4 for the hold, so the armor also covered 60 ticks of hold. |
 | Meter of the special grabs and of Windthrow | at the connection | on hold tick 1 | The core gives meter only for hits. The gain is the same: 80 and 50. |
 | Damage of the special grabs and of Windthrow | at the connection | one hit on hold tick 1 | The meter needs a hit of the hold. The damage and the number of hits are the same. |

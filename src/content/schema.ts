@@ -23,8 +23,10 @@ export const MOVE_GROUPS = ['normal', 'command', 'special', 'hyper', 'throw'] as
  * Motions, read relative to the facing (GDD, section 7). "down" is the direction toward the camera.
  * none: the buttons only. forward: forward is held. qcf: down, down-forward, forward. qcb: down, down-back, back.
  * rise: forward, down, down-forward. qcf-qcf: qcf two times. charge: back held for `input.chargeTicks`, then forward.
+ * full: one full turn of the stick through right, down, left and up. It starts at each of them and goes each way. It is the one
+ * motion that does not read the facing.
  */
-export const MOTIONS = ['none', 'forward', 'qcf', 'qcb', 'rise', 'qcf-qcf', 'charge'] as const;
+export const MOTIONS = ['none', 'forward', 'qcf', 'qcb', 'rise', 'qcf-qcf', 'charge', 'full'] as const;
 /** chain: a normal of the same stance with a higher chainStep that this chain did not use. The others name a move group, or the jump. */
 export const CANCEL_TARGETS = ['chain', 'command', 'special', 'hyper', 'jump'] as const;
 export const CANCEL_CAUSES = ['hit', 'guard', 'whiff'] as const;
@@ -73,6 +75,8 @@ export const RulesSchema = z.strictObject({
     /** The most ticks between the last step of a motion and the button. */
     motionButtonTicks: pos,
     chargeTicks: pos,
+    /** The most ticks from one main direction of the motion `full` to the next one. PROPOSED: 12, also when `rules.json` has no value. */
+    circleStepTicks: pos.default(12),
     /** The number of input changes that a fighter keeps. */
     historySize: pos,
     /**

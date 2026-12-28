@@ -420,6 +420,20 @@ Each step in a chain can be used one time for each combo on the ground and one t
 | Priority | Hyper, then special, then command normal, then normal. With two buttons on one tick, the throw input wins. |
 | Strength | The button of a special gives its strength: light is fast and short, heavy is slow and strong. |
 
+### The circle motion
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 2 of `docs/styles/CORE-RULES.md`. One special of the grappler uses it (section 22).
+
+A move can need one full turn of the stick before its button. Its motion is `full`.
+
+- The turn passes the four main directions in order: right, down, left, up. It can start at each of them, and it can go each way.
+- The diagonals between them do not count, and they do not break the turn.
+- Each main direction must come within 12 ticks of the one before it (`circleStepTicks`). The button must come within 10 ticks of the fourth one.
+- The turn does not read the facing. With no GRD, the stick turns the fighter, so the move goes toward the last side of the turn. With GRD held, the facing stays.
+- With GRD held, the fighter guards in the turn. A throw still beats that guard.
+- The input counts in a hit stop and in a freeze, as each motion does. It also works in the air.
+- A turn through the diagonals also holds a QCF and a QCB. The style lists the move with the turn first, so the turn wins.
+
 ### Meter
 
 - The hyper meter holds 3 bars. One bar is 1,000 points.
@@ -1022,13 +1036,13 @@ The full chain does 380 damage before the damage scale. That is 5.6 percent more
 
 | Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
 |---|---|---|---|---|---|
-| Deadfall drop | QCB + punch, with GRD held | grab | 5 / 6 / 7 | 160 / 180 / 200 | The arms close around the target, lift it and drop it flat on its back. The light grab reaches the farthest: 1.1, 1.0 or 0.9 m. |
+| Deadfall drop | circle + punch | grab | 5 / 6 / 7 | 160 / 180 / 200 | The arms close around the target, lift it and drop it flat on its back. The light grab reaches the farthest: 1.1, 1.0 or 0.9 m. |
 | Long haul | QCF + punch | rush, grab on hit | 12 / 14 / 16 | 40, then 3 hits of 25 | A lunge of 1.0, 1.4 or 1.8 m hooks the target and pulls it in. Three squeezes, and then a toss. The guard stops it. A chain can cancel into it. |
 | Salmon scoop | QCF + kick | grab | 14 / 20 / 26 | 120 / 130 / 140 | A low run of 1.1, 1.6 or 2.2 m. At its end, both paws scoop the target off the floor. |
 | Canopy catch | forward, down, down-forward + punch | grab | 7 / 8 / 9 | 110 / 120 / 130 | Both paws take the target out of the air and bring it down on the floor. The light catch is near and low, and the heavy catch is far and high. It takes no target on the floor. |
 | Bough breaker | QCF + punch in the air | grab | 6 / 7 / 8 | 120 / 135 / 150 | The arms take a target in the air, and the two bodies go down together. It takes no target on the floor. |
 
-- PROPOSED: Deadfall drop uses QCB until the core has the circle motion, one full turn of the stick (rule 2 of `docs/styles/CORE-RULES.md`). Back alone turns the fighter, so the player holds GRD.
+- PROPOSED: Deadfall drop uses the circle motion, one full turn of the stick (section 7). With GRD held, the facing stays. With no GRD, the grab goes toward the last side of the turn.
 - PROPOSED: Each special grab gives 80 meter, and the throw gives 50. The meter comes with the damage, on the first tick of the hold.
 
 ### Throw

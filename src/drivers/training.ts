@@ -43,6 +43,8 @@ const MOTION_PLANS: Readonly<Record<Motion, MotionPlan>> = {
   // With the lock, no dash can start, and the slow walk does not go around the dummy in the depth.
   'qcf-qcf': { steps: [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]], gap: [2, 4], lock: true },
   charge: { steps: [[-1, 0], [1, 0]], gap: [41, 44], lock: true },
+  // Only the four main directions. The key driver does the turn through the diagonals.
+  full: { steps: [[1, 0], [0, 1], [-1, 0], [0, -1]], gap: [2, 4], lock: true },
 };
 /** Ticks for each step of a motion inside a combo. No dash can start there. */
 const COMBO_GAP: Range = [2, 3];

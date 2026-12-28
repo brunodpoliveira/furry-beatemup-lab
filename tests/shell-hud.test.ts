@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
   type Command, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
 import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
-import { testContext, testMove } from './helpers/bundle.ts';
+import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
 
 const ctx = testContext();
 
@@ -234,6 +234,13 @@ describe('the combo, health, meter and motion displays', () => {
     room.tap('lp');
     expect(room.named('motion_read')[0]?.detail.motion).toBe('qcf');
     expect(room.model.accepted).toEqual({ input: 'quarter circle forward + LP', name: 'Test shot' });
+  });
+
+  it('names the full circle', () => {
+    const context = makeContext(circleBundle());
+    const state = createGame({ seed: 1 }, context);
+    const start: GameEvent = { time: 0, name: 'move_started', detail: { fighter: PLAYER, moveId: 'c-drop', cancelOf: null } };
+    expect(noteHud(EMPTY_MEMORY, [start], state, context).accepted).toEqual({ input: 'full circle + MP', name: 'Circle drop' });
   });
 });
 

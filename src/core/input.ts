@@ -27,6 +27,18 @@ const QCB: readonly Direction[] = [DOWN, DOWN_BACK, BACK];
 const RISE: readonly Direction[] = [FORWARD, DOWN, DOWN_FORWARD];
 const QCF_QCF: readonly Direction[] = [...QCF, ...QCF];
 
+/** A stick direction as the player holds it, not relative to the facing. */
+interface StickPlace {
+  readonly x: Sign;
+  readonly z: Sign;
+}
+
+/** The four main directions in turn order: right, down, left, up. */
+const TURN: readonly StickPlace[] = [{ x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }, { x: 0, z: -1 }];
+/** Each full turn: the two ways, and the four starts of each way. */
+const FULL_TURNS: readonly (readonly StickPlace[])[] = [TURN, [...TURN].reverse()]
+  .flatMap((way) => way.map((_, start) => [...way.slice(start), ...way.slice(0, start)]));
+
 /** `x` relative to the facing. It never gives -0. */
 function relativeX(x: Sign, facing: Facing): Sign {
   if (x === 0) return 0;
@@ -35,6 +47,10 @@ function relativeX(x: Sign, facing: Facing): Sign {
 
 function isDirection(sample: InputSample, direction: Direction): boolean {
   return sample.fwd === direction.fwd && sample.z === direction.z;
+}
+
+function isPlace(sample: InputSample, place: StickPlace): boolean {
+  return sample.x === place.x && sample.z === place.z;
 }
 
 function trimHistory(input: FighterInput, size: number): void {
@@ -69,25 +85,40 @@ export function isHeld(input: FighterInput, button: Button): boolean {
 }
 
 /**
- * True: the steps are a subsequence of the history, each one at most `motionStepTicks` after the one before it,
- * and the last one at most `motionButtonTicks` before `tick`.
+ * True: the steps are a subsequence of the history, each one at most `stepTicks` after the one before it,
+ * and the last one at most `motionButtonTicks` before `tick`. `fits` tells if a sample is a step.
  */
-function stepsDone(history: readonly InputSample[], steps: readonly Direction[], tick: number, ctx: StepContext): boolean {
-  const { motionStepTicks, motionButtonTicks } = ctx.content.rules.input;
+function stepsDone<Step extends object>(
+  history: readonly InputSample[], steps: readonly Step[], fits: (sample: InputSample, step: Step) => boolean,
+  stepTicks: number, tick: number, ctx: StepContext,
+): boolean {
+  const { motionButtonTicks } = ctx.content.rules.input;
   // lastTick[i]: the newest tick at which the steps 0 to i were done in time, or null.
   // The newest one is always the best start for the next step.
   const lastTick: (number | null)[] = steps.map(() => null);
   for (const sample of history) {
     // From the last step to the first, so one sample is never two steps.
     for (let i = steps.length - 1; i >= 0; i--) {
-      const direction = steps[i];
-      if (!direction || !isDirection(sample, direction)) continue;
+      const step = steps[i];
+      if (!step || !fits(sample, step)) continue;
       const before = i === 0 ? sample.tick : (lastTick[i - 1] ?? null);
-      if (before !== null && sample.tick - before <= motionStepTicks) lastTick[i] = sample.tick;
+      // The one check of the time between two steps, for each motion that has steps.
+      if (before !== null && sample.tick - before <= stepTicks) lastTick[i] = sample.tick;
     }
   }
   const end = lastTick.at(-1) ?? null;
   return end !== null && tick - end <= motionButtonTicks;
+}
+
+/** `stepsDone` for a motion that is relative to the facing. */
+function directionsDone(history: readonly InputSample[], steps: readonly Direction[], tick: number, ctx: StepContext): boolean {
+  return stepsDone(history, steps, isDirection, ctx.content.rules.input.motionStepTicks, tick, ctx);
+}
+
+/** True: the stick made one full turn, from one of the four main directions and one of the two ways. */
+function fullTurnDone(history: readonly InputSample[], tick: number, ctx: StepContext): boolean {
+  const { circleStepTicks } = ctx.content.rules.input;
+  return FULL_TURNS.some((turn) => stepsDone(history, turn, isPlace, circleStepTicks, tick, ctx));
 }
 
 /** True: back was held for `chargeTicks` without a break, then forward came in time. */
@@ -108,18 +139,20 @@ function chargeDone(history: readonly InputSample[], tick: number, ctx: StepCont
 
 /**
  * True: the history ends with this motion at `tick`, inside the time rules of `rules.input`.
- * It reads `fwd` and `z` of the samples, so the result is the same for both facings.
+ * It reads `fwd` and `z` of the samples, so the result is the same for both facings. `full` reads `x` and `z`: the mirror of a
+ * turn is a turn too, and the fighter can turn in the motion.
  * `forward` reads the newest sample. A button press adds a sample, so `fwd` uses the facing at that press or later.
  */
 export function motionDone(input: FighterInput, motion: Motion, tick: number, ctx: StepContext): boolean {
   switch (motion) {
     case 'none': return true;
     case 'forward': return input.history.at(-1)?.fwd === 1;
-    case 'qcf': return stepsDone(input.history, QCF, tick, ctx);
-    case 'qcb': return stepsDone(input.history, QCB, tick, ctx);
-    case 'rise': return stepsDone(input.history, RISE, tick, ctx);
-    case 'qcf-qcf': return stepsDone(input.history, QCF_QCF, tick, ctx);
+    case 'qcf': return directionsDone(input.history, QCF, tick, ctx);
+    case 'qcb': return directionsDone(input.history, QCB, tick, ctx);
+    case 'rise': return directionsDone(input.history, RISE, tick, ctx);
+    case 'qcf-qcf': return directionsDone(input.history, QCF_QCF, tick, ctx);
     case 'charge': return chargeDone(input.history, tick, ctx);
+    case 'full': return fullTurnDone(input.history, tick, ctx);
   }
 }
 

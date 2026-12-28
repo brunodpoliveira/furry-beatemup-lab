@@ -107,7 +107,7 @@ const BUTTON_NAMES: Readonly<Record<Button, string>> = {
 
 const MOTION_NAMES: Readonly<Record<Motion, string>> = {
   none: '', forward: 'forward', qcf: 'quarter circle forward', qcb: 'quarter circle back', rise: 'rising motion',
-  'qcf-qcf': 'double quarter circle forward', charge: 'charge back, forward',
+  'qcf-qcf': 'double quarter circle forward', charge: 'charge back, forward', full: 'full circle',
 };
 
 const DUMMY_MODE_NAMES: Readonly<Record<DummyMode, string>> = {

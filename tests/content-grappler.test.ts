@@ -76,7 +76,7 @@ const PUNCHES: readonly Button[] = ['lp', 'mp', 'hp'];
 const KICKS: readonly Button[] = ['lk', 'mk', 'hk'];
 const SPECIALS: readonly SpecialRow[] = [
   {
-    id: 'deadfall-drop', name: 'Deadfall drop', type: 'grab', stance: 'ground', motion: 'qcb', buttons: PUNCHES,
+    id: 'deadfall-drop', name: 'Deadfall drop', type: 'grab', stance: 'ground', motion: 'full', buttons: PUNCHES,
     frames: [[5, 1, 36], [6, 1, 38], [7, 1, 40]], damage: [160, 180, 200], holdTicks: 40, targets: 'ground', range: [[0, 11000], [0, 10000], [0, 9000]],
   },
   {
@@ -290,7 +290,8 @@ const mask = (buttons: readonly Button[]): number => buttons.reduce((m, b) => m 
 const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>>> = {
   forward: [[1, 0]],
   qcf: [[0, 1], [1, 1], [1, 0]],
-  qcb: [[0, 1], [-1, 1], [-1, 0]],
+  // The turn of the signature test: left, down, right, up for a fighter that faces right.
+  full: [[-1, 0], [0, 1], [1, 0], [0, -1]],
   rise: [[1, 0], [0, 1], [1, 1]],
   'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
@@ -352,9 +353,9 @@ class Sim {
     this.hold(0, 0, []);
   }
 
-  /** The motion and the buttons of a move. A motion that passes back needs GRD, or the fighter turns. */
+  /** The motion and the buttons of a move. The circle passes back, so GRD holds the facing. */
   input(m: Move): void {
-    const lock: readonly Button[] = m.input.motion === 'qcb' ? ['guard'] : [];
+    const lock: readonly Button[] = m.input.motion === 'full' ? ['guard'] : [];
     const steps = STEPS[m.input.motion] ?? [];
     for (const [x, z] of steps) this.hold(x, z, lock, 2);
     const [x, z] = steps.at(-1) ?? [0, 0];
@@ -524,7 +525,7 @@ describe('grappler in play: the command grab (sections 5.1 and 5.2 of the design
     sim.input(move('deadfall-drop-l'));
     sim.settle();
     expect(sim.f.facing).toBe(facing);
-    expect(sim.all('motion_read').map((e) => [e.detail.motion, e.detail.moveId])).toEqual([['qcb', 'deadfall-drop-l']]);
+    expect(sim.all('motion_read').map((e) => [e.detail.motion, e.detail.moveId])).toEqual([['full', 'deadfall-drop-l']]);
     expect(sim.grabbed()).toEqual(['deadfall-drop-l']);
     expect(sim.all('guarded')).toEqual([]);
     expect(sim.combos()).toEqual([[1, 160]]);
@@ -553,21 +554,41 @@ describe('grappler in play: the command grab (sections 5.1 and 5.2 of the design
     expectMiss(sim, 'deadfall-drop-l');
   });
 
-  it('with no GRD, back turns the fighter, so the motion does not come', () => {
-    for (const [lock, id] of [[[], 'cuff'], [['guard'], 'deadfall-drop-l']] as const) {
+  /** The stick of a player, and the light punch at the end. The stick does not follow the facing. */
+  function stick(sim: Sim, lock: readonly Button[], places: readonly (readonly [Sign, Sign])[]): void {
+    const hold = ([x, z]: readonly [Sign, Sign], buttons: readonly Button[]): void =>
+      sim.tick(2, [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask([...lock, ...buttons]) }]);
+    for (const place of places) hold(place, []);
+    hold(places.at(-1)!, ['lp']);
+    sim.press();
+    sim.settle();
+  }
+
+  it('with no GRD, back turns the fighter, so the grab goes toward the last side of the circle', () => {
+    const toTheTarget = [[-1, 0], [0, 1], [1, 0], [0, -1]] as const;
+    const away = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+    for (const [lock, places, facing, grabbed] of [
+      [[], toTheTarget, 1, ['deadfall-drop-l']], [[], away, -1, []], [['guard'], away, 1, ['deadfall-drop-l']],
+    ] as const) {
       const sim = new Sim({ distance: 9000 });
-      // The stick of a player: it stays on the left side, and it does not follow the facing.
-      const stick = (x: Sign, z: Sign, buttons: readonly Button[]): void =>
-        sim.tick(2, [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask([...lock, ...buttons]) }]);
-      stick(0, 1, []);
-      stick(-1, 1, []);
-      stick(-1, 0, []);
-      stick(-1, 0, ['lp']);
-      sim.press();
-      sim.settle();
-      expect(sim.started()).toEqual([id]);
-      expect(sim.f.facing).toBe(lock.length > 0 ? 1 : -1);
+      stick(sim, lock, places);
+      expect(sim.started()).toEqual(['deadfall-drop-l']);
+      expect(sim.f.facing).toBe(facing);
+      expect(sim.grabbed()).toEqual(grabbed);
     }
+  });
+
+  it('a QCB with GRD held does not give the grab any more', () => {
+    const sim = new Sim({ distance: 9000 });
+    stick(sim, ['guard'], [[0, 1], [-1, 1], [-1, 0]]);
+    expect(sim.started()).toEqual(['cuff']);
+  });
+
+  it('a circle through the diagonals holds a QCF too, and the style gives the deadfall drop and not the long haul', () => {
+    const sim = new Sim({ distance: 9000 });
+    stick(sim, ['guard'], [[-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1]]);
+    expect(sim.started()).toEqual(['deadfall-drop-l']);
+    expect(sim.grabbed()).toEqual(['deadfall-drop-l']);
   });
 
   it.each([...SUFFIXES.flatMap((x) => [`deadfall-drop-${x}`, `salmon-scoop-${x}`]), 'windthrow', 'heartwood-crush-l'])('%s beats the guard', (id) => {

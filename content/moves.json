@@ -2437,7 +2437,7 @@
   },
   {
     "id": "deadfall-drop-l", "name": "Deadfall drop", "type": "grab", "group": "special", "strength": "special", "stance": "ground",
-    "input": { "motion": "qcb", "buttons": ["lp"] }, "chainStep": null,
+    "input": { "motion": "full", "buttons": ["lp"] }, "chainStep": null,
     "startup": 5, "active": 1, "recovery": 36, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null,
@@ -2445,7 +2445,7 @@
   },
   {
     "id": "deadfall-drop-m", "name": "Deadfall drop", "type": "grab", "group": "special", "strength": "special", "stance": "ground",
-    "input": { "motion": "qcb", "buttons": ["mp"] }, "chainStep": null,
+    "input": { "motion": "full", "buttons": ["mp"] }, "chainStep": null,
     "startup": 6, "active": 1, "recovery": 38, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null,
@@ -2453,7 +2453,7 @@
   },
   {
     "id": "deadfall-drop-h", "name": "Deadfall drop", "type": "grab", "group": "special", "strength": "special", "stance": "ground",
-    "input": { "motion": "qcb", "buttons": ["hp"] }, "chainStep": null,
+    "input": { "motion": "full", "buttons": ["hp"] }, "chainStep": null,
     "startup": 7, "active": 1, "recovery": 40, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null,

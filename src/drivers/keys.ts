@@ -131,6 +131,8 @@ const MOTION_PLANS: Readonly<Record<Motion, MotionPlan>> = {
   rise: { steps: [[1, 0], [0, 1], [1, 1]] },
   'qcf-qcf': { steps: [...QCF, ...QCF], lock: true },
   charge: { steps: [[-1, 0], [1, 0]], lock: true, charge: true },
+  // Fingers that roll over the four keys pass the diagonals.
+  full: { steps: [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]], lock: true },
 };
 
 class TrainingFingers implements KeyPlayer {

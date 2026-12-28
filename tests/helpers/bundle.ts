@@ -15,7 +15,7 @@ export function testRules(): Rules {
       airJumps: 1,
       followJump: { ticks: 10, gapTmm: 3500, belowTmm: 2000, minSpeedY: 1250, maxSpeedY: 1900, maxSpeedX: 1200 },
     },
-    input: { bufferTicks: 6, motionStepTicks: 10, motionButtonTicks: 10, chargeTicks: 40, historySize: 32, multiPressTicks: 3 },
+    input: { bufferTicks: 6, motionStepTicks: 10, motionButtonTicks: 10, chargeTicks: 40, circleStepTicks: 12, historySize: 32, multiPressTicks: 3 },
     hit: {
       hitStop: { light: 6, medium: 9, heavy: 12, special: 9, hyper: 16 },
       knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300,
@@ -541,6 +541,41 @@ export function leechBundle(change: (m: Move) => Move = (m) => m, fighters?: Con
     ],
     fighters: fighters ?? [testFighter('fox'), testFighter('dummy', { styleId: 'lender' })],
   });
+}
+
+/**
+ * The moves for rule 2 (docs/styles/CORE-RULES.md), the motion `full`: a grab, a strike and a move in the air. `c-poke` has a
+ * QCF and `c-sweep` a QCB, with the button of the grab, so they show which motion wins.
+ */
+export function circleMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, cancels: [] } satisfies Partial<Move>;
+  return [
+    testMove({
+      ...special, id: 'c-drop', name: 'Circle drop', type: 'grab', input: { motion: 'full', buttons: ['mp'] }, startup: 5, active: 1, recovery: 30, hits: [],
+      grab: { rangeTmm: 11000, depthTmm: 3500, damage: 100, holdTicks: 20, attackerWaits: true, throw: { vx: 150, vy: 600 } },
+    }),
+    testMove({
+      ...special, id: 'c-whirl', name: 'Circle whirl', input: { motion: 'full', buttons: ['mk'] }, startup: 6, active: 3, recovery: 12,
+      hits: [testHit({ fromFrame: 7, toFrame: 9, damage: 60, hitStun: 20 })],
+    }),
+    testMove({
+      ...special, id: 'c-air-whirl', name: 'Circle air whirl', stance: 'air', input: { motion: 'full', buttons: ['mk'] }, startup: 5, active: 6, recovery: 5,
+      endsOnLanding: true, hits: [testHit({ fromFrame: 6, toFrame: 11, box: { x: 0, y: 0, w: 6000, h: 6000, depth: 3000 } })],
+    }),
+    testMove({
+      ...special, id: 'c-poke', name: 'Circle poke', input: { motion: 'qcf', buttons: ['mp'] }, startup: 6, active: 3, recovery: 12,
+      hits: [testHit({ fromFrame: 7, toFrame: 9 })],
+    }),
+    testMove({
+      ...special, id: 'c-sweep', name: 'Circle sweep', input: { motion: 'qcb', buttons: ['mp'] }, startup: 6, active: 3, recovery: 12,
+      hits: [testHit({ fromFrame: 7, toFrame: 9 })],
+    }),
+  ];
+}
+
+/** The test bundle with `circleMoves`. The style lists the moves with the full turn first. */
+export function circleBundle(fighters?: ContentBundle['fighters']): ContentBundle {
+  return testBundle({ moves: [...testMoves(), ...circleMoves()], ...(fighters ? { fighters } : {}) });
 }
 
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {

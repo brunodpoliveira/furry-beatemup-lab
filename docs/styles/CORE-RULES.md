@@ -37,9 +37,9 @@ Four rules have one special of one style as their only user. Each one must earn 
 - Rule 4, the warp: the archetype of the shadow style is a teleport. A self motion cannot do it, because a body on the floor does not go through a push box.
 - Rule 9, the flight: the archetype of the beamtech style is a flight mode with a time limit. It is one small part of rule 8.
 - Rule 11, the borrow: the archetype of the leech style is the copy of one special. It is one small part of rule 8, and one field of a style.
-- Rule 2, the circle motion: it is the weakest case. The grappler works with no circle: the input is then QCB + punch with GRD held.
+- Rule 2, the circle motion: it is the weakest case. The grappler also works with no circle: the input is then QCB + punch with GRD held.
 
-PROPOSED: build rule 2 last, or drop it. The other ten rules stay.
+PROPOSED: build rule 2 last, or drop it. The other ten rules stay. Task 0617 built it as the last one.
 
 ### The build order
 
@@ -113,6 +113,8 @@ A move has at most one armor window. The content check makes sure that the windo
 
 ## 4. Rule 2: the circle motion
 
+Task 0617 built this rule in the core. The tests are in `tests/core-rules-e.test.ts`. Bruno did not confirm it.
+
 ### The rule
 
 A move can need one full turn of the stick before its button. The parser looks for the four main directions of the stick in turn order: right, down, left, up. The turn can start at each of them, and it can go each way.
@@ -129,8 +131,10 @@ A move can need one full turn of the stick before its button. The parser looks f
 export const MOTIONS = ['none', 'forward', 'qcf', 'qcb', 'rise', 'qcf-qcf', 'charge', 'full'] as const;
 
 // rules.json, `input`
-circleStepTicks: pos,   // ticks from one main direction of the turn to the next. PROPOSED: 12
+circleStepTicks: pos.default(12),   // ticks from one main direction of the turn to the next. PROPOSED: 12
 ```
+
+`content/rules.json` does not have the value yet, because task 0617 did not own that file. The schema gives 12 until then.
 
 ### Events
 
@@ -140,11 +144,14 @@ circleStepTicks: pos,   // ticks from one main direction of the turn to the next
 
 - **Facing:** On the floor, the stick turns the fighter when it passes back. So the move goes toward the last side of the turn. With GRD held, the facing stays.
 - **Guard:** With GRD held, the fighter guards for the time of the turn. This is legal. A throw still beats the guard.
+- **Grab:** A throw takes a fighter that guards in its turn. In the hold, the turn starts no move. This is the rule of each motion.
+- **Armor:** A hit that armor takes does not stop the turn, because the input history stays.
+- **Double tap:** With GRD held, two steps back in `dashTapTicks` start a back dash. A turn that starts at a back diagonal and ends at back in 12 ticks or less does that. So its button gives no move. A turn with 3 ticks for each of the eight directions is safe.
 - **Walk:** The fighter walks a little in the turn. The longest turn lasts 36 ticks.
 - **Other motions:** A turn through the diagonals also holds a QCF and a QCB. The style lists the move with the turn first, so the turn wins.
 - **Hit stop and freeze:** The input counts in a hit stop and in a freeze, as for each motion. So a player can turn the stick in that time.
 - **The air:** The motion works in the air. No move of the five styles uses it there.
-- **Drivers:** The key driver and the structural driver need a plan for the motion.
+- **Drivers:** The two drivers have a plan for the motion, with GRD held. The structural driver uses the four main directions, and the key driver also passes the diagonals.
 
 ### Tests
 
@@ -726,7 +733,7 @@ Each of these was a choice. The design works with no rule for them.
 
 ## 18. What this file could not check
 
-- The fields of rule 1 and of the rules 3 to 11 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
+- The fields of the rules 1 to 11 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
 - `tests/core-rules-a.test.ts` proves the data shapes of the grappler in the core: a special grab, a hyper grab, a running grab, a grab for the air and one for both.
 - The same file proves a beam in the group `special` and a special with the strength `light`.
 - The grappler still needs a bot that plays these grabs in a combo.

@@ -138,7 +138,7 @@ Two risks show in the table:
 | Fighter | Rules | Other needs |
 |---|---|---|
 | Scoria | 1 | Task 0413 (body armor). A plan for the charge motion in the key driver. |
-| Burl | 1, 2 | Task 0413. With no rule 2, the circle grab uses QCB + punch with GRD. |
+| Burl | 1, 2 | Task 0413. The circle grab uses rule 2 since task 0617. |
 | Gloam | 3, 4, 5, 6, 7 | none |
 | Diode | 3, 5, 6, 7, 8, 9 | none |
 | Tithe | 8, 10, 11 | The field `lends` in each style. |
@@ -154,7 +154,7 @@ Each question has the answer that this design recommends.
 2. **Two large bodies.** The dragon and the bear both get the body armor of task 0413. Is that right?
    Recommended: yes, for the first playtest. If the bear is too safe, give it the normal body and keep its health.
 3. **The circle motion.** It is a new input rule for one special of the bear. Does the core get it?
-   Recommended: yes, as the last rule. Until then, the grab uses QCB + punch with GRD held.
+   Recommended: yes, as the last rule. Task 0617 built it. If Bruno says no, the grab uses QCB + punch with GRD held again.
 4. **The flight.** In flight, the stick moves the fighter up and down. The fighter does not move in the belt. Is that right?
    Recommended: yes. The other choice is a hover at one height, with the usual movement in the belt.
 5. **The teleport.** It goes a fixed distance from the fighter, and it does not look for the target. Is that right?

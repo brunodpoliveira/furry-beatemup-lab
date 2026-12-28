@@ -447,6 +447,7 @@ function mulberry(seed: number): () => number {
 const STEPS: Record<string, readonly (readonly [Sign, Sign])[]> = {
   forward: [[1, 0]], qcf: [[0, 1], [1, 1], [1, 0]], qcb: [[0, 1], [-1, 1], [-1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]], 'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
+  full: [[1, 0], [0, 1], [-1, 0], [0, -1]],
 };
 
 /** A stream of held inputs for one character. `me` and `opp` read the state of now. */
@@ -486,7 +487,7 @@ function* randomInputs(rand: () => number, me: () => FighterState, opp: () => Fi
       yield* hold(1, toward());
       yield* hold(1);
       const fwd = me().facing;
-      const lock: readonly Button[] = m.input.motion === 'qcb' ? ['guard'] : [];
+      const lock: readonly Button[] = m.input.motion === 'qcb' || m.input.motion === 'full' ? ['guard'] : [];
       if (m.stance === 'air') yield* [...hold(2, pick<Sign>([0, fwd]), 0, ['jump']), ...hold(int(2, 14))];
       if (m.onlyFrom === 'run') {
         yield* [...hold(2), ...hold(2, fwd), ...hold(2), ...hold(int(2, 14), fwd), ...hold(2, fwd, 0, m.input.buttons)];
