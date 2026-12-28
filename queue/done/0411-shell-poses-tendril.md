@@ -24,6 +24,16 @@ The fighter `tentacle` shows what it does in each of its moves. Each move of the
 
 ## Acceptance
 
+This is run 2. The work of run 1 is finished and good: each proof was CLEAN, and the critic gave a PASS. Then the verify of the trial merge had each step ok, but it took 129.9 s, and its budget is 120 s. A second job ran on the PC at that time. No code is at fault. Do these steps in order:
+
+1. Apply the work of run 1: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0411-shell-poses-tendril/run1.patch`. If that command is not permitted, read the patch and write its files again.
+2. Change nothing in the work of run 1, unless a proof fails.
+3. Run each proof command. Each must be CLEAN. If verify is DIRTY only because of its time, look at the load (`cat /proc/loadavg`), wait until it is below 4, and run verify again. Never change a time limit or a budget.
+4. Commit. Write the report from the facts of run 1 and of this run. The report of run 1 is in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0411-shell-poses-tendril/20261228-034951/builder-report.md`.
+
+The acceptance items of run 1, which the work already meets:
+
+
 - One clip for each move id of the style `tendril` in `content/moves.json`, as data in `src/shell/anim/`, in the manner of the brawler clips.
 - A move clip has three parts: startup, active and recovery. The shell maps `move.frame` to the clip through the frame data of the move (CLAUDE.md, rule 9).
 - The pose of the active part puts the limb or the body that hits near the hit box of the move. Check this with `boxes=1` shots.
@@ -45,10 +55,9 @@ The fighter `tentacle` shows what it does in each of its moves. Each move of the
 
 ## Open questions
 
-## Runner report (2026-12-28T07:16:00.356Z)
+## Runner report (2026-12-28T07:37:23.716Z)
 
-- Result: FAILED
-- Reason: verify of the trial merge was DIRTY, see merge-verify.log. main did not change.
-- Run folder: runs/task-0411-shell-poses-tendril/20261228-034951
-- Time: 26.2 min. Tokens: 7.73 M.
-- The branch task/0411-shell-poses-tendril stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-043545-verify-172152 (97.7 s))
+- Run folder: runs/task-0411-shell-poses-tendril/20261228-041837
+- Time: 18.8 min. Tokens: 2.12 M.
