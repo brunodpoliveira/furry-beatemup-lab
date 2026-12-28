@@ -15,6 +15,7 @@ import {
 } from './clip.ts';
 import { GRAPPLER_MOVE_CLIPS } from './grappler-moves.ts';
 import { inAir, onGround, sunk } from './ground.ts';
+import { LEECH_MOVE_CLIPS } from './leech-moves.ts';
 import { MOVE_CLIPS } from './moves.ts';
 import { SHADOW_MOVE_CLIPS } from './shadow-moves.ts';
 import { AIR_DASH, AIR_DASH_BACK, FLIGHT, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
@@ -60,7 +61,7 @@ export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
 
 /** The frame map of the moves of all biped styles. The clips of each style are in a file of their own. */
 export const moveFrame = moveFrames({
-  ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS, ...SHADOW_MOVE_CLIPS, ...BEAMTECH_MOVE_CLIPS,
+  ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS, ...SHADOW_MOVE_CLIPS, ...BEAMTECH_MOVE_CLIPS, ...LEECH_MOVE_CLIPS,
 });
 
 const BIPED_CLIPS: ClipSet = {
