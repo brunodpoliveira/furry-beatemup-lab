@@ -75,8 +75,8 @@ export const RulesSchema = z.strictObject({
     /** The most ticks between the last step of a motion and the button. */
     motionButtonTicks: pos,
     chargeTicks: pos,
-    /** The most ticks from one main direction of the motion `full` to the next one. PROPOSED: 12, also when `rules.json` has no value. */
-    circleStepTicks: pos.default(12),
+    /** The most ticks from one main direction of the motion `full` to the next one. PROPOSED: 12. */
+    circleStepTicks: pos,
     /** The number of input changes that a fighter keeps. */
     historySize: pos,
     /**

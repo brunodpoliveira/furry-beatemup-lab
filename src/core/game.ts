@@ -65,7 +65,7 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
     rng: createRng(config.seed),
     fighters: [
       createFighter(PLAYER, config.playerFighter ?? 'fox', 'player', ctx),
-      createFighter(DUMMY, config.dummyFighter ?? 'dummy', 'dummy', ctx),
+      createFighter(DUMMY, config.dummyFighter ?? 'dummy', config.dummyControl ?? 'dummy', ctx),
     ],
     projectiles: [],
     beams: [],

@@ -26,6 +26,8 @@ export interface GameConfig {
   /** Ids in fighters.json. Default: "fox" and "dummy". */
   readonly playerFighter?: string;
   readonly dummyFighter?: string;
+  /** Default: "dummy". With "player", the dummy takes `input` commands. */
+  readonly dummyControl?: FighterState['control'];
 }
 
 export interface Vec3 {

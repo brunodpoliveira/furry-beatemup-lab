@@ -88,6 +88,25 @@ describe('createGame', () => {
     expect(() => hashState(s)).not.toThrow();
   });
 
+  it('gives the dummy the control of the config, so it takes or refuses an input', () => {
+    const ctx = testContext();
+    const input = { kind: 'input', fighter: DUMMY, x: 1, z: 0, buttons: 0 } as const;
+    const player = createGame({ seed: 1, dummyControl: 'player' }, ctx);
+    expect(player.fighters.map((f) => f.control)).toEqual(['player', 'player']);
+    const taken = step(player, [input], ctx);
+    // The stick turns a fighter that takes inputs.
+    expect(taken.events.map((e) => [e.name, e.detail])).toEqual([['facing_changed', { fighter: DUMMY, facing: 1 }]]);
+    expect(taken.state.fighters[DUMMY]!.input.held).toEqual({ x: 1, z: 0, buttons: 0 });
+
+    const dummy = createGame({ seed: 1 }, ctx);
+    expect(dummy.fighters.map((f) => f.control)).toEqual(['player', 'dummy']);
+    const refused = step(dummy, [input], ctx);
+    expect(refused.events.map((e) => [e.name, e.detail.reason])).toEqual([['command_rejected', 'not_a_player']]);
+    expect(refused.state.fighters[DUMMY]!.input.held).toEqual({ x: 0, z: 0, buttons: 0 });
+    // The option changes the control and nothing more.
+    expect(player).toEqual({ ...dummy, fighters: [dummy.fighters[PLAYER], { ...dummy.fighters[DUMMY], control: 'player' }] });
+  });
+
   it('refuses a fighter id that the content does not have', () => {
     expect(() => createGame({ seed: 1, playerFighter: 'nobody' }, testContext())).toThrow(/unknown fighter/);
   });

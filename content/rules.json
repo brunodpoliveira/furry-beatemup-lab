@@ -23,6 +23,7 @@
     "motionStepTicks": 10,
     "motionButtonTicks": 10,
     "chargeTicks": 40,
+    "circleStepTicks": 12,
     "historySize": 32,
     "multiPressTicks": 3
   },

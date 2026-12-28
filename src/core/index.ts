@@ -1,13 +1,14 @@
 export * from './contracts/events.ts';
 export * from './contracts/types.ts';
-export { makeContext } from './context.ts';
+export { flightOf } from './buff.ts';
+export { hasBody, holdOf, isRunning, makeContext, movementOf } from './context.ts';
 export { emit, reject } from './emit.ts';
 export { createGame, runFinished, runStarted, snapshot, step } from './game.ts';
-export { bodyScale, clamp, hurtBox, mulPermille, overlap, placeBox, pushBox, type WorldBox } from './geometry.ts';
+export { bodyScale, clamp, hitBox, hurtBox, mulPermille, overlap, placeBox, pushBox, type WorldBox } from './geometry.ts';
 export { hashState, stableStringify } from './hash.ts';
 export { applyHit, hitsTick, stunTick, type HitData, type HitResult } from './hits.ts';
 export { freshPresses, inputCommand, inputTick, isHeld, motionDone, usePresses } from './input.ts';
-export { movementTick, pushTick, startJump } from './movement.ts';
+export { motionOn, movementTick, pushTick, startJump } from './movement.ts';
 export { currentMove, isActiveFrame, moveSelect, moveTick } from './moves.ts';
 export { objectsTick, spawnObject } from './objects.ts';
 export { chance, createRng, nextInt, nextU32 } from './rng.ts';

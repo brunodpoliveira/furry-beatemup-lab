@@ -9,6 +9,9 @@ async function ruleIds(filePath: string, code: string): Promise<string[]> {
   return (result?.messages ?? []).map((m) => m.ruleId ?? `fatal: ${m.message}`);
 }
 
+/** The files of `src/shell/rig/` that are not pure: they import three or use the DOM. */
+const NOT_PURE = ['mesh-file.ts', 'model.ts', 'quad-model.ts', 'registry.ts', 'slime-model.ts', 'tentacle-model.ts', 'toon.ts'];
+
 describe('import directions', () => {
   it('the core cannot import the shell', async () => {
     expect(await ruleIds('src/core/bad.ts', "import { x } from '../shell/index.ts';\nexport const y = x;\n"))
@@ -54,6 +57,50 @@ describe('import directions', () => {
       .toEqual([]);
     expect(await ruleIds('src/drivers/bad.ts', "import { createSession } from '../shell/session.ts';\nexport const y = createSession;\n"))
       .toContain('no-restricted-imports');
+  });
+
+  it('the shell, the drivers and the arcade layer import the core only through its index', async () => {
+    const files = ['src/shell/bad.ts', 'src/shell/input.ts', 'src/shell/anim/bad.ts', 'src/shell/rig/model.ts', 'src/shell/arcade/keys.ts',
+      'src/drivers/bad.ts', 'src/arcade/bad.ts'];
+    for (const file of files) {
+      const core = `${'../'.repeat(file.split('/').length - 2)}core`;
+      expect(await ruleIds(file, `import { movementOf } from '${core}/index.ts';\nexport const y = movementOf;\n`), file).toEqual([]);
+      for (const code of [
+        `import { movementOf } from '${core}/context.ts';\nexport const y = movementOf;\n`,
+        `import type { GameState } from '${core}/contracts/types.ts';\nexport type S = GameState;\n`,
+        `export { hitBox } from '${core}/geometry.ts';\n`,
+      ]) {
+        expect(await ruleIds(file, code), `${file}: ${code}`).toEqual(['no-restricted-imports']);
+      }
+    }
+  });
+
+  it('a module of rig/ or anim/ is pure: no three, no DOM, no clock and no random source', async () => {
+    for (const file of ['src/shell/rig/new-poses.ts', 'src/shell/rig/skins.ts', 'src/shell/anim/new-moves.ts', 'src/shell/input.ts']) {
+      for (const [code, rule] of [
+        ["import { Vector3 } from 'three';\nexport const v = new Vector3();\n", 'no-restricted-imports'],
+        ["import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nexport const l = new GLTFLoader();\n", 'no-restricted-imports'],
+        ["import { main } from '../../../tools/fb.ts';\nexport const y = main;\n", 'no-restricted-imports'],
+        ["export const c = document.createElement('canvas');\n", 'no-restricted-globals'],
+        ['export const t = performance.now();\n', 'no-restricted-globals'],
+        ['export const r = Math.random();\n', 'no-restricted-properties'],
+      ] as const) {
+        expect(await ruleIds(file, code), `${file}: ${code}`).toEqual([rule]);
+      }
+    }
+  });
+
+  it('a file of the exceptions may use three and the DOM', async () => {
+    const code = "import { CanvasTexture } from 'three';\nexport const t = new CanvasTexture(document.createElement('canvas'));\n";
+    for (const file of NOT_PURE) expect(await ruleIds(`src/shell/rig/${file}`, code), file).toEqual([]);
+  });
+
+  it('the drivers may import each pure module of rig/ and anim/, and no exception', async () => {
+    const code = (file: string): string => `import { x } from '../shell/${file}';\nexport const y = x;\n`;
+    for (const file of ['rig/math.ts', 'rig/quad-sampler.ts', 'anim/animate.ts', 'anim/shot-looks.ts']) {
+      expect(await ruleIds('src/drivers/ok.ts', code(file)), file).toEqual([]);
+    }
+    for (const file of NOT_PURE) expect(await ruleIds('src/drivers/bad.ts', code(`rig/${file}`)), file).toEqual(['no-restricted-imports']);
   });
 
   it('a pure shell module cannot use the DOM or the clock', async () => {

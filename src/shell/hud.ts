@@ -3,9 +3,8 @@
 // `createHud` puts the model on the page. Nothing here writes the core state.
 
 import type { Button, Motion, Move } from '../content/schema.ts';
-import { flightOf } from '../core/buff.ts';
 import {
-  BUTTON_ORDER, currentMove, DUMMY, PLAYER,
+  BUTTON_ORDER, currentMove, DUMMY, flightOf, PLAYER,
   type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputSample, type StepContext,
 } from '../core/index.ts';
 

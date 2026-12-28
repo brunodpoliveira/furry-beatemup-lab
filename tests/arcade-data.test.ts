@@ -1,11 +1,13 @@
 // The data file of the arcade loop and the schema of the stored record (docs/ARCADE.md, sections 9 and 10).
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkArcade, checkStored, firstRecord, rosterOf, type ArcadeData } from '../src/arcade/index.ts';
 import { CABINET_SOUNDS, makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
 import { loadArcadeContext } from '../tools/arcade.ts';
-import { loadContext } from '../tools/content.ts';
+import { CONTENT_DIR, loadAndCheckContent, loadContext } from '../tools/content.ts';
 
 const core = loadContext();
 const { content } = core;
@@ -97,6 +99,37 @@ describe('the check of the data', () => {
     expect(problemsOf((d) => { d.powerOn.selftestRowTicks = 51; })).toContain('too short');
     expect(problemsOf((d) => { d.table.reverse(); })).toContain('the best score of the table comes first');
     expect(problemsOf((d) => { d.table[0]!.name = 'ABCD'; })).toContain('a name has 3 letters');
+  });
+});
+
+describe('the content check of the tools', () => {
+  /** The result for a copy of the content folder with this text in arcade.json. */
+  const checkWith = (text: string): ReturnType<typeof loadAndCheckContent> => {
+    const dir = mkdtempSync(join(tmpdir(), 'fb-content-'));
+    try {
+      cpSync(CONTENT_DIR, dir, { recursive: true });
+      writeFileSync(join(dir, 'arcade.json'), text);
+      return loadAndCheckContent(dir);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+
+  it('passes a copy of the data', () => {
+    expect(checkWith(JSON.stringify(raw)).problems).toEqual([]);
+  });
+
+  it('is DIRTY for a bad value in arcade.json, and names the file', () => {
+    const { bundle, problems } = checkWith(JSON.stringify({ ...raw, game: { ...raw.game, opponent: 'nobody' } }));
+    expect(problems).toEqual([{ file: 'arcade.json', message: 'game.opponent: unknown fighter "nobody"' }]);
+    // The core does not read arcade.json, so its files stay CLEAN.
+    expect(bundle).toEqual(content);
+  });
+
+  it('is DIRTY for an arcade.json that is not JSON', () => {
+    const { problems } = checkWith('{');
+    expect(problems.map((p) => p.file)).toEqual(['arcade.json']);
+    expect(problems[0]?.message).toContain('cannot read or parse');
   });
 });
 

@@ -13,6 +13,8 @@ The lead owns this file. Agents read it before every task and ask for changes in
 | content: schema and check | `src/content/` | lead only | Zod schemas (`schema.ts`) and the content check rules (`check.ts`) |
 | shell | `src/shell/` | furry-beatemup-game | Three.js renderer, the skeleton and the sampler from the lab, keyboard and gamepad, training displays |
 | drivers | `src/drivers/` | furry-beatemup-game | The scenario table, the sim loop, the drivers. M0 has the `idle` scenario. |
+| arcade | `src/arcade/` | furry-beatemup-game | The cabinet with the whole loop around the game (`docs/ARCADE.md`). No DOM, no clock, no storage, no `Math.random`. |
+| arcade: page | `src/shell/arcade/`, `arcade.html` | furry-beatemup-game | The screens, the sounds, the keys and the storage of the cabinet page (`docs/ARCADE.md`, section 16) |
 | tools | `tools/` | lead only | `verify`, the `fb` CLI, gates, run folders, the runner, locks |
 | tests | `tests/` | the task that owns the module | `tests/golden/hashes.json` changes only with a reason in the commit message. `tests/helpers/` is lead-only. |
 | design docs | `docs/GDD.md`, `docs/RULINGS.md` | furry-beatemup-designer | |
@@ -22,7 +24,8 @@ The lead owns this file. Agents read it before every task and ask for changes in
 ## 2. Import directions
 
 ```
-shell   -> core, content, drivers (a bot mode)
+shell   -> core, content, drivers (a bot mode), arcade
+arcade  -> core, content, drivers
 drivers -> core, content, the pure shell modules
 tools   -> everything
 core    -> content (types only)
@@ -31,7 +34,16 @@ content -> nothing
 
 Lint enforces these directions (M0). `tests/lint-boundaries.test.ts` proves it.
 
-The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `sound-cues.ts` in `src/shell/`, `math.ts`, `skeleton.ts`, `sampler.ts` and `poses.ts` in `src/shell/rig/`, and all files of `src/shell/anim/`. They use no DOM and no clock (lint). The real-input driver (M4) plays through `input.ts`, as a player does.
+The shell, the drivers and the arcade layer import the core only through `src/core/index.ts` (lint). A function of the core that they need gets an export there.
+
+The pure shell modules use no DOM, no clock, no random source and no `three` (lint). They are:
+
+- `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `sound-cues.ts` in `src/shell/`.
+- Each file of `src/shell/rig/` and `src/shell/anim/`. A new file there is pure from its start.
+
+The exceptions are the files that import `three` or use the DOM: `mesh-file.ts`, `model.ts`, `quad-model.ts`, `registry.ts`, `slime-model.ts`, `tentacle-model.ts` and `toon.ts` in `src/shell/rig/`. The list is `NOT_PURE` in `eslint.config.js`.
+
+The real-input driver (M4) plays through `input.ts`, as a player does. The drivers do not import the exceptions, and they do not import `src/shell/arcade/`. That folder has its own pure modules (`docs/ARCADE.md`, section 16).
 
 ## 3. Events
 
@@ -158,7 +170,7 @@ PROPOSED (task 0624): Bruno did not confirm this rule.
 
 ## 7. The shell
 
-The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab keeps its own page and server (`pnpm lab`).
+The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cabinet has its own page, `arcade.html`, on the same port (`docs/ARCADE.md`, section 16). `pnpm build` builds both pages. The lab keeps its own page and server (`pnpm lab`).
 
 ### Modules
 
@@ -192,7 +204,11 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 - The V key turns the sound off and on.
 - A DIRTY content check shows its problems on the page and in `errors` of the hook. A wrong fighter id in the address does the same, and the game does not start.
 - The 5 key changes the fighter of the player to the next one of `content/fighters.json`. The 6 key does the same for the dummy. Each change starts the room again. The keys do nothing with `bot=1`.
-- A body plan with no model shows as a plain body. It has the size of the body box, its own color and the name of the fighter above it. `MODEL_PLANS` in `view.ts` lists the plans that have a model.
+- `SKINS` in `src/shell/rig/skins.ts` is the table of the models. It has one row for each pair of a body plan and a species that has a model.
+- A fighter with no row in `SKINS` shows as a plain body. The plain body has the size of the body box, its own color and the name of the fighter above it.
+- A fighter also shows as a plain body while its model loads, and when its model does not load.
+- `Figure.drawsBeam` in `src/shell/rig/registry.ts` is true when the body itself is the beam of its moves. Then the view draws no beam for that fighter.
+- The view hides a fighter that has no body (`hasBody` of the core is false), with its shadow, its hurt box and its push box. The body of the attacker shows the hold.
 
 ### URL options
 
@@ -220,6 +236,7 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The lab
 ### Browser tools
 
 - `pnpm fb shots` writes PNG files of the standard shots to a run folder. `--shot name 'query'` adds a shot.
+- `--page arcade.html` of `pnpm fb shots` takes the pictures of that page. The default is `index.html`. Another page has no standard shots, so name each one with `--shot`.
 - `--play 'steps'` after a `--shot` plays real key events before the picture: `down:KeyD`, `up:KeyD`, `tap:KeyU`, `wait:30` (ticks).
 - `pnpm fb perf` runs the page in real time and judges the frame time.
 - Both tools take the machine lock `browser`. They use headless Chrome at `/usr/bin/google-chrome` (`FB_CHROME` overrides).

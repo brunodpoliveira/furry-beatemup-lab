@@ -1,7 +1,7 @@
 // The drivers with each style of the tasks 0413 to 0417: the scenarios, the signatures, the forms of the ground combo and the reach.
 import { describe, expect, it } from 'vitest';
 import {
-  createGame, DUMMY, hashState, PLAYER, step, type GameEvent, type GameState, type InputState,
+  createGame, DUMMY, hashState, makeContext, PLAYER, step, type GameEvent, type GameState, type InputState,
 } from '../src/core/index.ts';
 import {
   checkComboParts, checkSignatures, checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, MIN_HOLD_TICKS, runScenario, signatureData, withOpponent,
@@ -40,7 +40,7 @@ function play(fighter: Fighter): Played {
   const player = makeKeyPlayer(1);
   const frames: KeyFrame[] = [];
   let held: InputState = { x: 0, z: 0, buttons: 0 };
-  let state: GameState = withOpponent(createGame({ seed: 1, playerFighter: fighter }, ctx), ctx);
+  let state: GameState = createGame(withOpponent({ seed: 1, playerFighter: fighter }, ctx), ctx);
   for (let i = 0; i < scenario.ticks; i++) {
     const frame = player.next(state, ctx);
     const next = keyFrameCommands(frame, held, state);
@@ -109,15 +109,22 @@ describe('the key driver with a new style', () => {
 });
 
 describe('the opponent of the key driver', () => {
-  const dummyControl = (fighter: string): string => {
-    const start = createGame({ seed: 1, playerFighter: fighter }, ctx);
-    return withOpponent(start, ctx).fighters[DUMMY]!.control;
-  };
+  const dummyControl = (fighter: string): string =>
+    createGame(withOpponent({ seed: 1, playerFighter: fighter }, ctx), ctx).fighters[DUMMY]!.control;
 
   it('is there only for a style that needs one', () => {
     expect(['fox', 'quad', 'slime', 'tentacle', 'protogen'].map(dummyControl)).toEqual(Array(5).fill('dummy'));
     expect(['dragon', 'bear', 'sergal', 'wolf'].map(dummyControl)).toContain('player');
     expect(['dragon', 'sergal', 'wolf'].map(dummyControl)).toEqual(['player', 'player', 'player']);
+  });
+
+  it('reads the style of the default player when the config names no fighter', () => {
+    const { styleId } = ctx.fighterById.get('dragon')!;
+    // Only the default player of `createGame` gets the style of the dragon.
+    const { fighterId } = createGame({ seed: 1 }, ctx).fighters[PLAYER]!;
+    const fighters = ctx.content.fighters.map((f) => (f.id === fighterId ? { ...f, styleId } : f));
+    expect(withOpponent({ seed: 1 }, makeContext({ ...ctx.content, fighters }))).toEqual({ seed: 1, dummyControl: 'player' });
+    expect(withOpponent({ seed: 1 }, ctx)).toEqual({ seed: 1 });
   });
 });
 

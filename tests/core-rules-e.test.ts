@@ -358,10 +358,11 @@ describe('rule 2, the edge cases', () => {
 });
 
 describe('rule 2, the data', () => {
-  it('rules.json can leave circleStepTicks out, and then it is 12', () => {
+  it('rules.json needs circleStepTicks, and it is 1 or more', () => {
     const { input, ...rules } = testRules();
     const { circleStepTicks: _, ...old } = input;
-    expect(CONTENT_FILES.rules.parse({ ...rules, input: old }).input.circleStepTicks).toBe(12);
+    const { error } = CONTENT_FILES.rules.safeParse({ ...rules, input: old });
+    expect(error?.issues.map((i) => i.path.join('.'))).toEqual(['input.circleStepTicks']);
     expect(CONTENT_FILES.rules.parse({ ...rules, input: { ...input, circleStepTicks: 9 } }).input.circleStepTicks).toBe(9);
     expect(CONTENT_FILES.rules.safeParse({ ...rules, input: { ...input, circleStepTicks: 0 } }).success).toBe(false);
   });

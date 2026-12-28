@@ -3,9 +3,7 @@
 // A player with moves also does its chain and its launcher on the dummy, and hits the guard of the dummy.
 
 import type { Button, FighterDef, Move, Rules, Style } from '../content/schema.ts';
-import { DUMMY, mulPermille, PLAYER, type GameEvent, type Sign } from '../core/index.ts';
-import { movementOf } from '../core/context.ts';
-import { stableStringify } from '../core/hash.ts';
+import { DUMMY, movementOf, mulPermille, PLAYER, stableStringify, type GameEvent, type Sign } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import { checkStuck } from './keys.ts';
 import type { SimResult } from './sim.ts';

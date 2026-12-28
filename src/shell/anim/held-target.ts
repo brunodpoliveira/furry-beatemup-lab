@@ -1,8 +1,7 @@
 // The target that a grab holds in the open, as its attacker sees it. Pure. The rule is general: it knows no move and no fighter.
 // `hidden-target.ts` has the target that a grab hides.
 
-import { hasBody, holdOf } from '../../core/context.ts';
-import { hurtBox, type FighterState, type GameState, type StepContext } from '../../core/index.ts';
+import { hasBody, holdOf, hurtBox, type FighterState, type GameState, type StepContext } from '../../core/index.ts';
 
 /** Core lengths are tenths of a millimetre. The poses use metres. */
 const M = 1 / 10000;
