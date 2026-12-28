@@ -40,6 +40,8 @@ export interface SkinParts {
   /** The place of each bone in the rest pose. No bone has a rotation there. */
   readonly rest: readonly Vec[];
   readonly map: THREE.Texture | null;
+  /** Multiplies the texture, for a part whose texture has another shade than the rest of the body. */
+  readonly tone?: THREE.Color;
   readonly outline: THREE.Material;
 }
 
@@ -53,7 +55,7 @@ export interface BoneSkin {
 }
 
 /** One fighter: its own bones and its own material. `color` is one flat color in place of the texture. */
-export function makeBoneSkin({ geometry, boneNames, rest, map, outline }: SkinParts, color?: number): BoneSkin {
+export function makeBoneSkin({ geometry, boneNames, rest, map, tone, outline }: SkinParts, color?: number): BoneSkin {
   const root = new THREE.Group();
   // No bone has a parent bone, so a scale on one bone does not pass to the others.
   const bones = boneNames.map((name) => {
@@ -64,6 +66,7 @@ export function makeBoneSkin({ geometry, boneNames, rest, map, outline }: SkinPa
   });
   const skeleton = new THREE.Skeleton(bones, rest.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
   const toon = toonMaterial(color === undefined && map ? { map } : { color: color ?? 0xffffff });
+  if (tone && color === undefined) toon.material.color.copy(tone);
   const addMesh = (material: THREE.Material): THREE.SkinnedMesh => {
     const mesh = new THREE.SkinnedMesh(geometry, material);
     // The bounds of the geometry are the bounds of the rest pose, so they cannot decide what the camera sees.

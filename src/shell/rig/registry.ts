@@ -7,10 +7,12 @@ import type { FighterState, StepContext } from '../../core/index.ts';
 import { poseOf } from '../anim/animate.ts';
 import { quadPoseOf } from '../anim/quad-animate.ts';
 import { slimePoseOf } from '../anim/slime-animate.ts';
+import { tentaclePoseOf } from '../anim/tentacle-animate.ts';
 import { loadFighterModel } from './model.ts';
 import { loadQuadModel } from './quad-model.ts';
 import type { Body } from './skeleton.ts';
 import { loadSlimeModel } from './slime-model.ts';
+import { loadTentacleModel } from './tentacle-model.ts';
 import type { ToonLook } from './toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
@@ -73,6 +75,19 @@ export const PLAN_RIGS: Readonly<Partial<Record<BodyPlan, PlanRig>>> = {
       return (look) => {
         const model = source.create(look);
         return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(slimePoseOf(f, ctx), f.grounded ? null : f.pos.y * M) };
+      };
+    },
+  },
+  tentacle: {
+    name: 'tentacle creature',
+    async load() {
+      const source = await loadTentacleModel(
+        new URL('../../../art/plans/tent_core.glb', import.meta.url).href,
+        new URL('../../../art/plans/tent_arm.glb', import.meta.url).href,
+      );
+      return (look) => {
+        const model = source.create(look);
+        return { object: model.object, setTint: model.setTint, show: (f, ctx) => model.pose(tentaclePoseOf(f, ctx)) };
       };
     },
   },
