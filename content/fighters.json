@@ -147,12 +147,17 @@
     "species": "bear",
     "bodyType": "large",
     "bodyPlan": "biped",
-    "styleId": "brawler",
-    "health": 1000,
+    "styleId": "grappler",
+    "health": 1200,
     "boxes": {
       "stand": { "w": 5000, "h": 17000, "depth": 2500 },
       "air": { "w": 5000, "h": 12000, "depth": 2500 },
       "push": { "w": 4500, "depth": 2500 }
+    },
+    "movement": {
+      "walkSpeedX": 280, "walkSpeedZ": 190,
+      "dashSpeed": 760, "backdashSpeed": 600, "backdashSafeTicks": 4,
+      "jumpSpeedY": 1120, "jumpSpeedX": 360
     }
   },
   {

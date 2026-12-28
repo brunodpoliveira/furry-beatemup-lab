@@ -111,7 +111,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: 'roster',
     description: 'Task 0401: each kind of player against each kind of dummy (`kindsOf`). Walk, dash, jump, guard, the full chain and the launcher.',
-    // The script plays 30 pairs in about 25,700 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+    // The script plays 30 pairs in about 26,100 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
     ticks: 450 * TICK_HZ,
     driver: makeRosterDriver(1),
     makeDriver: makeRosterDriver,

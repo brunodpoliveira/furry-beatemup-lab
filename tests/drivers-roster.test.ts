@@ -1,7 +1,7 @@
 // The structural driver of the roster, the check of its scenario, and the fighter ids of a run (task 0401).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createGame, step, type GameEvent } from '../src/core/index.ts';
+import { createGame, makeContext, step, type GameEvent } from '../src/core/index.ts';
 import type { FighterDef } from '../src/content/schema.ts';
 import { checkRoster, checkSpecies, fighterKeyCommand, findScenario, kindsOf, runScenario, speciesPairs, type SimResult } from '../src/drivers/index.ts';
 import { checkStuck } from '../src/drivers/keys.ts';
@@ -17,8 +17,13 @@ const check = (result: SimResult): string[] => checkRoster(result, ctx.content);
 const NEW_IDS = ['quad', 'slime', 'tentacle'];
 /** The first large fighter of the content. */
 const LARGE = ctx.content.fighters.find((f) => f.bodyType === 'large')!.id;
-/** The large fighter with the style of the fox. */
-const LARGE_BRAWLER = ctx.content.fighters.find((f) => f.bodyType === 'large' && f.styleId === 'brawler')!.id;
+/** The large fighter with the style `grappler`. */
+const LARGE_GRAPPLER = ctx.content.fighters.find((f) => f.bodyType === 'large' && f.styleId === 'grappler')!.id;
+/** A large fighter with the style of the fox. The content has none, so it is in this context only. */
+const LARGE_BRAWLER = 'large-fox';
+const brawlerCtx = makeContext({
+  ...ctx.content, fighters: [...ctx.content.fighters, { ...ctx.fighterById.get('fox')!, id: LARGE_BRAWLER, bodyType: 'large' }],
+});
 
 /** The same run with changed events. */
 function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
@@ -67,7 +72,8 @@ describe('the check of the roster scenario', () => {
     expect(none.filter((f) => !f.includes(`against ${LARGE}`))).toEqual([]);
     const all = check(edited((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, armor: true } } : e)));
     expect(all).toContain(`fox against ${LARGE}: the armor took hook`);
-    expect(all).toContain(`${LARGE_BRAWLER} against fox: the armor took jab`);
+    expect(all).toContain('fox against quad: the armor took jab');
+    expect(all).toContain(`${LARGE_GRAPPLER} against fox: the armor took cuff`);
     expect(all).toContain(`${LARGE} against fox: the armor took stone-knuckle`);
   });
 
@@ -130,7 +136,7 @@ describe('the kinds of a content', () => {
 
   it('are six players and five dummies in the roster, and the fox stands for the training dummy', () => {
     const { players, dummies } = kindsOf(ctx.content.fighters);
-    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE, LARGE_BRAWLER]);
+    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE, LARGE_GRAPPLER]);
     expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
   });
 
@@ -180,7 +186,7 @@ describe('a run with other fighters', () => {
 
   // `training-keys` with a new fighter as the player is the scenario of that fighter. determinism.test.ts runs it with the
   // same seeds, and its check asks for no stuck state and no rejected command too.
-  // The two large fighters have no scenario of their own, so they play the script here. One has the style of the fox.
+  // The large fighters have no scenario of their own, so they play the script here. One has the style of the fox.
   it.each([
     ...[...NEW_IDS, LARGE].flatMap((id) => [
       { name: 'training', choice: { dummyFighter: id } },
@@ -192,7 +198,7 @@ describe('a run with other fighters', () => {
   ])('has no stuck state in $name with $choice', ({ name, choice }) => {
     const script = findScenario(name);
     // A slow fighter needs more time for the script of `training-keys`. The scenario keeps its own ticks and hashes.
-    const result = runScenario({ ...script, ticks: Math.max(script.ticks, 7500) }, 1, { ctx, ...choice });
+    const result = runScenario({ ...script, ticks: Math.max(script.ticks, 7500) }, 1, { ctx: brawlerCtx, ...choice });
     expect(checkStuck(result)).toEqual([]);
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
   });

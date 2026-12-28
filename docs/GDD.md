@@ -166,7 +166,7 @@ The strengths for each body type are in `hit.armor` of `content/rules.json`. An 
 
 ### Move armor
 
-**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 1 of `docs/styles/CORE-RULES.md`. Three moves of the bruiser use it (section 21).
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 1 of `docs/styles/CORE-RULES.md`. Three moves of the bruiser use it (section 21), and the hyper of the grappler (section 22).
 
 A move can have armor in some of its frames. The data is `armor` of the move:
 
@@ -398,11 +398,11 @@ Sizes are in metres. The width is along the stage. The depth is the full depth i
 | Dollop | `slime` | slime | ooze | 0.88 x 0.78 x 0.88 | 0.75 x 0.78 x 0.76 | 0.80 x 0.80 |
 | Sargasso | `tentacle` | tentacle | tendril | 0.60 x 1.16 x 0.60 | 0.60 x 1.00 x 0.60 | 0.55 x 0.60 |
 | Scoria | `dragon` | biped | bruiser | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
-| Burl | `bear` | biped | brawler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
+| Burl | `bear` | biped | grappler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 
 - The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
 - Scoria and Burl have the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. They have the armor of section 7.
-- Scoria has 1,100 health. Each other fighter has 1,000 health.
+- Scoria has 1,100 health, and Burl has 1,200. Each other fighter has 1,000 health.
 
 ### The movement
 
@@ -415,13 +415,13 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Dollop | 260, 180 | 650 for 20 ticks | 560 for 16 ticks | 1,000, 280 |
 | Sargasso | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
 | Scoria | 300, 200 | 780 for 18 ticks | 650 for 14 ticks, with 4 safe ticks and not 6 | 1,100, 340 |
-| Burl | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
+| Burl | 280, 190 | 760 for 18 ticks | 600 for 14 ticks, with 4 safe ticks and not 6 | 1,120, 360 |
 
 ### The rules
 
-- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, and Scoria has the move list of section 21.
+- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, and Burl has the move list of section 22.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
-- One gap is open. The scale of the large body lifts the low edge of its strikes, and the reach down does not make up for it. So five normals and the dash kicks of Burl go over the slimes. The shin kick, the launcher, the tail sweep and the other specials touch it. The moves of Scoria have a longer reach down, so each of its ground moves touches each body.
+- The scale of the large body lifts the low edge of its strikes. With the brawler style on a large body, five normals and the dash kicks go over the slimes. No fighter has this pair now. The strikes of Scoria and Burl reach down farther, so each of their ground strikes touches each body.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
 
@@ -700,7 +700,7 @@ The content has 17 fighters, in this order:
 | Tithe | `wolf` | wolf | biped | normal | `brawler` | PROPOSED |
 | Scoria | `dragon` | dragon | biped | large | `bruiser` | PROPOSED |
 | Gloam | `sergal` | sergal | biped | normal | `brawler` | PROPOSED |
-| Burl | `bear` | bear | biped | large | `brawler` | PROPOSED |
+| Burl | `bear` | bear | biped | large | `grappler` | PROPOSED |
 | Saffron | `tiger` | tiger | biped | normal | `brawler` | PROPOSED |
 | Clover | `rabbit` | rabbit | biped | normal | `brawler` | PROPOSED |
 | Tundra | `quad-wolf` | wolf | quad | normal | `feral` | PROPOSED |
@@ -709,10 +709,10 @@ The content has 17 fighters, in this order:
 | Tarn | `slime-dragon` | dragon | slime | normal | `ooze` | PROPOSED |
 | Brine | `tent-kraken` | kraken | tentacle | normal | `tendril` | PROPOSED |
 
-- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Scoria has only the boxes: its health and its movement are its own.
+- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Scoria and Burl have only the boxes: their health and their movement are their own.
 - Scoria and Burl have the large body type, so they have its scale and its armor (section 7).
-- Scoria has the bruiser style (section 21).
-- Diode, Tithe, Gloam and Burl fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
+- Scoria has the bruiser style (section 21), and Burl has the grappler style (section 22).
+- Diode, Tithe and Gloam fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
 - A fighter of a new species shows the model of its body plan until it has its own model.
 - The keys 5 and 6 of the training room go through all 17 fighters.
 - The scenario `roster` plays each kind of player against each kind of dummy one time. Two fighters with the same style, body and movement are one kind of player.
@@ -809,5 +809,96 @@ The tests play each combo on the training dummy with real inputs, from 0.7 m.
 | Launcher, follow jump, LP, MP, MK, double jump, MK, HP with the spike, LP in the bounce | 7 | 355 |
 
 The air route has less time than the one of the brawler. It connects when each press comes 0 to 2 ticks after the first possible tick, and the one of the brawler permits 3.
+
+A playtest must tune every number in this section.
+
+## 22. The grappler style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: a heavy body that must get close one time. Burl (`bear`) walks slowly through weak hits. When it is close, each guess of the opponent costs a grab, because the guard does not stop a grab. The signature is the number of its grabs: near, far, running, upward, in the air and the hyper.
+
+The style uses the rules of section 7. `docs/styles/grappler.md` has the full data: the boxes, the stun, the cancels and the combos.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| Six grabs. The guard stops none of them. One grab does 110 to 200 damage with no scale. | A missed grab from the floor has 26 to 44 ticks of recovery. |
+| The highest health of the roster: 1,200. | The slowest walk of the bipeds, a short dash and a short back dash. The large body is easy to hit. |
+| The body armor takes light and medium hits, also in the running grab. | A heavy hit or a special interrupts each move. Only the startup of the hyper has move armor. |
+| The launcher sends the target almost straight up. A catch, an air grab or the hyper can follow. | No cancel goes into a grab. So a chain can only end in the long haul, and no move cancels into the hyper. |
+| The hyper takes a target on the floor and a target in the air. | It has no projectile and no beam. A jump gets away from the ground grabs. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7), with no cancel into the hyper.
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Cuff | LP | 5 | 3 | 8 | 35 | The open paw gives a short slap at head height. |
+| Root kick | LK | 6 | 3 | 10 | 40 | The front foot kicks low at the ankle. |
+| Heavy mitt | MP | 8 | 4 | 13 | 60 | The whole paw pushes into the chest of the target. |
+| Trunk knee | MK | 9 | 4 | 15 | 65 | Both paws reach forward, and the knee comes up between them. |
+| Log swing | HP | 11 | 5 | 20 | 85 | The arms lock straight and swing level, like a log on a chain. |
+| Felling kick | HK | 13 | 5 | 22 | 95 | The body turns, and the flat of the foot hits the legs of the target. The longest reach of the normals. |
+| Air cuff | LP in the air | 5 | 6 | until landing | 35 | One paw slaps forward. |
+| Knot knee | LK in the air | 6 | 6 | until landing | 40 | One knee pushes forward under the belly. |
+| Branch swat | MP in the air | 7 | 6 | until landing | 55 | The arm swings down and forward. |
+| Belly press | MK in the air | 8 | 6 | until landing | 60 | The arms and legs open wide, and the belly comes down flat. |
+| Double mitt | HP in the air | 9 | 6 | until landing | 80 | Both paws lock over the head and swing down. An air finisher with a spike. |
+| Den drop | HK in the air | 10 | 6 | until landing | 85 | The legs pull up, and the body sits down hard on the target. An air finisher with a spike. |
+
+The full chain does 380 damage before the damage scale. That is 5.6 percent more than the brawler. Each ground normal starts 1 to 2 ticks later than the one of the brawler. The heavy normals are at -8 and -9 on guard.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Shoulder hoist | forward + HP | 10 | 5 | 25 | 85 | The shoulder goes under the target and lifts it straight up. The launcher. On hit, JMP follows the target. |
+| Rolling log | forward + HK | 12 | 6 | 27 | 80 | The body drops and rolls forward along the floor. Knockdown. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Deadfall drop | QCB + punch, with GRD held | grab | 5 / 6 / 7 | 160 / 180 / 200 | The arms close around the target, lift it and drop it flat on its back. The light grab reaches the farthest: 1.1, 1.0 or 0.9 m. |
+| Long haul | QCF + punch | rush, grab on hit | 12 / 14 / 16 | 40, then 3 hits of 25 | A lunge of 1.0, 1.4 or 1.8 m hooks the target and pulls it in. Three squeezes, and then a toss. The guard stops it. A chain can cancel into it. |
+| Salmon scoop | QCF + kick | grab | 14 / 20 / 26 | 120 / 130 / 140 | A low run of 1.1, 1.6 or 2.2 m. At its end, both paws scoop the target off the floor. |
+| Canopy catch | forward, down, down-forward + punch | grab | 7 / 8 / 9 | 110 / 120 / 130 | Both paws take the target out of the air and bring it down on the floor. The light catch is near and low, and the heavy catch is far and high. It takes no target on the floor. |
+| Bough breaker | QCF + punch in the air | grab | 6 / 7 / 8 | 120 / 135 / 150 | The arms take a target in the air, and the two bodies go down together. It takes no target on the floor. |
+
+- PROPOSED: Deadfall drop uses QCB until the core has the circle motion, one full turn of the stick (rule 2 of `docs/styles/CORE-RULES.md`). Back alone turns the fighter, so the player holds GRD.
+- PROPOSED: Each special grab gives 80 meter, and the throw gives 50. The meter comes with the damage, on the first tick of the hold.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Windthrow | LP + LK, near the target | grab | 6 | The paws take the target by the shoulders and turn it over one hip. It does 110 damage. The target lands about 1.8 m away. It beats the guard. A miss has 26 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Heartwood crush | QCF, QCF + punch | grab | 3 after a freeze of 30 ticks | One bar. The arms close and squeeze six times, and then the body falls forward on the target, like a cut tree. It does 160 damage, then 6 hits of 40. It reaches 1.3 m, on the floor and in the air. |
+
+- The three punches give the same hyper, as with the brawler.
+- PROPOSED: The hyper has move armor for 2 hits on the frames 1 to 3. The armor takes light, medium and heavy hits and specials.
+- PROPOSED: The armor ends before the hold. Burl stands on frame 4 for the hold of 60 ticks, so armor on frame 4 also covers the hold. Now a heavy hit of a second opponent breaks the hold.
+
+### The combos
+
+The tests play each combo on the training dummy with real inputs, from 0.7 m.
+
+| Combo | Hits | Damage |
+|---|---|---|
+| The full ground chain, light long haul | 10 | 341 |
+| Launcher, the end of its recovery, medium canopy catch | 2 | 205 |
+| Launcher, the end of its recovery, hyper | 8 | 401 |
+| Launcher, follow jump, LP, MP, MK, double jump, MK, HP with the spike, LP in the bounce | 7 | 324 |
+| Launcher, follow jump, heavy bough breaker | 2 | 235 |
+
+The two air routes connect when each press comes 0 to 2 ticks after the first possible tick. The other combos permit 3.
 
 A playtest must tune every number in this section.

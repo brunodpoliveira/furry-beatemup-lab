@@ -4,6 +4,7 @@
 
 - The style id is `grappler`. PROPOSED: keep the id of the task.
 - `CORE-RULES.md` in this folder has the new core rules. This file names them by their number.
+- The data is in `content/` since task 0606. Section 7 has each change of that task.
 - A style must fit each species. So no move name uses a part that only one species has.
 - Each move name is new. No name, pose or effect comes from another game.
 
@@ -52,8 +53,8 @@ The list has 33 records. The shape changes, because the archetype needs it:
 - It has five specials, and four of them are grabs. It has no projectile and no beam.
 - The fifth special is a rush that grabs on hit. It is the only special that a chain can cancel into.
 - The hyper is a grab too. So no move cancels into the hyper.
-- The style lists the circle special first, then the QCF specials, then the rise special.
-- Then the circle wins when a circle and a QCF both fit.
+- The style lists Deadfall drop first, then the QCF specials, then the rise special.
+- Then the circle (rule 2) wins when a circle and a QCF both fit.
 
 ### Normals
 
@@ -85,7 +86,7 @@ The chain order is LP, LK, MP, MK, HP, HK, on the ground and in the air.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Deadfall drop | `deadfall-drop-l`, `deadfall-drop-m`, `deadfall-drop-h` | circle + punch | grab | The arms close around the target, lift it and drop it flat on its back. |
+| Deadfall drop | `deadfall-drop-l`, `deadfall-drop-m`, `deadfall-drop-h` | QCB + punch, with GRD held | grab | The arms close around the target, lift it and drop it flat on its back. |
 | Long haul | `long-haul-l`, `long-haul-m`, `long-haul-h` | QCF + punch | rush, grab on hit | A lunge with one paw hooks the target and pulls it in. Three squeezes, and then a toss. |
 | Salmon scoop | `salmon-scoop-l`, `salmon-scoop-m`, `salmon-scoop-h` | QCF + kick | grab | A low run on all fours. Then both paws scoop the target off the floor. |
 | Canopy catch | `canopy-catch-l`, `canopy-catch-m`, `canopy-catch-h` | rise + punch | grab | Both paws reach up and take the target out of the air. Then they bring it down on the floor. |
@@ -93,8 +94,9 @@ The chain order is LP, LK, MP, MK, HP, HK, on the ground and in the air.
 
 - Punch means LP, MP or HP. Kick means LK, MK or HK. The button gives the strength.
 - Rise is the motion forward, down, down-forward.
-- Circle is the new motion `full`: one full turn of the stick (rule 2). It can start at each direction and go each way.
-- On the floor, the fighter turns when the stick passes back. So the player ends the circle toward the target, or holds GRD.
+- QCB is the motion down, down-back, back. On the floor, the fighter turns when the stick passes back. So the player holds GRD.
+- The aim for Deadfall drop is the new motion `full`: one full turn of the stick (rule 2). The core does not have it yet.
+- When the core gets rule 2, the input becomes circle + punch. The circle can start at each direction and go each way.
 
 ### Throw
 
@@ -133,22 +135,23 @@ The stun, the speeds and the meter:
 - A spike shows the speed along the stage, the speed down, then the speed of the bounce.
 - Meter is the gain of the attacker for each hit. It comes from the strength class in `rules.meter.gain`.
 - A guarded hit gives half of the meter. No move has a meter value of its own.
+- The core gives no meter when a grab connects. It gives the meter for each hit of the hold.
+- So the damage of each special grab and of the throw is one hit on hold tick 1. The attacker gets its meter with that hit.
 - A ground normal has the push of the brawler normal on the same button: 240, 240, 360, 360, 540 and 600.
 - An air normal has a push of 400, as each air normal of the brawler has.
 
 Burl has the large body. The core multiplies each box of a strike, a rush and a beam by 1.25.
 The tables show the data before the scale. The range and the height band of a grab have no scale.
+The place of a pull has the scale: a pull to `x 0.50` holds the target 0.63 m in front of Burl.
 A grab measures its range from the place of the attacker to the place of the target.
 
 The cancels are the cancels of the brawler (GDD, section 7), where a table does not say other:
 
-- A ground normal cancels into the chain, a command normal, a special or the hyper.
+- A ground normal cancels into the chain, a command normal or a special.
 - It does this on hit or on guard, from the first active frame to the last frame.
 - An air normal cancels into the air chain on hit or on guard, and into a jump on hit.
 - The window of an air normal is from the first active frame to frame 44.
 - The launcher cancels into a jump on hit, in its recovery frames.
-- A special cancels into the hyper on hit or on guard.
-- The window of a special is from the first active frame to recovery frame 8.
 - No move of this style cancels into the hyper. The hyper is a grab, and no cancel goes into a grab.
 - A cancel into a special gives Long haul only. The other specials are grabs.
 
@@ -275,7 +278,7 @@ The slam is the one bounce of the combo (`GrabSchema.slam`).
 | Meter | `80` | same | same |
 
 The third number of the frames is the recovery after the landing, for a miss.
-No content has a grab in the air yet. A bot must show how the hold acts while both bodies fall.
+In the hold, the two bodies fall straight down at the same height. The slam then starts from there.
 
 ### Windthrow (throw)
 
@@ -303,11 +306,12 @@ The target lands about 1.8 m away and lies. The throw of the fox does 100 damage
 | Hold | `60 ticks. The attacker waits. Pull in 4 ticks to x 0.55` |
 | Hold hits | `on the hold ticks 8, 16, 24, 32, 40 and 48` |
 | End | `slam 0 / 1900 / 900` |
-| Armor | `2 hits, frames 1 to 4` |
+| Armor | `2 hits, frames 1 to 3` |
 | Armor strengths | `light, medium, heavy, special` |
 | Cancels | `none` |
 | Meter | `0` |
 
+Burl stands on frame 4 for the whole hold. So the armor ends on frame 3, and a heavy hit of a second opponent breaks the hold.
 It does 400 damage before the scale. The hyper of the brawler does 330, and the guard stops that one.
 The target has 3 ticks after the freeze. A jump in that time is still inside the height band.
 A back dash with safe frames gets out. A target in hit stun on the floor is safe, as from each grab.
@@ -331,15 +335,15 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A special can have the type `grab`. It looks for a target in its range on its first active frame.
 - The guard does not stop it. A target in hit stun or in guard stun on the floor is safe from it.
-- Core: it has this now: the move type `grab` and `GrabSchema`. No content has a grab outside the group `throw` yet.
+- Core: it has this now: the move type `grab` and `GrabSchema`.
 - Moves: Deadfall drop, Salmon scoop, Canopy catch, Bough breaker and Heartwood crush.
 
 ### 5.2 The circle motion
 
 - A move can need one full turn of the stick before the button.
 - The parser reads the four main directions in turn order. The turn can start at each of them, and it can go each way.
-- Core: NEW, rule 2: the value `full` of `MOTIONS`.
-- Moves: Deadfall drop. If Bruno refuses the rule, the input is QCB + punch with GRD held.
+- Core: NEW, rule 2: the value `full` of `MOTIONS`. The core does not have it yet.
+- Moves: Deadfall drop. Until the core has the rule, the input is QCB + punch with GRD held.
 
 ### 5.3 The running grab
 
@@ -369,9 +373,11 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 ## 6. Combos
 
-No bot played these combos, because the core has no data for this style yet. PROPOSED: each one comes from the frame data.
+`tests/content-grappler.test.ts` plays each combo in the core with exact inputs. Each one connects with the hits and the damage of its result line.
 
 - The dummy stands and does not guard.
+- The three combos connect when each press comes 0 to 3 ticks after the first possible tick.
+- The two air routes connect at 0 to 2 ticks. The air route of the brawler permits 3.
 - A test passes when one `combo_ended` event shows the hits and the damage of the result line.
 - The damage uses the scale of `rules.hit`: 100, 100, 90, 80 percent and so on, down to 30.
 - The move line gives the move ids in the order of the hits.
@@ -423,11 +429,25 @@ No bot played these combos, because the core has no data for this style yet. PRO
 
 ### Signature test
 
-The circle grab is not in a combo, because no cancel goes into it. Test it alone:
+Deadfall drop is not in a combo, because no cancel goes into it. Test it alone:
 
 - Start: 0.9 m from a dummy that guards.
-- Burl faces right. Inputs: left, down, right, up, then `LP` in 10 ticks.
-- Each direction comes at most 12 ticks after the one before. The last side is the side of the dummy.
-- Result: one `motion_read` with the motion `full`, one `grab_connected` for `deadfall-drop-l`, and 160 damage.
+- Inputs with GRD held: down, down-back, back, then `LP` in 10 ticks. Each direction comes at most 10 ticks after the one before.
+- Result: one `motion_read` with the motion `qcb`, one `grab_connected` for `deadfall-drop-l`, and 160 damage.
 - Then the same from 1.2 m: one `grab_missed`, and Burl is open for 36 ticks.
 - Then the same against a dummy that jumps: one `grab_missed`.
+- With rule 2, the inputs are left, down, right, up, then `LP`. The motion is then `full`.
+
+## 7. Changes of task 0606
+
+The data of the content differs from the first design in these values. PROPOSED: each new value.
+
+| Value | First design | Now | Cause |
+|---|---|---|---|
+| Input of Deadfall drop | circle + punch | QCB + punch with GRD held | The core has no rule 2 yet. This design had the QCB input as its second choice. |
+| Armor of Heartwood crush | frames 1 to 4 | frames 1 to 3 | Burl stands on frame 4 for the hold, so the armor also covered 60 ticks of hold. |
+| Meter of the special grabs and of Windthrow | at the connection | on hold tick 1 | The core gives meter only for hits. The gain is the same: 80 and 50. |
+| Damage of the special grabs and of Windthrow | at the connection | one hit on hold tick 1 | The meter needs a hit of the hold. The damage and the number of hits are the same. |
+| Cancels into the hyper | in the list of the cancels | none | The hyper is a grab, and no cancel goes into a grab. The design said both. |
+
+No box, no frame number, no damage and no stun changed. The strike of Long haul has a push of 0, because the first design gave no value.

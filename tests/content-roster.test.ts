@@ -70,7 +70,7 @@ describe('the schema of a fighter', () => {
 });
 
 /** The fighters with a style, a health and a movement of their own. The test of that style proves the values. */
-const OWN_VALUES: ReadonlySet<string> = new Set(['dragon']);
+const OWN_VALUES: ReadonlySet<string> = new Set(['dragon', 'bear']);
 
 /** The fighters of task 0601, in the order of the content: id, name, species, body plan, body type, style, base fighter. */
 const NEW_FIGHTERS = [
@@ -78,7 +78,7 @@ const NEW_FIGHTERS = [
   ['wolf', 'Tithe', 'wolf', 'biped', 'normal', 'brawler', 'fox'],
   ['dragon', 'Scoria', 'dragon', 'biped', 'large', 'bruiser', 'fox'],
   ['sergal', 'Gloam', 'sergal', 'biped', 'normal', 'brawler', 'fox'],
-  ['bear', 'Burl', 'bear', 'biped', 'large', 'brawler', 'fox'],
+  ['bear', 'Burl', 'bear', 'biped', 'large', 'grappler', 'fox'],
   ['tiger', 'Saffron', 'tiger', 'biped', 'normal', 'brawler', 'fox'],
   ['rabbit', 'Clover', 'rabbit', 'biped', 'normal', 'brawler', 'fox'],
   ['quad-wolf', 'Tundra', 'wolf', 'quad', 'normal', 'feral', 'quad'],
@@ -149,15 +149,16 @@ describe('the roster', () => {
   it('has one known gap with the scale of the bodies: high strikes of the brawler on a large body go over the slime', () => {
     // `reachDown` scales with the body, so a larger fighter does not reach down to the same height. The roster scenario
     // leaves these normals out. When the data or the box rule closes the gap, this list gets empty.
-    // The bruiser has a longer `reachDown`, so it is not in the list.
-    const over = content.fighters.flatMap((attacker) => (movesByStyle.get(attacker.styleId) ?? [])
+    // The bruiser and the grappler have a longer `reachDown`, so no fighter of the content is in the list. The large
+    // fighter with the style of the fox is in this test only.
+    const largeFox: FighterDef = { ...fighter('fox'), id: 'large-fox', bodyType: 'large' };
+    const over = [...content.fighters, largeFox].flatMap((attacker) => (movesByStyle.get(attacker.styleId) ?? [])
       .filter((m) => m.stance === 'ground' && m.hits.length > 0)
       .flatMap((m) => content.fighters.filter((target) => goesOver(m, attacker, target, content.rules)).map((target) => `${attacker.id} ${m.id} ${target.id}`)));
-    const large = content.fighters.filter((f) => f.bodyType === 'large' && f.styleId === 'brawler').map((f) => f.id);
     const slimes = content.fighters.filter((f) => f.bodyPlan === 'slime').map((f) => f.id);
     expect(over.sort()).toEqual([
       'cross', 'dash-kicks-h', 'dash-kicks-l', 'dash-kicks-m', 'hook', 'jab', 'roundhouse', 'side-kick',
-    ].flatMap((id) => large.flatMap((attacker) => slimes.map((slime) => `${attacker} ${id} ${slime}`))).sort());
+    ].flatMap((id) => slimes.map((slime) => `${largeFox.id} ${id} ${slime}`)).sort());
   });
 });
 

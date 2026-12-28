@@ -74,5 +74,21 @@
       "quarry-toss",
       "bedrock-breaker-l", "bedrock-breaker-m", "bedrock-breaker-h"
     ]
+  },
+  {
+    "id": "grappler",
+    "name": "Grappler",
+    "moves": [
+      "cuff", "root-kick", "heavy-mitt", "trunk-knee", "log-swing", "felling-kick",
+      "air-cuff", "knot-knee", "branch-swat", "belly-press", "double-mitt", "den-drop",
+      "shoulder-hoist", "rolling-log",
+      "deadfall-drop-l", "deadfall-drop-m", "deadfall-drop-h",
+      "long-haul-l", "long-haul-m", "long-haul-h",
+      "salmon-scoop-l", "salmon-scoop-m", "salmon-scoop-h",
+      "canopy-catch-l", "canopy-catch-m", "canopy-catch-h",
+      "bough-breaker-l", "bough-breaker-m", "bough-breaker-h",
+      "windthrow",
+      "heartwood-crush-l", "heartwood-crush-m", "heartwood-crush-h"
+    ]
   }
 ]
