@@ -360,7 +360,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 
 ## 16. The roster
 
-The training room has four fighters, one for each body plan, and one fighter with the large body type. The training dummy is a sixth record with the body of the fox. The names and the numbers are first proposals.
+This section has the first fighter of each body plan and the two fighters with the large body type. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
 
 ### The bodies
 
@@ -372,10 +372,10 @@ Sizes are in metres. The width is along the stage. The depth is the full depth i
 | Bracken | `quad` | quad | feral | 1.20 x 1.05 x 0.40 | 1.20 x 0.80 x 0.40 | 0.90 x 0.40 |
 | Dollop | `slime` | slime | ooze | 0.88 x 0.78 x 0.88 | 0.75 x 0.78 x 0.76 | 0.80 x 0.80 |
 | Sargasso | `tentacle` | tentacle | tendril | 0.60 x 1.16 x 0.60 | 0.60 x 1.00 x 0.60 | 0.55 x 0.60 |
-| Tussock | `large` | biped | brawler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
+| Scoria, Burl | `dragon`, `bear` | biped | brawler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 
 - The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
-- Tussock has the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. It has the armor of section 7.
+- Scoria and Burl have the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. They have the armor of section 7.
 - Each fighter has 1,000 health.
 
 ### The movement
@@ -388,13 +388,13 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Bracken | 500, 320 | a run of 1,150 (section 7). A jump from it has 900 along the stage. | 950 for 14 ticks | 1,100, 560 |
 | Dollop | 260, 180 | 650 for 20 ticks | 560 for 16 ticks | 1,000, 280 |
 | Sargasso | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
-| Tussock | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
+| Scoria, Burl | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
 
 ### The rules
 
 - Bracken has the move list of section 17, Dollop has the move list of section 18, and Sargasso has the move list of section 19.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
-- One gap is open. The scale of the large body lifts the low edge of its strikes, and the reach down does not make up for it. So five normals and the dash kicks of Tussock go over Dollop. The shin kick, the launcher, the tail sweep and the other specials touch it.
+- One gap is open. The scale of the large body lifts the low edge of its strikes, and the reach down does not make up for it. So five normals and the dash kicks of Scoria and Burl go over the slimes. The shin kick, the launcher, the tail sweep and the other specials touch it.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
 
@@ -655,3 +655,37 @@ The rules of the undertow line:
 | Six-line squall | QCF, QCF + punch | beam | 9 after a freeze of 30 ticks | One bar. The core braces, and all six limbs whip forward one after the other. The storm of limbs fills 4 m in front of the core for 48 ticks, with 12 hits of 27. |
 
 The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.
+
+## 20. The first roster
+
+**Proposal, not confirmed by Bruno.** Bruno asked for the most popular furry species (2026-12-28). The names and the choice of the species are proposals.
+
+The content has 17 fighters, in this order:
+
+| Name | Id | Species | Body plan | Body type | Style now | State |
+|---|---|---|---|---|---|---|
+| Fox | `fox` | fox | biped | normal | `brawler` | PROPOSED |
+| Training dummy | `dummy` | fox | biped | normal | `brawler` | PROPOSED |
+| Bracken | `quad` | fox | quad | normal | `feral` | PROPOSED |
+| Dollop | `slime` | slime | slime | normal | `ooze` | PROPOSED |
+| Sargasso | `tentacle` | tentacle | tentacle | normal | `tendril` | PROPOSED |
+| Diode | `protogen` | protogen | biped | normal | `brawler` | PROPOSED |
+| Tithe | `wolf` | wolf | biped | normal | `brawler` | PROPOSED |
+| Scoria | `dragon` | dragon | biped | large | `brawler` | PROPOSED |
+| Gloam | `sergal` | sergal | biped | normal | `brawler` | PROPOSED |
+| Burl | `bear` | bear | biped | large | `brawler` | PROPOSED |
+| Saffron | `tiger` | tiger | biped | normal | `brawler` | PROPOSED |
+| Clover | `rabbit` | rabbit | biped | normal | `brawler` | PROPOSED |
+| Tundra | `quad-wolf` | wolf | quad | normal | `feral` | PROPOSED |
+| Soot | `quad-panther` | panther | quad | normal | `feral` | PROPOSED |
+| Gumdrop | `slime-cat` | cat | slime | normal | `ooze` | PROPOSED |
+| Tarn | `slime-dragon` | dragon | slime | normal | `ooze` | PROPOSED |
+| Brine | `tent-kraken` | kraken | tentacle | normal | `tendril` | PROPOSED |
+
+- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16).
+- Scoria and Burl have the large body type, so they have its scale and its armor (section 7).
+- Diode, Tithe, Scoria, Gloam and Burl fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
+- A fighter of a new species shows the model of its body plan until it has its own model.
+- The keys 5 and 6 of the training room go through all 17 fighters.
+- The scenario `roster` plays each kind of player against each kind of dummy one time. Two fighters with the same style, body and movement are one kind of player.
+- The scenario `species` plays each fighter two times. As the player, it hits the training dummy. As the dummy, it takes a hit of the fox.

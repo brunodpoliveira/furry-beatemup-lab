@@ -81,9 +81,37 @@
     }
   },
   {
-    "id": "large",
-    "name": "Tussock",
-    "species": "fox",
+    "id": "protogen",
+    "name": "Diode",
+    "species": "protogen",
+    "bodyType": "normal",
+    "bodyPlan": "biped",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "wolf",
+    "name": "Tithe",
+    "species": "wolf",
+    "bodyType": "normal",
+    "bodyPlan": "biped",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "dragon",
+    "name": "Scoria",
+    "species": "dragon",
     "bodyType": "large",
     "bodyPlan": "biped",
     "styleId": "brawler",
@@ -92,6 +120,154 @@
       "stand": { "w": 5000, "h": 17000, "depth": 2500 },
       "air": { "w": 5000, "h": 12000, "depth": 2500 },
       "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "sergal",
+    "name": "Gloam",
+    "species": "sergal",
+    "bodyType": "normal",
+    "bodyPlan": "biped",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "bear",
+    "name": "Burl",
+    "species": "bear",
+    "bodyType": "large",
+    "bodyPlan": "biped",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "tiger",
+    "name": "Saffron",
+    "species": "tiger",
+    "bodyType": "normal",
+    "bodyPlan": "biped",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "rabbit",
+    "name": "Clover",
+    "species": "rabbit",
+    "bodyType": "normal",
+    "bodyPlan": "biped",
+    "styleId": "brawler",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "air": { "w": 5000, "h": 12000, "depth": 2500 },
+      "push": { "w": 4500, "depth": 2500 }
+    }
+  },
+  {
+    "id": "quad-wolf",
+    "name": "Tundra",
+    "species": "wolf",
+    "bodyType": "normal",
+    "bodyPlan": "quad",
+    "styleId": "feral",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 12000, "h": 10500, "depth": 2000 },
+      "air": { "w": 12000, "h": 8000, "depth": 2000 },
+      "push": { "w": 9000, "depth": 2000 }
+    },
+    "movement": {
+      "walkSpeedX": 500, "walkSpeedZ": 320,
+      "dashSpeed": 1150, "backdashSpeed": 950,
+      "jumpSpeedY": 1100, "jumpSpeedX": 560,
+      "run": { "jumpSpeedX": 900 }
+    }
+  },
+  {
+    "id": "quad-panther",
+    "name": "Soot",
+    "species": "panther",
+    "bodyType": "normal",
+    "bodyPlan": "quad",
+    "styleId": "feral",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 12000, "h": 10500, "depth": 2000 },
+      "air": { "w": 12000, "h": 8000, "depth": 2000 },
+      "push": { "w": 9000, "depth": 2000 }
+    },
+    "movement": {
+      "walkSpeedX": 500, "walkSpeedZ": 320,
+      "dashSpeed": 1150, "backdashSpeed": 950,
+      "jumpSpeedY": 1100, "jumpSpeedX": 560,
+      "run": { "jumpSpeedX": 900 }
+    }
+  },
+  {
+    "id": "slime-cat",
+    "name": "Gumdrop",
+    "species": "cat",
+    "bodyType": "normal",
+    "bodyPlan": "slime",
+    "styleId": "ooze",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 8800, "h": 7800, "depth": 4400 },
+      "air": { "w": 7500, "h": 7800, "depth": 3800 },
+      "push": { "w": 8000, "depth": 4000 }
+    },
+    "movement": {
+      "walkSpeedX": 260, "walkSpeedZ": 180,
+      "dashSpeed": 650, "dashTicks": 20, "backdashSpeed": 560, "backdashTicks": 16,
+      "jumpSpeedY": 1000, "jumpSpeedX": 280
+    }
+  },
+  {
+    "id": "slime-dragon",
+    "name": "Tarn",
+    "species": "dragon",
+    "bodyType": "normal",
+    "bodyPlan": "slime",
+    "styleId": "ooze",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 8800, "h": 7800, "depth": 4400 },
+      "air": { "w": 7500, "h": 7800, "depth": 3800 },
+      "push": { "w": 8000, "depth": 4000 }
+    },
+    "movement": {
+      "walkSpeedX": 260, "walkSpeedZ": 180,
+      "dashSpeed": 650, "dashTicks": 20, "backdashSpeed": 560, "backdashTicks": 16,
+      "jumpSpeedY": 1000, "jumpSpeedX": 280
+    }
+  },
+  {
+    "id": "tent-kraken",
+    "name": "Brine",
+    "species": "kraken",
+    "bodyType": "normal",
+    "bodyPlan": "tentacle",
+    "styleId": "tendril",
+    "health": 1000,
+    "boxes": {
+      "stand": { "w": 6000, "h": 11600, "depth": 3000 },
+      "air": { "w": 6000, "h": 10000, "depth": 3000 },
+      "push": { "w": 5500, "depth": 3000 }
     }
   }
 ]

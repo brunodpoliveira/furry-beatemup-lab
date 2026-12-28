@@ -45,11 +45,16 @@ export function goesOver(m: Move, attacker: FighterDef, target: FighterDef, { bo
   return m.hits.every((h) => mulPermille(h.box.y - (h.reachDown ?? 0), bodyScalePermille[attacker.bodyType]) >= top);
 }
 
+/** The normals of the ground, in the order of the chain series. */
+export function groundNormals(moves: readonly Move[]): readonly Move[] {
+  return moves
+    .filter((m) => m.group === 'normal' && m.stance === 'ground')
+    .sort((a, b) => (a.chainStep ?? 0) - (b.chainStep ?? 0));
+}
+
 /** The normals of the ground that the data lets touch the target, in the order of the chain series. */
 function chainOf(moves: readonly Move[], attacker: FighterDef, target: FighterDef, rules: Rules): readonly Move[] {
-  return moves
-    .filter((m) => m.group === 'normal' && m.stance === 'ground' && !goesOver(m, attacker, target, rules))
-    .sort((a, b) => (a.chainStep ?? 0) - (b.chainStep ?? 0));
+  return groundNormals(moves).filter((m) => !goesOver(m, attacker, target, rules));
 }
 
 class RosterBot extends TrainingBot {
@@ -186,14 +191,14 @@ export interface RosterContent {
 }
 
 /** What one pair did. */
-interface PairPlay {
+export interface PairPlay {
   readonly player: string;
   readonly dummy: string;
   readonly events: GameEvent[];
 }
 
 /** The events of each pair. A pair starts when the player changes and the dummy changes on one tick. */
-function pairPlays(events: readonly GameEvent[]): PairPlay[] {
+export function pairPlays(events: readonly GameEvent[]): PairPlay[] {
   const plays: PairPlay[] = [];
   let player = '';
   for (const e of events) {

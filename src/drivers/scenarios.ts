@@ -11,7 +11,8 @@ import { checkRange, type CannotDo, type StartData } from './holds.ts';
 import type { FighterChoice, SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
 import { checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
-import { checkRoster, makeRosterDriver } from './roster.ts';
+import { checkRoster, makeRosterDriver, type RosterContent } from './roster.ts';
+import { checkSpecies, makeSpeciesDriver, type SpeciesPair } from './species.ts';
 import { checkTraining, makeTrainingDriver } from './training.ts';
 
 export interface Scenario {
@@ -65,6 +66,19 @@ function trainingKeysOf(fighter: string, ticks: number, cannot: readonly CannotD
   };
 }
 
+/** The content for the checks of the scenarios that play many fighters. */
+function rosterContent(): RosterContent {
+  return {
+    rules: CONTENT_FILES.rules.parse(rulesJson),
+    fighters: CONTENT_FILES.fighters.parse(fightersJson),
+    styles: CONTENT_FILES.styles.parse(stylesJson),
+    moves: CONTENT_FILES.moves.parse(movesJson),
+  };
+}
+
+/** The partners of the scenario `species`. The run starts with them, and its driver reads them from the first state. */
+const SPECIES_PARTNERS: SpeciesPair = { player: 'fox', dummy: 'dummy' };
+
 export const SCENARIOS: readonly Scenario[] = [
   {
     name: 'idle',
@@ -101,12 +115,17 @@ export const SCENARIOS: readonly Scenario[] = [
     ticks: 360 * TICK_HZ,
     driver: makeRosterDriver(1),
     makeDriver: makeRosterDriver,
-    check: (result) => checkRoster(result, {
-      rules: CONTENT_FILES.rules.parse(rulesJson),
-      fighters: CONTENT_FILES.fighters.parse(fightersJson),
-      styles: CONTENT_FILES.styles.parse(stylesJson),
-      moves: CONTENT_FILES.moves.parse(movesJson),
-    }),
+    check: (result) => checkRoster(result, rosterContent()),
+  },
+  {
+    name: 'species',
+    description: 'Task 0601: each fighter of the content hits the training dummy one time, and takes one hit of the fox. Each hit is the first ground normal.',
+    // The script plays 34 pairs in about 2600 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+    ticks: 55 * TICK_HZ,
+    fighters: { playerFighter: SPECIES_PARTNERS.player, dummyFighter: SPECIES_PARTNERS.dummy },
+    driver: makeSpeciesDriver(1),
+    makeDriver: makeSpeciesDriver,
+    check: (result) => checkSpecies(result, rosterContent(), SPECIES_PARTNERS),
   },
 ];
 

@@ -394,6 +394,8 @@ const groundIds = listed.filter((id) => move(id).stance === 'ground');
 const dummies = fighters.map((f) => f.id);
 /** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
 const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
+/** The first large fighter of the content. */
+const large = fighters.find((f) => f.bodyType === 'large')!.id;
 
 describe.each([1, -1] as const)('feral in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
@@ -461,7 +463,7 @@ describe('feral in play: guard and combos', () => {
   });
 
   it('chain, pounce: armor breaks the combo of the chain, and the pounce still takes the large body', () => {
-    const sim = new Sim({ dummy: 'large' });
+    const sim = new Sim({ dummy: large });
     for (const [id, , button] of GROUND.slice(0, 3)) {
       sim.hold(0, 0, [button]);
       sim.hold(0, 0, []);

@@ -1,9 +1,9 @@
 // The structural driver of the roster, the check of its scenario, and the fighter ids of a run (task 0401).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { GameEvent } from '../src/core/index.ts';
+import { createGame, step, type GameEvent } from '../src/core/index.ts';
 import type { FighterDef } from '../src/content/schema.ts';
-import { checkRoster, findScenario, kindsOf, runScenario, type SimResult } from '../src/drivers/index.ts';
+import { checkRoster, checkSpecies, fighterKeyCommand, findScenario, kindsOf, runScenario, speciesPairs, type SimResult } from '../src/drivers/index.ts';
 import { checkStuck } from '../src/drivers/keys.ts';
 import { loadContext } from '../tools/content.ts';
 import { GOLDEN_FILE } from '../tools/fb.ts';
@@ -15,6 +15,8 @@ const scenario = findScenario('roster');
 const first = runScenario(scenario, 1, { ctx });
 const check = (result: SimResult): string[] => checkRoster(result, ctx.content);
 const NEW_IDS = ['quad', 'slime', 'tentacle'];
+/** The first large fighter of the content. */
+const LARGE = ctx.content.fighters.find((f) => f.bodyType === 'large')!.id;
 
 /** The same run with changed events. */
 function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
@@ -59,16 +61,59 @@ describe('the check of the roster scenario', () => {
 
   it('finds an armor that did not work, and one that nobody has', () => {
     const none = check(edited((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, armor: undefined } } : e)));
-    expect(none).toContain('fox against large: the armor did not take jab');
-    expect(none.filter((f) => !f.includes('against large'))).toEqual([]);
+    expect(none).toContain(`fox against ${LARGE}: the armor did not take jab`);
+    expect(none.filter((f) => !f.includes(`against ${LARGE}`))).toEqual([]);
     const all = check(edited((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, armor: true } } : e)));
-    expect(all).toContain('fox against large: the armor took hook');
-    expect(all).toContain('large against fox: the armor took jab');
+    expect(all).toContain(`fox against ${LARGE}: the armor took hook`);
+    expect(all).toContain(`${LARGE} against fox: the armor took jab`);
   });
 
   it('asks for the combo of the heavy normals after the armor', () => {
-    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 2 ? null : e)))).toContain('fox against large: no combo of the chain after the armor, 2 hits');
-    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 6 ? null : e)))).toContain('large against quad: no combo of the full chain, 6 hits');
+    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 2 ? null : e)))).toContain(`fox against ${LARGE}: no combo of the chain after the armor, 2 hits`);
+    expect(check(edited((e) => (e.name === 'combo_ended' && e.detail.hits === 6 ? null : e)))).toContain(`${LARGE} against quad: no combo of the full chain, 6 hits`);
+  });
+});
+
+describe('the species scenario', () => {
+  const species = findScenario('species');
+  const partners = { player: 'fox', dummy: 'dummy' };
+  const run = runScenario(species, 1, { ctx });
+  const checkRun = (events: SimResult['events']): string[] => checkSpecies({ ...run, events }, ctx.content, partners);
+  const ids = ctx.content.fighters.map((f) => f.id);
+
+  // determinism.test.ts runs the golden seeds of this scenario, and it checks each one.
+  it('plays each fighter one time as the player and one time as the dummy', () => {
+    expect(checkRun(run.events)).toEqual([]);
+    const pairs = speciesPairs(ctx.content.fighters, partners).map((p) => `${p.player} ${p.dummy}`);
+    expect(pairs).toEqual([...ids.map((id) => `${id} dummy`), ...ids.map((id) => `fox ${id}`)]);
+    const selected = (place: number): unknown[] => run.events
+      .filter((e) => e.name === 'fighter_changed' && e.detail.fighter === place).map((e) => e.detail.to);
+    const dummies = selected(1);
+    expect(selected(0).map((player, i) => `${player} ${dummies[i]}`).sort()).toEqual(pairs.sort());
+  });
+
+  it('is structural, and it replays to the same hash', () => {
+    expect(species.makeDriver?.(1).structural).toBe(true);
+    expect(runScenario(species, 1, { ctx, replay: run.inputs }).hash).toBe(run.hash);
+  });
+
+  it('finds each hit that did not come', () => {
+    const failures = checkRun(run.events.filter((e) => e.name !== 'hit'));
+    for (const id of ids) {
+      expect(failures.some((f) => f.startsWith(`${id} against dummy: the hits are []`)), id).toBe(true);
+      expect(failures.some((f) => f.startsWith(`fox against ${id}: the hits are []`)), id).toBe(true);
+    }
+  });
+
+  it('finds a hit of another move, a play that is missing and a stuck state', () => {
+    expect(checkRun(run.events.map((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, moveId: 'cross' } } : e))))
+      .toContain('wolf against dummy: the hits are [cross], and not one jab');
+    expect(checkRun(run.events.filter((e) => !(e.name === 'fighter_changed' && e.detail.to === 'tent-kraken'))))
+      .toContain('fox against tent-kraken: 0 plays, and not 1');
+    // The dummy goes into hit stun and never comes out.
+    const hit = run.events.findIndex((e) => e.name === 'status_changed' && e.detail.fighter === 1 && e.detail.to === 'hitstun');
+    const stuck = run.events.filter((e, i) => i <= hit || e.name !== 'status_changed' || e.detail.fighter !== 1);
+    expect(checkRun(stuck).join()).toContain('stuck: fighter 1 is in hitstun');
   });
 });
 
@@ -82,8 +127,8 @@ describe('the kinds of a content', () => {
 
   it('are five players and five dummies in the roster, and the fox stands for the training dummy', () => {
     const { players, dummies } = kindsOf(ctx.content.fighters);
-    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', 'large']);
-    expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', 'large']);
+    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
+    expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
   });
 
   it('are one kind for two fighters with the same data, with any id, name, species, health and order of the keys', () => {
@@ -107,6 +152,21 @@ describe('the kinds of a content', () => {
   });
 });
 
+describe('the keys 5 and 6', () => {
+  it.each([['Digit5', 0], ['Digit6', 1]] as const)('%s goes through each fighter of the content and back to the first one', (code, place) => {
+    let state = createGame({ seed: 1 }, ctx);
+    const start = state.fighters[place]!.fighterId;
+    const seen: string[] = [];
+    do {
+      const command = fighterKeyCommand(code, state, ctx);
+      state = step(state, command ? [command] : [], ctx).state;
+      seen.push(state.fighters[place]!.fighterId);
+    } while (seen.at(-1) !== start && seen.length < 100);
+    expect([...seen].sort()).toEqual(ctx.content.fighters.map((f) => f.id).sort());
+    expect(seen).toHaveLength(17);
+  });
+});
+
 describe('a run with other fighters', () => {
   it('starts with the ids of the scenario, and the options win over them', () => {
     const idle = { ...findScenario('idle'), ticks: 1, fighters: { playerFighter: 'quad', dummyFighter: 'slime' } };
@@ -119,12 +179,12 @@ describe('a run with other fighters', () => {
   // same seeds, and its check asks for no stuck state and no rejected command too.
   // The large fighter has the style of the fox and no scenario of its own, so it plays the script here.
   it.each([
-    ...[...NEW_IDS, 'large'].flatMap((id) => [
+    ...[...NEW_IDS, LARGE].flatMap((id) => [
       { name: 'training', choice: { dummyFighter: id } },
       { name: 'training', choice: { playerFighter: id } },
       { name: 'training-keys', choice: { dummyFighter: id } },
     ]),
-    { name: 'training-keys', choice: { playerFighter: 'large' } },
+    { name: 'training-keys', choice: { playerFighter: LARGE } },
   ])('has no stuck state in $name with $choice', ({ name, choice }) => {
     const script = findScenario(name);
     // A slow fighter needs more time for the script of `training-keys`. The scenario keeps its own ticks and hashes.

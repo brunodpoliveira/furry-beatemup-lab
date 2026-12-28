@@ -409,6 +409,8 @@ const groundIds = listed.filter((id) => move(id).stance === 'ground');
 const dummies = fighters.map((f) => f.id);
 /** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
 const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
+/** The first large fighter of the content. */
+const large = fighters.find((f) => f.bodyType === 'large')!.id;
 
 describe.each([1, -1] as const)('tendril in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
@@ -556,7 +558,7 @@ describe('tendril in play: position, guard and combos', () => {
   });
 
   it('the full chain on the large body: armor takes four hits, and the two heavy ones are a combo', () => {
-    const sim = new Sim({ dummy: 'large' });
+    const sim = new Sim({ dummy: large });
     sim.chain(GROUND.length);
     sim.settle();
     expect(sim.combos()).toEqual([1, 1, 1, 1, 2]);

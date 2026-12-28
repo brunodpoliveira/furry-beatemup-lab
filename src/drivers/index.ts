@@ -9,4 +9,5 @@ export { checkCannotNames, checkHolds, checkRange, needNames, type CannotDo, typ
 export { checkRoster, kindsOf, makeRosterDriver, type FighterKinds, type RosterContent } from './roster.ts';
 export { findScenario, SCENARIOS, type Scenario } from './scenarios.ts';
 export { runScenario, type FighterChoice, type SimOptions, type SimResult } from './sim.ts';
+export { checkSpecies, makeSpeciesDriver, speciesPairs, type SpeciesPair } from './species.ts';
 export { checkTraining, makeTrainingDriver } from './training.ts';

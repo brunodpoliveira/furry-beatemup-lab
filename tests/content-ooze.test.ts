@@ -391,6 +391,8 @@ const groundIds = listed.filter((id) => move(id).stance === 'ground');
 const dummies = fighters.map((f) => f.id);
 /** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
 const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
+/** The first large fighter of the content. */
+const large = fighters.find((f) => f.bodyType === 'large')!.id;
 
 describe.each([1, -1] as const)('ooze in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
@@ -462,7 +464,7 @@ describe('ooze in play: guard and combos', () => {
   });
 
   it('the full chain on the large body: armor takes four hits, and the two heavy ones are a combo', () => {
-    expect(fullChain('large').combos()).toEqual([1, 1, 1, 1, 2]);
+    expect(fullChain(large).combos()).toEqual([1, 1, 1, 1, 2]);
   });
 
   it.each(soft)('chain, gulp lunge: the chain goes into the hold on %s', (dummy) => {

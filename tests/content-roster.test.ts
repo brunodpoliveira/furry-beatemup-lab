@@ -69,14 +69,39 @@ describe('the schema of a fighter', () => {
   });
 });
 
+/** The fighters of task 0601, in the order of the content: id, name, species, body plan, body type, style, base fighter. */
+const NEW_FIGHTERS = [
+  ['protogen', 'Diode', 'protogen', 'biped', 'normal', 'brawler', 'fox'],
+  ['wolf', 'Tithe', 'wolf', 'biped', 'normal', 'brawler', 'fox'],
+  ['dragon', 'Scoria', 'dragon', 'biped', 'large', 'brawler', 'fox'],
+  ['sergal', 'Gloam', 'sergal', 'biped', 'normal', 'brawler', 'fox'],
+  ['bear', 'Burl', 'bear', 'biped', 'large', 'brawler', 'fox'],
+  ['tiger', 'Saffron', 'tiger', 'biped', 'normal', 'brawler', 'fox'],
+  ['rabbit', 'Clover', 'rabbit', 'biped', 'normal', 'brawler', 'fox'],
+  ['quad-wolf', 'Tundra', 'wolf', 'quad', 'normal', 'feral', 'quad'],
+  ['quad-panther', 'Soot', 'panther', 'quad', 'normal', 'feral', 'quad'],
+  ['slime-cat', 'Gumdrop', 'cat', 'slime', 'normal', 'ooze', 'slime'],
+  ['slime-dragon', 'Tarn', 'dragon', 'slime', 'normal', 'ooze', 'slime'],
+  ['tent-kraken', 'Brine', 'kraken', 'tentacle', 'normal', 'tendril', 'tentacle'],
+] as const;
+
 describe('the roster', () => {
-  it('has a fighter for each body plan and a large one, each with its own name', () => {
+  it('has a fighter for each body plan and for each new species, each with its own name', () => {
     expect(content.fighters.map((f) => [f.id, f.bodyPlan, f.styleId])).toEqual([
       ['fox', 'biped', 'brawler'], ['dummy', 'biped', 'brawler'], ['quad', 'quad', 'feral'], ['slime', 'slime', 'ooze'], ['tentacle', 'tentacle', 'tendril'],
-      ['large', 'biped', 'brawler'],
+      ...NEW_FIGHTERS.map(([id, , , bodyPlan, , styleId]) => [id, bodyPlan, styleId]),
     ]);
-    expect(content.fighters.filter((f) => f.bodyType !== 'normal').map((f) => [f.id, f.bodyType])).toEqual([['large', 'large']]);
+    expect(content.fighters.filter((f) => f.bodyType !== 'normal').map((f) => [f.id, f.bodyType])).toEqual([['dragon', 'large'], ['bear', 'large']]);
     expect(new Set(content.fighters.map((f) => f.name)).size).toBe(content.fighters.length);
+  });
+
+  it.each(NEW_FIGHTERS)('has %s (%s, %s, %s, %s) with the style %s, and the body and the movement of %s', (id, name, species, bodyPlan, bodyType, styleId, base) => {
+    const { health, boxes, movement, ...own } = fighter(id);
+    expect(own).toEqual({ id, name, species, bodyPlan, bodyType, styleId });
+    // The base is the first fighter of the body plan.
+    expect(content.fighters.find((f) => f.bodyPlan === bodyPlan)?.id).toBe(base);
+    const first = fighter(base);
+    expect({ health, boxes, movement }).toEqual({ health: first.health, boxes: first.boxes, movement: first.movement });
   });
 
   it('has bodies of different shapes: a long low one, a wide low one and a tall core', () => {
@@ -121,9 +146,11 @@ describe('the roster', () => {
     const over = content.fighters.flatMap((attacker) => (movesByStyle.get(attacker.styleId) ?? [])
       .filter((m) => m.stance === 'ground' && m.hits.length > 0)
       .flatMap((m) => content.fighters.filter((target) => goesOver(m, attacker, target, content.rules)).map((target) => `${attacker.id} ${m.id} ${target.id}`)));
+    const large = content.fighters.filter((f) => f.bodyType === 'large').map((f) => f.id);
+    const slimes = content.fighters.filter((f) => f.bodyPlan === 'slime').map((f) => f.id);
     expect(over.sort()).toEqual([
       'cross', 'dash-kicks-h', 'dash-kicks-l', 'dash-kicks-m', 'hook', 'jab', 'roundhouse', 'side-kick',
-    ].map((id) => `large ${id} slime`));
+    ].flatMap((id) => large.flatMap((attacker) => slimes.map((slime) => `${attacker} ${id} ${slime}`))).sort());
   });
 });
 

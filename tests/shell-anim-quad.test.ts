@@ -197,10 +197,10 @@ describe('the hold of a grab', () => {
 
   it('a pin puts the target flat on the floor under the body, on each body plan', () => {
     for (const m of holders.filter((x) => x.grab?.pin)) {
-      for (const { id } of ctx.content.fighters) {
+      for (const { id, bodyPlan } of ctx.content.fighters) {
         const { states } = playHold(m, id);
         // The fall takes 4 ticks. The dome of the slime and the chains of the tentacle creature trail behind it for some more ticks.
-        const settled = id === 'slime' || id === 'tentacle' ? 12 : 4;
+        const settled = bodyPlan === 'slime' || bodyPlan === 'tentacle' ? 12 : 4;
         const held = states.filter((s) => target(s).status === 'thrown' && target(s).statusTicks >= settled);
         const after = states.filter((s) => target(s).status === 'knockdown');
         expect(held.length, `${m.id} on ${id}`).toBeGreaterThan(10);
