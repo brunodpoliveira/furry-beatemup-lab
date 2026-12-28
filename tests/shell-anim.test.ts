@@ -17,8 +17,16 @@ import { sample, type Motion, type Sample } from '../src/shell/rig/sampler.ts';
 import { BODIES, type Joint } from '../src/shell/rig/skeleton.ts';
 import { loadContext } from '../tools/content.ts';
 
+/** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
+const STYLES_WITH_CLIPS: readonly string[] = ['brawler'];
+
 const ctx = loadContext();
-const { moves } = ctx.content;
+/** Each move of those styles. */
+const moves: readonly Move[] = STYLES_WITH_CLIPS.flatMap((id) => {
+  const style = ctx.content.styles.find((s) => s.id === id);
+  if (!style) throw new Error(`no style ${id}`);
+  return style.moves.map(moveById);
+});
 const BODY = BODIES.normal;
 
 /** The compiler wants every status here, so a new status needs a clip. */
@@ -58,7 +66,7 @@ describe('the clips', () => {
     for (const status of STATUSES) expect(STATUS_CLIPS[status].motion.keys.length).toBeGreaterThan(0);
   });
 
-  it('cover each move of the content, and no other move', () => {
+  it('cover each move of the styles with clips, and no other move', () => {
     expect(Object.keys(MOVE_CLIPS).sort()).toEqual(moves.map((m) => m.id).sort());
   });
 

@@ -7,7 +7,11 @@ import { loadAndCheckContent } from '../tools/content.ts';
 
 const { bundle, problems } = loadAndCheckContent();
 if (!bundle) throw new Error(`content/ is not valid: ${JSON.stringify(problems)}`);
-const { fighters, moves, rules, styles } = bundle;
+const { fighters, rules, styles } = bundle;
+/** The other styles have their own test files. */
+const others = new Set(styles.filter((s) => s.id !== 'brawler').flatMap((s) => s.moves));
+/** Every record that no other style lists. So a record that no style lists is still a fault here. */
+const moves = bundle.moves.filter((m) => !others.has(m.id));
 const byId = new Map(moves.map((m) => [m.id, m]));
 
 function move(id: string): Move {
