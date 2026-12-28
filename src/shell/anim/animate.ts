@@ -10,6 +10,7 @@ import { BRUISER_MOVE_CLIPS } from './bruiser-moves.ts';
 import {
   lastFrame, loopFrame, moveMotions, pinClips, type ClipSet, type MoveClips, type MoveMotions, type PinClips, type StatusClip,
 } from './clip.ts';
+import { GRAPPLER_MOVE_CLIPS } from './grappler-moves.ts';
 import { inAir, onGround } from './ground.ts';
 import { MOVE_CLIPS } from './moves.ts';
 import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
@@ -47,14 +48,14 @@ export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
     const { frame, landedAtFrame } = f.move;
     // The same rule as `hasLanded` in moves.ts: an air move can land on the tick that starts it.
     const landed = landedAtFrame > 0 || (move.stance === 'air' && f.grounded);
-    if (motions.after && f.move.result === 'hit' && frame > move.startup + move.active) return { motion: motions.after, frame };
     if (motions.landing && landed) return { motion: motions.landing, frame: frame - landedAtFrame };
+    if (motions.after && f.move.result === 'hit' && frame > move.startup + move.active) return { motion: motions.after, frame };
     return { motion: motions.main, frame };
   };
 }
 
 /** The frame map of the moves of all biped styles. The clips of each style are in a file of their own. */
-export const moveFrame = moveFrames({ ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS });
+export const moveFrame = moveFrames({ ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS });
 
 const BIPED_CLIPS: ClipSet = { status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK };
 

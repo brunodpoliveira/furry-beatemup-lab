@@ -26,7 +26,10 @@ export interface HoldClip<P = Pose> {
   readonly hits: readonly { readonly back: FreeKey<P>; readonly strike: FreeKey<P> }[];
   /** at 0 would be the last hit. at 1: the end of the hold. The recovery follows, so this is the last active pose. */
   readonly end: Part<P>;
-  /** The recovery after a hold, when it differs from the recovery after a miss. It starts from the last pose of `end`. */
+  /**
+   * The recovery after a hold, when it differs from the recovery after a miss. It starts from the last pose of `end`.
+   * For a move that ends on landing, it is the fall after the hold. The landing then plays as after a miss.
+   */
   readonly after?: Part<P>;
 }
 
@@ -185,7 +188,7 @@ export interface MoveMotions<P = Pose> {
   readonly landing: Motion<P> | null;
   /** The frame of this motion is the number of ticks of the hold. Null: the attacker does not wait, or the clip has no hold. */
   readonly hold: Motion<P> | null;
-  /** The recovery after a hold. The frame of this motion is `move.frame`. Null: the recovery of `main` plays. */
+  /** The recovery after a hold, before a landing. The frame of this motion is `move.frame`. Null: the recovery of `main` plays. */
   readonly after: Motion<P> | null;
 }
 
@@ -193,9 +196,12 @@ export interface MoveMotions<P = Pose> {
 export function moveMotions<P>(clip: MoveClip<P>, move: Move): MoveMotions<P> {
   const lastActive = move.startup + move.active;
   const hold = clip.hold ? holdMotion(clip.hold, move) : null;
-  const { end, after: free } = clip.hold ?? {};
-  const after = hold && end && free
-    ? rising(`${move.id} after the hold`, [{ ...(end.at(-1) ?? end[0]), f: lastActive }, ...place(free, lastActive, lastActive + move.recovery)])
+  // The frames of the recovery count from the landing for a move that ends on it. So its poses after a hold take the ticks of a fall.
+  const free = clip.hold?.after;
+  const holdEnd = clip.hold?.end;
+  const afterTicks = move.endsOnLanding ? FALL_TICKS : move.recovery;
+  const after = hold && holdEnd && free
+    ? rising(`${move.id} after the hold`, [{ ...(holdEnd.at(-1) ?? holdEnd[0]), f: lastActive }, ...place(free, lastActive, lastActive + afterTicks)])
     : null;
   // A hyper holds frame 1 in its freeze. So its first key is the pose of that hold.
   const startup = place(clip.startup, move.freezeTicks > 0 ? 1 : 0, move.startup + 1);
