@@ -168,7 +168,8 @@ function chargeDone(input: FighterInput, tick: number, ctx: StepContext): boolea
  * True: the history ends with this motion at `tick`, inside the time rules of `rules.input`.
  * It reads `fwd` and `z` of the samples, so the result is the same for both facings. `full` reads `x` and `z`: the mirror of a
  * turn is a turn too, and the fighter can turn in the motion.
- * `forward` reads the newest sample. A button press adds a sample, so `fwd` uses the facing at that press or later.
+ * `fwd` uses the facing at the tick of the sample. When the stick turns the fighter, the newest sample becomes forward (`turn` in
+ * movement.ts). `forward` reads the newest sample.
  */
 export function motionDone(input: FighterInput, motion: Motion, tick: number, ctx: StepContext): boolean {
   switch (motion) {

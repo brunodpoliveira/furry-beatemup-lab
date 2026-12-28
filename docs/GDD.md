@@ -48,7 +48,7 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 |---|---|---|
 | Walk speed along the stage | 2.4 m/s | |
 | Walk speed in depth | 1.6 m/s | Slower, as in the genre |
-| Dash | Tap forward two times in 12 ticks | 5.5 m/s for 18 ticks. A normal or a special cancels it. |
+| Dash | Tap forward two times in 12 ticks | 5.5 m/s for 18 ticks. A normal or a special cancels it. PROPOSED: the two taps go to the same side. Two taps to the side behind the fighter give a turn and then a dash. |
 | Back dash | With GRD held, tap back two times | 14 ticks, no hit on the fighter for the first 6 |
 | Jump | JMP | Apex 1.3 m, 44 ticks in the air |
 | Jump direction | The stick at the moment of the jump | Straight up, forward or back. Depth does not change in the air. |
@@ -77,6 +77,9 @@ The values are in `movement` of `content/rules.json`: `airJumps` and `followJump
 - While GRD is held, the facing does not change. The fighter walks backward at 60% of the walk speed.
 - The fighter cannot turn during a move.
 - A motion input reads forward and back from the facing at the moment of each stick change.
+- PROPOSED: the stick press that turns the fighter reads as forward. So a motion can start with the turn: with the fox to the right, left, down, down-left with HP gives the rising special to the left. The stick changes before that press keep their reading.
+- PROPOSED: a turn that the stick did not make changes no reading. Examples are a warp with a turn and the reset of the training room.
+- PROPOSED: a button on the same tick as the turn press still reads the old facing, because the core chooses a move before it turns the fighter.
 
 ## 6. Guard
 
