@@ -2,44 +2,72 @@
 // It keeps no time of its own. In hit stop and in a freeze the counters of the core stand still, so the pose holds.
 
 import type { Move } from '../../content/schema.ts';
-import { movementOf } from '../../core/context.ts';
+import { holdOf, movementOf } from '../../core/context.ts';
 import { currentMove, type FighterState, type StepContext } from '../../core/index.ts';
-import { sample, type Motion, type Sample } from '../rig/sampler.ts';
+import { sample, type Motion, type Pose, type Sample } from '../rig/sampler.ts';
 import { BODIES } from '../rig/skeleton.ts';
-import { lastFrame, loopFrame, moveMotions, type ClipSet, type MoveMotions, type StatusClip } from './clip.ts';
+import {
+  lastFrame, loopFrame, moveMotions, pinClips, type ClipSet, type MoveClips, type MoveMotions, type PinClips, type StatusClip,
+} from './clip.ts';
 import { inAir, onGround } from './ground.ts';
 import { MOVE_CLIPS } from './moves.ts';
 import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
 
 const M = 1 / 10000;
 
-export interface MotionFrame {
-  readonly motion: Motion;
+export interface MotionFrame<P = Pose> {
+  readonly motion: Motion<P>;
   readonly frame: number;
 }
 
-const motionsOfMove = new WeakMap<Move, MoveMotions | null>();
-function motionsOf(move: Move): MoveMotions | null {
-  let motions = motionsOfMove.get(move);
-  if (motions === undefined) {
-    const clip = MOVE_CLIPS[move.id];
-    motionsOfMove.set(move, motions = clip ? moveMotions(clip, move) : null);
-  }
-  return motions;
+/** The frame of a move that plays now. Null: the move has no clip. */
+export type MoveFrame<P = Pose> = (f: FighterState, move: Move) => MotionFrame<P> | null;
+
+/**
+ * Makes the frame map for the move clips of a body plan: `move.frame` before the landing, and the frames after the landing
+ * for a move that ends on it. While the attacker waits for its hold, the frame is the tick of the hold.
+ */
+export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
+  const motionsOfMove = new WeakMap<Move, MoveMotions<P> | null>();
+  const motionsOf = (move: Move): MoveMotions<P> | null => {
+    let motions = motionsOfMove.get(move);
+    if (motions === undefined) {
+      const clip = clips[move.id];
+      motionsOfMove.set(move, motions = clip ? moveMotions(clip, move) : null);
+    }
+    return motions;
+  };
+  return (f, move) => {
+    const motions = motionsOf(move);
+    if (!motions || !f.move) return null;
+    // On the tick that takes the target, the core sets `waitTicks` to the ticks of the hold plus 1.
+    if (motions.hold && move.grab && f.waitTicks > 0) return { motion: motions.hold, frame: move.grab.holdTicks + 1 - f.waitTicks };
+    const { frame, landedAtFrame } = f.move;
+    // The same rule as `hasLanded` in moves.ts: an air move can land on the tick that starts it.
+    const landed = landedAtFrame > 0 || (move.stance === 'air' && f.grounded);
+    if (motions.landing && landed) return { motion: motions.landing, frame: frame - landedAtFrame };
+    return { motion: motions.main, frame };
+  };
 }
 
-/** The frame map of a move: `move.frame` before the landing, and the frames after the landing for a move that ends on it. */
-export function moveFrame(f: FighterState, move: Move): MotionFrame | null {
-  const motions = motionsOf(move);
-  if (!motions || !f.move) return null;
-  const { frame, landedAtFrame } = f.move;
-  // The same rule as `hasLanded` in moves.ts: an air move can land on the tick that starts it.
-  const landed = landedAtFrame > 0 || (move.stance === 'air' && f.grounded);
-  if (motions.landing && landed) return { motion: motions.landing, frame: frame - landedAtFrame };
-  return { motion: motions.main, frame };
-}
+/** The frame map of the moves of the biped. */
+export const moveFrame = moveFrames(MOVE_CLIPS);
 
 const BIPED_CLIPS: ClipSet = { status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK };
+
+const pinsOfSet = new WeakMap<object, unknown>();
+function pinsOf<P>(clips: ClipSet<P>): PinClips<P> {
+  let pins = pinsOfSet.get(clips) as PinClips<P> | undefined;
+  if (!pins) pinsOfSet.set(clips, pins = pinClips(clips));
+  return pins;
+}
+
+/** The clip of a fighter that a pin holds on the floor, or null. Every body plan lies in its own way under the attacker. */
+function pinClip<P>(f: FighterState, clips: ClipSet<P>, ctx: StepContext): StatusClip<P> | null {
+  if (f.status === 'thrown' && holdOf(f, ctx)?.grab.pin) return pinsOf(clips).fall;
+  // Only a pin keeps `heldBy` in the knockdown. The body is on the floor already, so it does not fall again.
+  return f.status === 'knockdown' && f.heldBy >= 0 ? pinsOf(clips).lie : null;
+}
 
 /** A walk has the clip of its direction. All other states have the clip of their status. */
 export function statusClip<P>(f: FighterState, clips: ClipSet<P>): StatusClip<P> {
@@ -81,16 +109,22 @@ export function clockFrame<P>({ clock, motion }: StatusClip<P>, f: FighterState,
   }
 }
 
-/** The motion and the frame that a fighter shows now. */
-export function motionFrame(f: FighterState, ctx: StepContext): MotionFrame {
+/**
+ * The motion and the frame of a fighter with the clips of its body plan: its move, its pin or its status.
+ * With no `moves`, a move shows the clip of the status `move`.
+ */
+export function planFrame<P>(f: FighterState, ctx: StepContext, clips: ClipSet<P>, moves?: MoveFrame<P>): MotionFrame<P> {
   const move = currentMove(f, ctx);
-  const playing = move ? moveFrame(f, move) : null;
+  const playing = move && moves ? moves(f, move) : null;
   if (playing) return playing;
-  const clip = statusClip(f, BIPED_CLIPS);
+  const clip = pinClip(f, clips, ctx) ?? statusClip(f, clips);
   return { motion: clip.motion, frame: clockFrame(clip, f, ctx) };
 }
 
-/** The pose that a fighter shows now. */
+/** The motion and the frame that a biped shows now. */
+export const motionFrame = (f: FighterState, ctx: StepContext): MotionFrame => planFrame(f, ctx, BIPED_CLIPS, moveFrame);
+
+/** The pose that a biped shows now. */
 export function poseOf(f: FighterState, ctx: StepContext): Sample {
   const body = BODIES[f.bodyType];
   const { motion, frame } = motionFrame(f, ctx);

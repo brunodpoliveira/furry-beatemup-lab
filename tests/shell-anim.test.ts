@@ -6,28 +6,31 @@ import {
   createGame, DUMMY, PLAYER, step,
   type Command, type FighterState, type FighterStatus, type GameState,
 } from '../src/core/index.ts';
-import { motionFrame, moveFrame, poseOf } from '../src/shell/anim/animate.ts';
-import { lastFrame, moveMotions } from '../src/shell/anim/clip.ts';
+import { motionFrame, moveFrame, poseOf, type MoveFrame } from '../src/shell/anim/animate.ts';
+import { lastFrame, moveMotions, type MoveClip, type MoveClips } from '../src/shell/anim/clip.ts';
 import { MOVE_CLIPS } from '../src/shell/anim/moves.ts';
+import { quadMoveFrame } from '../src/shell/anim/quad-animate.ts';
+import { QUAD_MOVE_CLIPS } from '../src/shell/anim/quad-moves.ts';
 import { GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import { rotate, type Vec } from '../src/shell/rig/math.ts';
 import { STAND } from '../src/shell/rig/poses.ts';
-import { sample, type Motion, type Sample } from '../src/shell/rig/sampler.ts';
+import { QUAD_STAND } from '../src/shell/rig/quad-poses.ts';
+import { sampleQuad } from '../src/shell/rig/quad-sampler.ts';
+import { sample, type Key, type Motion, type Sample } from '../src/shell/rig/sampler.ts';
 import { BODIES, type Joint } from '../src/shell/rig/skeleton.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
-const STYLES_WITH_CLIPS: readonly string[] = ['brawler'];
+const STYLES_WITH_CLIPS = ['brawler', 'feral'] as const;
 
 const ctx = loadContext();
-/** Each move of those styles. */
-const moves: readonly Move[] = STYLES_WITH_CLIPS.flatMap((id) => {
+const BODY = BODIES.normal;
+const movesOf = (id: string): readonly Move[] => {
   const style = ctx.content.styles.find((s) => s.id === id);
   if (!style) throw new Error(`no style ${id}`);
   return style.moves.map(moveById);
-});
-const BODY = BODIES.normal;
+};
 
 /** The compiler wants every status here, so a new status needs a clip. */
 const STATUSES = Object.keys({
@@ -57,8 +60,70 @@ function inMove(move: Move, frame: number): FighterState {
 }
 
 const range = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+/** The part of a pose that the samples of all body plans have. */
+type AnySample = { readonly rot: Readonly<Record<string, unknown>>; readonly pos: Readonly<Record<'handL' | 'footR', Vec>> };
 /** The rotations of a pose without the tail. The tail lags behind the key pose. */
-const bodyOf = (s: Sample): unknown => ({ ...s.rot, tail1: null, tail2: null });
+const bodyOf = (s: AnySample): unknown => ({ ...s.rot, tail1: null, tail2: null });
+
+/** The clips of a style with the sampler of its body plan. */
+interface StyleRig {
+  readonly clipIds: readonly string[];
+  /** The key poses of a clip as text, one for each phase of the move. A hold is not a phase of its own. */
+  keysOf(id: string): string[];
+  motionsOf(move: Move): readonly { readonly name: string; readonly keys: readonly { readonly f: number }[] }[];
+  /** The first active key pose of the clip, with no motion before it. */
+  firstActive(move: Move): AnySample;
+  shown(move: Move, frame: number): AnySample;
+  /** The pose at any frame of the motion before the landing. */
+  at(move: Move, frame: number): AnySample;
+  readonly stance: AnySample;
+}
+
+function styleRig<P>(clips: MoveClips<P>, frameOf: MoveFrame<P>, stand: Key<P>, sampleAt: (motion: Motion<P>, frame: number) => AnySample): StyleRig {
+  const clipOf = (id: string): MoveClip<P> => {
+    const clip = clips[id];
+    if (!clip) throw new Error(`no clip for ${id}`);
+    return clip;
+  };
+  const motionAt = (move: Move, frame: number): { motion: Motion<P>; frame: number } => {
+    const at = frameOf(inMove(move, frame), move);
+    if (!at) throw new Error(`no motion for ${move.id}`);
+    return at;
+  };
+  return {
+    clipIds: Object.keys(clips),
+    keysOf(id) {
+      const { startup, active, between, last, fall, recovery } = clipOf(id);
+      return [startup, active, between, last, fall, recovery].flatMap((p) => p ?? []).map((k) => JSON.stringify([k.root, k.pose]));
+    },
+    motionsOf(move) {
+      const { main, landing, hold } = moveMotions(clipOf(move.id), move);
+      return [main, landing, hold].filter((m) => m !== null);
+    },
+    firstActive(move) {
+      const { root, pose } = clipOf(move.id).active[0];
+      return sampleAt({ name: 'key', keys: [{ f: 0, root, pose }] }, 0);
+    },
+    shown(move, frame) {
+      const at = motionAt(move, frame);
+      return sampleAt(at.motion, at.frame);
+    },
+    at: (move, frame) => sampleAt(motionAt(move, 1).motion, frame),
+    stance: sampleAt({ name: 'end', keys: [stand] }, 0),
+  };
+}
+
+const RIGS: Readonly<Record<(typeof STYLES_WITH_CLIPS)[number], StyleRig>> = {
+  brawler: styleRig(MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
+  feral: styleRig(QUAD_MOVE_CLIPS, quadMoveFrame, QUAD_STAND.keys[0], (motion, frame) => {
+    const s = sampleQuad(motion, frame, BODY);
+    // The turn of a leg between two key poses can change the last digit of a rotation. So the rotations have 9 decimals here.
+    const round = (n: number): number => Math.round(n * 1e9) / 1e9 + 0;
+    return { ...s, rot: Object.fromEntries(Object.entries(s.rot).map(([j, q]) => [j, [q.x, q.y, q.z, q.w].map(round)])) };
+  }),
+};
+/** Each style with its rig and its moves. */
+const STYLES = STYLES_WITH_CLIPS.map((id) => ({ id, rig: RIGS[id], moves: movesOf(id) }));
 
 describe('the clips', () => {
   it('cover each fighter status', () => {
@@ -66,53 +131,36 @@ describe('the clips', () => {
     for (const status of STATUSES) expect(STATUS_CLIPS[status].motion.keys.length).toBeGreaterThan(0);
   });
 
-  it('cover each move of the styles with clips, and no other move', () => {
-    expect(Object.keys(MOVE_CLIPS).sort()).toEqual(moves.map((m) => m.id).sort());
+  it.each(STYLES)('cover each move of the style $id, and no other move', ({ rig, moves }) => {
+    expect([...rig.clipIds].sort()).toEqual(moves.map((m) => m.id).sort());
   });
 
-  it('have 4 to 8 different key poses for each move', () => {
-    for (const [id, clip] of Object.entries(MOVE_CLIPS)) {
-      const parts = clip ? [clip.startup, clip.active, clip.between, clip.last, clip.fall, clip.recovery] : [];
-      const keys = parts.flatMap((p) => p ?? []).map((k) => JSON.stringify([k.root, k.pose]));
+  it.each(STYLES)('have 4 to 8 different key poses for each move of the style $id', ({ rig }) => {
+    for (const id of rig.clipIds) {
+      const keys = rig.keysOf(id);
       expect(new Set(keys).size, id).toBeGreaterThanOrEqual(4);
       expect(new Set(keys).size, id).toBeLessThanOrEqual(8);
     }
   });
 
   it('have rising frame numbers', () => {
-    const motions: Motion[] = [
+    const motions = [
       ...[...Object.values(STATUS_CLIPS), WALK, GUARD_WALK, GUARD_WALK_BACK].map((c) => c.motion),
-      ...moves.flatMap((m) => {
-        const clip = MOVE_CLIPS[m.id];
-        const both = clip ? moveMotions(clip, m) : null;
-        return both ? [both.main, ...(both.landing ? [both.landing] : [])] : [];
-      }),
+      ...STYLES.flatMap(({ rig, moves }) => moves.flatMap((m) => rig.motionsOf(m))),
     ];
     for (const { name, keys } of motions) keys.slice(1).forEach((k, i) => expect(k.f, name).toBeGreaterThan(keys[i]?.f ?? Infinity));
   });
 });
 
 describe('the frame map of a move', () => {
-  /** The first active key pose of the clip, with no motion before it. */
-  function firstActive(move: Move): Sample {
-    const key = MOVE_CLIPS[move.id]?.active[0];
-    if (!key) throw new Error(`no clip for ${move.id}`);
-    return sample({ name: 'key', keys: [{ f: 0, root: key.root, pose: key.pose }] }, 0, BODY);
-  }
-  function shown(move: Move, frame: number): Sample {
-    const at = moveFrame(inMove(move, frame), move);
-    if (!at) throw new Error(`no motion for ${move.id}`);
-    return sample(at.motion, at.frame, BODY);
-  }
-
-  it('gives the first active pose at frame startup + 1, and not before', () => {
+  it.each(STYLES)('gives the first active pose at frame startup + 1, and not before: $id', ({ rig: { shown, firstActive }, moves }) => {
     for (const m of moves) {
       expect(bodyOf(shown(m, m.startup + 1)), m.id).toEqual(bodyOf(firstActive(m)));
       expect(bodyOf(shown(m, m.startup)), m.id).not.toEqual(bodyOf(firstActive(m)));
     }
   });
 
-  it('follows a change of the frame data', () => {
+  it.each(STYLES)('follows a change of the frame data: $id', ({ rig: { shown, firstActive }, moves }) => {
     for (const m of moves) {
       const slow: Move = {
         ...m, startup: m.startup + 5, active: m.active + 3, recovery: m.recovery + 4,
@@ -124,6 +172,7 @@ describe('the frame map of a move', () => {
 
   it('plays the strike pose in each hit window of a rush', () => {
     const m = moveById('dash-kicks-h');
+    const { shown } = RIGS.brawler;
     const poses = m.hits.map((h) => bodyOf(shown(m, h.fromFrame)));
     expect(poses[1]).toEqual(poses[0]);
     expect(poses[2]).toEqual(poses[0]);
@@ -131,10 +180,9 @@ describe('the frame map of a move', () => {
     expect(bodyOf(shown(m, 21))).not.toEqual(poses[0]);
   });
 
-  it('ends in the stance', () => {
-    const stance = sample({ name: 'end', keys: [{ ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }] }, 0, BODY);
+  it.each(STYLES)('ends in the stance: $id', ({ rig: { at, stance }, moves }) => {
     for (const m of moves.filter((x) => !x.endsOnLanding)) {
-      const end = sample(moveFrame(inMove(m, 1), m)?.motion ?? STAND, m.startup + m.active + m.recovery, BODY);
+      const end = at(m, m.startup + m.active + m.recovery);
       expect(end.pos.handL.x, m.id).toBeCloseTo(stance.pos.handL.x, 6);
       expect(end.pos.footR.x, m.id).toBeCloseTo(stance.pos.footR.x, 6);
     }
@@ -171,8 +219,9 @@ describe('the active pose', () => {
   }
 
   it('puts a hand, a foot or the tail in the hit box on each active frame', () => {
+    // `shell-rig-quad.test.ts` checks the style `feral` in the same way, on the vertices of its model.
     const misses: string[] = [];
-    for (const m of moves) {
+    for (const m of movesOf('brawler')) {
       for (const { fromFrame, toFrame, box } of m.hits) {
         const [x0, x1, y0, y1] = [box.x, box.x + box.w, box.y, box.y + box.h].map((v) => v / 10000) as [number, number, number, number];
         for (const frame of range(fromFrame, toFrame)) {

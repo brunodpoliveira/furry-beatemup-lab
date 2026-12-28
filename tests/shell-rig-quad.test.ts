@@ -263,6 +263,79 @@ describe('the quadruped model', () => {
     }
   });
 
+  /** The part of the body that hits, for each move with a hit box, without the letter of the strength. */
+  const STRIKERS: Readonly<Record<string, 'head' | 'front' | 'rear' | 'tail' | 'shoulder'>> = {
+    'nip': 'head', 'paw-swat': 'front', 'raking-claw': 'front', 'shoulder-bump': 'shoulder', 'deep-bite': 'head', 'buck-kick': 'rear',
+    'air-nip': 'head', 'paw-tap': 'front', 'air-rake': 'front', 'brush-flick': 'tail', 'jaw-slam': 'head', 'four-paw-stomp': 'front',
+    'snout-heave': 'head', 'ankle-snap': 'head', 'passing-bite': 'head', 'belly-slide': 'front', 'full-tilt-pounce': 'front',
+    'thicket-ram': 'head', 'pinning-pounce': 'front', 'treetop-snap': 'head', 'brush-whirl': 'tail', 'bramble-frenzy': 'head',
+  };
+  const BONES: Readonly<Record<string, (name: string) => boolean>> = {
+    head: (n) => n === 'head', front: (n) => /^(forearm|hand)/.test(n), rear: (n) => /^(shin|foot)/.test(n),
+    shoulder: (n) => /^(chest|neck|upperArm)/.test(n), tail: (n) => n.startsWith('tail'),
+  };
+  const feral = (ctx.content.styles.find((s) => s.id === 'feral')?.moves ?? []).map((id) => ctx.moveById.get(id)).filter((m) => m !== undefined);
+  const HEIGHT = 0.9;
+
+  /** The model on a frame of a move. It is in the air when the move needs it. */
+  function show(model: QuadModel, m: (typeof feral)[number], frame: number): { height: number | null; lift: number } {
+    const air = m.stance === 'air' || m.selfMotion.some((s) => s.vy > 0 && frame >= s.fromFrame);
+    const f = quad({
+      status: 'move', grounded: !air, pos: { x: 0, y: air ? HEIGHT * 10000 : 0, z: 0 },
+      move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0 },
+    });
+    const s = quadPoseOf(f, ctx);
+    const height = air ? HEIGHT : null;
+    model.pose(s, height);
+    model.object.updateMatrixWorld(true);
+    return { height, lift: s.lift };
+  }
+
+  it('puts the part that hits in the hit box of each move', () => {
+    /** The same distance as for the brawler: a part can be this far from its box, in metres. */
+    const NEAR = 0.1;
+    const model = create();
+    const [mesh] = meshes(model);
+    if (!mesh) throw new Error('no mesh');
+    const bones = mesh.geometry.getAttribute('skinIndex');
+    const vertices = Object.fromEntries(Object.entries(BONES).map(([part, has]) => [part, Array.from({ length: bones.count }, (_, i) => i).filter((i) => has(QUAD_BONES[bones.getX(i)] ?? ''))]));
+    const misses: string[] = [];
+    const v = new THREE.Vector3();
+    for (const m of feral) {
+      for (const { fromFrame, toFrame, box } of m.hits) {
+        const [x0, x1, y0, y1] = [box.x, box.x + box.w, box.y, box.y + box.h].map((n) => n / 10000) as [number, number, number, number];
+        for (const frame of new Set([fromFrame, Math.round((fromFrame + toFrame) / 2), toFrame])) {
+          show(model, m, frame);
+          // On the first frame, the part is in the far half of the box, or near to that half.
+          const reach = frame === fromFrame ? (x0 + x1) / 2 - NEAR : x0 - NEAR;
+          let far = -Infinity;
+          for (const i of vertices[STRIKERS[m.id.replace(/-[lmh]$/, '')] ?? ''] ?? []) {
+            mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+            if (v.y > y0 - NEAR && v.y < y1 + NEAR && v.x < x1 + NEAR) far = Math.max(far, v.x);
+          }
+          if (far < reach) misses.push(`${m.id} frame ${frame}: ${far.toFixed(2)} and not ${reach.toFixed(2)}`);
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it('never goes through the floor in a move, and stands on it when the pose has no lift', () => {
+    const model = create();
+    const wrong: string[] = [];
+    // The three forms of a special share a clip.
+    for (const m of feral.filter((x) => !/-[mh]$/.test(x.id))) {
+      const total = m.startup + m.active + m.recovery;
+      for (const frame of [Math.ceil(m.startup / 2), m.startup + 1, m.startup + m.active, Math.round(total - m.recovery / 2)]) {
+        const { height, lift } = show(model, m, frame);
+        const low = bounds(model, true).min.y + (height ?? 0);
+        // The same limits as for the statuses.
+        if (low < -0.045 || (height === null && low > lift + 0.03)) wrong.push(`${m.id} frame ${frame} is at ${low.toFixed(3)}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('shares the geometry and the texture, and gives the dummy one flat color', () => {
     const [a, b, dummy] = [create(), create(), create('normal', 0x8a93a6)].map((m) => meshes(m)[0]);
     const look = (m: THREE.SkinnedMesh | undefined): THREE.MeshToonMaterial => m?.material as THREE.MeshToonMaterial;

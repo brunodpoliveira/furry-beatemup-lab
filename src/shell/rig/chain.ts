@@ -20,6 +20,8 @@ export interface ChainPose {
   readonly tip: Direction;
   /** The swing up and down, in degrees at the tip. Default 0. The camera sees the fighter from the side. */
   readonly sway?: number;
+  /** The part of the lag that the chain keeps in this pose. 0: it turns with the hips at once, for a blow with the tail. Default 1. */
+  readonly lag?: number;
 }
 
 export interface HipsAt {
@@ -54,6 +56,7 @@ export function solveChain(def: ChainDef, { a, b, e, parent, hipsBefore, swayPha
   const root = mix(a.root, b.root, e, toParent);
   const bend = between(root, mix(a.tip, b.tip, e, toParent));
   const sway = (a.sway ?? 0) * (1 - e) + (b.sway ?? 0) * e;
+  const lag = def.lag * ((a.lag ?? 1) * (1 - e) + (b.lag ?? 1) * e);
   const segment = (def.length * lengthScale) / def.segments;
   const now = hipsBefore(0).hips;
   const points = [add(parent.pos, rotate(scale(vec(def.at), lengthScale), parent.rot))];
@@ -62,7 +65,7 @@ export function solveChain(def: ChainDef, { a, b, e, parent, hipsBefore, swayPha
     let dir = rotate(root, slerp(IDENTITY, bend, t));
     if (sway !== 0) dir = rotate(dir, axisAngle('x', sway * (0.3 + 0.7 * t) * Math.sin(2 * Math.PI * (swayPhase - t / 2))));
     dir = rotate(dir, parent.rot);
-    const { hips: old, frames } = hipsBefore(def.lag * (i + 1));
+    const { hips: old, frames } = hipsBefore(lag * (i + 1));
     // The turn of the hips that this segment did not make yet, and the drag against the motion.
     dir = rotate(dir, multiply(old.rot, invert(now.rot)));
     dir = normalize(add(dir, scale(sub(now.pos, old.pos), -DRAG / Math.max(1, frames))));
