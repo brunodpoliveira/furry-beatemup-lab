@@ -7,6 +7,7 @@ import {
   type Command, type FighterState, type FighterStatus, type GameState,
 } from '../src/core/index.ts';
 import { motionFrame, moveFrame, poseOf, type MoveFrame } from '../src/shell/anim/animate.ts';
+import { BEAMTECH_MOVE_CLIPS } from '../src/shell/anim/beamtech-moves.ts';
 import { BRUISER_MOVE_CLIPS } from '../src/shell/anim/bruiser-moves.ts';
 import { lastFrame, moveMotions, type MoveClip, type MoveClips } from '../src/shell/anim/clip.ts';
 import { GRAPPLER_MOVE_CLIPS } from '../src/shell/anim/grappler-moves.ts';
@@ -16,7 +17,7 @@ import { QUAD_MOVE_CLIPS } from '../src/shell/anim/quad-moves.ts';
 import { slimeMoveFrame } from '../src/shell/anim/slime-animate.ts';
 import { SLIME_MOVE_CLIPS } from '../src/shell/anim/slime-moves.ts';
 import { SHADOW_MOVE_CLIPS } from '../src/shell/anim/shadow-moves.ts';
-import { AIR_DASH, AIR_DASH_BACK, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
+import { AIR_DASH, AIR_DASH_BACK, FLIGHT, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
 import { tentacleMoveFrame } from '../src/shell/anim/tentacle-animate.ts';
 import { TENTACLE_CALM, TENTACLE_MOVE_CLIPS } from '../src/shell/anim/tentacle-moves.ts';
 import { buttonBit } from '../src/shell/input.ts';
@@ -33,7 +34,7 @@ import { sampleTentacle } from '../src/shell/rig/tentacle-sampler.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
-const STYLES_WITH_CLIPS = ['brawler', 'bruiser', 'grappler', 'feral', 'ooze', 'tendril', 'shadow'] as const;
+const STYLES_WITH_CLIPS = ['brawler', 'bruiser', 'grappler', 'feral', 'ooze', 'tendril', 'shadow', 'beamtech'] as const;
 
 const ctx = loadContext();
 const BODY = BODIES.normal;
@@ -129,6 +130,7 @@ const RIGS: Readonly<Record<(typeof STYLES_WITH_CLIPS)[number], StyleRig>> = {
   bruiser: styleRig(BRUISER_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
   grappler: styleRig(GRAPPLER_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
   shadow: styleRig(SHADOW_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
+  beamtech: styleRig(BEAMTECH_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
   feral: styleRig(QUAD_MOVE_CLIPS, quadMoveFrame, QUAD_STAND.keys[0], (motion, frame) => {
     const s = sampleQuad(motion, frame, BODY);
     // The turn of a leg between two key poses can change the last digit of a rotation. So the rotations have 9 decimals here.
@@ -176,6 +178,7 @@ describe('the clips', () => {
   it('have rising frame numbers', () => {
     const motions = [
       ...[...Object.values(STATUS_CLIPS), WALK, GUARD_WALK, GUARD_WALK_BACK, AIR_DASH, AIR_DASH_BACK].map((c) => c.motion),
+      ...Object.values(FLIGHT).flatMap((row) => Object.values(row).map((c) => c.motion)),
       ...STYLES.flatMap(({ rig, moves }) => moves.flatMap((m) => rig.motionsOf(m))),
     ];
     for (const { name, keys } of motions) keys.slice(1).forEach((k, i) => expect(k.f, name).toBeGreaterThan(keys[i]?.f ?? Infinity));
@@ -212,7 +215,8 @@ describe('the frame map of a move', () => {
 
   it.each(STYLES)('ends in the stance: $id', ({ rig: { at, stance }, moves }) => {
     // A move with a warp up ends in the air, where no fighter stands. `shell-anim-shadow.test.ts` checks its end.
-    for (const m of moves.filter((x) => !x.endsOnLanding && !((x.warp?.y ?? 0) > 0))) {
+    // A move that starts a flight also ends in the air. `shell-anim-beamtech.test.ts` checks its end.
+    for (const m of moves.filter((x) => !x.endsOnLanding && !((x.warp?.y ?? 0) > 0) && !x.buff?.flight)) {
       const end = at(m, m.startup + m.active + m.recovery);
       expect(end.pos.handL.x, m.id).toBeCloseTo(stance.pos.handL.x, 6);
       expect(end.pos.footR.x, m.id).toBeCloseTo(stance.pos.footR.x, 6);

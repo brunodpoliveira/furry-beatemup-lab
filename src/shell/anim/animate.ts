@@ -2,11 +2,13 @@
 // It keeps no time of its own. In hit stop and in a freeze the counters of the core stand still, so the pose holds.
 
 import type { Move } from '../../content/schema.ts';
+import { flightOf } from '../../core/buff.ts';
 import { holdOf, movementOf } from '../../core/context.ts';
 import { currentMove, type FighterState, type StepContext } from '../../core/index.ts';
 import { lerp } from '../rig/math.ts';
 import { keysAt, sample, type Motion, type Pose, type Sample } from '../rig/sampler.ts';
 import { BODIES } from '../rig/skeleton.ts';
+import { BEAMTECH_MOVE_CLIPS } from './beamtech-moves.ts';
 import { BRUISER_MOVE_CLIPS } from './bruiser-moves.ts';
 import {
   lastFrame, loopFrame, moveMotions, pinClips, type ClipSet, type MoveClips, type MoveMotions, type PinClips, type StatusClip,
@@ -15,7 +17,7 @@ import { GRAPPLER_MOVE_CLIPS } from './grappler-moves.ts';
 import { inAir, onGround, sunk } from './ground.ts';
 import { MOVE_CLIPS } from './moves.ts';
 import { SHADOW_MOVE_CLIPS } from './shadow-moves.ts';
-import { AIR_DASH, AIR_DASH_BACK, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
+import { AIR_DASH, AIR_DASH_BACK, FLIGHT, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from './statuses.ts';
 
 const M = 1 / 10000;
 
@@ -57,10 +59,13 @@ export function moveFrames<P>(clips: MoveClips<P>): MoveFrame<P> {
 }
 
 /** The frame map of the moves of all biped styles. The clips of each style are in a file of their own. */
-export const moveFrame = moveFrames({ ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS, ...SHADOW_MOVE_CLIPS });
+export const moveFrame = moveFrames({
+  ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS, ...SHADOW_MOVE_CLIPS, ...BEAMTECH_MOVE_CLIPS,
+});
 
 const BIPED_CLIPS: ClipSet = {
   status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK, airDash: AIR_DASH, airDashBack: AIR_DASH_BACK,
+  flight: FLIGHT,
 };
 
 const pinsOfSet = new WeakMap<object, unknown>();
@@ -75,6 +80,14 @@ function pinClip<P>(f: FighterState, clips: ClipSet<P>, ctx: StepContext): Statu
   if (f.status === 'thrown' && holdOf(f, ctx)?.grab.pin) return pinsOf(clips).fall;
   // Only a pin keeps `heldBy` in the knockdown. The body is on the floor already, so it does not fall again.
   return f.status === 'knockdown' && f.heldBy >= 0 ? pinsOf(clips).lie : null;
+}
+
+/** The clip of a free fighter in a flight, by the way that it moves now, or null. A dash in the air has its own clip. */
+function flightClip<P>(f: FighterState, clips: ClipSet<P>, ctx: StepContext): StatusClip<P> | null {
+  if (!clips.flight || f.status !== 'air' || f.airDashTicks > 0 || !flightOf(f, ctx)) return null;
+  const ahead = f.vel.x * f.facing;
+  const row = clips.flight[ahead > 0 ? 'ahead' : ahead < 0 ? 'back' : 'still'];
+  return row[f.vel.y > 0 ? 'up' : f.vel.y < 0 ? 'down' : 'level'];
 }
 
 /** A walk and a dash in the air have the clip of their direction. All other states have the clip of their status. */
@@ -122,14 +135,14 @@ export function clockFrame<P>({ clock, motion }: StatusClip<P>, f: FighterState,
 }
 
 /**
- * The motion and the frame of a fighter with the clips of its body plan: its move, its pin or its status.
+ * The motion and the frame of a fighter with the clips of its body plan: its move, its pin, its flight or its status.
  * With no `moves`, a move shows the clip of the status `move`.
  */
 export function planFrame<P>(f: FighterState, ctx: StepContext, clips: ClipSet<P>, moves?: MoveFrame<P>): MotionFrame<P> {
   const move = currentMove(f, ctx);
   const playing = move && moves ? moves(f, move) : null;
   if (playing) return playing;
-  const clip = pinClip(f, clips, ctx) ?? statusClip(f, clips);
+  const clip = pinClip(f, clips, ctx) ?? flightClip(f, clips, ctx) ?? statusClip(f, clips);
   return { motion: clip.motion, frame: clockFrame(clip, f, ctx) };
 }
 

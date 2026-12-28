@@ -1,8 +1,8 @@
 // The clip of each fighter status. Pure data. Task 0202 wrote these poses for this game.
 
 import type { FighterStatus } from '../../core/index.ts';
-import type { Pose } from '../rig/sampler.ts';
-import { loop, reversed, type StatusClip } from './clip.ts';
+import type { Direction, Key, Pose } from '../rig/sampler.ts';
+import { loop, reversed, type FlightClips, type StatusClip } from './clip.ts';
 import { d, P, R, w } from './pose.ts';
 
 // --- idle and walk ----------------------------------------------------------------------------------------------
@@ -228,6 +228,43 @@ export const AIR_DASH_BACK: StatusClip = {
       { f: 9, root: DRIFT_ROOT, pose: DRIFT },
     ],
   },
+};
+
+/**
+ * A fighter that flies. `ahead` and `up` are the way that it moves: 1, 0 or -1. The legs and the arms trail behind the motion.
+ * `lift` is the part of the slow rise and fall of the body, from 0 to 1.
+ */
+function flying(ahead: number, up: number, lift: number): Omit<Key, 'f'> {
+  const lean = ahead > 0 ? 38 : ahead < 0 ? -16 : 6;
+  const drag = ahead > 0 ? -0.6 : ahead < 0 ? 0.4 : 0;
+  // The knees are straight on the way up. They fold on the way down.
+  const fold = 0.28 - 0.26 * up + 0.05 * lift;
+  const arms = up > 0
+    ? { upper: [-0.2, -0.88, 0.42], fore: [-0.12, -0.97, 0.22] } as const
+    : up < 0
+      ? { upper: [0, 0.3, 0.95], fore: [0.15, 0.8, 0.58] } as const
+      : { upper: [0.12, -0.34, 0.92], fore: [0.5, 0, 0.86] } as const;
+  const arm = ([x, y, z]: readonly [number, number, number], side: 1 | -1): Direction => w(x + drag, y - 0.06 * lift, z * side);
+  return {
+    root: R(0, DRIFT_ROOT.y + 0.05 + 0.03 * lift, ahead > 0 ? 76 : 62),
+    pose: P({
+      hips: [['x', lean]], spine: [['x', 6 + 2 * lift]], chest: [['x', 2]], neck: [['x', -lean * 0.4]], head: [['x', -lean * 0.4 - 4 * up], ['y', ahead > 0 ? 10 : 22]],
+      upperArmL: arm(arms.upper, -1), forearmL: arm(arms.fore, -1), upperArmR: arm(arms.upper, 1), forearmR: arm(arms.fore, 1),
+      thighL: w(0.35 + fold + drag, -0.9, -0.06), shinL: w(-0.15 - fold + drag, -0.9, 0), footL: w(drag - fold * 0.5, -1, 0),
+      thighR: w(-0.02 + fold * 0.6 + drag, -1, 0.07), shinR: w(-0.2 - fold + drag, -0.92, 0), footR: w(-0.1 + drag - fold * 0.5, -1, 0),
+    }),
+  };
+}
+const flightClip = (ahead: number, up: number): StatusClip => ({
+  clock: 'loop',
+  motion: loop(`flight ${ahead} ${up}`, [{ f: 0, ...flying(ahead, up, 0) }, { f: 22, ...flying(ahead, up, 1) }, { f: 44, ...flying(ahead, up, 0) }]),
+});
+/** The pose of a flight that starts, or that stays at its place. */
+export const HOVER = flying(0, 0, 0);
+export const FLIGHT: FlightClips = {
+  back: { down: flightClip(-1, -1), level: flightClip(-1, 0), up: flightClip(-1, 1) },
+  still: { down: flightClip(0, -1), level: flightClip(0, 0), up: flightClip(0, 1) },
+  ahead: { down: flightClip(1, -1), level: flightClip(1, 0), up: flightClip(1, 1) },
 };
 
 // --- hits -------------------------------------------------------------------------------------------------------

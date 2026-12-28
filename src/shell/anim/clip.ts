@@ -84,6 +84,9 @@ export interface StatusClip<P = Pose> {
   readonly motion: Motion<P>;
 }
 
+/** The clips of a flight, by the way that the fighter moves: along its facing, then up or down. */
+export type FlightClips<P = Pose> = Readonly<Record<'back' | 'still' | 'ahead', Readonly<Record<'down' | 'level' | 'up', StatusClip<P>>>>>;
+
 /** The clips that every body plan has: one for each status, and one for each walk. */
 export interface ClipSet<P = Pose> {
   readonly status: Readonly<Record<FighterStatus, StatusClip<P>>>;
@@ -93,6 +96,8 @@ export interface ClipSet<P = Pose> {
   /** The dash in the air, forward and back. Without them, it shows the clip of the status `air`. */
   readonly airDash?: StatusClip<P>;
   readonly airDashBack?: StatusClip<P>;
+  /** The flight that a buff gives. Without it, a flight shows the clip of the status `air`. */
+  readonly flight?: FlightClips<P>;
 }
 
 export const lastFrame = <P>(motion: Motion<P>): number => motion.keys.at(-1)?.f ?? 0;
