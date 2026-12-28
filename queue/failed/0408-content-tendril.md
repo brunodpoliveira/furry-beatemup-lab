@@ -41,6 +41,13 @@ The fighter `tentacle` gets its full moveset: about 30 move records in the style
 
 ## Notes
 
+This is run 2. Run 1 finished the work: 30 moves, GDD section 19, 169 tests, a CLEAN verify and a PASS of the critic. Then the verify of the trial merge failed one time in the unit tests, while another verify ran on the PC. The lead merged the same branch with `main` in a scratch worktree after that, and all 1,433 tests passed. So the work of run 1 is good. Do these steps in order:
+
+1. Apply the work of run 1: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0408-content-tendril/run1.patch`. If that command is not permitted, read the patch and write its files again.
+2. Run `pnpm verify`, `pnpm fb content-check` and `pnpm fb run roster --seeds 1..10`. Each must be CLEAN.
+3. If a golden hash of `roster` is not the same now, run `pnpm fb hashes --write` and give the reason in the commit message. Change nothing else.
+4. Commit. Write the report from the facts of run 1 and of this run.
+
 - The new moves make the scripts of the old scenarios longer. Task 0407 had this problem. You own three files for it, with these rules:
   - `src/drivers/scenarios.ts`: change only the `ticks` of the scenario `roster`, and only if its script needs more time. Add `30 * TICK_HZ` at a time. Then run `pnpm fb hashes --write`: only the hashes of `roster` change. Give the reason in the commit message.
   - `tests/drivers-roster.test.ts`: only the tick count that the test gives to a run of a slow fighter. Change no `expect`, and do not change the scenario `training-keys` itself.
@@ -57,10 +64,10 @@ The fighter `tentacle` gets its full moveset: about 30 move records in the style
 
 ## Open questions
 
-## Runner report (2026-12-28T05:59:48.910Z)
+## Runner report (2026-12-28T06:33:49.817Z)
 
 - Result: FAILED
-- Reason: verify of the trial merge was DIRTY, see merge-verify.log. main did not change.
-- Run folder: runs/task-0408-content-tendril/20261228-024410
-- Time: 15.6 min. Tokens: 3.73 M.
+- Reason: proof failed: "pnpm verify" (exit 1), see proof-1.log
+- Run folder: runs/task-0408-content-tendril/20261228-032748
+- Time: 6.0 min. Tokens: 0.34 M.
 - The branch task/0408-content-tendril stays for review.
