@@ -157,6 +157,10 @@ circleStepTicks: pos,   // ticks from one main direction of the turn to the next
 
 ## 5. Rule 3: a move with no hit
 
+Task 0608 built the rules 3 to 7 in the core. The tests are in `tests/core-rules-b.test.ts`. Bruno did not confirm them.
+
+The part of this rule for a buff waits for rule 8. Until then, the content check wants a self motion or a warp.
+
 ### The rule
 
 A move of the type `self` has no hit and no object. It acts only on its own fighter. It moves the fighter, it warps the fighter, or it gives the fighter a buff.
@@ -215,7 +219,7 @@ warp: z.strictObject({
 }).optional(),
 ```
 
-The content check: the frame is inside the move. A move with a warp has no beam and no grab data.
+The content check: the frame is inside the move. A move with a warp has no beam and no grab data. No self motion with a speed up or down starts on the frame of the warp, because the warp would take that speed away.
 
 ### Events
 
@@ -232,7 +236,8 @@ The content check: the frame is inside the move. A move with a warp has no beam 
 - **A ground move that ends in the air:** The move ends with the status `air`. A ground move with a jump in it does this now.
 - **Walls:** The room limit stops the warp. The fighter comes out at the wall.
 - **Belt:** The warp does not change the depth.
-- **Speed:** The warp sets the speed of the fighter to 0.
+- **Speed:** The warp sets the speed of the fighter to 0. The slide after an armored hit and the hang after an air hit end too.
+- **A landing before the warp:** A landing ends the active part of a move that ends on landing. PROPOSED: the warp does not come after it.
 
 ### Tests
 
@@ -260,9 +265,15 @@ An air move with an air recovery ends in the air. Today each air move ends at th
 airRecovery: nat.optional(),   // ticks after the last active frame. Absent: the move ends at the landing only.
 ```
 
+The content check:
+
+- Only a move with the stance `air` has an air recovery.
+- An air recovery of 0 is only for a projectile and for the type `self`. The core ends a move before the hits of that tick, so a strike would lose its last active frame.
+- A grab with `attackerWaits` needs 2 ticks or more, as with its usual recovery.
+
 ### Events
 
-- `move_recovery` on the first frame of the air recovery.
+- `move_recovery` on the first frame of the air recovery. A landing after that gives a second one, for the landing recovery.
 - `move_ended` with the reason `done`. A landing gives the reason `land`, as now.
 
 ### Edge cases
@@ -273,7 +284,7 @@ airRecovery: nat.optional(),   // ticks after the last active frame. Absent: the
 - **Armor:** No own rule.
 - **Hit stop and freeze:** The ticks of the air recovery do not count in these two.
 - **The air:** The fighter falls for the whole move. The air recovery does not stop gravity.
-- **Flight:** A fighter in flight does not land. So each air move of a style with a flight buff needs an air recovery. The content check makes sure of it.
+- **Flight:** A fighter in flight does not land. So each air move of a style with a flight buff needs an air recovery. The content check makes sure of it. This check and test 5 wait for rule 9.
 
 ### Tests
 
@@ -323,6 +334,9 @@ airDashTicks: number,   // ticks left of the dash, or 0
 - **Hit:** Each other hit ends the dash, and the fighter flies as after each air hit.
 - **Hit stop and freeze:** The ticks of the dash do not count in a hit stop or in a freeze.
 - **Status:** The status stays `air`. So the rules for a free fighter do not change.
+- **Facing:** The core has no turn in the air. So two taps back with no GRD do nothing. OPEN for Bruno: must they turn the fighter, as the stick does on the floor?
+- **Second dash:** A dash does not start in another dash.
+- **Landing:** The dash keeps its height, so it cannot reach the floor now. The core has the reason `land` for a later rule, such as the flight.
 - **Flight:** A fighter in flight can dash. The flight goes on after the dash.
 
 ### Tests
@@ -351,7 +365,8 @@ The reason list of `projectile_ended` gets the value `floor`.
 
 ### Events
 
-- `projectile_ended` with the new reason `floor`. It comes when the low edge of the hit box of the shot is at the floor.
+- `projectile_ended` with the new reason `floor`. It comes when the low edge of the hit box of the shot is at the floor. Only a shot with a speed down gives it, so a flat shot along the floor flies on.
+- The box is `hit.box`. The `reachDown` of the hit does not count, because it is not a part of the shot that a player sees.
 
 ### Edge cases
 
@@ -663,11 +678,10 @@ Each of these was a choice. The design works with no rule for them.
 
 ## 18. What this file could not check
 
-- Only the field of rule 1 is in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
+- The fields of rule 1 and of the rules 3 to 7 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
 - `tests/core-rules-a.test.ts` proves the data shapes of the grappler in the core: a special grab, a hyper grab, a running grab, a grab for the air and one for both.
 - The same file proves a beam in the group `special` and a special with the strength `light`.
 - The grappler still needs a bot that plays these grabs in a combo.
 - A rising special cancels into the hyper only after its landing. The core starts a ground move only on the floor.
-- The reset of the air chain in rule 5 needs a look at `chainUsed` in the core.
-- The rule for the facing in the air comes from the ground dash. No test in this work looked at a turn in the air.
+- The rule for the facing in the air comes from the ground dash. The core has no turn in the air (see rule 6, "Facing").
 - No bot played a combo of the five style files. The numbers come from the frame data and from the code of the core.

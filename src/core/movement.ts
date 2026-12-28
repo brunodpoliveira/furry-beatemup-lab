@@ -20,6 +20,7 @@ export function movementTick(state: GameState, f: FighterState, ctx: StepContext
   if (f.grounded && (f.status === 'neutral' || f.status === 'guard')) freeTick(state, f, ctx, events);
   else if (f.grounded && f.status === 'dash') tryJump(state, f, ctx, events);
   else if (f.status === 'air' && canAirJump(f, ctx) && freshPresses(f.input).includes('jump')) startAirJump(state, f, ctx, events);
+  else if (f.status === 'air') tryAirDash(state, f, ctx, events);
 
   // A jump that starts on this tick moves on this tick too.
   if (f.grounded) groundTick(state, f, ctx, events);
@@ -85,6 +86,29 @@ function startDash(state: GameState, f: FighterState, back: boolean, ctx: StepCo
   emit(state, events, 'dash_started', { fighter: f.id, back, ...(run ? { run } : {}) });
 }
 
+/**
+ * Starts a dash in the air from two taps, for a fighter with `movement.airDash`. The taps are the taps of the ground dash:
+ * forward with no guard button, or back with it. The facing stays. A dash does not start in another one.
+ */
+function tryAirDash(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const { airDash, dashTapTicks } = movementOf(f, ctx);
+  if (!airDash || f.airDashTicks > 0 || f.airDashesUsed >= airDash.max) return;
+  const back = isHeld(f.input, 'guard');
+  if (!doubleTap(f.input.history, back ? -1 : 1, state.tick, dashTapTicks)) return;
+  f.airDashesUsed += 1;
+  f.airDashTicks = airDash.ticks;
+  f.hangTicks = 0;
+  f.vel = { x: back ? -f.facing * airDash.backSpeed : f.facing * airDash.speed, y: 0, z: 0 };
+  emit(state, events, 'dash_started', { fighter: f.id, back, air: true });
+}
+
+/** Ends a dash in the air, if there is one. The caller sets the speed, or the speed of the dash stays. */
+export function endAirDash(state: GameState, f: FighterState, reason: 'time' | 'move' | 'jump' | 'hit' | 'land', events: GameEvent[]): void {
+  if (f.airDashTicks === 0) return;
+  f.airDashTicks = 0;
+  emit(state, events, 'air_dash_ended', { fighter: f.id, reason });
+}
+
 function groundTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const slides = f.status === 'hitstun' || f.status === 'blockstun' || f.status === 'knockdown' || f.status === 'getup';
   if (slides) f.vel.z = 0;
@@ -116,6 +140,13 @@ export function fallSpeed(f: FighterState, hangTicks: number, ctx: StepContext):
 
 /** Gravity, the speed and the landing. The depth does not change in the air. */
 function airTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  if (f.airDashTicks > 0) {
+    // The tick that starts the dash is the first of its ticks. There is no gravity, so the height stays.
+    f.pos.x += f.vel.x;
+    if (f.airDashTicks > 1) f.airDashTicks -= 1;
+    else endAirDash(state, f, 'time', events);
+    return;
+  }
   const fall = fallSpeed(f, f.hangTicks, ctx);
   if (f.hangTicks > 0) f.hangTicks -= 1;
   f.pos.x += f.vel.x;
@@ -144,6 +175,8 @@ export function touchDown(state: GameState, f: FighterState, events: GameEvent[]
   f.grounded = true;
   f.hangTicks = 0;
   f.airJumpsUsed = 0;
+  f.airDashesUsed = 0;
+  endAirDash(state, f, 'land', events);
   emit(state, events, 'landed', { fighter: f.id });
 }
 
@@ -204,6 +237,7 @@ function arcDrop(ticks: number, fall: number): number {
 function takeOff(
   state: GameState, f: FighterState, vx: number, vy: number, kind: 'ground' | 'run' | 'follow' | 'air', events: GameEvent[],
 ): void {
+  endAirDash(state, f, 'jump', events);
   f.vel = { x: vx || 0, y: vy, z: 0 }; // Never -0.
   f.grounded = false;
   f.hangTicks = 0;

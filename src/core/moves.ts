@@ -7,7 +7,7 @@ import type { FighterState, GameState, StepContext } from './contracts/types.ts'
 import { isRunning, movementOf } from './context.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
-import { canAirJump, startAirJump, startFollowJump, startJump } from './movement.ts';
+import { canAirJump, endAirDash, keepInRoom, startAirJump, startFollowJump, startJump } from './movement.ts';
 import { spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -137,6 +137,7 @@ function startMove(state: GameState, f: FighterState, m: Move, ctx: StepContext,
   if (m.group === 'normal') f.chainUsed.push(m.id);
 
   usePresses(f.input, m.input.buttons);
+  endAirDash(state, f, 'move', events);
   // A cancel and a replace keep the status "move", so the start of the first move counts.
   if (f.status !== 'move') f.moveFromRun = isRunning(f, ctx) ? 1 : 0;
   setStatus(state, f, 'move', 0, events);
@@ -164,7 +165,7 @@ function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 
 }
 
 /**
- * Plays one frame of the move of a fighter: self motion, the events of the first active and the first recovery frame,
+ * Plays one frame of the move of a fighter: self motion, the warp, the events of the first active and the first recovery frame,
  * the end of the move. objects.ts reads the first active frame of a projectile and a beam. hits.ts reads the hit windows.
  */
 export function moveTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
@@ -175,18 +176,39 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
   f.move.frame += 1;
   const { frame } = f.move;
   selfMotion(f, m, frame);
+  // A landing ends the active part of the move, so it takes a later warp away too.
+  if (m.warp?.frame === frame && !hasLanded(f, m)) warp(state, f, m.warp, ctx, events);
 
   if (frame === m.startup + 1 && isActiveFrame(f, ctx)) {
     emit(state, events, 'move_active', { fighter: f.id, moveId: m.id, frame });
     spawnObject(state, f, m, ctx, events);
   }
-  const before = framesBeforeRecovery(f, m);
-  if (before === null) return;
-  if (frame === before + 1 && m.recovery > 0) emit(state, events, 'move_recovery', { fighter: f.id, moveId: m.id, frame });
-  if (frame >= before + m.recovery) {
-    endMove(state, f, m.endsOnLanding ? 'land' : 'done', events);
+  const recovery = recoveryOf(f, m);
+  if (!recovery) return;
+  const { before, ticks, reason } = recovery;
+  if (frame === before + 1 && ticks > 0) emit(state, events, 'move_recovery', { fighter: f.id, moveId: m.id, frame });
+  if (frame >= before + ticks) {
+    endMove(state, f, reason, events);
+    // An air move ends with "done" only by its air recovery. A new air chain can start then.
+    if (m.stance === 'air' && reason === 'done') f.chainUsed = [];
     setStatus(state, f, f.grounded ? 'neutral' : 'air', 0, events);
   }
+}
+
+/** Puts the fighter at its new place at once, with no speed (`warp` of the move). The walls stop it. */
+function warp(state: GameState, f: FighterState, { x, y, turn }: NonNullable<Move['warp']>, ctx: StepContext, events: GameEvent[]): void {
+  const from = { ...f.pos };
+  f.pos.x += f.facing * x;
+  f.pos.y += y;
+  if (y > 0) f.grounded = false;
+  f.vel = { x: 0, y: 0, z: 0 };
+  f.recoilX = 0;
+  f.hangTicks = 0;
+  keepInRoom(f, ctx);
+  emit(state, events, 'warped', { fighter: f.id, moveId: f.move?.moveId, from, to: { ...f.pos } });
+  if (!turn) return;
+  f.facing = f.facing === 1 ? -1 : 1;
+  emit(state, events, 'facing_changed', { fighter: f.id, facing: f.facing });
 }
 
 /** The speed that the move gives on this frame. In the air, the speed stays when no range sets it. */
@@ -203,10 +225,15 @@ function selfMotion(f: FighterState, m: Move, frame: number): void {
   }
 }
 
-/** The number of frames before the first recovery frame, or null while a move that ends on landing did not land. */
-function framesBeforeRecovery(f: FighterState, m: Move): number | null {
-  if (!m.endsOnLanding) return m.startup + m.active;
-  return hasLanded(f, m) ? (f.move?.landedAtFrame ?? null) : null;
+/**
+ * The recovery of the move as it is now: the number of frames before it, its ticks and the reason of the end.
+ * A move that ends on landing has none in the air, or its air recovery. A landing replaces the air recovery, also in the middle of it.
+ */
+function recoveryOf(f: FighterState, m: Move): { before: number; ticks: number; reason: 'done' | 'land' } | null {
+  const before = m.startup + m.active;
+  if (!m.endsOnLanding) return { before, ticks: m.recovery, reason: 'done' };
+  if (hasLanded(f, m)) return { before: f.move?.landedAtFrame ?? 0, ticks: m.recovery, reason: 'land' };
+  return m.airRecovery === undefined ? null : { before, ticks: m.airRecovery, reason: 'done' };
 }
 
 /** True: a move that ends on landing is in its landing recovery. */

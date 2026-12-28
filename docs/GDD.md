@@ -97,7 +97,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | Field | Meaning |
 |---|---|
 | id, name | Kebab-case id and an original name |
-| type | The move type: `strike`, `rush`, `projectile`, `beam`, `grab` (more types later) |
+| type | The move type: `strike`, `rush`, `projectile`, `beam`, `grab`. PROPOSED: `self`, a move with no hit (see below). |
 | startup, active, recovery | Frame data in ticks |
 | hit boxes | Boxes relative to the fighter, for each active window: x toward the facing, y up, and a half width in depth |
 | reach down (optional) | How far the hit also goes under its box, so a high move touches a low body (section 16) |
@@ -110,6 +110,8 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | input | The buttons, and the motion if any |
 | meter | Meter gain on hit, on guard and on whiff. Meter cost for a hyper. |
 | armor (optional) | PROPOSED: frames in which the move takes some hits with no interrupt (see "Move armor" below) |
+| warp (optional) | PROPOSED: the fighter goes to a new place at once (see "The warp" below) |
+| air recovery (optional) | PROPOSED: the move can end in the air (see "The air recovery" below) |
 | only from (optional) | `run`: the move starts only from a run (see "The run" below) |
 | type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
 
@@ -185,6 +187,74 @@ A move can have armor in some of its frames. The data is `armor` of the move:
 - The hit stop and the freeze of a hyper stop the frames of the move. So they use no armor frames.
 - The armor works in the air. The arc of the jump does not change.
 - An attacker that waits for its hold stands on its last active frame. When that frame has armor, the armor works for the whole hold.
+
+### A move with no hit
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 3 of `docs/styles/CORE-RULES.md`.
+
+A move of the type `self` has no hit and no object. It acts only on its own fighter: it moves the fighter, or it warps the fighter.
+
+- A ground normal can cancel into it on hit or on guard, as into each special.
+- A hit in its startup interrupts it, and then its effect does not come. A grab takes the fighter as usual.
+- It touches nobody, so its result stays "whiff" and it gives no meter. A cancel out of it needs the cause `whiff`.
+
+### The warp
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 4 of `docs/styles/CORE-RULES.md`.
+
+A move can put its fighter at a new place at once. The data is `warp` of the move:
+
+| Field | Meaning |
+|---|---|
+| `frame` | The frame of the warp |
+| `x` | The distance toward the facing, before the turn |
+| `y` | The height over the place of the fighter |
+| `turn` | `true`: the facing changes after the warp |
+
+- The warp looks for no target. It is the same against one opponent and against a crowd.
+- It goes past other bodies. The walls stop it, and the depth stays.
+- The speed of the fighter is 0 after it. With a height, the fighter is in the air and falls from there. A ground move can end there, and the fighter is then free in the air.
+- The warp gives no safe frames. The move needs them in its own data.
+- A strike or a grab that is active on the frame of the warp looks at the new place.
+- The hit stop and the freeze of a hyper stop the frames of the move, so the warp waits.
+- PROPOSED: a landing before the frame of the warp takes the warp away.
+
+### The air recovery
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 5 of `docs/styles/CORE-RULES.md`.
+
+An air move ends at the landing. An air move with `airRecovery` also ends this number of ticks after its last active frame.
+
+- The fighter is then free in the air and keeps its speed. It can start a new move, an air jump or an air dash in the same jump.
+- A new air chain can start then.
+- A landing before that time ends the move as usual, with the landing recovery.
+- The fighter falls for the whole move. The cancel windows do not change.
+- The ticks of a hit stop and of a freeze do not count.
+
+### The air dash
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 6 of `docs/styles/CORE-RULES.md`.
+
+A fighter can have a dash in the air. The data is `movement.airDash` of the fighter: `speed`, `backSpeed`, `ticks` and `max`.
+
+- Two taps forward start it, with the time of the ground dash. Two taps back with GRD held start the back dash.
+- The facing stays. In the air, the stick does not turn a fighter, so two taps back with no GRD do nothing.
+- For `ticks` ticks, the fighter has the speed of the dash and does not fall. After that it falls, and it keeps its speed along the stage.
+- `max` is the number of air dashes for each time in the air. The landing gives them back.
+- The fighter is free in the dash. A move or an air jump ends the dash at once. A second dash waits for the end of the first one.
+- A hit or a grab ends the dash. A hit that the armor of the body takes does not.
+- The ticks of a hit stop and of a freeze do not count.
+
+### A shot at an angle
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 7 of `docs/styles/CORE-RULES.md`.
+
+A projectile can have `speedY`, a speed up or down for each tick.
+
+- A shot that goes down ends at the floor, when the low edge of its box is there. The reach down of its hit does not count for this.
+- A shot that goes up ends at a wall or at the end of its life. The room has no ceiling.
+- A hit, the guard, the armor and the freeze work as for each projectile.
+- A shot from the air starts at the height of its fighter.
 
 ### The run
 

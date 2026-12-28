@@ -327,26 +327,26 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A move of the type `self` has no hit. It acts only on its own fighter.
 - A move can have a warp. On one frame, the fighter goes to a place relative to itself, and it can turn.
 - The warp does not look for a target, so it works the same against one opponent and against a crowd.
-- Core: NEW, rules 3 and 4: the move type `self` and `MoveSchema.warp`.
+- Core: it has this now: rules 3 and 4, the move type `self` and `MoveSchema.warp` (task 0608).
 - Moves: Eventide step.
 
 ### 5.2 The air dash
 
 - A fighter with air dash data dashes in the air with two taps forward or back.
 - It does not fall for the time of the dash.
-- Core: NEW, rule 6: `movement.airDash` of the fighter.
+- Core: it has this now: rule 6, `movement.airDash` of the fighter (task 0608). The back dash needs GRD held.
 - Moves: none. It is movement data of Gloam.
 
 ### 5.3 A move that ends in the air
 
 - An air move with an air recovery ends in the air. The fighter is then free before it lands.
-- Core: NEW, rule 5: `MoveSchema.airRecovery`.
+- Core: it has this now: rule 5, `MoveSchema.airRecovery` (task 0608).
 - Moves: the six air normals and Falling needle.
 
 ### 5.4 A shot at an angle
 
 - A projectile can have a speed up or down. It ends when it reaches the floor.
-- Core: NEW, rule 7: `projectile.speedY`.
+- Core: it has this now: rule 7, `projectile.speedY` (task 0608).
 - Moves: Falling needle.
 
 ### 5.5 The multi-hit rush

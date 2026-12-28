@@ -29,11 +29,14 @@ function checkMove(m: Move, at: (message: string) => void): void {
   if ((m.type === 'projectile') !== (m.projectile !== null)) at('"projectile" data is for the type "projectile", and only for it');
   if ((m.type === 'beam') !== (m.beam !== null)) at('"beam" data is for the type "beam", and only for it');
   if (m.type === 'grab' && !m.grab) at('the type "grab" needs "grab" data');
-  if (m.grab && (m.type === 'projectile' || m.type === 'beam')) at('"grab" data is for the types "grab", "strike" and "rush"');
+  if (m.grab && (m.type === 'projectile' || m.type === 'beam' || m.type === 'self')) at('"grab" data is for the types "grab", "strike" and "rush"');
   if (m.grab) checkGrab(m, m.grab, at);
   if (m.onlyFrom && m.stance !== 'ground') at('a move from a run starts on the ground');
   if (m.type === 'strike' || m.type === 'rush') {
     if (m.hits.length === 0) at(`a ${m.type} needs at least one hit window`);
+  } else if (m.type === 'self') {
+    if (m.hits.length > 0) at('the type "self" has no hit');
+    if (m.selfMotion.length === 0 && !m.warp) at('the type "self" needs a self motion or a warp, or it does nothing');
   } else if (m.hits.length > 0) {
     at(`a ${m.type} has no hit windows: its hit data is in its type data`);
   }
@@ -54,6 +57,8 @@ function checkMove(m: Move, at: (message: string) => void): void {
     inRange('armor', m.armor.fromFrame, m.armor.toFrame, max);
     if (new Set(m.armor.strengths).size !== m.armor.strengths.length) at('armor.strengths names a strength two times');
   }
+  if (m.warp) checkWarp(m, m.warp, at);
+  if (m.airRecovery !== undefined) checkAirRecovery(m, m.airRecovery, at);
   for (const [i, c] of m.cancels.entries()) {
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
     if (c.into === 'chain' && m.group !== 'normal') at(`cancels[${i}]: only a normal can cancel into the chain`);
@@ -67,6 +72,21 @@ function checkMove(m: Move, at: (message: string) => void): void {
   if (m.group === 'throw' && m.type !== 'grab') at('the group "throw" needs the type "grab"');
   if (new Set(m.input.buttons).size !== m.input.buttons.length) at('input.buttons names a button two times');
   if (m.input.buttons.includes('jump') || m.input.buttons.includes('guard')) at('a move uses attack buttons only');
+}
+
+function checkWarp(m: Move, { frame }: NonNullable<Move['warp']>, at: (message: string) => void): void {
+  // A move that ends on landing has no fixed last frame. But a landing takes the warp away, so an air recovery limits it.
+  const last = m.startup + m.active + (m.endsOnLanding ? (m.airRecovery ?? Infinity) : m.recovery);
+  if (frame > last) at(`warp: frame ${frame} is after the last frame ${last}`);
+  if (m.beam || m.grab) at('a move with a warp has no "beam" data and no "grab" data');
+  if (m.selfMotion.some((s) => s.vy !== 0 && s.fromFrame === frame)) at(`warp: it takes the speed of the self motion that starts on frame ${frame}`);
+}
+
+function checkAirRecovery(m: Move, ticks: number, at: (message: string) => void): void {
+  if (m.stance !== 'air') at('airRecovery is only for a move with the stance "air"');
+  // The core ends a move before the hits of that tick.
+  const hitsAtTheEnd = m.type !== 'projectile' && m.type !== 'self';
+  if (ticks === 0 && hitsAtTheEnd) at(`airRecovery 0 ends a ${m.type} before the hits of its last active frame, so it needs 1 or more`);
 }
 
 /** The rules between the values of one grab. */
@@ -95,6 +115,7 @@ function checkGrab(m: Move, g: Grab, at: (message: string) => void): void {
   if (g.hide && g.holdTicks === 0) at('grab: "hide" needs a hold');
   // The first recovery frame can play before the hold ends on that tick. A move that ends there looks like a broken hold.
   if (g.attackerWaits && m.recovery < 2) at(`grab: attackerWaits needs a recovery of 2 ticks or more, and the move has ${m.recovery}`);
+  if (g.attackerWaits && (m.airRecovery ?? 2) < 2) at(`grab: attackerWaits needs an airRecovery of 2 ticks or more, and the move has ${m.airRecovery}`);
   // A target that follows the attacker, or that is inside it, needs an attacker that is still there.
   const ticksLeft = m.endsOnLanding ? 0 : m.active - 1 + m.recovery;
   if ((g.pull || g.holdHits || g.hide) && !g.attackerWaits && ticksLeft < g.holdTicks) {

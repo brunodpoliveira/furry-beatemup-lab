@@ -16,7 +16,8 @@ export const BODY_TYPES = ['cub', 'normal', 'large'] as const;
 /** The build of a body: two legs, four legs, a soft body with no limbs, or a core on tentacles. */
 export const BODY_PLANS = ['biped', 'quad', 'slime', 'tentacle'] as const;
 export const STRENGTHS = ['light', 'medium', 'heavy', 'special', 'hyper'] as const;
-export const MOVE_TYPES = ['strike', 'rush', 'projectile', 'beam', 'grab'] as const;
+/** self: a move with no hit and no object. It acts only on its own fighter, with a self motion or a warp. */
+export const MOVE_TYPES = ['strike', 'rush', 'projectile', 'beam', 'grab', 'self'] as const;
 export const MOVE_GROUPS = ['normal', 'command', 'special', 'hyper', 'throw'] as const;
 /**
  * Motions, read relative to the facing (GDD, section 7). "down" is the direction toward the camera.
@@ -236,6 +237,12 @@ export const MoveSchema = z.strictObject({
   recovery: nat,
   /** True: the recovery starts when the fighter lands (an air normal, a rising strike). `recovery` is then the landing recovery. */
   endsOnLanding: z.boolean(),
+  /**
+   * Only for the stance "air". The move also ends this number of ticks after its last active frame, when the fighter is still
+   * in the air. The fighter is then free there. A landing before that ends the move as `endsOnLanding` does, with `recovery`.
+   * Absent: the move ends at the landing only.
+   */
+  airRecovery: nat.optional(),
   /** The screen freeze before the first frame. Only a hyper has one. */
   freezeTicks: nat,
   meterCost: nat,
@@ -243,6 +250,12 @@ export const MoveSchema = z.strictObject({
   hits: z.array(HitSchema),
   /** The speed of the fighter during a frame range. vx is toward the facing. A vy above 0 on the ground starts a jump arc. */
   selfMotion: z.array(z.strictObject({ fromFrame: pos, toFrame: pos, vx: int, vy: int })),
+  /**
+   * On this frame, the fighter goes to a new place at once, and its speed is 0. x is toward the facing before the turn, and y is
+   * up from its place. `turn`: the facing changes after the warp. The walls stop it. It looks for no target, and it gives no
+   * safe frames (`safe` does that).
+   */
+  warp: z.strictObject({ frame: pos, x: int, y: nat, turn: z.boolean() }).optional(),
   /** Frame ranges with no hit on the fighter. strike: strikes, projectiles and beams miss. throw: grabs miss. all: both. */
   safe: z.array(z.strictObject({ fromFrame: pos, toFrame: pos, against: z.enum(['strike', 'throw', 'all']) })),
   /**
@@ -256,6 +269,8 @@ export const MoveSchema = z.strictObject({
   projectile: z.strictObject({
     offset: z.strictObject({ x: int, y: int }),
     speed: pos,
+    /** The speed up on each tick. Below 0: down, and the floor ends the object. Default: 0. */
+    speedY: int.optional(),
     lifeTicks: pos,
     /** The most objects of this move that one fighter has in the room. */
     max: pos,
@@ -291,6 +306,12 @@ export const FighterMovementSchema = MovementSchema.pick({
    * `jumpSpeedX` is the x speed of a jump from the run.
    */
   run: z.strictObject({ jumpSpeedX: pos }),
+  /**
+   * A dash in the air. Two taps forward start it, or two taps back with guard held, as on the ground. For `ticks` ticks, the
+   * fighter has this speed along the stage and does not fall. `max` is the number of these dashes for each time in the air.
+   * Absent: no dash in the air.
+   */
+  airDash: z.strictObject({ speed: pos, backSpeed: pos, ticks: pos, max: pos }),
 }).partial();
 
 export const FighterSchema = z.strictObject({
@@ -333,7 +354,7 @@ export type CancelCause = (typeof CANCEL_CAUSES)[number];
 export type Rules = z.infer<typeof RulesSchema>;
 export type Movement = z.infer<typeof MovementSchema>;
 /** The movement of one fighter: the shared values with its own ones on top. */
-export type FighterMovement = Movement & Pick<z.infer<typeof FighterMovementSchema>, 'run'>;
+export type FighterMovement = Movement & Pick<z.infer<typeof FighterMovementSchema>, 'run' | 'airDash'>;
 export type Box = z.infer<typeof BoxSchema>;
 export type Hit = z.infer<typeof HitSchema>;
 export type Cancel = z.infer<typeof CancelSchema>;

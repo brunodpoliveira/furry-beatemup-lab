@@ -324,13 +324,13 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### 5.3 A shot at an angle
 
 - A projectile can have a speed up or down. It ends when it reaches the floor.
-- Core: NEW, rule 7: `projectile.speedY`.
+- Core: it has this now: rule 7, `projectile.speedY` (task 0608).
 - Moves: Slant bolt.
 
 ### 5.4 A move with no hit
 
 - A move of the type `self` has no hit. It acts only on its own fighter.
-- Core: NEW, rule 3: the move type `self`.
+- Core: it has this now: rule 3, the move type `self` (task 0608). The buff waits for rule 8.
 - Moves: Burner lift.
 
 ### 5.5 Flight
@@ -345,13 +345,13 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A fighter with air dash data dashes in the air with two taps forward or back.
 - It does not fall for the time of the dash.
-- Core: NEW, rule 6: `movement.airDash` of the fighter.
+- Core: it has this now: rule 6, `movement.airDash` of the fighter (task 0608). The back dash needs GRD held.
 - Moves: none. It is movement data of Diode.
 
 ### 5.7 A move that ends in the air
 
 - An air move with an air recovery ends in the air. The fighter is then free before it lands.
-- Core: NEW, rule 5: `MoveSchema.airRecovery`.
+- Core: it has this now: rule 5, `MoveSchema.airRecovery` (task 0608).
 - Moves: the six air normals and Slant bolt.
 
 ## 6. Combos

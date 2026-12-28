@@ -141,6 +141,10 @@ export interface FighterState {
   hangTicks: number;
   /** The jumps in the air since the last time on the ground. `rules.movement.airJumps` is the limit. */
   airJumpsUsed: number;
+  /** The dashes in the air since the last time on the ground. `movement.airDash.max` of the fighter is the limit. */
+  airDashesUsed: number;
+  /** Ticks left of the dash in the air: the fighter keeps its height, and its status is "air". 0: no dash. */
+  airDashTicks: number;
   /** The ids of the normals that this ground chain or this jump used. */
   chainUsed: string[];
   /** A knockdown hit touched it in the air: it lies when it lands. */
@@ -191,7 +195,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 7;
+  version: 8;
   seed: number;
   tick: number;
   rng: RngState;

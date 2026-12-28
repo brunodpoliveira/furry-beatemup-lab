@@ -302,6 +302,64 @@ export function rosterBundle(change: (m: Move) => Move = (m) => m, fighters?: Co
   return testBundle({ moves: [...testMoves(), ...rosterMoves()].map(change), ...(fighters ? { fighters } : {}) });
 }
 
+/**
+ * One move for each of the rules 3 to 7 (docs/styles/CORE-RULES.md): a move with no hit, the warp, the air recovery and the
+ * shot at an angle. The inputs do not collide with `testMoves`.
+ */
+export function mobileMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, hits: [], cancels: [] } satisfies Partial<Move>;
+  const step = { ...special, type: 'self', startup: 8, active: 1, recovery: 10, safe: [{ fromFrame: 5, toFrame: 11, against: 'all' }] } satisfies Partial<Move>;
+  const airNormal = { stance: 'air', strength: 'medium', startup: 4, active: 6, recovery: 5, endsOnLanding: true, airRecovery: 8 } as const;
+  const airBox = { x: 1000, y: 2000, w: 6000, h: 5000, depth: 3000 };
+  const shotHit = {
+    box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 30, hitStun: 14, blockStun: 10, push: 160, launch: null, knockdown: false,
+  };
+  return [
+    // The warp: on the floor with a turn, up into the air, and in the air.
+    testMove({ ...step, id: 'm-slip', name: 'Mobile slip', input: { motion: 'qcb', buttons: ['lp'] }, warp: { frame: 9, x: 22000, y: 0, turn: true } }),
+    testMove({ ...step, id: 'm-rise', name: 'Mobile rise', input: { motion: 'qcb', buttons: ['mp'] }, warp: { frame: 9, x: 11000, y: 17000, turn: false } }),
+    testMove({
+      ...step, id: 'm-air-slip', name: 'Mobile air slip', stance: 'air', input: { motion: 'qcb', buttons: ['lp'] }, recovery: 5, endsOnLanding: true,
+      safe: [], warp: { frame: 9, x: 8000, y: 3000, turn: false },
+    }),
+    // A move with no hit that only moves its fighter.
+    testMove({
+      ...step, id: 'm-glide', name: 'Mobile glide', input: { motion: 'qcf', buttons: ['mk'] }, safe: [], selfMotion: [{ fromFrame: 3, toFrame: 9, vx: 700, vy: 0 }],
+    }),
+    // Two air normals with an air recovery, in the order of the chain.
+    testMove({
+      ...airNormal, id: 'm-swipe', name: 'Mobile swipe', input: { motion: 'none', buttons: ['mp'] }, chainStep: 3,
+      hits: [testHit({ fromFrame: 5, toFrame: 10, box: airBox })], cancels: [{ into: 'chain', on: ['hit', 'guard'], fromFrame: 5, toFrame: 18 }],
+    }),
+    testMove({
+      ...airNormal, id: 'm-heel', name: 'Mobile heel', input: { motion: 'none', buttons: ['mk'] }, chainStep: 4,
+      hits: [testHit({ fromFrame: 5, toFrame: 10, box: airBox })], cancels: [],
+    }),
+    // The shots: down from the floor, up from the floor, and down from the air.
+    testMove({
+      ...special, id: 'm-drop', name: 'Mobile drop', type: 'projectile', input: { motion: 'qcf', buttons: ['mp'] }, startup: 8, active: 1, recovery: 20,
+      projectile: { offset: { x: 4000, y: 16000 }, speed: 500, speedY: -600, lifeTicks: 60, max: 1, hit: shotHit },
+    }),
+    testMove({
+      ...special, id: 'm-climb', name: 'Mobile climb', type: 'projectile', input: { motion: 'qcf', buttons: ['hp'] }, startup: 8, active: 1, recovery: 20,
+      projectile: { offset: { x: 4000, y: 500 }, speed: 500, speedY: 400, lifeTicks: 50, max: 1, hit: shotHit },
+    }),
+    testMove({
+      ...special, id: 'm-dart', name: 'Mobile dart', type: 'projectile', stance: 'air', input: { motion: 'qcf', buttons: ['lp'] },
+      startup: 8, active: 1, recovery: 6, endsOnLanding: true, airRecovery: 10,
+      projectile: { offset: { x: 4000, y: 6000 }, speed: 700, speedY: -700, lifeTicks: 40, max: 1, hit: shotHit },
+    }),
+  ];
+}
+
+/** The test bundle with `mobileMoves`. The fox has the air dash of rule 6, and the dummy has none. `change` can change a move. */
+export function mobileBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  return testBundle({
+    moves: [...testMoves(), ...mobileMoves()].map(change),
+    fighters: fighters ?? [testFighter('fox', { movement: { airDash: { speed: 1100, backSpeed: 950, ticks: 9, max: 2 } } }), testFighter('dummy')],
+  });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }

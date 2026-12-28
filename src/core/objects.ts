@@ -6,7 +6,7 @@ import type { Move } from '../content/schema.ts';
 import type { ActiveMove, BeamState, FighterState, GameState, ProjectileState, StepContext } from './contracts/types.ts';
 import { hasBody } from './context.ts';
 import { emit } from './emit.ts';
-import { bodyScale, hitBox, hurtBox, overlap, type WorldBox } from './geometry.ts';
+import { bodyScale, hitBox, hurtBox, overlap, placeBox, type WorldBox } from './geometry.ts';
 import { applyHit, raiseResult, type HitData, type HitResult } from './hits.ts';
 
 /**
@@ -29,7 +29,7 @@ export function spawnObject(state: GameState, owner: FighterState, move: Move, _
 }
 
 /**
- * Each tick: projectiles fly and end at a hit, a wall or the end of their life. A beam stays with its owner,
+ * Each tick: projectiles fly and end at a hit, a wall, the floor or the end of their life. A beam stays with its owner,
  * hits every `hitEveryTicks`, and ends with the active frames or when its owner leaves the move.
  * Each hit goes through `applyHit` of hits.ts. An object moves and hits on the tick that makes it too.
  */
@@ -49,16 +49,20 @@ export function objectsTick(state: GameState, ctx: StepContext, events: GameEven
 /** Moves the projectile and applies its hits. Returns the reason when it ends on this tick. */
 function projectileTick(
   state: GameState, p: ProjectileState, ctx: StepContext, events: GameEvent[],
-): 'hit' | 'guard' | 'wall' | 'life' | null {
+): 'hit' | 'guard' | 'wall' | 'floor' | 'life' | null {
   const { owner, move } = source(state, p, ctx);
   if (!move.projectile) throw new Error(`the move "${move.id}" has no projectile data`);
-  const { speed, hit, lifeTicks } = move.projectile;
+  const { speed, speedY = 0, hit, lifeTicks } = move.projectile;
   const cast = castOf(owner, move, lifeTicks - p.ticksLeft);
   p.pos.x += p.facing * speed;
+  p.pos.y += speedY;
   p.ticksLeft -= 1;
   const result = hitAll(state, owner, move, hit, hitBox(hit.box, hit, p.pos, p.facing, 1000), p.pos.x, cast, ctx, events);
   if (result !== 'miss') return result;
   if (p.pos.x <= 0 || p.pos.x >= ctx.content.rules.room.lengthTmm) return 'wall';
+  // Only a shot that goes down reaches the floor: a flat shot can have its low edge there for its whole life.
+  // This is the box of the content. `reachDown` helps a high shot to touch a low body, and it is not a part of the shot.
+  if (speedY < 0 && placeBox(hit.box, p.pos, p.facing, 1000).y0 <= 0) return 'floor';
   return p.ticksLeft <= 0 ? 'life' : null;
 }
 

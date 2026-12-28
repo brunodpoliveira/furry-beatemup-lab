@@ -8,7 +8,7 @@ import { hasBody, holdOf, movementOf, type Hold } from './context.ts';
 import { emit } from './emit.ts';
 import { bodyScale, hitBox, hurtBox, mulPermille, overlap } from './geometry.ts';
 import { isHeld } from './input.ts';
-import { fallSpeed, keepInRoom, touchDown } from './movement.ts';
+import { endAirDash, fallSpeed, keepInRoom, touchDown } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
 import { setStatus } from './status.ts';
 
@@ -157,8 +157,9 @@ function react(
   }
 }
 
-/** Ends the move of a target that a hit or a grab touched. */
+/** Ends the move or the dash in the air of a target that a hit or a grab touched. */
 function breakMove(state: GameState, target: FighterState, events: GameEvent[]): void {
+  endAirDash(state, target, 'hit', events);
   if (!target.move) return;
   emit(state, events, 'move_ended', { fighter: target.id, moveId: target.move.moveId, frames: target.move.frame, reason: 'hit' });
   target.move = null;
@@ -227,8 +228,13 @@ function moveTicksLeft(f: FighterState, ctx: StepContext): number | null {
   const m = currentMove(f, ctx);
   if (!m || !f.move) return 0;
   if (!m.endsOnLanding) return m.startup + m.active + m.recovery - f.move.frame + Math.max(f.waitTicks - 1, 0);
-  // The landing tick plays the first recovery frame.
-  if (!f.grounded) return fallTicks(f, ctx) + Math.max(m.recovery - 1, 0);
+  if (!f.grounded) {
+    const landing = fallTicks(f, ctx);
+    // On the last tick of the air recovery, a landing comes first.
+    const inTheAir = f.move.landedAtFrame > 0 || m.airRecovery === undefined ? Infinity : m.startup + m.active + m.airRecovery - f.move.frame;
+    // The landing tick plays the first recovery frame.
+    return landing <= inTheAir ? landing + Math.max(m.recovery - 1, 0) : inTheAir;
+  }
   if (f.move.landedAtFrame > 0 || m.stance === 'air') return Math.max(f.move.landedAtFrame + m.recovery - f.move.frame, 0);
   return null; // The move did not leave the ground yet.
 }

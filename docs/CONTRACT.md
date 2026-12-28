@@ -42,16 +42,18 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `run_finished` | hash, ticks | core |
 | `command_rejected` | kind, reason (a short snake_case code) | core |
 | `motion_read` | fighter, motion, moveId | core: moves |
-| `facing_changed` | fighter, facing (1 or -1) | core: movement |
+| `facing_changed` | fighter, facing (1 or -1) | core: movement, moves (a warp with a turn) |
 | `status_changed` | fighter, from, to | core: `setStatus` |
 | `jumped` | fighter, vx, kind (`ground`, `run`: from a run, `follow`: the jump cancel after a launch, `air`: a jump in the air) | core: movement |
 | `landed` | fighter. It also comes when a hold, a release or a pin puts a target from the air on the floor. | core: movement, hits |
-| `dash_started` | fighter, back (true or false), run (true, only for a run). A run ends with `status_changed`. | core: movement |
+| `dash_started` | fighter, back (true or false), run (true, only for a run), air (true, only for a dash in the air). A run ends with `status_changed`. A dash in the air ends with `air_dash_ended`. | core: movement |
+| `air_dash_ended` | fighter, reason (`time`, `move`, `jump`, `hit`, `land`). `hit` is also for a grab. | core: movement, moves, hits |
 | `move_started` | fighter, moveId, cancelOf (a move id or null) | core: moves |
 | `move_active` | fighter, moveId, frame (the first active frame) | core: moves |
-| `move_recovery` | fighter, moveId, frame (the first recovery frame) | core: moves |
+| `move_recovery` | fighter, moveId, frame (the first recovery frame). A landing in the air recovery of a move starts the landing recovery. Then this event comes a second time for that move. | core: moves |
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
+| `warped` | fighter, moveId, from (x, y, z), to (x, y, z). `to` is the place after the walls and before the push of two bodies. With a turn, `facing_changed` follows on the same tick. | core: moves |
 | `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null: see "The frame advantage" below), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (only for a hit that armor took: `true` for the armor of the body type, `'move'` for the armor of the move of the target. hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it), armorLeft (only with `armor: 'move'`: the hits that the armor of this move can still take) | core: hits |
 | `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
 | `launched` | target, vx, vy (below 0 for a spike) | core: hits |
@@ -61,7 +63,7 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `combo_ended` | target, hits, damage | core: hits |
 | `meter_changed` | fighter, from, to, cause (hit, guard, cost, refill) | core: hits, moves, training |
 | `projectile_spawned` | id, owner, moveId | core: objects |
-| `projectile_ended` | id, reason (hit, guard, wall, life) | core: objects |
+| `projectile_ended` | id, reason (hit, guard, wall, floor, life). `floor` is only for a shot with a speed down. | core: objects |
 | `beam_started` | id, owner, moveId | core: objects |
 | `beam_ended` | id, reason (done, owner_hit) | core: objects |
 | `grab_connected` | attacker, target, moveId, hide (true: the target has no body for the hold), holdTicks. After "on hit, grab", the `hit` comes before it on the same tick. | core: hits |

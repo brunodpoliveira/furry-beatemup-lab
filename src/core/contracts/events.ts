@@ -13,12 +13,14 @@ export const EVENT_NAMES = [
   'jumped',
   'landed',
   'dash_started',
+  'air_dash_ended',
   // M2: moves
   'move_started',
   'move_active',
   'move_recovery',
   'move_ended',
   'freeze_started',
+  'warped',
   // M2: hits
   'hit',
   'guarded',
