@@ -2,7 +2,7 @@
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule, each field name and each value in this file.
 
-The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. The core does not read this data yet, and no style has a table yet.
+The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). The core does not read this data yet.
 
 ## 1. The words
 
@@ -25,14 +25,14 @@ The block `easy` of `content/rules.json` holds the two chords. Each style uses t
 "easy": { "special": ["mp", "hp"], "hyper": ["mk", "hk"] }
 ```
 
-The block `easy` of a style in `content/styles.json` holds the table of that style. This is the table of the brawler in the design:
+The block `easy` of a style in `content/styles.json` holds the table of that style. This is the table of the brawler:
 
 ```json
 "easy": {
   "ground": {
     "special": { "neutral": "fox-fire-m", "side": "dash-kicks-m", "up": "rising-fang-m", "down": "crescent-tail-m" },
     "hyper": { "neutral": "nine-tail-flare-m" },
-    "auto": ["jab", "shin-kick", "cross", "side-kick", "hook", "roundhouse", "sky-upper", "jump"]
+    "auto": ["jab", "shin-kick", "cross", "side-kick", "sky-upper", "jump"]
   },
   "air": {
     "special": {},
@@ -85,3 +85,68 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 - So a second problem can show after the repair of the first one. Run the check again after each repair.
 
 The tests are in `tests/content-easy.test.ts`.
+
+## 4. The tables of the nine styles
+
+**Proposal, not confirmed by Bruno.**
+
+`content/styles.json` holds these tables. Each special and each hyper is the medium move of its family.
+
+### The specials
+
+| Style | `neutral` | `side` | `up` | `down` | air `neutral` |
+|---|---|---|---|---|---|
+| brawler | `fox-fire-m` | `dash-kicks-m` | `rising-fang-m` | `crescent-tail-m` | |
+| feral | `thicket-ram-m` | `pinning-pounce-m` | `treetop-snap-m` | `brush-whirl-m` | |
+| ooze | `gulp-lunge-m` | `slab-drop-m` | `cellar-spout-m` | `puddle-ring-m` | |
+| tendril | `undertow-line-m` | `bulkhead-shove-m` | `kelp-helix-m` | `eddy-wheel-m` | |
+| bruiser | `creeping-fault-m` | `rubble-run-m` | `tumbling-crag-m` | `standing-stone-m` | |
+| grappler | `deadfall-drop-m` | `long-haul-m` | `canopy-catch-m` | `salmon-scoop-m` | `bough-breaker-m` |
+| shadow | `night-needle-m` | `murmuration-m` | `skyward-gyre-m` | `eventide-step-m` | `falling-needle-m` |
+| beamtech | `glint-bolt-m` | `lumen-lance-m` | `burner-lift-m` | `beacon-pillar-m` | `slant-bolt-m` |
+| leech | `hunger-lunge-m` | `sheepskin-m` | `whetted-fang-m` | `bone-picker-m` | |
+
+- `neutral` is the main move, `side` goes forward and `up` goes up.
+
+### The hypers and the auto lists
+
+| Style | Hyper `neutral` | Auto list of the ground |
+|---|---|---|
+| brawler | `nine-tail-flare-m` | `jab`, `shin-kick`, `cross`, `side-kick`, `sky-upper`, `jump` |
+| feral | `bramble-frenzy-m` | `nip`, `paw-swat`, `raking-claw`, `shoulder-bump`, `deep-bite`, `buck-kick`, `snout-heave`, `jump` |
+| ooze | `high-tide-m` | `goo-prod`, `puddle-lap`, `taffy-reach`, `belly-bulge`, `geyser-hoist`, `jump` |
+| tendril | `six-line-squall-m` | `feeler-flick`, `toe-lash`, `long-spar`, `keel-prod`, `buoy-toss`, `jump` |
+| bruiser | `bedrock-breaker-m` | `stone-knuckle`, `pebble-kick`, `shale-palm`, `ridge-kick`, `crust-lifter`, `jump` |
+| grappler | `heartwood-crush-m` | `cuff`, `root-kick`, `heavy-mitt`, `trunk-knee`, `shoulder-hoist`, `jump` |
+| shadow | `longest-night-m` | `dusk-flick`, `shade-stamp`, `sliver-claw`, `veil-kick`, `moonrise-claw`, `jump` |
+| beamtech | `prism-flood-m` | `spark-jab`, `heel-tap`, `arc-palm`, `coil-kick`, `uplink-palm`, `jump` |
+| leech | `lean-season-m` | `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `hackle-raise`, `jump` |
+
+- The auto list of the air has the six air normals of the style in the chain order.
+- Each slot has its own line in `content/styles.json`. Put the line of a new hyper above the line `neutral`. Then the new hyper needs one new line and no other change.
+
+### Why eight lists have no heavy normal
+
+The design gives each ground list the six normals, the launcher and `jump`. Each hit pushes the dummy away. After the six normals, most launchers do not reach it.
+
+The table shows how far from the dummy a list can start. 0% is the contact of the two bodies, and 100% is the farthest place where the first normal hits. From each place up to the number, each move of the list hits and the jump starts.
+
+| Style | 6 normals | 5 normals | 4 normals | In the data |
+|---|---|---|---|---|
+| brawler | no place | 1% | 46% | 4 |
+| feral | 92% | 92% | 92% | 6 |
+| ooze | no place | 16% | 59% | 4 |
+| tendril | 6% | 32% | 53% | 4 |
+| bruiser | no place | 33% | 73% | 4 |
+| grappler | no place | 26% | 70% | 4 |
+| shadow | no place | 2% | 46% | 4 |
+| beamtech | no place | 9% | 54% | 4 |
+| leech | no place | 1% | 50% | 4 |
+
+- The lists of the table are the first 4, 5 or 6 normals of the chain, then the launcher and `jump`. Task 0707 measured them in steps of 5 mm.
+- The player pressed each input on the tick after the hit before it. A late press can give another result.
+- The tendril could keep the six normals, but only at the contact of the bodies. So its list is short too.
+- From a place that is farther away, the first normals hit and a later move of the list misses.
+- No measurement shows how far the auto lists of the air go. The scenario of the design task T11 measures them.
+
+`tests/content-easy-tables.test.ts` plays each ground list with each fighter, from 0%, 20% and 40%, to the two sides.
