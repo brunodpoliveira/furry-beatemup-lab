@@ -112,7 +112,8 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | armor (optional) | PROPOSED: frames in which the move takes some hits with no interrupt (see "Move armor" below) |
 | warp (optional) | PROPOSED: the fighter goes to a new place at once (see "The warp" below) |
 | air recovery (optional) | PROPOSED: the move can end in the air (see "The air recovery" below) |
-| buff (optional) | PROPOSED: the move changes its own fighter for a set time (see "The timed buff" and "Flight" below) |
+| buff (optional) | PROPOSED: the move changes its own fighter for a set time (see "The timed buff", "Flight" and "The borrow" below) |
+| drain (optional) | PROPOSED: each hit takes health or meter for the attacker (see "The drain" below) |
 | only from (optional) | `run`: the move starts only from a run (see "The run" below) |
 | type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
 
@@ -270,6 +271,7 @@ A move can give its own fighter a buff for a set time. The data is `buff` of the
 | `damagePermille` | The part of the damage that each hit of the fighter does. 1200 is 20% more. |
 | `speedPermille` | The part of the speed of the walk, the dash, the run and the back dash |
 | `flight` | The flight (see below) |
+| `borrow` | The borrow (see below) |
 
 - A fighter has one buff at a time. A new buff takes the place of the old one.
 - The damage part comes before the damage scale of the combo. It counts for strikes, shots, beams, grabs, the hits in a hold and the chip damage.
@@ -301,6 +303,38 @@ The flight ends when the time of the buff ends. Four more things end it:
 - A new buff.
 
 A flight starts in the air, so its move needs a jump before its first active frame. Each air move of a style with a flight needs an air recovery.
+
+### The drain
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 10 of `docs/styles/CORE-RULES.md`.
+
+Each hit of a move can take something for the attacker. The data is `drain` of the move:
+
+| Field | Meaning |
+|---|---|
+| `healPermille` | The part of the damage that the attacker gets back as health. 300 is 30%. |
+| `meter` | The meter points that go from the target to the attacker, for each hit |
+
+- The health comes from the damage after the damage scale. So a drain late in a combo gives less. The health stops at the full health of the fighter.
+- A target with fewer points gives what it has. The meter of the attacker stops at 3 bars, and the target still loses its points.
+- Strikes, shots, beams, the damage of a grab and the hits in a hold drain. A grab with a damage of 0 does not.
+- A guarded hit does not drain, and the chip damage does not. A hit that armor takes drains, because it does its damage.
+- The attacker still gets the usual meter for its hit.
+- When two fighters drain each other on one tick, no fighter has an advantage.
+
+### The borrow
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 11 of `docs/styles/CORE-RULES.md`.
+
+A buff can borrow one special of the opponent. Each style can name the special that it lends: `lends` in `content/styles.json` holds its light, medium and heavy record. `borrow` of the buff has one value, `slot`: 0 is the light record, 1 the medium one and 2 the heavy one.
+
+- The buff starts on a hit or with a hold, and it stores the style of that target. When the style lends nothing, the buff does not start. Then the move does only its damage.
+- While the buff runs, the input of a move with borrow data gives the lent record of its slot in place of that move. After the buff, the input gives its own move again.
+- The lent move plays as a move of the fighter. The body of the fighter scales its boxes, and its shot belongs to the fighter.
+- The motion of the lent move does not count. The player gives the usual motion of the fighter.
+- A lent move starts on the ground only. It brings its own armor, and it can be a grab with the usual grab rules.
+- A cancel out of a lent move goes into the moves of the fighter. So a lent shot cancels into the hyper of the fighter.
+- A style lends to itself too. The tendril style lends nothing now: its special is OPEN for Bruno.
 
 ### The run
 

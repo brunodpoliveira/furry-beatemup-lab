@@ -431,6 +431,118 @@ export function buffBundle(change: (m: Move) => Move = (m) => m, fighters?: Cont
   });
 }
 
+/**
+ * Moves with a drain or a borrow (docs/styles/CORE-RULES.md, rules 10 and 11): one drain for each type that hits, and three moves
+ * that borrow. The inputs do not collide with `testMoves`.
+ */
+export function leechMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, hits: [], cancels: [] } satisfies Partial<Move>;
+  const bite = testHit({ fromFrame: 7, toFrame: 9, damage: 30, hitStun: 20, push: 0, grabs: true });
+  const hold = {
+    damage: 0, holdTicks: 30, attackerWaits: true, holdHits: { count: 2, firstTick: 10, gapTicks: 10, damage: 20 }, throw: { vx: 300, vy: 700 },
+  } satisfies Move['grab'];
+  const borrows = { ...special, type: 'rush', startup: 6, active: 3, recovery: 14, hits: [bite], grab: hold } satisfies Partial<Move>;
+  return [
+    // A health drain, and a meter drain. The chain of `t-jab` cancels into them.
+    testMove({
+      ...special, id: 'd-sip', name: 'Drain sip', input: { motion: 'qcf', buttons: ['hp'] }, startup: 6, active: 3, recovery: 12,
+      hits: [testHit({ fromFrame: 7, toFrame: 9, damage: 40, push: 0 })], drain: { healPermille: 300 },
+    }),
+    testMove({
+      ...special, id: 'd-pick', name: 'Drain pick', input: { motion: 'qcf', buttons: ['hk'] }, startup: 6, active: 3, recovery: 12,
+      hits: [testHit({ fromFrame: 7, toFrame: 9, damage: 60, push: 0 })], drain: { meter: 200 },
+    }),
+    // Both drains in one move.
+    testMove({
+      ...special, id: 'd-gorge', name: 'Drain gorge', input: { motion: 'qcf', buttons: ['mp'] }, startup: 6, active: 3, recovery: 12,
+      hits: [testHit({ fromFrame: 7, toFrame: 9, damage: 100, push: 0 })], drain: { healPermille: 500, meter: 50 },
+    }),
+    testMove({
+      ...special, id: 'd-spit', name: 'Drain spit', type: 'projectile', input: { motion: 'qcf', buttons: ['mk'] }, startup: 6, active: 1, recovery: 4,
+      projectile: {
+        offset: { x: 4000, y: 10000 }, speed: 500, lifeTicks: 90, max: 1,
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 50, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
+      },
+      drain: { healPermille: 200, meter: 70 },
+    }),
+    testMove({
+      ...special, id: 'd-ray', name: 'Drain ray', type: 'beam', input: { motion: 'qcb', buttons: ['hk'] }, startup: 6, active: 12, recovery: 10,
+      beam: { box: { x: 3000, y: 8000, w: 30000, h: 5000, depth: 3000 }, hitEveryTicks: 4, hit: { damage: 50, hitStun: 16, blockStun: 12, push: 0, launch: null, knockdown: false } },
+      drain: { healPermille: 200, meter: 10 },
+    }),
+    // A grab with a hit for its connection and three hits in its hold.
+    testMove({
+      ...special, id: 'd-shake', name: 'Drain shake', type: 'grab', group: 'throw', strength: 'medium', input: { motion: 'none', buttons: ['lk', 'mk'] },
+      startup: 5, active: 1, recovery: 24,
+      grab: {
+        rangeTmm: 7500, depthTmm: 3000, damage: 40, holdTicks: 30, attackerWaits: true, holdHits: { count: 3, firstTick: 8, gapTicks: 8, damage: 20 },
+        throw: { vx: 450, vy: 750 },
+      },
+      drain: { meter: 30 },
+    }),
+    // An air normal that drains.
+    testMove({
+      id: 'd-peck', name: 'Drain peck', stance: 'air', input: { motion: 'none', buttons: ['mp'] }, chainStep: 3, startup: 4, active: 6, recovery: 4,
+      endsOnLanding: true, cancels: [], hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 1000, y: 0, w: 6000, h: 7000, depth: 3000 }, damage: 50 })],
+      drain: { healPermille: 400 },
+    }),
+    // On hit, grab: the hold starts the borrow. One move for each slot.
+    testMove({ ...borrows, id: 'w-light', name: 'Borrow light', input: { motion: 'rise', buttons: ['lk'] }, buff: { on: 'hold', ticks: 240, borrow: { slot: 0 } }, drain: { meter: 40 } }),
+    testMove({ ...borrows, id: 'w-medium', name: 'Borrow medium', input: { motion: 'rise', buttons: ['mk'] }, buff: { on: 'hold', ticks: 300, borrow: { slot: 1 } } }),
+    testMove({ ...borrows, id: 'w-heavy', name: 'Borrow heavy', input: { motion: 'rise', buttons: ['hk'] }, buff: { on: 'hold', ticks: 360, borrow: { slot: 2 } } }),
+    // A plain strike that borrows on its hit.
+    testMove({
+      ...special, id: 'w-nick', name: 'Borrow nick', input: { motion: 'qcb', buttons: ['mk'] }, startup: 6, active: 3, recovery: 10,
+      hits: [testHit({ fromFrame: 7, toFrame: 9, damage: 40, push: 0 })], buff: { on: 'hit', ticks: 200, borrow: { slot: 0 } },
+    }),
+    // A plain buff, to replace a borrow and to be replaced.
+    testMove({
+      ...special, id: 'd-focus', name: 'Drain focus', type: 'self', input: { motion: 'qcb', buttons: ['mp'] }, startup: 6, active: 2, recovery: 8,
+      buff: { on: 'active', ticks: 60, damagePermille: 1200 },
+    }),
+  ];
+}
+
+/** The moves of the style `lender`. It lends a shot, a strike with armor and a grab, so each slot shows another rule. */
+export function lentMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, hits: [], cancels: [] } satisfies Partial<Move>;
+  return [
+    testMove({
+      ...special, id: 'l-shot', name: 'Lent shot', type: 'projectile', input: { motion: 'qcb', buttons: ['lp'] }, startup: 8, active: 1, recovery: 20,
+      cancels: [{ into: 'hyper', on: ['whiff', 'hit', 'guard'], fromFrame: 9, toFrame: 29 }],
+      projectile: {
+        offset: { x: 4000, y: 10000 }, speed: 500, lifeTicks: 90, max: 1,
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 60, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
+      },
+    }),
+    testMove({
+      ...special, id: 'l-ram', name: 'Lent ram', type: 'rush', input: { motion: 'qcb', buttons: ['mp'] }, startup: 10, active: 4, recovery: 16,
+      hits: [testHit({ fromFrame: 11, toFrame: 14, damage: 70 })], armor: { fromFrame: 1, toFrame: 14, hits: 1, strengths: ['light', 'heavy'] },
+    }),
+    testMove({
+      ...special, id: 'l-clinch', name: 'Lent clinch', type: 'grab', input: { motion: 'qcb', buttons: ['hp'] }, startup: 5, active: 1, recovery: 24,
+      grab: { rangeTmm: 9000, depthTmm: 3000, damage: 80, holdTicks: 20, throw: { vx: 400, vy: 700 } },
+    }),
+  ];
+}
+
+/**
+ * The test bundle with the style `brawler` (`testMoves` and `leechMoves`), which lends `d-pick` three times, and the styles
+ * `lender` (`lentMoves`) and `plain` (`t-air`), which lends nothing. The fox has the style `brawler`, and the dummy has `lender`.
+ */
+export function leechBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  const own = [...testMoves(), ...leechMoves()];
+  return testBundle({
+    moves: [...own, ...lentMoves()].map(change),
+    styles: [
+      { id: 'plain', name: 'Plain', moves: ['t-air'] },
+      { id: 'brawler', name: 'Brawler', moves: own.map((m) => m.id), lends: ['d-pick', 'd-pick', 'd-pick'] },
+      { id: 'lender', name: 'Lender', moves: ['t-beam', ...lentMoves().map((m) => m.id)], lends: ['l-shot', 'l-ram', 'l-clinch'] },
+    ],
+    fighters: fighters ?? [testFighter('fox'), testFighter('dummy', { styleId: 'lender' })],
+  });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }

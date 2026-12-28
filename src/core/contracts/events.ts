@@ -31,6 +31,7 @@ export const EVENT_NAMES = [
   'knocked_down',
   'got_up',
   'combo_ended',
+  'drained',
   'meter_changed',
   // M2: move types
   'projectile_spawned',

@@ -387,7 +387,7 @@ The reason list of `projectile_ended` gets the value `floor`.
 
 ## 10. Rule 8: the timed buff
 
-Task 0611 built the rules 8 and 9 in the core. The tests are in `tests/core-rules-c.test.ts`. Bruno did not confirm them. The borrow waits for rule 11.
+Task 0611 built the rules 8 and 9 in the core. The tests are in `tests/core-rules-c.test.ts`. Bruno did not confirm them.
 
 ### The rule
 
@@ -537,6 +537,8 @@ The content check for a move with flight data:
 
 ## 12. Rule 10: the drain
 
+Task 0614 built the rules 10 and 11 in the core. The tests are in `tests/core-rules-d.test.ts`. Bruno did not confirm them.
+
 ### The rule
 
 A move can have drain data. Each hit of the move that the target does not guard does the drain.
@@ -544,6 +546,14 @@ A move can have drain data. Each hit of the move that the target does not guard 
 - A health drain gives the attacker a part of the damage of that hit. The damage is the damage after the damage scale. The health stops at the full health.
 - A meter drain takes points from the target and gives them to the attacker. A target with fewer points gives what it has. The meter of the attacker stops at its limit.
 - Each kind of hit counts: a strike, a rush, a shot and a beam. The damage of a grab and a hit in a hold count too.
+
+PROPOSED, where the first text of this rule was silent:
+
+- The core does the drains after all hits of the same step part. All targets lose their points before an attacker gets some. So when two fighters drain each other on one tick, the place of a fighter gives no advantage.
+- The target loses its points also when the meter of the attacker is full. The points above the limit are lost.
+- A hit with a damage of 0 still drains meter, because it is a hit.
+- The damage part of a buff changes the damage, so it changes the health drain too.
+- OPEN: a fighter with 0 health can get health. The training room has no end of a fight. The rules of a fight must say if this is right.
 
 ### Data
 
@@ -555,9 +565,11 @@ drain: z.strictObject({
 }).optional(),                    // the content check needs one of the two
 ```
 
+The content check also refuses a drain on a move that never hits. These are the type `self`, and a grab with no damage and no hold hits.
+
 ### Events
 
-- New: `drained` with the attacker, the target, the move id, the health and the meter. It comes only when one of the two is above 0.
+- New: `drained` with the attacker, the target, the move id, the health and the meter. It comes only when one of the two is above 0. The health is what the attacker got back, and the meter is what the target lost.
 - `meter_changed` with the new cause `drain`, one for each fighter whose meter changed.
 
 ### Edge cases
@@ -569,7 +581,7 @@ drain: z.strictObject({
 - **The air:** No own rule.
 - **Round:** The core rounds each part toward zero, as `mulPermille` does.
 - **Meter gain:** The meter that a hit gives to the attacker does not change. The drain adds to it.
-- **Training:** With the refill meter, the meter of the dummy comes back. A test of the meter drain needs the other meter mode.
+- **Training:** The refill meter fills only the meter of the player, after a combo. The dummy starts with no meter, and nothing fills it. So a test of the meter drain must give points to the dummy first.
 
 ### Tests
 
@@ -594,6 +606,14 @@ While the buff runs, the core changes one thing in the move select:
 
 When the style of the target lends nothing, the buff does not start. The move then does only its damage.
 
+PROPOSED, where the first text of this rule was silent:
+
+- A borrow that does not start leaves the old buff of the fighter as it is.
+- When one hit touches two targets, the borrow takes the style of the first one in the order of the fighters.
+- Each move with borrow data gives the lent move of its own slot. So the light input gives the light record, also when the heavy move started the borrow.
+- The place in the input priority stays the place of the move with the borrow data.
+- The meter cost, the limit of the objects and the cancel group are those of the lent move.
+
 ### Data
 
 ```ts
@@ -612,12 +632,13 @@ The content check:
 
 - Each id of `lends` is a move of that style, with the group `special` and the stance `ground`.
 - A lent move has no buff of its own. So a lent move does not end the borrow.
+- PROPOSED: a lent move has no `onlyFrom`, because the fighter that borrows it can have no run.
 - A move with borrow data starts its buff with `on: hold` or `on: hit`, because the borrow needs a target.
 
 ### Events
 
 - `buff_started` with the style id of the stored style.
-- `move_started` and `motion_read` show the id of the lent move. So the shell chooses the pose by that id.
+- `move_started` and `motion_read` show the id of the lent move. So the shell chooses the pose by that id. The motion in `motion_read` is the motion that the player gave.
 
 ### Edge cases
 
@@ -625,7 +646,7 @@ The content check:
 - **Grab:** A lent move can be a grab. It follows the grab rules.
 - **Armor:** A lent move brings its own armor frames (rule 1).
 - **Hit stop and freeze:** The time of the buff does not count (rule 8).
-- **The air:** A lent move is a ground move. In the air, the input gives nothing.
+- **The air:** A lent move is a ground move. In the air, the input gives no lent move. The button can still give an air normal, as with each ground special.
 - **Motion:** The motion of the lent move does not count. The input is the input of the move with the borrow data.
 - **Cancels:** A cancel out of the lent move looks in the style of the fighter. So a lent shot cancels into the hyper of the fighter.
 - **Mirror:** A style lends to itself too.
@@ -705,7 +726,7 @@ Each of these was a choice. The design works with no rule for them.
 
 ## 18. What this file could not check
 
-- The fields of rule 1 and of the rules 3 to 9 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
+- The fields of rule 1 and of the rules 3 to 11 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
 - `tests/core-rules-a.test.ts` proves the data shapes of the grappler in the core: a special grab, a hyper grab, a running grab, a grab for the air and one for both.
 - The same file proves a beam in the group `special` and a special with the strength `light`.
 - The grappler still needs a bot that plays these grabs in a combo.

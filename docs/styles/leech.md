@@ -305,7 +305,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A move can have drain data. Each hit of the move that the target does not guard does the drain.
 - A health drain gives the attacker a part of the damage of the hit, up to its full health.
 - A meter drain takes points from the target and gives them to the attacker.
-- Core: NEW, rule 10: `MoveSchema.drain`.
+- Core: it has this now: rule 10, `MoveSchema.drain` (task 0614).
 - Moves: Hunger lunge, Bone picker, Sheepskin, Rag shake and Lean season.
 
 ### 5.2 The timed buff
@@ -321,7 +321,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - Each style can name three moves that it lends: a light, a medium and a heavy record of one special.
 - A buff can have the borrow flag. It stores the style of the target of the move.
 - While the buff runs, the input of the move with the flag gives the lent move of that style.
-- Core: NEW, rule 11: `buff.borrow` and `StyleSchema.lends`.
+- Core: it has this now: rule 11, `buff.borrow` and `StyleSchema.lends` (task 0614).
 - Moves: Sheepskin.
 
 ### 5.4 A grab on hit
@@ -333,13 +333,14 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### What each style lends
 
 PROPOSED: one special for each style. The lent move plays with the body of the fighter that borrows it.
+The data is `lends` in `content/styles.json` (task 0614). The row of `leech` comes with the content of that style.
 
 | Style | Lent moves | What the borrow gives |
 |---|---|---|
 | `brawler` | `fox-fire-l`, `fox-fire-m`, `fox-fire-h` | A shot. Tithe gets the range that it does not have. |
 | `feral` | `thicket-ram-l`, `thicket-ram-m`, `thicket-ram-h` | A long rush. |
 | `ooze` | `slab-drop-l`, `slab-drop-m`, `slab-drop-h` | A hop over low attacks. |
-| `tendril` | open | Task 0408 writes this style now. |
+| `tendril` | OPEN for Bruno | It lends nothing now, so no borrow starts against it. Its specials are Undertow line, Bulkhead shove, Kelp helix and Eddy wheel. |
 | `beamtech` | `lumen-lance-l`, `lumen-lance-m`, `lumen-lance-h` | A beam. |
 | `bruiser` | `creeping-fault-l`, `creeping-fault-m`, `creeping-fault-h` | The quake along the floor. |
 | `grappler` | `long-haul-l`, `long-haul-m`, `long-haul-h` | A second rush that grabs on hit. |

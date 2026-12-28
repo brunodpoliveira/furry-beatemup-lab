@@ -9,6 +9,7 @@ import { hasBody } from './context.ts';
 import { emit } from './emit.ts';
 import { bodyScale, hitBox, hurtBox, overlap, placeBox, type WorldBox } from './geometry.ts';
 import { applyHit, raiseResult, type HitData, type HitResult } from './hits.ts';
+import { drainTick, type DrainHit } from './meter.ts';
 
 /**
  * Makes the projectile or the beam of a move. moves.ts calls it one time, when the move enters its first active frame.
@@ -35,21 +36,23 @@ export function spawnObject(state: GameState, owner: FighterState, move: Move, _
  * Each hit goes through `applyHit` of hits.ts. An object moves and hits on the tick that makes it too.
  */
 export function objectsTick(state: GameState, ctx: StepContext, events: GameEvent[]): void {
+  const drains: DrainHit[] = [];
   state.projectiles = state.projectiles.filter((p) => {
-    const reason = projectileTick(state, p, ctx, events);
+    const reason = projectileTick(state, p, ctx, events, drains);
     if (reason) emit(state, events, 'projectile_ended', { id: p.id, reason });
     return !reason;
   });
   state.beams = state.beams.filter((b) => {
-    const reason = beamTick(state, b, ctx, events);
+    const reason = beamTick(state, b, ctx, events, drains);
     if (reason) emit(state, events, 'beam_ended', { id: b.id, reason });
     return !reason;
   });
+  drainTick(state, drains, ctx, events);
 }
 
 /** Moves the projectile and applies its hits. Returns the reason when it ends on this tick. */
 function projectileTick(
-  state: GameState, p: ProjectileState, ctx: StepContext, events: GameEvent[],
+  state: GameState, p: ProjectileState, ctx: StepContext, events: GameEvent[], drains: DrainHit[],
 ): 'hit' | 'guard' | 'wall' | 'floor' | 'life' | null {
   const { owner, move } = source(state, p, ctx);
   if (!move.projectile) throw new Error(`the move "${move.id}" has no projectile data`);
@@ -58,7 +61,7 @@ function projectileTick(
   p.pos.x += p.facing * speed;
   p.pos.y += speedY;
   p.ticksLeft -= 1;
-  const result = hitAll(state, owner, move, hit, hitBox(hit.box, hit, p.pos, p.facing, 1000), p.pos.x, cast, ctx, events);
+  const result = hitAll(state, owner, move, hit, hitBox(hit.box, hit, p.pos, p.facing, 1000), p.pos.x, cast, ctx, events, drains);
   if (result !== 'miss') return result;
   if (p.pos.x <= 0 || p.pos.x >= ctx.content.rules.room.lengthTmm) return 'wall';
   // Only a shot that goes down reaches the floor: a flat shot can have its low edge there for its whole life.
@@ -68,7 +71,7 @@ function projectileTick(
 }
 
 /** Applies the hits of the beam. Returns the reason when it ends on this tick. */
-function beamTick(state: GameState, b: BeamState, ctx: StepContext, events: GameEvent[]): 'done' | 'owner_hit' | null {
+function beamTick(state: GameState, b: BeamState, ctx: StepContext, events: GameEvent[], drains: DrainHit[]): 'done' | 'owner_hit' | null {
   const { owner, move } = source(state, b, ctx);
   if (!move.beam) throw new Error(`the move "${move.id}" has no beam data`);
   const { box, hit, hitEveryTicks } = move.beam;
@@ -76,7 +79,7 @@ function beamTick(state: GameState, b: BeamState, ctx: StepContext, events: Game
   if (!cast) return 'owner_hit';
   // The rhythm does not depend on a target: a beam that touches nobody counts on.
   if (b.nextHitIn === 0) {
-    hitAll(state, owner, move, hit, hitBox(box, hit, owner.pos, owner.facing, bodyScale(owner, ctx)), owner.pos.x, cast, ctx, events);
+    hitAll(state, owner, move, hit, hitBox(box, hit, owner.pos, owner.facing, bodyScale(owner, ctx)), owner.pos.x, cast, ctx, events, drains);
     b.nextHitIn = hitEveryTicks;
   }
   b.nextHitIn -= 1;
@@ -103,18 +106,20 @@ function castOf(owner: FighterState, move: Move, age: number): ActiveMove | null
 /** Hits each fighter in the box that is not the owner. Returns the best result. */
 function hitAll(
   state: GameState, owner: FighterState, move: Move, hit: HitData, box: WorldBox, fromX: number,
-  cast: ActiveMove | null, ctx: StepContext, events: GameEvent[],
+  cast: ActiveMove | null, ctx: StepContext, events: GameEvent[], drains: DrainHit[],
 ): HitResult {
   let best: HitResult = 'miss';
+  let firstHit: FighterState | null = null;
   const hitBefore = cast?.result === 'hit';
   for (const target of state.fighters) {
     if (target === owner || !hasBody(target, ctx) || !overlap(box, hurtBox(target, ctx))) continue;
-    const result = applyHit(state, owner, target, move, hit, { x: fromX, attackerStops: false }, ctx, events);
+    const result = applyHit(state, owner, target, move, hit, { x: fromX, attackerStops: false }, ctx, events, drains);
     if (result === 'miss') continue;
+    if (result === 'hit') firstHit ??= target;
     if (best !== 'hit') best = result;
     if (cast) raiseResult(cast, result);
   }
   // After all targets of this tick, so they take the same damage. A shot ends at its first hit, also when its owner left the move.
-  if (best === 'hit' && !hitBefore) startBuff(state, owner, move, 'hit', ctx, events);
+  if (firstHit && !hitBefore) startBuff(state, owner, move, 'hit', firstHit, ctx, events);
   return best;
 }

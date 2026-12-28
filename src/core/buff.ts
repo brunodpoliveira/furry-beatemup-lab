@@ -1,4 +1,4 @@
-// The timed buff of a move and its flight (GDD, section 7: "The timed buff" and "Flight").
+// The timed buff of a move, its flight and its borrow (GDD, section 7: "The timed buff", "Flight" and "The borrow").
 // The state holds the move that gave the buff. The effects come from the data of that move.
 
 import type { Buff, BuffStart, Flight, Move } from '../content/schema.ts';
@@ -27,13 +27,28 @@ export function buffedSpeed(f: FighterState, speed: number, ctx: StepContext): n
   return mulPermille(speed, buffOf(f, ctx)?.speedPermille ?? 1000) || 0; // Never -0.
 }
 
-/** Gives the buff of the move to its fighter, when `on` is the thing that starts it. The caller makes sure that it comes one time. */
-export function startBuff(state: GameState, f: FighterState, move: Move, on: BuffStart, ctx: StepContext, events: GameEvent[]): void {
+/** The move that the input of `m` starts now: the lent move of the stored style while a borrow runs and `m` has borrow data, or else `m`. */
+export function moveToStart(f: FighterState, m: Move, ctx: StepContext): Move {
+  const borrow = m.buff?.borrow;
+  if (!borrow || !f.buff || f.buff.style < 0) return m;
+  return ctx.moveById.get(ctx.content.styles[f.buff.style]?.lends?.[borrow.slot] ?? '') ?? m;
+}
+
+/**
+ * Gives the buff of the move to its fighter, when `on` is the thing that starts it. The caller makes sure that it comes one time.
+ * `target` is the fighter that the hit or the hold took, or null for `active`. A borrow stores its style.
+ */
+export function startBuff(
+  state: GameState, f: FighterState, move: Move, on: BuffStart, target: FighterState | null, ctx: StepContext, events: GameEvent[],
+): void {
   const { buff } = move;
   if (buff?.on !== on) return;
+  const lender = buff.borrow && target ? ctx.styleById.get(target.styleId) : undefined;
+  // With nothing to borrow, the buff does not start, and a buff that runs stays.
+  if (buff.borrow && !lender?.lends) return;
   endBuff(state, f, 'replaced', ctx, events);
-  f.buff = { move: ctx.content.moves.indexOf(move), ticksLeft: buff.ticks, style: -1 };
-  emit(state, events, 'buff_started', { fighter: f.id, moveId: move.id, ticks: buff.ticks, style: null });
+  f.buff = { move: ctx.content.moves.indexOf(move), ticksLeft: buff.ticks, style: lender ? ctx.content.styles.indexOf(lender) : -1 };
+  emit(state, events, 'buff_started', { fighter: f.id, moveId: move.id, ticks: buff.ticks, style: lender?.id ?? null });
   if (!buff.flight) return;
   f.vel = { x: 0, y: 0, z: 0 };
   f.hangTicks = 0;

@@ -224,6 +224,13 @@ export const CancelSchema = z.strictObject({
  */
 export const FlightSchema = z.strictObject({ speedX: pos, speedY: pos, maxYTmm: pos });
 
+/**
+ * The borrow of a buff. The buff stores the style of the target of its move. While it runs, the input of each move with borrow
+ * data starts a lent move of that style in place of its own move. `slot` is the place of the lent move in `lends` of the style.
+ * The buff does not start when the style lends nothing.
+ */
+export const BorrowSchema = z.strictObject({ slot: z.union([z.literal(0), z.literal(1), z.literal(2)]) });
+
 /** What starts a buff. active: the first active frame. hit: the first hit of the move with no guard. hold: the start of its hold. */
 export const BUFF_STARTS = ['active', 'hit', 'hold'] as const;
 
@@ -239,6 +246,7 @@ export const BuffSchema = z.strictObject({
   /** The part of the speed of the walk, the dash, the run and the back dash. Default: 1000. */
   speedPermille: pos.optional(),
   flight: FlightSchema.optional(),
+  borrow: BorrowSchema.optional(),
 });
 
 export const MoveSchema = z.strictObject({
@@ -290,6 +298,11 @@ export const MoveSchema = z.strictObject({
   armor: z.strictObject({ fromFrame: pos, toFrame: pos, hits: pos, strengths: z.array(z.enum(STRENGTHS)).min(1) }).optional(),
   /** The timed buff that the move gives to its own fighter. */
   buff: BuffSchema.optional(),
+  /**
+   * What each hit of the move with no guard takes, also a hit in its hold. `healPermille`: the attacker gets this part of the
+   * damage as health, after the damage scale of the combo. `meter`: these points go from the target to the attacker.
+   */
+  drain: z.strictObject({ healPermille: pos.optional(), meter: pos.optional() }).optional(),
   cancels: z.array(CancelSchema),
   /** Type "projectile": one object leaves at the first active frame. The hit data is in `hit`, with box relative to the object. */
   projectile: z.strictObject({
@@ -319,6 +332,8 @@ export const StyleSchema = z.strictObject({
   name: z.string().min(1),
   /** The moves of the style, as ids of moves.json. */
   moves: z.array(id),
+  /** The light, the medium and the heavy record of the special that the style lends to a buff with `borrow`. Absent: it lends nothing. */
+  lends: z.tuple([id, id, id]).optional(),
 });
 
 /** The values of `rules.movement` that a fighter can replace. The others are the same for every fighter. */

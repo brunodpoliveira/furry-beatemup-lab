@@ -59,6 +59,7 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   }
   if (m.warp) checkWarp(m, m.warp, at);
   if (m.buff) checkBuff(m, m.buff, gravity, at);
+  if (m.drain) checkDrain(m, m.drain, at);
   if (m.airRecovery !== undefined) checkAirRecovery(m, m.airRecovery, at);
   for (const [i, c] of m.cancels.entries()) {
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
@@ -90,8 +91,16 @@ function checkAirRecovery(m: Move, ticks: number, at: (message: string) => void)
   if (ticks === 0 && hitsAtTheEnd) at(`airRecovery 0 ends a ${m.type} before the hits of its last active frame, so it needs 1 or more`);
 }
 
-function checkBuff(m: Move, { on, damagePermille, speedPermille, flight }: Buff, gravity: number, at: (message: string) => void): void {
-  if (damagePermille === undefined && speedPermille === undefined && !flight) at('buff: it has no effect');
+function checkDrain(m: Move, { healPermille, meter }: NonNullable<Move['drain']>, at: (message: string) => void): void {
+  if (healPermille === undefined && meter === undefined) at('drain: it needs healPermille or meter');
+  // A connection of a grab with a damage of 0 is not a hit.
+  const neverHits = m.type === 'self' || (m.type === 'grab' && m.grab?.damage === 0 && !m.grab.holdHits);
+  if (neverHits) at('drain: the move has no hit that drains');
+}
+
+function checkBuff(m: Move, { on, damagePermille, speedPermille, flight, borrow }: Buff, gravity: number, at: (message: string) => void): void {
+  if (damagePermille === undefined && speedPermille === undefined && !flight && !borrow) at('buff: it has no effect');
+  if (borrow && on === 'active') at('buff: a borrow needs a target, so it starts with "on": "hit" or "hold"');
   if (on === 'hit' && (m.type === 'self' || m.type === 'grab')) at(`buff: a move of the type "${m.type}" has no hit that starts it`);
   if (on === 'hold' && !m.grab) at('buff: only a move with "grab" data has a hold that starts it');
   if (!flight) return;
@@ -242,6 +251,16 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
         const fits = (other: Move | undefined): boolean => other?.group === c.into && other.type !== 'grab' && !other.onlyFrom;
         if (!s.moves.some((other) => fits(moves.get(other)))) at(`"${moveId}" cancels into "${c.into}", but the style has no such move`);
       }
+    }
+    for (const moveId of s.lends ?? []) {
+      const m = moves.get(moveId);
+      if (!m || !s.moves.includes(moveId)) {
+        at(`lends: "${moveId}" is not a move of the style`);
+        continue;
+      }
+      if (m.group !== 'special' || m.stance !== 'ground') at(`lends: "${moveId}" must have the group "special" and the stance "ground"`);
+      if (m.buff) at(`lends: "${moveId}" has a buff, so it would end the borrow`);
+      if (m.onlyFrom) at(`lends: "${moveId}" starts only from a run, and the fighter that borrows it can have no run`);
     }
     // A fighter in flight does not land, so a move that ends only at the landing would hold it until the flight ends.
     const flies = s.moves.find((moveId) => moves.get(moveId)?.buff?.flight);

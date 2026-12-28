@@ -2,7 +2,7 @@
 // The signatures are part of the M2 contract.
 
 import type { Button, CancelTarget, Move } from '../content/schema.ts';
-import { startBuff } from './buff.ts';
+import { moveToStart, startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
 import { isRunning, movementOf } from './context.ts';
@@ -17,23 +17,27 @@ import { isFree, setStatus } from './status.ts';
  * the fighter is free, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
  * or the move replaces a normal that just started from one of its buttons (`canReplace`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
+ * While a borrow runs, the input of a move with borrow data starts a lent move (`moveToStart`). The buttons, the motion and the
+ * place in the priority are those of the input. All the other conditions are those of the move that starts.
  * `launched` holds the launched fighters in the air as they were before a fighter moved on this tick. The follow jump aims at them.
  */
 export function moveSelect(state: GameState, f: FighterState, launched: readonly FighterState[], ctx: StepContext, events: GameEvent[]): void {
   const fresh = freshPresses(f.input);
   // A fighter that waits for its hold cannot cancel.
   if (fresh.length === 0 || f.waitTicks > 0) return;
-  const next = (ctx.movesByStyle.get(f.styleId) ?? []).find((m) =>
-    (m.stance === 'ground') === f.grounded
-    && buttonsToPress(f, m, ctx).every((b) => fresh.includes(b))
-    && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && canReplace(f, m, ctx)))
-    && f.meter >= m.meterCost
-    && hasObjectLeft(state, f, m)
-    && (isFree(f) || canReplace(f, m, ctx) || canCancelInto(f, m, ctx))
-    && motionDone(f.input, m.input.motion, state.tick, ctx));
+  const next = (ctx.movesByStyle.get(f.styleId) ?? []).find((m) => {
+    if ((m.stance === 'ground') !== f.grounded || !buttonsToPress(f, m, ctx).every((b) => fresh.includes(b))) return false;
+    const starts = moveToStart(f, m, ctx);
+    return (starts.stance === 'ground') === f.grounded
+      && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && canReplace(f, m, ctx)))
+      && f.meter >= starts.meterCost
+      && hasObjectLeft(state, f, starts)
+      && (isFree(f) || canReplace(f, m, ctx) || canCancelInto(f, starts, ctx))
+      && motionDone(f.input, m.input.motion, state.tick, ctx);
+  });
   if (next) {
     if (canReplace(f, next, ctx)) dropReplaced(state, f, ctx, events);
-    startMove(state, f, next, ctx, events);
+    startMove(state, f, moveToStart(f, next, ctx), next.input, ctx, events);
   } else if (fresh.includes('jump') && (f.grounded || canAirJump(f, ctx)) && hasCancel(f, 'jump', ctx)) {
     cancelIntoJump(state, f, launched, ctx, events);
   }
@@ -131,13 +135,14 @@ function isNextInChain(f: FighterState, target: Move, ctx: StepContext): boolean
   return target.stance === from.stance && target.chainStep > from.chainStep && !f.chainUsed.includes(target.id);
 }
 
-function startMove(state: GameState, f: FighterState, m: Move, ctx: StepContext, events: GameEvent[]): void {
+/** `input` is what the player gave. For a lent move, it is not the input of `m`. */
+function startMove(state: GameState, f: FighterState, m: Move, input: Move['input'], ctx: StepContext, events: GameEvent[]): void {
   const cancelOf = f.move?.moveId ?? null;
   if (f.move) endMove(state, f, 'cancel', events);
   else if (f.grounded) f.chainUsed = [];
   if (m.group === 'normal') f.chainUsed.push(m.id);
 
-  usePresses(f.input, m.input.buttons);
+  usePresses(f.input, input.buttons);
   endAirDash(state, f, 'move', events);
   // A cancel and a replace keep the status "move", so the start of the first move counts.
   if (f.status !== 'move') f.moveFromRun = isRunning(f, ctx) ? 1 : 0;
@@ -154,7 +159,7 @@ function startMove(state: GameState, f: FighterState, m: Move, ctx: StepContext,
     state.freeze = m.freezeTicks;
     emit(state, events, 'freeze_started', { fighter: f.id, moveId: m.id, ticks: m.freezeTicks });
   }
-  if (m.input.motion !== 'none') emit(state, events, 'motion_read', { fighter: f.id, motion: m.input.motion, moveId: m.id });
+  if (input.motion !== 'none') emit(state, events, 'motion_read', { fighter: f.id, motion: input.motion, moveId: m.id });
   emit(state, events, 'move_started', { fighter: f.id, moveId: m.id, cancelOf });
 }
 
@@ -182,7 +187,7 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
 
   if (frame === m.startup + 1 && isActiveFrame(f, ctx)) {
     emit(state, events, 'move_active', { fighter: f.id, moveId: m.id, frame });
-    startBuff(state, f, m, 'active', ctx, events);
+    startBuff(state, f, m, 'active', null, ctx, events);
     spawnObject(state, f, m, ctx, events);
   }
   const recovery = recoveryOf(f, m);

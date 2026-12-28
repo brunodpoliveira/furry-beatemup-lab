@@ -99,7 +99,7 @@ export interface BuffState {
   move: number;
   /** Full ticks left after this one. The buff still works on the tick that has 0, and it ends on the tick after that. */
   ticksLeft: number;
-  /** The index in `content.styles` of a borrowed style, or -1. No buff borrows yet (docs/styles/CORE-RULES.md, rule 11). */
+  /** For a buff with `borrow`: the index in `content.styles` of the style that lends its moves (`StyleSchema.lends`). Else -1. */
   style: number;
 }
 

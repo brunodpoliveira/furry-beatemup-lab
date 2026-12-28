@@ -230,7 +230,7 @@ describe('rule 8, the timed buff: the tests of the design', () => {
     sim.give(sim.f, 'b-focus');
     const damage = [1, 2, 3, 4].map(() => {
       const before = sim.dummy.health;
-      applyHit(sim.state, sim.f, sim.dummy, move('t-jab'), testHit({ damage: 50 }), { x: sim.f.pos.x, attackerStops: true }, ctx, []);
+      applyHit(sim.state, sim.f, sim.dummy, move('t-jab'), testHit({ damage: 50 }), { x: sim.f.pos.x, attackerStops: true }, ctx, [], []);
       return before - sim.dummy.health;
     });
     expect(damage).toEqual([60, 60, 54, 48]);

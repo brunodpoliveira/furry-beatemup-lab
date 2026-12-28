@@ -6,7 +6,7 @@ The lead owns this file. Agents read it before every task and ask for changes in
 
 | Module | Paths | Owner | Notes |
 |---|---|---|---|
-| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
+| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
 | core: skeleton | `src/core/game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` | lead only | The step order, the lookup tables, the box rules, the status change, the hash and the generator |
 | core: contracts | `src/core/contracts/` | lead only | State types, event names, command types |
 | content: data | `content/*.json` | furry-beatemup-content | `rules.json`, `moves.json`, `styles.json`, `fighters.json` |
@@ -41,7 +41,7 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `driver_assist` | on / off, reason | drivers |
 | `run_finished` | hash, ticks | core |
 | `command_rejected` | kind, reason (a short snake_case code) | core |
-| `motion_read` | fighter, motion, moveId | core: moves |
+| `motion_read` | fighter, motion, moveId. For a borrowed move, `motion` is the motion that the player gave, and `moveId` is the lent move. | core: moves |
 | `facing_changed` | fighter, facing (1 or -1) | core: movement, moves (a warp with a turn) |
 | `status_changed` | fighter, from, to | core: `setStatus` |
 | `jumped` | fighter, vx, kind (`ground`, `run`: from a run, `follow`: the jump cancel after a launch, `air`: a jump in the air) | core: movement |
@@ -54,7 +54,7 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
 | `warped` | fighter, moveId, from (x, y, z), to (x, y, z). `to` is the place after the walls and before the push of two bodies. With a turn, `facing_changed` follows on the same tick. | core: moves |
-| `buff_started` | fighter, moveId (the move that gives the buff), ticks, style (null. Only the borrow, a later rule, gives a style id.) | core: moves, hits, objects |
+| `buff_started` | fighter, moveId (the move that gives the buff), ticks, style (the id of the style that the borrow stores, or null for each other buff). A borrow from a style that lends nothing does not start, so no event comes. | core: moves, hits, objects |
 | `buff_ended` | fighter, moveId, reason (`time`, `replaced`: a new buff takes its place, and `buff_started` follows. Only a buff with flight has the other three: `hit`, also for a grab, `landing`: `landed` follows, `input`: a new press of the jump button). A `training_reset` with the cause `command` takes a buff away with no event. | core: buff, movement, hits |
 | `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null: see "The frame advantage" below), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (only for a hit that armor took: `true` for the armor of the body type, `'move'` for the armor of the move of the target. hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it), armorLeft (only with `armor: 'move'`: the hits that the armor of this move can still take) | core: hits |
 | `guarded` | attacker, target, moveId, chip, blockStun, hitStop, advantage | core: hits |
@@ -63,7 +63,8 @@ The pure shell modules are `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `soun
 | `knocked_down` | target | core: hits |
 | `got_up` | target | core: hits |
 | `combo_ended` | target, hits, damage | core: hits |
-| `meter_changed` | fighter, from, to, cause (hit, guard, cost, refill) | core: hits, moves, training |
+| `drained` | attacker, target, moveId, health (that the attacker got back), meter (points that the target lost). It comes only when one of the two is above 0. It follows the `hit` events of its tick. | core: meter |
+| `meter_changed` | fighter, from, to, cause (hit, guard, cost, refill, drain). `drain` comes after `drained`: one for the target that lost points, and one for the attacker that got points. An attacker with a full meter gets none, and the target still loses its points. | core: meter, moves, training |
 | `projectile_spawned` | id, owner, moveId | core: objects |
 | `projectile_ended` | id, reason (hit, guard, wall, floor, life). `floor` is only for a shot with a speed down. | core: objects |
 | `beam_started` | id, owner, moveId | core: objects |

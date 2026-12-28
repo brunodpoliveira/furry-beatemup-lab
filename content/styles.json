@@ -12,7 +12,8 @@
       "crescent-tail-l", "crescent-tail-m", "crescent-tail-h",
       "scruff-toss",
       "nine-tail-flare-l", "nine-tail-flare-m", "nine-tail-flare-h"
-    ]
+    ],
+    "lends": ["fox-fire-l", "fox-fire-m", "fox-fire-h"]
   },
   {
     "id": "feral",
@@ -28,7 +29,8 @@
       "brush-whirl-l", "brush-whirl-m", "brush-whirl-h",
       "jaw-fling",
       "bramble-frenzy-l", "bramble-frenzy-m", "bramble-frenzy-h"
-    ]
+    ],
+    "lends": ["thicket-ram-l", "thicket-ram-m", "thicket-ram-h"]
   },
   {
     "id": "ooze",
@@ -43,7 +45,8 @@
       "puddle-ring-l", "puddle-ring-m", "puddle-ring-h",
       "swallow-whole",
       "high-tide-l", "high-tide-m", "high-tide-h"
-    ]
+    ],
+    "lends": ["slab-drop-l", "slab-drop-m", "slab-drop-h"]
   },
   {
     "id": "tendril",
@@ -73,7 +76,8 @@
       "tumbling-crag-l", "tumbling-crag-m", "tumbling-crag-h",
       "quarry-toss",
       "bedrock-breaker-l", "bedrock-breaker-m", "bedrock-breaker-h"
-    ]
+    ],
+    "lends": ["creeping-fault-l", "creeping-fault-m", "creeping-fault-h"]
   },
   {
     "id": "grappler",
@@ -89,7 +93,8 @@
       "bough-breaker-l", "bough-breaker-m", "bough-breaker-h",
       "windthrow",
       "heartwood-crush-l", "heartwood-crush-m", "heartwood-crush-h"
-    ]
+    ],
+    "lends": ["long-haul-l", "long-haul-m", "long-haul-h"]
   },
   {
     "id": "shadow",
@@ -105,7 +110,8 @@
       "falling-needle-l", "falling-needle-m", "falling-needle-h",
       "nightfall-toss",
       "longest-night-l", "longest-night-m", "longest-night-h"
-    ]
+    ],
+    "lends": ["eventide-step-l", "eventide-step-m", "eventide-step-h"]
   },
   {
     "id": "beamtech",
@@ -121,6 +127,7 @@
       "slant-bolt-l", "slant-bolt-m", "slant-bolt-h",
       "static-hurl",
       "prism-flood-l", "prism-flood-m", "prism-flood-h"
-    ]
+    ],
+    "lends": ["lumen-lance-l", "lumen-lance-m", "lumen-lance-h"]
   }
 ]
