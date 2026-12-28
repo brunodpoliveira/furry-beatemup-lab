@@ -86,12 +86,18 @@
     "species": "protogen",
     "bodyType": "normal",
     "bodyPlan": "biped",
-    "styleId": "brawler",
-    "health": 1000,
+    "styleId": "beamtech",
+    "health": 900,
     "boxes": {
       "stand": { "w": 5000, "h": 17000, "depth": 2500 },
       "air": { "w": 5000, "h": 12000, "depth": 2500 },
       "push": { "w": 4500, "depth": 2500 }
+    },
+    "movement": {
+      "walkSpeedX": 360, "walkSpeedZ": 240,
+      "dashSpeed": 850, "dashTicks": 16, "backdashSpeed": 850,
+      "jumpSpeedY": 1150, "jumpSpeedX": 360,
+      "airDash": { "speed": 950, "backSpeed": 850, "ticks": 10, "max": 2 }
     }
   },
   {

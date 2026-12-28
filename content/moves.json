@@ -3135,5 +3135,450 @@
     ],
     "cancels": [],
     "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "spark-jab", "name": "Spark jab", "type": "strike", "group": "normal", "strength": "light", "stance": "ground",
+    "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
+    "startup": 5, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 11000, "w": 7000, "h": 2500, "depth": 3000 }, "reachDown": 4500, "damage": 25, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 6, "toFrame": 16 },
+      { "into": "command", "on": ["hit", "guard"], "fromFrame": 6, "toFrame": 16 },
+      { "into": "special", "on": ["hit", "guard"], "fromFrame": 6, "toFrame": 16 },
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 6, "toFrame": 16 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "heel-tap", "name": "Heel tap", "type": "strike", "group": "normal", "strength": "light", "stance": "ground",
+    "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
+    "startup": 6, "active": 3, "recovery": 9, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 7, "toFrame": 9, "box": { "x": 1000, "y": 1500, "w": 8000, "h": 4000, "depth": 3000 }, "damage": 30, "hitStun": 15, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 7, "toFrame": 18 },
+      { "into": "command", "on": ["hit", "guard"], "fromFrame": 7, "toFrame": 18 },
+      { "into": "special", "on": ["hit", "guard"], "fromFrame": 7, "toFrame": 18 },
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 7, "toFrame": 18 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "arc-palm", "name": "Arc palm", "type": "strike", "group": "normal", "strength": "medium", "stance": "ground",
+    "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
+    "startup": 7, "active": 4, "recovery": 13, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 8, "toFrame": 11, "box": { "x": 1000, "y": 10500, "w": 9500, "h": 3500, "depth": 3000 }, "reachDown": 4500, "damage": 45, "hitStun": 18, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 8, "toFrame": 24 },
+      { "into": "command", "on": ["hit", "guard"], "fromFrame": 8, "toFrame": 24 },
+      { "into": "special", "on": ["hit", "guard"], "fromFrame": 8, "toFrame": 24 },
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 8, "toFrame": 24 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "coil-kick", "name": "Coil kick", "type": "strike", "group": "normal", "strength": "medium", "stance": "ground",
+    "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
+    "startup": 8, "active": 4, "recovery": 15, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 7000, "w": 11000, "h": 4000, "depth": 3000 }, "reachDown": 1000, "damage": 55, "hitStun": 20, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 9, "toFrame": 27 },
+      { "into": "command", "on": ["hit", "guard"], "fromFrame": 9, "toFrame": 27 },
+      { "into": "special", "on": ["hit", "guard"], "fromFrame": 9, "toFrame": 27 },
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 9, "toFrame": 27 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "halo-swing", "name": "Halo swing", "type": "strike", "group": "normal", "strength": "heavy", "stance": "ground",
+    "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
+    "startup": 10, "active": 5, "recovery": 19, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 10000, "w": 11500, "h": 5500, "depth": 4000 }, "reachDown": 4000, "damage": 75, "hitStun": 23, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 11, "toFrame": 34 },
+      { "into": "command", "on": ["hit", "guard"], "fromFrame": 11, "toFrame": 34 },
+      { "into": "special", "on": ["hit", "guard"], "fromFrame": 11, "toFrame": 34 },
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 11, "toFrame": 34 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "comet-heel", "name": "Comet heel", "type": "strike", "group": "normal", "strength": "heavy", "stance": "ground",
+    "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
+    "startup": 12, "active": 5, "recovery": 21, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 13, "toFrame": 17, "box": { "x": 1000, "y": 9500, "w": 13000, "h": 6500, "depth": 3500 }, "reachDown": 3500, "damage": 85, "hitStun": 25, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 13, "toFrame": 38 },
+      { "into": "command", "on": ["hit", "guard"], "fromFrame": 13, "toFrame": 38 },
+      { "into": "special", "on": ["hit", "guard"], "fromFrame": 13, "toFrame": 38 },
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 13, "toFrame": 38 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "air-spark", "name": "Air spark", "type": "strike", "group": "normal", "strength": "light", "stance": "air",
+    "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
+    "startup": 4, "active": 6, "recovery": 4, "endsOnLanding": true, "airRecovery": 8, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "depth": 3000 }, "damage": 25, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 5, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 5, "toFrame": 44 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "glide-knee", "name": "Glide knee", "type": "strike", "group": "normal", "strength": "light", "stance": "air",
+    "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
+    "startup": 5, "active": 6, "recovery": 4, "endsOnLanding": true, "airRecovery": 8, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "depth": 3000 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 6, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 6, "toFrame": 44 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "air-arc", "name": "Air arc", "type": "strike", "group": "normal", "strength": "medium", "stance": "air",
+    "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
+    "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "airRecovery": 10, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 5000, "w": 9500, "h": 5000, "depth": 3000 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 7, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 7, "toFrame": 44 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "glide-kick", "name": "Glide kick", "type": "strike", "group": "normal", "strength": "medium", "stance": "air",
+    "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
+    "startup": 7, "active": 6, "recovery": 5, "endsOnLanding": true, "airRecovery": 10, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2500, "w": 10500, "h": 5000, "depth": 3000 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 8, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 8, "toFrame": 44 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "zenith-smash", "name": "Zenith smash", "type": "strike", "group": "normal", "strength": "heavy", "stance": "air",
+    "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
+    "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9500, "h": 8000, "depth": 3500 }, "damage": 70, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 9, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 9, "toFrame": 44 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "nadir-kick", "name": "Nadir kick", "type": "strike", "group": "normal", "strength": "heavy", "stance": "air",
+    "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
+    "startup": 9, "active": 6, "recovery": 6, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11500, "h": 8000, "depth": 3500 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "chain", "on": ["hit", "guard"], "fromFrame": 10, "toFrame": 44 },
+      { "into": "jump", "on": ["hit"], "fromFrame": 10, "toFrame": 44 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "uplink-palm", "name": "Uplink palm", "type": "strike", "group": "command", "strength": "heavy", "stance": "ground",
+    "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
+    "startup": 9, "active": 5, "recovery": 23, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 10, "toFrame": 14, "box": { "x": 500, "y": 6000, "w": 8500, "h": 13000, "depth": 3500 }, "damage": 70, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "jump", "on": ["hit"], "fromFrame": 15, "toFrame": 37 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "ground-loop", "name": "Ground loop", "type": "strike", "group": "command", "strength": "heavy", "stance": "ground",
+    "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
+    "startup": 11, "active": 5, "recovery": 25, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 500, "y": 0, "w": 12500, "h": 3500, "depth": 7000 }, "damage": 70, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
+    ],
+    "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "glint-bolt-l", "name": "Glint bolt", "type": "projectile", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
+    "startup": 10, "active": 1, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 11, "toFrame": 19 }
+    ],
+    "projectile": {
+      "offset": { "x": 5500, "y": 10500 }, "speed": 700, "lifeTicks": 90, "max": 1,
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "depth": 3000 }, "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "glint-bolt-m", "name": "Glint bolt", "type": "projectile", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["mp"] }, "chainStep": null,
+    "startup": 12, "active": 1, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 13, "toFrame": 21 }
+    ],
+    "projectile": {
+      "offset": { "x": 5500, "y": 10500 }, "speed": 950, "lifeTicks": 90, "max": 1,
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "depth": 3000 }, "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "glint-bolt-h", "name": "Glint bolt", "type": "projectile", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["hp"] }, "chainStep": null,
+    "startup": 14, "active": 1, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 15, "toFrame": 23 }
+    ],
+    "projectile": {
+      "offset": { "x": 5500, "y": 10500 }, "speed": 1200, "lifeTicks": 90, "max": 1,
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "depth": 3000 }, "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "lumen-lance-l", "name": "Lumen lance", "type": "beam", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
+    "startup": 14, "active": 12, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 15, "toFrame": 34 }
+    ],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 9000, "w": 30000, "h": 4000, "depth": 3000 }, "hitEveryTicks": 4,
+      "hit": { "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "lumen-lance-m", "name": "Lumen lance", "type": "beam", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
+    "startup": 16, "active": 16, "recovery": 30, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 17, "toFrame": 40 }
+    ],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 9000, "w": 45000, "h": 4000, "depth": 3000 }, "hitEveryTicks": 4,
+      "hit": { "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "lumen-lance-h", "name": "Lumen lance", "type": "beam", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
+    "startup": 18, "active": 20, "recovery": 32, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 19, "toFrame": 46 }
+    ],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 9000, "w": 60000, "h": 4000, "depth": 3000 }, "hitEveryTicks": 4,
+      "hit": { "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "beacon-pillar-l", "name": "Beacon pillar", "type": "strike", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
+    "startup": 12, "active": 6, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 13, "toFrame": 18, "box": { "x": 5000, "y": 0, "w": 8000, "h": 26000, "depth": 3500 }, "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 13, "toFrame": 26 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "beacon-pillar-m", "name": "Beacon pillar", "type": "strike", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
+    "startup": 14, "active": 6, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 15, "toFrame": 20, "box": { "x": 17000, "y": 0, "w": 8000, "h": 26000, "depth": 3500 }, "damage": 85, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 15, "toFrame": 28 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "beacon-pillar-h", "name": "Beacon pillar", "type": "strike", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
+    "startup": 16, "active": 6, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 17, "toFrame": 22, "box": { "x": 29000, "y": 0, "w": 8000, "h": 26000, "depth": 3500 }, "damage": 90, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 17, "toFrame": 30 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "burner-lift-l", "name": "Burner lift", "type": "self", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["lk"] }, "chainStep": null,
+    "startup": 8, "active": 1, "recovery": 6, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [],
+    "selfMotion": [
+      { "fromFrame": 3, "toFrame": 3, "vx": 0, "vy": 650 }
+    ],
+    "safe": [],
+    "buff": { "on": "active", "ticks": 120, "flight": { "speedX": 420, "speedY": 320, "maxYTmm": 22000 } },
+    "cancels": [],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "burner-lift-m", "name": "Burner lift", "type": "self", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["mk"] }, "chainStep": null,
+    "startup": 10, "active": 1, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [],
+    "selfMotion": [
+      { "fromFrame": 3, "toFrame": 3, "vx": 0, "vy": 650 }
+    ],
+    "safe": [],
+    "buff": { "on": "active", "ticks": 180, "flight": { "speedX": 420, "speedY": 320, "maxYTmm": 22000 } },
+    "cancels": [],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "burner-lift-h", "name": "Burner lift", "type": "self", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["hk"] }, "chainStep": null,
+    "startup": 12, "active": 1, "recovery": 10, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [],
+    "selfMotion": [
+      { "fromFrame": 3, "toFrame": 3, "vx": 0, "vy": 650 }
+    ],
+    "safe": [],
+    "buff": { "on": "active", "ticks": 240, "flight": { "speedX": 420, "speedY": 320, "maxYTmm": 22000 } },
+    "cancels": [],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "slant-bolt-l", "name": "Slant bolt", "type": "projectile", "group": "special", "strength": "special", "stance": "air",
+    "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
+    "startup": 10, "active": 1, "recovery": 8, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": {
+      "offset": { "x": 4500, "y": 7000 }, "speed": 600, "speedY": -600, "lifeTicks": 60, "max": 1,
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "depth": 3000 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "slant-bolt-m", "name": "Slant bolt", "type": "projectile", "group": "special", "strength": "special", "stance": "air",
+    "input": { "motion": "qcf", "buttons": ["mp"] }, "chainStep": null,
+    "startup": 11, "active": 1, "recovery": 8, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": {
+      "offset": { "x": 4500, "y": 7000 }, "speed": 800, "speedY": -400, "lifeTicks": 60, "max": 1,
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "depth": 3000 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "slant-bolt-h", "name": "Slant bolt", "type": "projectile", "group": "special", "strength": "special", "stance": "air",
+    "input": { "motion": "qcf", "buttons": ["hp"] }, "chainStep": null,
+    "startup": 12, "active": 1, "recovery": 8, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": {
+      "offset": { "x": 4500, "y": 7000 }, "speed": 1000, "speedY": -200, "lifeTicks": 60, "max": 1,
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "depth": 3000 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "static-hurl", "name": "Static hurl", "type": "grab", "group": "throw", "strength": "medium", "stance": "ground",
+    "input": { "motion": "none", "buttons": ["lp", "lk"] }, "chainStep": null,
+    "startup": 6, "active": 1, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null, "beam": null,
+    "grab": { "rangeTmm": 7500, "depthTmm": 3000, "damage": 40, "holdTicks": 24, "holdHits": { "count": 2, "firstTick": 8, "gapTicks": 8, "damage": 20 }, "throw": { "vx": 700, "vy": 900 } }
+  },
+  {
+    "id": "prism-flood-l", "name": "Prism flood", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf-qcf", "buttons": ["lp"] }, "chainStep": null,
+    "startup": 10, "active": 60, "recovery": 36, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 5000, "w": 80000, "h": 12000, "depth": 9000 }, "hitEveryTicks": 3,
+      "hit": { "reachDown": 2000, "damage": 20, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "prism-flood-m", "name": "Prism flood", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf-qcf", "buttons": ["mp"] }, "chainStep": null,
+    "startup": 10, "active": 60, "recovery": 36, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 5000, "w": 80000, "h": 12000, "depth": 9000 }, "hitEveryTicks": 3,
+      "hit": { "reachDown": 2000, "damage": 20, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "prism-flood-h", "name": "Prism flood", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf-qcf", "buttons": ["hp"] }, "chainStep": null,
+    "startup": 10, "active": 60, "recovery": 36, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 5000, "w": 80000, "h": 12000, "depth": 9000 }, "hitEveryTicks": 3,
+      "hit": { "reachDown": 2000, "damage": 20, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
   }
 ]

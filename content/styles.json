@@ -106,5 +106,21 @@
       "nightfall-toss",
       "longest-night-l", "longest-night-m", "longest-night-h"
     ]
+  },
+  {
+    "id": "beamtech",
+    "name": "Beamtech",
+    "moves": [
+      "spark-jab", "heel-tap", "arc-palm", "coil-kick", "halo-swing", "comet-heel",
+      "air-spark", "glide-knee", "air-arc", "glide-kick", "zenith-smash", "nadir-kick",
+      "uplink-palm", "ground-loop",
+      "glint-bolt-l", "glint-bolt-m", "glint-bolt-h",
+      "lumen-lance-l", "lumen-lance-m", "lumen-lance-h",
+      "beacon-pillar-l", "beacon-pillar-m", "beacon-pillar-h",
+      "burner-lift-l", "burner-lift-m", "burner-lift-h",
+      "slant-bolt-l", "slant-bolt-m", "slant-bolt-h",
+      "static-hurl",
+      "prism-flood-l", "prism-flood-m", "prism-flood-h"
+    ]
   }
 ]

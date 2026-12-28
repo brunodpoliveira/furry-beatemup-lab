@@ -501,7 +501,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 
 ## 16. The roster
 
-This section has the first fighter of each body plan, the two fighters with the large body type, and Gloam, which has its own health and movement. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
+This section has the first fighter of each body plan, the two fighters with the large body type, and Gloam and Diode, which have their own health and movement. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
 
 ### The bodies
 
@@ -516,10 +516,11 @@ Sizes are in metres. The width is along the stage. The depth is the full depth i
 | Scoria | `dragon` | biped | bruiser | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 | Burl | `bear` | biped | grappler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 | Gloam | `sergal` | biped | shadow | 0.50 x 1.70 x 0.50 | 0.50 x 1.20 x 0.50 | 0.45 x 0.50 |
+| Diode | `protogen` | biped | beamtech | 0.50 x 1.70 x 0.50 | 0.50 x 1.20 x 0.50 | 0.45 x 0.50 |
 
 - The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
 - Scoria and Burl have the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. They have the armor of section 7.
-- Scoria has 1,100 health, Burl has 1,200, and Gloam has 850. Each other fighter has 1,000 health.
+- Scoria has 1,100 health, Burl has 1,200, Gloam has 850, and Diode has 900. Each other fighter has 1,000 health.
 
 ### The movement
 
@@ -534,12 +535,16 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Scoria | 300, 200 | 780 for 18 ticks | 650 for 14 ticks, with 4 safe ticks and not 6 | 1,100, 340 |
 | Burl | 280, 190 | 760 for 18 ticks | 600 for 14 ticks, with 4 safe ticks and not 6 | 1,120, 360 |
 | Gloam | 460, 300 | 1,050 for 16 ticks | 900 for 12 ticks | 1,240, 460 |
+| Diode | 360, 240 | 850 for 16 ticks | 850 for 14 ticks | 1,150, 360 |
 
-Only Gloam has an air dash (section 7): 1,100 forward or 950 back for 9 ticks, 2 for each time in the air.
+Two fighters have an air dash (section 7), 2 for each time in the air:
+
+- Gloam: 1,100 forward or 950 back for 9 ticks.
+- Diode: 950 forward or 850 back for 10 ticks. It works in its flight too.
 
 ### The rules
 
-- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, Burl has the move list of section 22, and Gloam has the move list of section 23.
+- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, Burl has the move list of section 22, Gloam has the move list of section 23, and Diode has the move list of section 24.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
 - The scale of the large body lifts the low edge of its strikes. With the brawler style on a large body, five normals and the dash kicks go over the slimes. No fighter has this pair now. The strikes of Scoria and Burl reach down farther, so each of their ground strikes touches each body.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
@@ -816,7 +821,7 @@ The content has 17 fighters, in this order:
 | Bracken | `quad` | fox | quad | normal | `feral` | PROPOSED |
 | Dollop | `slime` | slime | slime | normal | `ooze` | PROPOSED |
 | Sargasso | `tentacle` | tentacle | tentacle | normal | `tendril` | PROPOSED |
-| Diode | `protogen` | protogen | biped | normal | `brawler` | PROPOSED |
+| Diode | `protogen` | protogen | biped | normal | `beamtech` | PROPOSED |
 | Tithe | `wolf` | wolf | biped | normal | `brawler` | PROPOSED |
 | Scoria | `dragon` | dragon | biped | large | `bruiser` | PROPOSED |
 | Gloam | `sergal` | sergal | biped | normal | `shadow` | PROPOSED |
@@ -829,10 +834,10 @@ The content has 17 fighters, in this order:
 | Tarn | `slime-dragon` | dragon | slime | normal | `ooze` | PROPOSED |
 | Brine | `tent-kraken` | kraken | tentacle | normal | `tendril` | PROPOSED |
 
-- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Scoria, Burl and Gloam have only the boxes: their health and their movement are their own.
+- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Diode, Scoria, Burl and Gloam have only the boxes: their health and their movement are their own.
 - Scoria and Burl have the large body type, so they have its scale and its armor (section 7).
-- Scoria has the bruiser style (section 21), Burl has the grappler style (section 22), and Gloam has the shadow style (section 23).
-- Diode and Tithe fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
+- Scoria has the bruiser style (section 21), Burl has the grappler style (section 22), Gloam has the shadow style (section 23), and Diode has the beamtech style (section 24).
+- Tithe fights as the fox does for now. A later task gives it its own style, health and movement. `docs/styles/` has the design.
 - A fighter of a new species shows the model of its body plan until it has its own model.
 - The keys 5 and 6 of the training room go through all 17 fighters.
 - The scenario `roster` plays each kind of player against each kind of dummy one time. Two fighters with the same style, body and movement are one kind of player.
@@ -1119,6 +1124,100 @@ The tests play each combo on the training dummy with real inputs, from 0.6 m.
 | MP, MK, HP, heavy night needle, hyper | 13 | 319 |
 | MP, MK, light murmuration, launcher after the recovery | 7 | 187 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 264 |
+
+Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
+
+A playtest must tune every number in this section.
+
+## 24. The beamtech style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: a body that fights with light from far away. Diode (`protogen`) fills the room with bolts and beams, and each mistake of the opponent costs a beam. The signature is the flight: the feet fire down, and Diode moves freely in the air for 2 to 4 seconds.
+
+The style uses the rules of section 7. `docs/styles/beamtech.md` has the full data: the boxes, the stun, the cancels and the combos.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| The longest beams of the roster: a special of 3 to 6 m, and a hyper of 8 m. | Each beam holds Diode in its place for 54 ticks or more. A jump over the beam gives the opponent a full combo. |
+| Three bolts can be in the room at the same time, one for each punch. | The bolt does 50 damage, and the fox fire does 70. |
+| A flight of 2, 3 or 4 seconds, with air normals, bolts and two air dashes. | No guard in flight. A hit ends the flight, and a jump with an air normal reaches its ceiling. |
+| A column of light at one of three distances. It takes a target in the air too. | The column has no safe frames. It is at -13 to -17 on guard. |
+| Each guarded shot and beam does chip damage. | The slowest normals of the bipeds with a normal body, and a chain of 315 damage. The health is 900. No move has safe frames. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Spark jab | LP | 5 | 3 | 8 | 25 | The lead paw pokes straight out, and a spark jumps from it. |
+| Heel tap | LK | 6 | 3 | 9 | 30 | The rear foot taps low at the ankle of the target. |
+| Arc palm | MP | 7 | 4 | 13 | 45 | The open paw swings across the chest and leaves an arc of light. |
+| Coil kick | MK | 8 | 4 | 15 | 55 | The knee comes up, then the leg snaps out to the side. |
+| Halo swing | HP | 10 | 5 | 19 | 75 | Both paws swing in a wide circle that leaves a ring of light. |
+| Comet heel | HK | 12 | 5 | 21 | 85 | The leg goes high, and the heel comes down on the target. The longest reach of the normals. |
+| Air spark | LP in the air | 4 | 6 | 8 in the air | 25 | One paw pokes forward with a spark. |
+| Glide knee | LK in the air | 5 | 6 | 8 in the air | 30 | One knee pushes forward under the body. |
+| Air arc | MP in the air | 6 | 6 | 10 in the air | 45 | The open paw cuts down and forward. |
+| Glide kick | MK in the air | 7 | 6 | 10 in the air | 50 | The body leans back, and one leg pushes out. |
+| Zenith smash | HP in the air | 8 | 6 | 14 in the air | 70 | Both paws go over the head and swing down together. An air finisher with a spike. |
+| Nadir kick | HK in the air | 9 | 6 | 14 in the air | 75 | Both feet stamp straight down. An air finisher with a spike. |
+
+- The full chain does 315 damage before the damage scale. That is 12.5 percent less than the brawler, on purpose.
+- Each ground normal starts 1 tick later than the one of the brawler. The air normals start at the same time.
+- The light normals are at -1 and -2 on guard, as with the brawler. The heavy normals are at -7 and -8.
+- After its recovery in the air, Diode is free in the same jump or in its flight. A landing before that ends the move with a landing recovery of 4 to 6 ticks.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Uplink palm | forward + HP | 9 | 5 | 23 | 70 | The paw rises from the hip to the sky with a column of light. The launcher. On hit, JMP follows the target. |
+| Ground loop | forward + HK | 11 | 5 | 25 | 70 | The body drops low and spins one time with a leg out. Knockdown. Hits a wide depth band. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Glint bolt | QCF + punch | projectile | 10 / 12 / 14 | 50 | One paw points forward and fires a small bolt of light. A heavier bolt is faster. |
+| Lumen lance | QCF + kick | beam | 14 / 16 / 18 | 3, 4 or 5 hits of 22 | Both paws lock together and hold a straight beam. It ends 3.4, 4.9 or 6.4 m from the body. |
+| Beacon pillar | forward, down, down-forward + punch | strike | 12 / 14 / 16 | 80 / 85 / 90 | One paw slaps the floor, and a column of light rises ahead. The hit launches, and the target lies after it. |
+| Burner lift | forward, down, down-forward + kick | self | 8 / 10 / 12 | none | The knees bend, the feet fire down, and the body rises from the floor. The flight starts. |
+| Slant bolt | QCF + punch in the air | projectile | 10 / 11 / 12 | 45 | The paw points down and forward and fires one bolt. The light bolt goes down steeply, and the heavy bolt goes far. |
+
+- The center of the column is 0.9, 2.1 or 3.3 m from the body. A standing fox must be less than 0.65 m from that center.
+- The flight lasts 120, 180 or 240 ticks. The stick moves Diode at 420 along the stage and at 320 up and down, up to 2.2 m.
+- The time, a hit, the floor or a press of JMP ends the flight. Then Diode falls.
+- A ground normal can cancel into the lift, on hit and on guard.
+- After a slant bolt, Diode is free in the air 14 ticks later, and the flight goes on.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Static hurl | LP + LK, near the target | grab | 6 | The paws take the target, shock it two times and push it far away. It does 40 damage, then 2 hits of 20. The target lands about 2.8 m away. It beats the guard. A miss has 26 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Prism flood | QCF, QCF + punch | beam | 10 after a freeze of 30 ticks | One bar. The feet set wide, and a wide beam of all colors leaves both paws. The beam is 8 m long and lasts 60 ticks: 20 hits of 20. |
+
+The three punches give the same hyper, as with the brawler. The whole move takes 136 ticks with its freeze.
+
+### The combos
+
+The tests play each combo on the training dummy with real inputs. Combo 3 starts 2.1 m from the dummy, and the others start 0.6 m from it.
+
+| Combo | Hits | Damage |
+|---|---|---|
+| The full ground chain, light lumen lance | 9 | 267 |
+| MP, MK, HP, heavy glint bolt, hyper | 24 | 347 |
+| Medium beacon pillar, hyper | 21 | 261 |
+| Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 271 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
 

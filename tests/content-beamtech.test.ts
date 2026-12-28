@@ -1,0 +1,992 @@
+// The beamtech move list (GDD, sections 7 and 24, and docs/styles/beamtech.md). The tables here are a copy of the design,
+// and not of content/moves.json. The last blocks play the moves with real inputs through `step`.
+
+import { describe, expect, it } from 'vitest';
+import type { Button, Hit, Motion, Move } from '../src/content/schema.ts';
+import {
+  BUTTON_ORDER, createGame, DUMMY, PLAYER, pushBox, step,
+  type Command, type DummyMode, type Facing, type FighterState, type GameEvent, type GameState, type Sign,
+} from '../src/core/index.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const { fighters, rules, styles } = ctx.content;
+const diode = ctx.fighterById.get('protogen')!;
+const fox = ctx.fighterById.get('fox')!;
+const listed = styles.find((s) => s.id === 'beamtech')?.moves ?? [];
+
+function move(id: string): Move {
+  const m = ctx.moveById.get(id);
+  if (!m) throw new Error(`no move "${id}"`);
+  return m;
+}
+
+function onlyHit(m: Move): Hit {
+  const h = m.hits[0];
+  if (!h || m.hits.length !== 1) throw new Error(`${m.id} must have one hit window`);
+  return h;
+}
+
+// id, name, button, startup, active, recovery, damage, advantage on hit, advantage on guard. The order is the chain.
+type NormalRow = readonly [string, string, Button, number, number, number, number, number, number];
+const GROUND: readonly NormalRow[] = [
+  ['spark-jab', 'Spark jab', 'lp', 5, 3, 8, 25, 4, -1],
+  ['heel-tap', 'Heel tap', 'lk', 6, 3, 9, 30, 4, -2],
+  ['arc-palm', 'Arc palm', 'mp', 7, 4, 13, 45, 2, -4],
+  ['coil-kick', 'Coil kick', 'mk', 8, 4, 15, 55, 2, -5],
+  ['halo-swing', 'Halo swing', 'hp', 10, 5, 19, 75, 0, -7],
+  ['comet-heel', 'Comet heel', 'hk', 12, 5, 21, 85, 0, -8],
+];
+
+// id, name, button, startup, active, landing recovery, air recovery, damage. The order is the chain.
+type AirRow = readonly [string, string, Button, number, number, number, number, number];
+const AIR: readonly AirRow[] = [
+  ['air-spark', 'Air spark', 'lp', 4, 6, 4, 8, 25],
+  ['glide-knee', 'Glide knee', 'lk', 5, 6, 4, 8, 30],
+  ['air-arc', 'Air arc', 'mp', 6, 6, 5, 10, 45],
+  ['glide-kick', 'Glide kick', 'mk', 7, 6, 5, 10, 50],
+  ['zenith-smash', 'Zenith smash', 'hp', 8, 6, 6, 14, 70],
+  ['nadir-kick', 'Nadir kick', 'hk', 9, 6, 6, 14, 75],
+];
+
+// id, name, button, startup, active, recovery, damage, block stun
+type CommandRow = readonly [string, string, Button, number, number, number, number, number];
+const COMMAND: readonly CommandRow[] = [
+  ['uplink-palm', 'Uplink palm', 'hp', 9, 5, 23, 70, 16],
+  ['ground-loop', 'Ground loop', 'hk', 11, 5, 25, 70, 16],
+];
+
+interface SpecialRow {
+  readonly id: string;
+  readonly name: string;
+  readonly type: Move['type'];
+  readonly stance: Move['stance'];
+  readonly motion: Motion;
+  readonly buttons: readonly Button[];
+  /** Startup, active and recovery, for L, M and H. */
+  readonly frames: readonly (readonly [number, number, number])[];
+  /** The damage of one hit, for L, M and H. */
+  readonly damage: readonly (number | null)[];
+}
+const PUNCHES: readonly Button[] = ['lp', 'mp', 'hp'];
+const KICKS: readonly Button[] = ['lk', 'mk', 'hk'];
+const SPECIALS: readonly SpecialRow[] = [
+  {
+    id: 'glint-bolt', name: 'Glint bolt', type: 'projectile', stance: 'ground', motion: 'qcf', buttons: PUNCHES,
+    frames: [[10, 1, 22], [12, 1, 24], [14, 1, 26]], damage: [50, 50, 50],
+  },
+  {
+    id: 'lumen-lance', name: 'Lumen lance', type: 'beam', stance: 'ground', motion: 'qcf', buttons: KICKS,
+    frames: [[14, 12, 28], [16, 16, 30], [18, 20, 32]], damage: [22, 22, 22],
+  },
+  {
+    id: 'beacon-pillar', name: 'Beacon pillar', type: 'strike', stance: 'ground', motion: 'rise', buttons: PUNCHES,
+    frames: [[12, 6, 24], [14, 6, 26], [16, 6, 28]], damage: [80, 85, 90],
+  },
+  {
+    id: 'burner-lift', name: 'Burner lift', type: 'self', stance: 'ground', motion: 'rise', buttons: KICKS,
+    frames: [[8, 1, 6], [10, 1, 8], [12, 1, 10]], damage: [null, null, null],
+  },
+  {
+    id: 'slant-bolt', name: 'Slant bolt', type: 'projectile', stance: 'air', motion: 'qcf', buttons: PUNCHES,
+    frames: [[10, 1, 8], [11, 1, 8], [12, 1, 8]], damage: [45, 45, 45],
+  },
+];
+const SUFFIXES = ['l', 'm', 'h'];
+
+const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
+const idsOf = (id: string): string[] => SUFFIXES.map((x) => `${id}-${x}`);
+const specialIds = SPECIALS.flatMap((s) => idsOf(s.id));
+const hyperIds = idsOf('prism-flood');
+const chainIds = GROUND.map((r) => r[0]);
+
+describe('beamtech: the tables of the design', () => {
+  it('has 33 moves in the order of the design, with ids and names of its own', () => {
+    const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'static-hurl', hyperIds);
+    expect(ids).toHaveLength(33);
+    expect(listed).toEqual(ids);
+    const others = styles.filter((s) => s.id !== 'beamtech').flatMap((s) => s.moves).map(move);
+    const names = new Set(others.map((m) => m.name));
+    expect(ids.filter((id) => others.some((m) => m.id === id) || names.has(move(id).name))).toEqual([]);
+  });
+
+  it('gives each move an input of its own', () => {
+    const inputs = listed.map(move).map((m) => `${m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`);
+    expect(new Set(inputs).size).toBe(listed.length);
+    expect(listed.filter((id) => move(id).onlyFrom)).toEqual([]);
+  });
+
+  it('Diode has the body, the health and the movement of the design', () => {
+    expect(diode).toMatchObject({ name: 'Diode', species: 'protogen', bodyType: 'normal', bodyPlan: 'biped', styleId: 'beamtech', health: 900 });
+    expect(diode.boxes).toEqual(fox.boxes);
+    expect(ctx.movementByFighter.get('protogen')).toEqual({
+      ...rules.movement, walkSpeedX: 360, walkSpeedZ: 240, dashSpeed: 850, dashTicks: 16,
+      backdashSpeed: 850, backdashTicks: 14, jumpSpeedY: 1150, jumpSpeedX: 360,
+      airDash: { speed: 950, backSpeed: 850, ticks: 10, max: 2 },
+    });
+  });
+
+  it.each(GROUND)('%s', (id, name, button, startup, active, recovery, damage) => {
+    const m = move(id);
+    expect(m).toMatchObject({
+      name, type: 'strike', group: 'normal', stance: 'ground', strength: strengthOf(button), startup, active, recovery,
+      chainStep: chainIds.indexOf(id) + 1, input: { motion: 'none', buttons: [button] }, endsOnLanding: false,
+    });
+    expect(onlyHit(m)).toMatchObject({ damage, fromFrame: startup + 1, toFrame: startup + active, launch: null, knockdown: false });
+  });
+
+  it.each(AIR)('%s', (id, name, button, startup, active, recovery, airRecovery, damage) => {
+    const m = move(id);
+    const chainStep = AIR.findIndex((r) => r[0] === id) + 1;
+    expect(m).toMatchObject({
+      name, type: 'strike', group: 'normal', stance: 'air', strength: strengthOf(button), startup, active, recovery, airRecovery, chainStep,
+      input: { motion: 'none', buttons: [button] }, endsOnLanding: true,
+    });
+    const h = onlyHit(m);
+    expect(h).toMatchObject({ damage, push: 400, fromFrame: startup + 1, toFrame: startup + active, knockdown: chainStep >= 5 });
+    // The two air finishers, and only they, have a spike with a bounce.
+    expect(h.spike).toEqual(chainStep >= 5 ? { vx: 40, speedDown: 1500, bounceSpeed: 1500 } : undefined);
+  });
+
+  it.each(COMMAND)('%s', (id, name, button, startup, active, recovery, damage, blockStun) => {
+    const m = move(id);
+    expect(m).toMatchObject({
+      name, type: 'strike', group: 'command', stance: 'ground', strength: 'heavy', chainStep: null, startup, active, recovery,
+      input: { motion: 'forward', buttons: [button] },
+    });
+    const launch = id === 'uplink-palm' ? { vx: 300, vy: 1300 } : null;
+    expect(onlyHit(m)).toMatchObject({ damage, blockStun, fromFrame: startup + 1, toFrame: startup + active, launch, knockdown: !launch });
+  });
+
+  for (const row of SPECIALS) {
+    it.each(SUFFIXES)(`${row.id}-%s`, (x) => {
+      const i = SUFFIXES.indexOf(x);
+      const m = move(`${row.id}-${x}`);
+      const [startup, active, recovery] = row.frames[i]!;
+      expect(m).toMatchObject({
+        name: row.name, type: row.type, group: 'special', strength: 'special', stance: row.stance, chainStep: null, startup, active, recovery,
+        input: { motion: row.motion, buttons: [row.buttons[i]] },
+      });
+      const hit = m.projectile?.hit ?? m.beam?.hit ?? m.hits[0];
+      expect(hit?.damage ?? null).toBe(row.damage[i]);
+    });
+  }
+
+  it('static hurl', () => {
+    expect(move('static-hurl')).toMatchObject({
+      name: 'Static hurl', type: 'grab', group: 'throw', strength: 'medium', stance: 'ground', startup: 6, active: 1, recovery: 26,
+      input: { motion: 'none', buttons: ['lp', 'lk'] },
+      grab: {
+        rangeTmm: 7500, depthTmm: 3000, damage: 40, holdTicks: 24,
+        holdHits: { count: 2, firstTick: 8, gapTicks: 8, damage: 20 }, throw: { vx: 700, vy: 900 },
+      },
+    });
+  });
+
+  it('prism flood: any punch, the same data', () => {
+    const first = move('prism-flood-l');
+    for (const [i, id] of hyperIds.entries()) {
+      const m = move(id);
+      expect(m).toMatchObject({
+        name: 'Prism flood', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 10, active: 60, recovery: 36,
+        freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, safe: [],
+        beam: { box: { x: 4000, y: 5000, w: 80000, h: 12000, depth: 9000 }, hitEveryTicks: 3, hit: { damage: 20 } },
+      });
+      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
+    }
+  });
+});
+
+describe('beamtech: cancels', () => {
+  const both = ['hit', 'guard'];
+
+  it.each(chainIds)('%s cancels into the chain, command normals, specials and the hyper', (id) => {
+    const m = move(id);
+    const window = { on: both, fromFrame: m.startup + 1, toFrame: m.startup + m.active + m.recovery };
+    expect(m.cancels).toEqual(['chain', 'command', 'special', 'hyper'].map((into) => ({ into, ...window })));
+  });
+
+  it.each(AIR.map((r) => r[0]))('%s cancels into the air chain, and into the double jump on hit, to frame 44', (id) => {
+    const m = move(id);
+    const window = { fromFrame: m.startup + 1, toFrame: 44 };
+    expect(m.cancels).toEqual([{ into: 'chain', on: both, ...window }, { into: 'jump', on: ['hit'], ...window }]);
+  });
+
+  it('the launcher cancels into the jump, on hit, in its recovery frames', () => {
+    expect(move('uplink-palm').cancels).toEqual([{ into: 'jump', on: ['hit'], fromFrame: 15, toFrame: 37 }]);
+  });
+
+  it.each(['glint-bolt', 'lumen-lance', 'beacon-pillar'].flatMap(idsOf))('%s cancels into the hyper until recovery frame 8', (id) => {
+    const m = move(id);
+    expect(m.cancels).toEqual([{ into: 'hyper', on: both, fromFrame: m.startup + 1, toFrame: m.startup + m.active + 8 }]);
+  });
+
+  it('the other moves have no cancel', () => {
+    for (const id of ['ground-loop', ...idsOf('burner-lift'), ...idsOf('slant-bolt'), 'static-hurl', ...hyperIds]) expect(move(id).cancels, id).toEqual([]);
+  });
+});
+
+describe('beamtech: balance against the brawler', () => {
+  const normalsOf = (style: string, stance: Move['stance']): Move[] =>
+    styles.find((s) => s.id === style)!.moves.map(move)
+      .filter((m) => m.group === 'normal' && m.stance === stance).sort((a, b) => a.chainStep! - b.chainStep!);
+  const ground = normalsOf('beamtech', 'ground');
+  const foxGround = normalsOf('brawler', 'ground');
+  /** The advantage at the first active frame (docs/CONTRACT.md, section 3). */
+  const advantage = (m: Move, stun: 'hitStun' | 'blockStun'): number => onlyHit(m)[stun] - (m.active + m.recovery - 1);
+
+  it('the full chain does 315 damage, 12.5 percent less than the 360 of the brawler', () => {
+    const sum = (list: readonly Move[]): number => list.reduce((n, m) => n + onlyHit(m).damage, 0);
+    expect([sum(ground), sum(foxGround)]).toEqual([315, 360]);
+  });
+
+  it('each ground normal starts 1 tick later than the one of the brawler, and each air normal at the same time', () => {
+    expect(ground.map((m, i) => m.startup - foxGround[i]!.startup)).toEqual([1, 1, 1, 1, 1, 1]);
+    const foxAir = normalsOf('brawler', 'air');
+    expect(normalsOf('beamtech', 'air').map((m, i) => m.startup - foxAir[i]!.startup)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it('the advantage: on guard, the light normals are as the ones of the brawler, and the others are 1 tick worse', () => {
+    expect(ground.map((m) => [advantage(m, 'hitStun'), advantage(m, 'blockStun')])).toEqual(GROUND.map((r) => [r[7], r[8]]));
+    expect(ground.map((m, i) => advantage(m, 'hitStun') - advantage(foxGround[i]!, 'hitStun'))).toEqual([0, 1, 0, 0, 0, 0]);
+    expect(ground.map((m, i) => advantage(m, 'blockStun') - advantage(foxGround[i]!, 'blockStun'))).toEqual([0, 0, -1, -1, -1, -1]);
+  });
+
+  it('each ground normal has the push of the brawler normal on its button', () => {
+    expect(ground.map((m) => onlyHit(m).push)).toEqual(foxGround.map((m) => onlyHit(m).push));
+  });
+
+  it('a hit leaves enough stun for each later chain step', () => {
+    for (const m of ground) {
+      const later = ground.filter((o) => o.chainStep! > m.chainStep!).map((o) => o.startup);
+      expect(onlyHit(m).hitStun, m.id).toBeGreaterThan(Math.max(0, ...later));
+    }
+  });
+
+  it('the bolt recovers 4 ticks sooner than the fox fire, and does 20 damage less', () => {
+    for (const x of SUFFIXES) {
+      const [bolt, fire] = [move(`glint-bolt-${x}`), move(`fox-fire-${x}`)];
+      expect([fire.recovery - bolt.recovery, fire.projectile!.hit.damage - bolt.projectile!.hit.damage]).toEqual([4, 20]);
+    }
+  });
+
+  it('the hyper does 400 damage before the scale, and the one of the brawler does 374', () => {
+    // A beam hits on its first active tick, then one time every `hitEveryTicks`.
+    const sum = (id: string): number => {
+      const { active, beam } = move(id);
+      return Math.ceil(active / beam!.hitEveryTicks) * beam!.hit.damage;
+    };
+    expect(sum('prism-flood-l')).toBe(400);
+    expect(sum('nine-tail-flare-l')).toBe(374);
+  });
+
+  it('a jump of the fox with an air normal reaches the ceiling of the flight', () => {
+    const { jumpSpeedY, gravity } = ctx.movementByFighter.get('fox')!;
+    const apex = Math.floor(jumpSpeedY ** 2 / (2 * gravity));
+    const tops = normalsOf('brawler', 'air').map((m) => apex + onlyHit(m).box.y + onlyHit(m).box.h);
+    expect(Math.max(...tops)).toBeGreaterThan(move('burner-lift-l').buff!.flight!.maxYTmm);
+  });
+
+  it('has the longest beams of the roster', () => {
+    const far = (m: Move): number => m.beam!.box.x + m.beam!.box.w;
+    const beams = ctx.content.moves.filter((m) => m.beam);
+    const others = beams.filter((m) => !listed.includes(m.id));
+    expect(far(move('prism-flood-l'))).toBeGreaterThan(Math.max(...others.map(far)));
+    expect(others.filter((m) => m.group === 'special')).toEqual([]);
+  });
+
+  it('no move of the style has safe frames or armor', () => {
+    expect(listed.map(move).filter((m) => m.safe.length > 0 || m.armor).map((m) => m.id)).toEqual([]);
+  });
+});
+
+// --- the moves in play ------------------------------------------------------------------------------------------
+
+const mask = (buttons: readonly Button[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.indexOf(b)), 0);
+const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>>> = {
+  forward: [[1, 0]],
+  qcf: [[0, 1], [1, 1], [1, 0]],
+  rise: [[1, 0], [0, 1], [1, 1]],
+  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
+};
+
+interface SimOptions {
+  dummy?: string;
+  /** The distance between the two fighters. Default: 0.05 m after the contact of the push boxes. */
+  distance?: number;
+  facing?: Facing;
+  mode?: DummyMode;
+}
+
+/** Plays real inputs of Diode through `step`. */
+class Sim {
+  state: GameState;
+  readonly events: GameEvent[] = [];
+
+  constructor(options: SimOptions = {}) {
+    const { dummy = 'dummy', facing = 1, mode = 'stand' } = options;
+    this.state = createGame({ seed: 1, playerFighter: 'protogen', dummyFighter: dummy }, ctx);
+    const half = [this.f, this.dummy].map((f) => f.pos.x - pushBox(f, ctx).x0).reduce((a, b) => a + b, 0);
+    this.f.pos.x = 60000;
+    this.f.facing = facing;
+    this.dummy.pos.x = 60000 + facing * (options.distance ?? half + 500);
+    this.dummy.facing = facing === 1 ? -1 : 1;
+    this.tick(2, [{ kind: 'set-dummy-mode', mode }]);
+  }
+
+  get f(): FighterState {
+    return this.state.fighters[PLAYER]!;
+  }
+
+  get dummy(): FighterState {
+    return this.state.fighters[DUMMY]!;
+  }
+
+  /** The distance between the two fighters along the facing of the player. */
+  get gap(): number {
+    return (this.dummy.pos.x - this.f.pos.x) * this.f.facing;
+  }
+
+  tick(count = 1, commands: Command[] = []): void {
+    for (let i = 0; i < count; i++) {
+      const result = step(this.state, i === 0 ? commands : [], ctx);
+      this.state = result.state;
+      this.events.push(...result.events);
+    }
+  }
+
+  /** `fwd` is relative to the facing. */
+  hold(fwd: Sign, z: Sign, buttons: readonly Button[], ticks = 1): void {
+    const x = (fwd * this.f.facing || 0) as Sign;
+    this.tick(ticks, [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask(buttons) }]);
+  }
+
+  press(...buttons: Button[]): void {
+    this.hold(0, 0, buttons);
+    this.hold(0, 0, []);
+  }
+
+  /** The stick steps of a move, with no button. */
+  motion(m: Move): void {
+    for (const [x, z] of STEPS[m.input.motion] ?? []) this.hold(x, z, [], 2);
+  }
+
+  /** The buttons of a move, with the stick on the last step of its motion. */
+  finish(m: Move): void {
+    const [x, z] = STEPS[m.input.motion]?.at(-1) ?? [0, 0];
+    this.hold(x, z, m.input.buttons);
+    this.hold(0, 0, []);
+  }
+
+  /** The motion and the buttons of a move. */
+  input(m: Move): void {
+    this.motion(m);
+    this.finish(m);
+  }
+
+  /** The motion, then the target goes to this distance, then the buttons. So the walk of the motion does not count. */
+  inputAt(m: Move, distance: number): void {
+    this.motion(m);
+    this.dummy.pos.x = this.f.pos.x + this.f.facing * distance;
+    this.finish(m);
+  }
+
+  /** Two taps forward, or two taps back with GRD held. The last tap is on the last tick. */
+  taps(fwd: Sign): void {
+    const lock: readonly Button[] = fwd === -1 ? ['guard'] : [];
+    this.hold(0, 0, lock);
+    this.hold(fwd, 0, lock, 2);
+    this.hold(0, 0, lock, 2);
+    this.hold(fwd, 0, lock);
+  }
+
+  until(done: () => boolean, what: string): void {
+    for (let i = 0; !done(); i++) {
+      if (i > 600) throw new Error(`${what} did not come`);
+      this.tick();
+    }
+  }
+
+  untilFrame(frame: number): void {
+    this.until(() => this.f.move?.frame === frame, `frame ${frame}`);
+  }
+
+  untilHit(id: string): void {
+    this.until(() => this.f.move?.moveId === id && this.f.move.result === 'hit', `the hit of ${id}`);
+  }
+
+  /** A jump straight up, to this tick of it. */
+  jump(tick: number): void {
+    this.press('jump');
+    this.until(() => this.f.status === 'air' && this.f.statusTicks >= tick, `tick ${tick} of the jump`);
+  }
+
+  /** The burner lift, to the first tick that Diode is free in the flight. */
+  fly(x: string, distance: number): void {
+    this.inputAt(move(`burner-lift-${x}`), distance);
+    this.until(() => this.f.status === 'air', 'a free fighter in flight');
+  }
+
+  settle(): void {
+    this.until(() => this.state.fighters.every((f) => f.grounded && (f.status === 'neutral' || f.status === 'guard'))
+      && this.state.projectiles.length === 0 && this.dummy.combo.hits === 0, 'the end');
+  }
+
+  /** Presses these ground normals. Each one must hit. Each press comes `late` ticks after the hit stop. */
+  chain(ids: readonly string[], late = 0): void {
+    for (const [i, id] of ids.entries()) {
+      if (i > 0) {
+        this.until(() => this.f.hitStop === 0, 'the end of the hit stop');
+        this.tick(late);
+      }
+      this.press(...move(id).input.buttons);
+      this.untilHit(id);
+    }
+  }
+
+  all(name: GameEvent['name']): GameEvent[] {
+    return this.events.filter((e) => e.name === name);
+  }
+
+  started(): unknown[] {
+    return this.all('move_started').filter((e) => e.detail.fighter === PLAYER).map((e) => e.detail.moveId);
+  }
+
+  /** The frames and the reason of the end of each move of the player. */
+  ended(): unknown[] {
+    return this.all('move_ended').filter((e) => e.detail.fighter === PLAYER).map((e) => [e.detail.frames, e.detail.reason]);
+  }
+
+  /** [hits, damage] of each combo. */
+  combos(): unknown[] {
+    return this.all('combo_ended').map((e) => [e.detail.hits, e.detail.damage]);
+  }
+
+  /** The moves and the damage of the hits of the player. */
+  hits(): (readonly [unknown, unknown])[] {
+    return this.all('hit').filter((e) => e.detail.attacker === PLAYER).map((e) => [e.detail.moveId, e.detail.damage]);
+  }
+
+  /** The reasons of the ends of the flights. */
+  flightEnds(): unknown[] {
+    return this.all('buff_ended').map((e) => e.detail.reason);
+  }
+
+  fill(): this {
+    this.f.meter = rules.meter.barPoints;
+    return this;
+  }
+
+  /** The next tick is the first active frame of this move of the opponent, which fights now. */
+  strikeNow(m: Move): void {
+    Object.assign(this.dummy, {
+      control: 'player', status: 'move', statusTicks: m.startup,
+      move: { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
+    });
+  }
+}
+
+const dummies = fighters.map((f) => f.id);
+/** The ground moves with a hit or a grab. */
+const groundIds = listed.filter((id) => move(id).stance === 'ground' && move(id).type !== 'self');
+/** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
+const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
+/** The distance to the target where a move does its work, when it is not near. */
+const PLACES: Readonly<Record<string, number>> = {
+  'beacon-pillar-m': 21000, 'beacon-pillar-h': 33000, 'slant-bolt-l': 12000, 'slant-bolt-m': 15000, 'slant-bolt-h': 27000,
+};
+const { airDash } = diode.movement!;
+const FLIGHT = { speedX: 420, speedY: 320, maxYTmm: 22000 };
+
+describe.each([1, -1] as const)('beamtech in play, facing %i', (facing) => {
+  it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
+    for (const dummy of dummies) {
+      const sim = new Sim({ dummy, facing }).fill();
+      sim.inputAt(move(id), PLACES[id] ?? sim.gap);
+      sim.settle();
+      expect(sim.started(), dummy).toEqual([id]);
+      expect(sim.hits().length + sim.all('grab_connected').length, `${id} on ${dummy}`).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(idsOf('slant-bolt'))('%s starts in the air and touches each body of the roster', (id) => {
+    for (const dummy of dummies) {
+      const sim = new Sim({ dummy, facing, distance: PLACES[id]! });
+      sim.jump(20);
+      sim.input(move(id));
+      sim.settle();
+      expect(sim.started(), dummy).toEqual([id]);
+      expect(sim.hits(), `${id} on ${dummy}`).toEqual([[id, 45]]);
+    }
+  });
+
+  it.each(GROUND)('%s has the measured advantage of its table', (id, ...row) => {
+    for (const [mode, name, advantage] of [['stand', 'hit', row[6]], ['guard-all', 'guarded', row[7]]] as const) {
+      const sim = new Sim({ facing, mode });
+      sim.input(move(id));
+      sim.settle();
+      expect(sim.all(name).map((e) => e.detail.advantage), mode).toEqual([advantage]);
+    }
+  });
+
+  it('a quarter circle after a walk forward stays a quarter circle, because it comes first in the style list', () => {
+    for (const id of ['glint-bolt-l', 'lumen-lance-l']) {
+      const sim = new Sim({ facing });
+      sim.hold(1, 0, [], 3);
+      sim.input(move(id));
+      sim.settle();
+      expect(sim.started()).toEqual([id]);
+    }
+  });
+
+  it('the signature test: the flight of 180 ticks, with a light bolt from the ceiling', () => {
+    const sim = new Sim({ facing });
+    sim.inputAt(move('burner-lift-m'), 30000);
+    sim.untilFrame(11);
+    expect(sim.f.grounded).toBe(false);
+    expect(sim.all('buff_started').map((e) => e.detail)).toEqual([{ fighter: PLAYER, moveId: 'burner-lift-m', ticks: 180, style: null }]);
+    const start = sim.all('buff_started')[0]!.time;
+    const { y } = sim.f.pos;
+    // The design says about 0.3 m.
+    expect(Math.abs(y - 3000)).toBeLessThanOrEqual(500);
+    for (let i = 0; i < 60; i++) {
+      sim.tick();
+      expect(sim.f.pos.y).toBe(y);
+    }
+    sim.hold(0, -1, [], 65);
+    expect(sim.f.pos.y).toBe(FLIGHT.maxYTmm);
+    sim.input(move('slant-bolt-l'));
+    sim.until(() => sim.all('projectile_spawned').length === 1, 'the bolt');
+    const shot = sim.all('projectile_spawned')[0]!.time;
+    sim.until(() => sim.f.status === 'air', 'the end of the shot');
+    expect(sim.all('move_ended').at(-1)!.time - shot).toBe(14);
+    expect(sim.f.buff).not.toBeNull();
+    expect(sim.f.grounded).toBe(false);
+    sim.until(() => sim.all('projectile_ended').length === 1, 'the end of the bolt');
+    expect(sim.hits()).toEqual([['slant-bolt-l', 45]]);
+    sim.until(() => sim.all('buff_ended').length === 1, 'the end of the flight');
+    expect(sim.all('buff_ended')[0]).toMatchObject({ time: start + 181, detail: { moveId: 'burner-lift-m', reason: 'time' } });
+    const high = sim.f.pos.y;
+    sim.tick(5);
+    expect(sim.f.pos.y).toBeLessThan(high);
+    sim.settle();
+    expect(sim.all('buff_ended')).toHaveLength(1);
+  });
+});
+
+describe('beamtech in play: the beam (section 5.1 of the design)', () => {
+  it.each([['l', 34000, 3, 63], ['m', 49000, 4, 80], ['h', 64000, 5, 95]] as const)('lumen lance %s reaches %i and hits %i times, one hit every 4 ticks', (x, far, hits, damage) => {
+    const id = `lumen-lance-${x}`;
+    // The body of the target has a half width of 0.25 m. The push of the first hits must not take it out of the beam.
+    const sim = new Sim();
+    sim.inputAt(move(id), far - 2000);
+    sim.settle();
+    expect(sim.combos()).toEqual([[hits, damage]]);
+    const times = sim.all('hit').map((e) => e.time);
+    expect(times.map((t) => t - times[0]!)).toEqual(times.map((_, i) => 4 * i));
+    const miss = new Sim();
+    // The wall must not stop the target nearer than this.
+    miss.f.pos.x = 20000;
+    miss.inputAt(move(id), far + 2600);
+    miss.settle();
+    expect(miss.hits()).toEqual([]);
+  });
+
+  it('prism flood hits 20 times, near and at 8 m', () => {
+    for (const distance of [6000, 80000]) {
+      const sim = new Sim().fill();
+      sim.f.pos.x = 20000;
+      sim.inputAt(move('prism-flood-l'), distance);
+      sim.settle();
+      expect(sim.hits().map((h) => h[1])).toEqual([20, 20, 18, 16, 14, 12, 10, 8, ...Array.from({ length: 12 }, () => 6)]);
+      expect(sim.f.meter).toBe(0);
+    }
+  });
+
+  it('a hit on Diode ends the beam', () => {
+    const sim = new Sim({ dummy: 'fox' });
+    sim.inputAt(move('lumen-lance-h'), 8000);
+    sim.untilFrame(18);
+    // The opponent stands beside the beam. Its kick has a wide depth, and it comes on the first tick of the beam.
+    sim.strikeNow(move('crescent-tail-l'));
+    sim.dummy.pos.z = sim.f.pos.z + 6000;
+    sim.settle();
+    expect(sim.all('beam_ended').map((e) => e.detail.reason)).toEqual(['owner_hit']);
+    expect(sim.ended()).toEqual([[19, 'hit']]);
+  });
+
+  it('a target over the beam takes no hit: a jump beats the lance', () => {
+    const sim = new Sim();
+    sim.inputAt(move('lumen-lance-l'), 20000);
+    sim.untilFrame(14);
+    Object.assign(sim.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 400, z: 0 } });
+    sim.dummy.pos.y = 14000;
+    sim.settle();
+    expect(sim.hits()).toEqual([]);
+  });
+});
+
+describe('beamtech in play: a strike at a distance (section 5.2 of the design)', () => {
+  it.each([['l', 9000, 80], ['m', 21000, 85], ['h', 33000, 90]] as const)('beacon pillar %s stands at %i, and only there', (x, place, damage) => {
+    const id = `beacon-pillar-${x}`;
+    for (const distance of [6000, 9000, 15000, 21000, 27000, 33000, 40000]) {
+      const sim = new Sim();
+      sim.inputAt(move(id), distance);
+      sim.settle();
+      // The half width of the column is 0.40 m, and the half width of the body is 0.25 m.
+      const touches = Math.abs(distance - place) < 6500;
+      expect(sim.hits(), `${id} at ${distance}`).toEqual(touches ? [[id, damage]] : []);
+      expect(sim.all('knocked_down'), `${id} at ${distance}`).toHaveLength(touches ? 1 : 0);
+    }
+  });
+
+  it.each([['l', 9000], ['m', 21000], ['h', 33000]] as const)('beacon pillar %s takes a target at the height of a jump', (x, place) => {
+    const sim = new Sim();
+    const m = move(`beacon-pillar-${x}`);
+    sim.inputAt(m, place);
+    sim.untilFrame(m.startup);
+    Object.assign(sim.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+    sim.dummy.pos.y = 20000;
+    sim.settle();
+    expect(sim.hits()).toHaveLength(1);
+  });
+});
+
+describe('beamtech in play: the shots (section 5.3 of the design)', () => {
+  /** The path of the one shot in the room: its steps, and the reason of its end. */
+  function flight(sim: Sim): { steps: (readonly [number, number])[]; reason: unknown } {
+    sim.until(() => sim.state.projectiles.length === 1, 'the shot');
+    const steps: (readonly [number, number])[] = [];
+    let last = { ...sim.state.projectiles[0]!.pos };
+    for (;;) {
+      sim.tick();
+      const shot = sim.state.projectiles[0];
+      if (!shot) break;
+      steps.push([shot.pos.x - last.x, shot.pos.y - last.y]);
+      last = { ...shot.pos };
+    }
+    return { steps, reason: sim.all('projectile_ended')[0]!.detail.reason };
+  }
+
+  it.each([['l', 600, -600, 'floor'], ['m', 800, -400, 'life'], ['h', 1000, -200, 'life']] as const)('slant bolt %s goes %i forward and %i up for each tick, and from the ceiling it ends by its %s', (x, vx, vy, reason) => {
+    const sim = new Sim();
+    sim.f.pos.x = 5000;
+    sim.fly('h', 110000);
+    sim.hold(0, -1, [], 65);
+    sim.input(move(`slant-bolt-${x}`));
+    const shot = flight(sim);
+    expect(shot.steps.every(([dx, dy]) => dx === vx && dy === vy)).toBe(true);
+    expect(shot.reason).toBe(reason);
+    // From a jump, the floor ends each bolt.
+    const low = new Sim({ distance: 58000 });
+    low.jump(20);
+    low.input(move(`slant-bolt-${x}`));
+    expect(flight(low).reason).toBe('floor');
+  });
+
+  it.each([['l', 63000], ['m', 85500], ['h', 108000]] as const)('glint bolt %s flies %i along the stage at one height', (x, distance) => {
+    const sim = new Sim();
+    const m = move(`glint-bolt-${x}`);
+    sim.input(m);
+    // The bolt starts at the left wall, and the target is out of its way.
+    sim.f.pos.x = 3000;
+    sim.dummy.pos.x = 60000;
+    sim.dummy.pos.z = 27000;
+    sim.f.pos.z = 5000;
+    const shot = flight(sim);
+    // The first and the last tick of its life are not in the steps.
+    expect((shot.steps.length + 2) * m.projectile!.speed).toBe(distance);
+    expect(shot.steps.every(([, dy]) => dy === 0)).toBe(true);
+    expect(shot.reason).toBe('life');
+  });
+
+  it('the wall of shots: the three bolts are in the room at the same time, and each record has one', () => {
+    const sim = new Sim();
+    sim.f.pos.x = 3000;
+    sim.dummy.pos.x = 117000;
+    for (const x of SUFFIXES) {
+      sim.until(() => sim.f.status === 'neutral', 'a free fighter');
+      sim.input(move(`glint-bolt-${x}`));
+    }
+    sim.until(() => sim.all('projectile_spawned').length === 3, 'the third bolt');
+    expect(sim.state.projectiles.map((p) => p.moveId)).toEqual(idsOf('glint-bolt'));
+    const again = new Sim({ distance: 58000 });
+    again.input(move('glint-bolt-l'));
+    again.until(() => again.f.status === 'neutral', 'a free fighter');
+    again.input(move('glint-bolt-l'));
+    // The bolt is still in the room, so the punch gives the normal.
+    expect(again.started()).toEqual(['glint-bolt-l', 'spark-jab']);
+  });
+});
+
+describe('beamtech in play: the lift and the flight (sections 5.4 and 5.5 of the design)', () => {
+  it.each([['l', 15, 120, 2928], ['m', 19, 180, 3472], ['h', 23, 240, 3800]] as const)('burner lift %s has no hit. It has %i frames, and it gives a flight of %i ticks from the height %i', (x, frames, ticks, height) => {
+    const sim = new Sim();
+    sim.input(move(`burner-lift-${x}`));
+    sim.until(() => sim.all('buff_started').length === 1, 'the flight');
+    expect(sim.f.pos.y).toBe(height);
+    sim.settle();
+    expect(sim.all('hit')).toEqual([]);
+    expect(sim.f.meter).toBe(0);
+    expect(sim.ended()).toEqual([[frames, 'done']]);
+    const [start, end] = [sim.all('buff_started')[0]!, sim.all('buff_ended')[0]!];
+    expect(start.detail.ticks).toBe(ticks);
+    expect([end.time - start.time, end.detail.reason]).toEqual([ticks + 1, 'time']);
+  });
+
+  it('the stick moves Diode in flight: 420 along the stage and 320 up and down', () => {
+    const sim = new Sim();
+    sim.fly('h', 50000);
+    const from = { ...sim.f.pos };
+    sim.hold(1, -1, [], 10);
+    expect(sim.f.pos).toMatchObject({ x: from.x + 4200, y: from.y + 3200 });
+    sim.hold(0, 1, [], 5);
+    expect(sim.f.pos).toMatchObject({ x: from.x + 4200, y: from.y + 1600 });
+    expect(move('burner-lift-h').buff!.flight).toEqual(FLIGHT);
+  });
+
+  it('a press of JMP, the floor and a hit end the flight', () => {
+    const jump = new Sim();
+    jump.fly('l', 50000);
+    jump.press('jump');
+    expect(jump.flightEnds()).toEqual(['input']);
+    const floor = new Sim();
+    floor.fly('l', 50000);
+    floor.hold(0, 1, [], 15);
+    expect(floor.flightEnds()).toEqual(['landing']);
+    expect(floor.f).toMatchObject({ grounded: true, status: 'neutral' });
+    const hit = new Sim({ dummy: 'fox' });
+    hit.fly('l', 8000);
+    // GRD is held, and there is no guard in flight.
+    hit.hold(0, 0, ['guard'], 3);
+    expect(hit.f.status).toBe('air');
+    hit.strikeNow(move('crescent-tail-l'));
+    hit.settle();
+    expect(hit.flightEnds()).toEqual(['hit']);
+    expect(hit.all('guarded')).toEqual([]);
+    expect(hit.all('hit').map((e) => e.detail.target)).toEqual([PLAYER]);
+  });
+
+  it.each([['hit', 'stand'], ['guard', 'guard-all']] as const)('a ground normal cancels into the lift on %s', (result, mode) => {
+    const sim = new Sim({ mode });
+    sim.press('mp');
+    sim.until(() => sim.f.move?.result === result, `the ${result}`);
+    sim.input(move('burner-lift-l'));
+    sim.settle();
+    expect(sim.started()).toEqual(['arc-palm', 'burner-lift-l']);
+    expect(sim.all('buff_started')).toHaveLength(1);
+  });
+});
+
+describe('beamtech in play: the air dash (section 5.6 of the design)', () => {
+  it.each([[1, 9500], [-1, -8500]] as const)('the taps %i move Diode %i along the stage at one height, in a jump and in flight', (fwd, distance) => {
+    for (const flies of [false, true]) {
+      const sim = new Sim({ distance: 40000 });
+      if (flies) sim.fly('h', 40000);
+      else sim.jump(12);
+      sim.taps(fwd);
+      const { y } = sim.f.pos;
+      // The tick that starts the dash is the first of its ticks.
+      const from = sim.f.pos.x - sim.f.vel.x;
+      sim.hold(0, 0, [], airDash!.ticks - 1);
+      expect(sim.f.pos).toMatchObject({ x: from + distance, y });
+      expect(sim.all('air_dash_ended').map((e) => e.detail.reason)).toEqual(['time']);
+      expect(sim.f.buff !== null).toBe(flies);
+      sim.tick(3);
+      if (flies) expect(sim.f.pos.y).toBe(y);
+      else expect(sim.f.pos.y).toBeLessThan(y);
+    }
+  });
+
+  it('one time in the air has two air dashes, and the landing gives them back', () => {
+    const sim = new Sim({ distance: 50000 });
+    const dashes = (): number => sim.all('dash_started').filter((e) => e.detail.air === true).length;
+    sim.fly('h', 50000);
+    for (let i = 0; i < 3; i++) {
+      sim.taps(1);
+      sim.hold(0, 0, [], airDash!.ticks);
+    }
+    expect(sim.f.grounded).toBe(false);
+    expect(dashes()).toBe(2);
+    sim.settle();
+    sim.jump(12);
+    sim.taps(1);
+    expect(dashes()).toBe(3);
+  });
+});
+
+describe('beamtech in play: a move that ends in the air (section 5.7 of the design)', () => {
+  it.each(AIR)('%s ends after its air recovery, in a jump and in flight, and it can start again', (id, _name, button, startup, active, _recovery, airRecovery) => {
+    for (const flies of [false, true]) {
+      const sim = new Sim({ distance: 40000 });
+      if (flies) sim.fly('h', 40000);
+      else sim.jump(1);
+      const { y } = sim.f.pos;
+      sim.press(button);
+      sim.until(() => sim.f.status === 'air', 'the end of the move');
+      expect(sim.f.grounded).toBe(false);
+      expect(sim.ended().at(-1)).toEqual([startup + active + airRecovery, 'done']);
+      if (flies) expect(sim.f.pos.y).toBe(y);
+      sim.press(button);
+      expect(sim.started().slice(-2)).toEqual([id, id]);
+      expect(sim.f.airJumpsUsed).toBe(0);
+    }
+  });
+
+  it.each([['l', 25], ['m', 26], ['h', 27]] as const)('slant bolt %s ends after %i frames, and the flight goes on', (x, frames) => {
+    const sim = new Sim();
+    sim.fly('h', 50000);
+    sim.hold(0, -1, [], 30);
+    sim.input(move(`slant-bolt-${x}`));
+    sim.until(() => sim.f.status === 'air', 'the end of the shot');
+    expect(sim.ended().at(-1)).toEqual([frames, 'done']);
+    expect(sim.f.buff).not.toBeNull();
+    sim.press('lp');
+    expect(sim.started().at(-1)).toBe('air-spark');
+  });
+
+  it('in flight, a low glide kick touches a standing target', () => {
+    const sim = new Sim();
+    sim.fly('m', 8000);
+    sim.press('mk');
+    sim.settle();
+    expect(sim.hits()).toEqual([['glide-kick', 50]]);
+  });
+});
+
+describe('beamtech in play: the throw, the guard and the meter', () => {
+  it('static hurl beats the guard, and its three hits do 78 damage with the scale', () => {
+    const sim = new Sim({ mode: 'guard-all' });
+    sim.input(move('static-hurl'));
+    sim.settle();
+    expect(sim.all('guarded')).toEqual([]);
+    expect(sim.combos()).toEqual([[3, 78]]);
+    // The design says about 2.8 m.
+    expect(Math.abs(sim.gap - 28000)).toBeLessThanOrEqual(1500);
+  });
+
+  it.each([
+    ['uplink-palm', -11], ['ground-loop', -13], ['beacon-pillar-l', -13], ['beacon-pillar-m', -15], ['beacon-pillar-h', -17],
+  ] as const)('%s on guard: %i', (id, advantage) => {
+    const sim = new Sim({ mode: 'guard-all' });
+    sim.inputAt(move(id), PLACES[id] ?? sim.gap);
+    sim.settle();
+    expect(sim.all('guarded').map((e) => e.detail.advantage)).toEqual([advantage]);
+  });
+
+  it.each([
+    ['glint-bolt-h', 1, 5], ['lumen-lance-l', 3, 2], ['lumen-lance-m', 4, 2], ['lumen-lance-h', 5, 2], ['prism-flood-l', 20, 2],
+  ] as const)('the guard stops each of the hits of %s: %i hits with a chip of %i', (id, hits, chip) => {
+    const sim = new Sim({ mode: 'guard-all' }).fill();
+    sim.input(move(id));
+    sim.settle();
+    expect(sim.hits()).toEqual([]);
+    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual(Array.from({ length: hits }, () => chip));
+  });
+
+  it.each([['glint-bolt-l', 80], ['lumen-lance-h', 400], ['beacon-pillar-l', 80]] as const)('%s gives %i meter', (id, points) => {
+    const sim = new Sim();
+    sim.input(move(id));
+    sim.settle();
+    expect(sim.f.meter).toBe(points);
+  });
+
+  it('the slowest move is the hyper: 136 ticks with its freeze, because a beam gives no hit stop to its owner', () => {
+    const sim = new Sim().fill();
+    sim.input(move('prism-flood-l'));
+    sim.settle();
+    const [start, end] = [sim.all('move_started')[0]!, sim.all('move_ended')[0]!];
+    // The first frame plays on the tick of the start.
+    expect(end.time - start.time + 1).toBe(136);
+  });
+});
+
+describe('beamtech in play: the combos (section 6 of the design)', () => {
+  const START = 6000;
+  const LATE = [0, 1, 2, 3];
+  const times = (count: number, id: string): string[] => Array.from({ length: count }, () => id);
+  const sixes = (count: number): number[] => Array.from({ length: count }, () => 6);
+
+  /** One combo, with these moves in the order of the hits, this damage of each hit and this sum. */
+  function expectCombo(sim: Sim, moves: readonly string[], damage: readonly number[], sum: number): void {
+    sim.settle();
+    expect(sim.hits()).toEqual(moves.map((id, i) => [id, damage[i]]));
+    expect(sim.combos()).toEqual([[moves.length, sum]]);
+  }
+
+  /** A motion and its button. The button comes `late` ticks after the hit stop. The motion takes 6 ticks. */
+  function cancelInto(sim: Sim, m: Move, late: number): void {
+    sim.until(() => sim.f.hitStop <= 6, 'the end of the hit stop');
+    sim.tick(late);
+    sim.input(m);
+  }
+
+  it.each(LATE)('combo 1, the chain into the lance: 9 hits and 267 damage, each press %i ticks late', (late) => {
+    const sim = new Sim({ distance: START });
+    sim.chain(chainIds, late);
+    cancelInto(sim, move('lumen-lance-l'), late);
+    expectCombo(sim, [...chainIds, ...times(3, 'lumen-lance-l')], [25, 30, 40, 44, 52, 51, 11, 8, 6], 267);
+  });
+
+  it.each(LATE)('combo 2, the bolt into the hyper: 24 hits and 347 damage, each press %i ticks late', (late) => {
+    const sim = new Sim({ distance: START }).fill();
+    const chain = ['arc-palm', 'coil-kick', 'halo-swing'];
+    sim.chain(chain, late);
+    cancelInto(sim, move('glint-bolt-h'), late);
+    // The bolt does not stop its owner, so the motion comes before its hit. A motion waits at most `motionButtonTicks` for
+    // its button, so it starts on frame 6 and not sooner.
+    sim.untilFrame(6);
+    for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
+    sim.untilHit('glint-bolt-h');
+    sim.tick(late);
+    sim.finish(move('prism-flood-l'));
+    expectCombo(sim, [...chain, 'glint-bolt-h', ...times(20, 'prism-flood-l')], [45, 55, 67, 40, 14, 12, 10, 8, ...sixes(16)], 347);
+  });
+
+  it.each(LATE)('combo 3, the pillar into the hyper: 21 hits and 261 damage, each press %i ticks late', (late) => {
+    const sim = new Sim().fill();
+    sim.inputAt(move('beacon-pillar-m'), 21000);
+    sim.untilHit('beacon-pillar-m');
+    sim.until(() => sim.f.hitStop <= 6, 'the hit stop');
+    for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
+    sim.tick(late);
+    sim.finish(move('prism-flood-l'));
+    expectCombo(sim, ['beacon-pillar-m', ...times(20, 'prism-flood-l')], [85, 20, 18, 16, 14, 12, 10, 8, ...sixes(13)], 261);
+  });
+
+  it.each(LATE)('the air route: 9 hits and 271 damage, with the spike and the bounce, each press %i ticks late', (late) => {
+    const sim = new Sim({ distance: START });
+    let hits = 1;
+    const press = (button: Button): void => {
+      sim.until(() => sim.f.hitStop === 0, 'the end of the hit stop');
+      sim.tick(late);
+      sim.press(button);
+    };
+    const strike = (button: Button): void => {
+      press(button);
+      hits += 1;
+      sim.until(() => sim.hits().length >= hits, `hit ${hits} (${button}), ${late} late`);
+    };
+    sim.input(move('uplink-palm'));
+    sim.until(() => sim.hits().length === 1 && sim.f.hitStop === 0 && (sim.f.move?.frame ?? 0) >= 15, 'the jump cancel');
+    press('jump');
+    for (const button of ['lp', 'lk', 'mp', 'mk'] as const) strike(button);
+    press('jump');
+    for (const button of ['lk', 'mk', 'hp'] as const) strike(button);
+    sim.until(() => sim.all('bounced').length === 1, 'the bounce');
+    sim.until(() => sim.f.grounded && sim.f.status === 'neutral', 'the landing');
+    // The body goes over the paw at the top of the bounce. The player waits for it to come down.
+    sim.until(() => sim.dummy.vel.y < 0 && sim.dummy.pos.y < 16000, 'the fall');
+    sim.press('lp');
+    expect(sim.all('jumped').map((e) => e.detail.kind)).toEqual(['follow', 'air']);
+    expectCombo(sim, ['uplink-palm', 'air-spark', 'glide-knee', 'air-arc', 'glide-kick', 'glide-knee', 'glide-kick', 'zenith-smash', 'spark-jab'],
+      [70, 25, 27, 36, 35, 18, 25, 28, 7], 271);
+  });
+
+  it.each(soft)('the full chain is one combo of 6 hits on %s', (dummy) => {
+    const sim = new Sim({ dummy });
+    sim.chain(chainIds);
+    sim.settle();
+    expect(sim.combos()).toEqual([[6, 242]]);
+  });
+});

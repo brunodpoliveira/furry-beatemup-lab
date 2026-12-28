@@ -130,6 +130,9 @@ The stun, the speeds and the meter:
 - A guarded hit gives half of the meter. No move has a meter value of its own.
 - A ground normal has the push of the brawler normal on the same button: 240, 240, 360, 360, 540 and 600.
 - An air normal has a push of 400, as each air normal of the brawler has.
+- The command normals and Beacon pillar have a push of 300, as the launcher of the brawler has.
+- An air finisher has a hit stun of 20. A hit with a launch or a knockdown on the ground has a hit stun of 0.
+- Each shot has a depth of 0.30 m. Each record of Slant bolt has at most one shot in the room.
 
 Diode has the normal body, so no scale changes the boxes.
 
@@ -241,7 +244,7 @@ It has no safe frames. An opponent that is already close hits Diode first.
 | Cancels | `none` | same | same |
 | Meter | `none` | same | same |
 
-The move has no hit. The flight starts about 0.3 m above the floor.
+The move has no hit. The flight starts 0.29, 0.35 or 0.38 m above the floor.
 In flight, Diode has its air normals, Slant bolt and the air dash. It has no guard.
 
 ### Slant bolt
@@ -262,6 +265,7 @@ In flight, Diode has its air normals, Slant bolt and the air dash. It has no gua
 | Meter | `80` | same | same |
 
 The light bolt goes down steeply. The heavy bolt goes far.
+From the ceiling of the flight, the floor ends the light bolt. The other two end by their life before the floor.
 After the air recovery, Diode is free in the air again.
 
 ### Static hurl (throw)
@@ -269,14 +273,15 @@ After the air recovery, Diode is free in the air again.
 | Field | Value |
 |---|---|
 | Frames | `6 / 1 / 26` |
-| Range | `0.70, depth 0.30` |
+| Range | `0.75, depth 0.30` |
 | Damage | `40, then 2 hold hits of 20` |
 | Hold | `24 ticks, hits on the hold ticks 8 and 16` |
 | End | `throw 700 / 900` |
 | Meter | `50 for each hit` |
 
 It beats the guard. The target lands about 2.8 m away, at the distance that this style wants.
-It does 80 damage. The throw of the fox does 100.
+It does 80 damage before the scale, and 78 with it, because it has three hits. The throw of the fox does 100.
+The range is the range of the throw of the fox. With 0.70 m, it missed the long body of a quad 0.05 m after the contact.
 
 ### Prism flood (hyper)
 
@@ -293,15 +298,15 @@ It does 80 damage. The throw of the fox does 100.
 | Meter | `0` |
 
 It is the move type of the hyper of the brawler, with other numbers: 8 m long and 1.2 m high.
-It does 400 damage before the scale. The hyper of the brawler does 330.
+It does 400 damage before the scale, and 190 alone with it. The hyper of the brawler does 374 before the scale: its data gives 17 hits of 22.
 
 ### Balance against the brawler
 
 - The full ground chain does `315` damage before the damage scale. The brawler does `360`. The difference is `-12.5` percent.
-- The fastest normal has a startup of `5`, so its first active frame is `6`.
+- The fastest ground normal has a startup of `5`, so its first active frame is `6`.
 - The chain is weak on purpose. The damage of this style comes from its shots.
 - The light normals are -1 and -2 on guard, as the ones of the brawler. The heavy normals are -7 and -8.
-- Each normal starts 1 tick later than the one of the brawler.
+- Each ground normal starts 1 tick later than the one of the brawler.
 
 ## 5. Signature mechanics
 
@@ -356,7 +361,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 ## 6. Combos
 
-No bot played these combos, because the core has no data for this style yet. PROPOSED: each one comes from the frame data.
+`tests/content-beamtech.test.ts` plays each combo with real inputs. Each press comes 0 to 3 ticks after the first possible tick. No bot plays them yet.
 
 - The dummy stands and does not guard.
 - A test passes when one `combo_ended` event shows the hits and the damage of the result line.
@@ -382,6 +387,7 @@ No bot played these combos, because the core has no data for this style yet. PRO
 - Each hit: `45, 55, 67, 40, 14, 12, 10, 8, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6`.
 - Why it connects: the hit stun of Halo swing is 23, and the heavy bolt starts in 14.
 - The hyper cancels the bolt in the frames 15 to 23, after the bolt hits.
+- The bolt hits on frame 16 or later. The motion of the hyper waits at most 10 ticks for its button, so it must not come too early in the bolt.
 
 ### Combo 3: the pillar into the hyper
 
