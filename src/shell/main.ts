@@ -12,6 +12,8 @@ import { fighterErrors, parseShellOptions, recordFrame, type ShellHook } from '.
 import { createHud } from './hud.ts';
 import { DEFAULT_LAYOUT, gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, LAYOUTS, nextLayout, type PresetId } from './input.ts';
 import { ticksDue } from './loop.ts';
+import { layoutNames, PAD_NAMES, type ButtonNames } from './move-list.ts';
+import { createMovePanel } from './move-panel.ts';
 import { beamPan, soundCues } from './sound-cues.ts';
 import { createSound } from './sound.ts';
 import { createView } from './view.ts';
@@ -66,6 +68,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const view = createView(view3d, ctx, { boxes: options.boxes });
   const hud = createHud(hudEl, ctx, options.hud);
   const effects = createEffects(view.scene, ctx);
+  const movePanel = createMovePanel(hudEl, ctx);
   const showPad = createPadPanel(hudEl);
   const readPad = createGamepadReader();
 
@@ -87,6 +90,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const keys = new Set<string>();
   /** The key layout of now. The bot plays with the keys of `classic`, so the key line shows them. */
   let layout: PresetId = options.bot ? 'classic' : DEFAULT_LAYOUT;
+  const keyboardNames: Readonly<Record<PresetId, ButtonNames>> = { arrows: layoutNames(LAYOUTS.arrows), classic: layoutNames(LAYOUTS.classic) };
   let pad: PadReading = readPad();
   /** The URL option `bot=1`: the real-input driver plays in place of the keyboard. It reads its script from the style of `p1`. */
   const bot = options.bot ? makeKeyPlayer(options.seed) : null;
@@ -138,6 +142,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
       case 'KeyN': if (paused) oneTick(); return true;
       case 'KeyV': sound.toggle(); return true;
       case 'Digit0': if (!bot) changeLayout(); return true;
+      case 'Digit9': movePanel.next(); return true;
       default: {
         // Shift+R does not depend on the guard key of the layout.
         const command = trainingKeyCommand(code, new Set(shift ? ['ShiftLeft'] : []), state) ?? fighterKeyCommand(code, state, ctx);
@@ -194,6 +199,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     if (!view.loading()) starting = false;
     hook.sounds = sound.played;
     hud.draw(state, boxes, paused, sound, LAYOUTS[layout]);
+    // The bot does not read the controller, so its list has the names of its keys.
+    if (options.hud) movePanel.draw(state, pad.status === 'ready' && !bot ? PAD_NAMES : keyboardNames[layout]);
     recordFrame(hook, performance.now() - t0);
     hook.tick = state.tick;
     hook.statuses = [state.fighters[PLAYER]?.status ?? 'neutral', state.fighters[DUMMY]?.status ?? 'neutral'];

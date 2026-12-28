@@ -536,6 +536,51 @@ A playtest must tune every number in this section.
 | Combo | Hits, damage, and the damage scale of the next hit |
 | Meter | The hyper meter of the fighter |
 | Motion | The name of the motion or the move that the parser accepted |
+| Move list | Each move of the fighter of the player, with its input, its meter cost and its kind |
+
+### The move list
+
+**Proposal, not confirmed by Bruno.** Bruno did not find the devour of the slime, the grabs of the grappler and the hypers (2026-12-28). This panel is the answer. Each rule of this section is PROPOSED.
+
+- The panel is in the right column, under the panel of the motion. It shows at the start of the page.
+- The key 9 changes the panel: the moves, then the moves with the normals, then no panel.
+- One row is one family: the light, the medium and the heavy move with one name.
+- The rows have the order of the input priority: hyper, special, throw, command, normal. The moves in the air have their own section.
+- A normal from a run is in the section COMMAND, because the core gives it that priority.
+- The panel shows the fighter of the player. It changes with the fighter, the facing and the key layout.
+- While a controller is connected, the panel shows the controller names. With the URL option `bot=1`, it shows the keys of the bot.
+
+The signs of an input:
+
+| Sign | Meaning |
+|---|---|
+| `→` | Hold forward. When the fighter looks to the left, each arrow is its mirror. |
+| `↓↘→` | The steps of a motion |
+| `(←)→` | Hold back first, then press forward |
+| `360` | One full turn of the stick |
+| `RUN` | The move starts only from a run |
+| `A/S/D` | One of the three keys. Each key gives one strength. |
+| `A+Z` | The keys together |
+
+The kind comes from the data of the moves. One strength with a tag is enough. The panel shows the first two kinds that fit, in the order of this table.
+
+| Data | Word |
+|---|---|
+| a grab that hides its target | DEVOUR |
+| the group throw | THROW |
+| a grab that takes only a target in the air | AIR GRAB |
+| each other move of the type grab, or a hit that starts a grab | GRAB |
+| the type beam | BEAM |
+| the type projectile | SHOT |
+| a warp | WARP |
+| a buff | FLIGHT, BORROW or BUFF |
+| a drain | DRAIN |
+| the armor of the move | ARMOR |
+| the type rush | RUSH |
+| a launch with a jump cancel | LAUNCHER |
+| none of these | STRIKE |
+
+The first word of a hyper comes from its type: rush gives BEATDOWN, grab gives GRAB, beam gives BEAM, and each other type gives MARTIAL.
 
 ## 11. Look and sound of the slice
 
