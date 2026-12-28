@@ -117,10 +117,12 @@ interface MotionPlan {
   readonly steps: readonly (readonly [Sign, Sign])[];
   /** Hold guard: the facing stays, and a double tap forward does not start a dash. */
   readonly lock?: boolean;
+  /** The first step lasts for `input.chargeTicks` or more. */
+  readonly charge?: boolean;
 }
 
 const QCF: MotionPlan['steps'] = [[0, 1], [1, 1], [1, 0]];
-const MOTION_PLANS: Readonly<Record<Exclude<Motion, 'charge'>, MotionPlan>> = {
+const MOTION_PLANS: Readonly<Record<Motion, MotionPlan>> = {
   none: { steps: [] },
   forward: { steps: [[1, 0]] },
   qcf: { steps: QCF },
@@ -128,6 +130,7 @@ const MOTION_PLANS: Readonly<Record<Exclude<Motion, 'charge'>, MotionPlan>> = {
   // Two forward steps in 12 ticks start a dash. The special cancels it.
   rise: { steps: [[1, 0], [0, 1], [1, 1]] },
   'qcf-qcf': { steps: [...QCF, ...QCF], lock: true },
+  charge: { steps: [[-1, 0], [1, 0]], lock: true, charge: true },
 };
 
 class TrainingFingers implements KeyPlayer {
@@ -335,21 +338,19 @@ class TrainingFingers implements KeyPlayer {
    * `ready` is for a combo: the first tick that can take the move. The buttons come near it.
    */
   private *input(m: Move, ready?: number, rhythm = RHYTHM): Script<number> {
-    const { motion } = m.input;
-    if (motion === 'charge') throw new Error(`the key driver has no plan for the charge of ${m.id}`);
     const inCombo = ready !== undefined;
-    const plan = MOTION_PLANS[motion];
+    const plan = MOTION_PLANS[m.input.motion];
     // In a combo a move plays: the fighter cannot turn and cannot dash, so the lock has no use there.
     const lock: readonly Button[] = plan.lock && !inCombo ? ['guard'] : [];
-    const steps = plan.steps.map(([forward, depth]) => ({
+    const steps = plan.steps.map(([forward, depth], i) => ({
       x: (forward * this.player.facing || 0) as Sign, // Never -0.
       z: depth,
-      ticks: this.int(MIN_HOLD_TICKS, inCombo ? 3 : MAX_STEP_TICKS),
+      ticks: this.int(MIN_HOLD_TICKS, inCombo ? 3 : MAX_STEP_TICKS) + this.chargeOf(plan, i),
     }));
     if (inCombo) {
       const total = (): number => steps.reduce((sum, s) => sum + s.ticks, 0);
       // The player knows a short window, and does the motion faster there. The human limit stays.
-      for (const s of steps) if (this.state.tick + total() > ready + rhythm[1]) s.ticks = MIN_HOLD_TICKS;
+      for (const [i, s] of steps.entries()) if (this.state.tick + total() > ready + rhythm[1]) s.ticks = MIN_HOLD_TICKS + this.chargeOf(plan, i);
       yield* this.restUntil(ready + this.int(...rhythm) - total());
     }
 
@@ -451,10 +452,15 @@ class TrainingFingers implements KeyPlayer {
     const distance = this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
     // The back steps of a motion are a walk away from the dummy. The player starts nearer when they would take it out of reach.
     const { walkSpeedX, lockWalkPermille } = movementOf(this.player, this.ctx);
-    const plan = m.input.motion === 'charge' ? undefined : MOTION_PLANS[m.input.motion];
-    const backTicks = (plan?.steps.filter(([forward]) => forward < 0).length ?? 0) * MAX_STEP_TICKS;
-    const walkBack = backTicks * (plan?.lock ? mulPermille(walkSpeedX, lockWalkPermille) : walkSpeedX);
+    const plan = MOTION_PLANS[m.input.motion];
+    const backTicks = plan.steps.reduce((sum, [forward], i) => sum + (forward < 0 ? MAX_STEP_TICKS + this.chargeOf(plan, i) : 0), 0);
+    const walkBack = backTicks * (plan.lock ? mulPermille(walkSpeedX, lockWalkPermille) : walkSpeedX);
     return Math.max(near, Math.min(distance, reach - walkBack));
+  }
+
+  /** The ticks that step `i` of a motion lasts longer than a normal step, so its shortest time is the time of the charge. */
+  private chargeOf(plan: MotionPlan, i: number): number {
+    return plan.charge && i === 0 ? this.ctx.content.rules.input.chargeTicks - MIN_HOLD_TICKS : 0;
   }
 
   // --- the seed -------------------------------------------------------------------------------------------------

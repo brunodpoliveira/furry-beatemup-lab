@@ -166,7 +166,7 @@ The strengths for each body type are in `hit.armor` of `content/rules.json`. An 
 
 ### Move armor
 
-**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 1 of `docs/styles/CORE-RULES.md`. No move of the content uses it yet.
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section. The source is rule 1 of `docs/styles/CORE-RULES.md`. Three moves of the bruiser use it (section 21).
 
 A move can have armor in some of its frames. The data is `armor` of the move:
 
@@ -266,7 +266,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 | Two-button window | The second button of a two-button move can come up to 3 ticks after the first one. The move then replaces the normal of the first button, if that normal started from a free state and is in its startup with no hit. |
 | Motion window | Each step of a motion must come within 10 ticks of the step before it. The button must come within 10 ticks of the last step. |
 | Motions | Quarter circle forward (QCF), quarter circle back (QCB), rising motion (forward, down, down-forward), double QCF, double tap |
-| Charge | Not used by the brawler. The parser supports it: hold back for 40 ticks, then forward and a button. |
+| Charge | Hold back for 40 ticks, then forward and a button. The player holds GRD too, because back alone turns the fighter. The brawler does not use it. The bruiser does (section 21). |
 | Priority | Hyper, then special, then command normal, then normal. With two buttons on one tick, the throw input wins. |
 | Strength | The button of a special gives its strength: light is fast and short, heavy is slow and strong. |
 
@@ -397,11 +397,12 @@ Sizes are in metres. The width is along the stage. The depth is the full depth i
 | Bracken | `quad` | quad | feral | 1.20 x 1.05 x 0.40 | 1.20 x 0.80 x 0.40 | 0.90 x 0.40 |
 | Dollop | `slime` | slime | ooze | 0.88 x 0.78 x 0.88 | 0.75 x 0.78 x 0.76 | 0.80 x 0.80 |
 | Sargasso | `tentacle` | tentacle | tendril | 0.60 x 1.16 x 0.60 | 0.60 x 1.00 x 0.60 | 0.55 x 0.60 |
-| Scoria, Burl | `dragon`, `bear` | biped | brawler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
+| Scoria | `dragon` | biped | bruiser | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
+| Burl | `bear` | biped | brawler | 0.62 x 2.12 x 0.62 | 0.62 x 1.50 x 0.62 | 0.56 x 0.62 |
 
 - The sizes come from the lab models of the body plans. The box of the quad has no tail and no ears, as with the fox. The box of the tentacle creature holds its core and not its tentacles.
 - Scoria and Burl have the boxes of the fox at 125%, the scale of the large body type (section 7). The table shows the scaled sizes. They have the armor of section 7.
-- Each fighter has 1,000 health.
+- Scoria has 1,100 health. Each other fighter has 1,000 health.
 
 ### The movement
 
@@ -413,13 +414,14 @@ Speeds are in tenths of a millimetre for each tick. A fighter replaces only the 
 | Bracken | 500, 320 | a run of 1,150 (section 7). A jump from it has 900 along the stage. | 950 for 14 ticks | 1,100, 560 |
 | Dollop | 260, 180 | 650 for 20 ticks | 560 for 16 ticks | 1,000, 280 |
 | Sargasso | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
-| Scoria, Burl | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
+| Scoria | 300, 200 | 780 for 18 ticks | 650 for 14 ticks, with 4 safe ticks and not 6 | 1,100, 340 |
+| Burl | 400, 267 | 917 for 18 ticks | 800 for 14 ticks | 1,188, 400 |
 
 ### The rules
 
-- Bracken has the move list of section 17, Dollop has the move list of section 18, and Sargasso has the move list of section 19.
+- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, and Scoria has the move list of section 21.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
-- One gap is open. The scale of the large body lifts the low edge of its strikes, and the reach down does not make up for it. So five normals and the dash kicks of Scoria and Burl go over the slimes. The shin kick, the launcher, the tail sweep and the other specials touch it.
+- One gap is open. The scale of the large body lifts the low edge of its strikes, and the reach down does not make up for it. So five normals and the dash kicks of Burl go over the slimes. The shin kick, the launcher, the tail sweep and the other specials touch it. The moves of Scoria have a longer reach down, so each of its ground moves touches each body.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
 - A body plan with no model shows as a plain body with its name above it.
 
@@ -696,7 +698,7 @@ The content has 17 fighters, in this order:
 | Sargasso | `tentacle` | tentacle | tentacle | normal | `tendril` | PROPOSED |
 | Diode | `protogen` | protogen | biped | normal | `brawler` | PROPOSED |
 | Tithe | `wolf` | wolf | biped | normal | `brawler` | PROPOSED |
-| Scoria | `dragon` | dragon | biped | large | `brawler` | PROPOSED |
+| Scoria | `dragon` | dragon | biped | large | `bruiser` | PROPOSED |
 | Gloam | `sergal` | sergal | biped | normal | `brawler` | PROPOSED |
 | Burl | `bear` | bear | biped | large | `brawler` | PROPOSED |
 | Saffron | `tiger` | tiger | biped | normal | `brawler` | PROPOSED |
@@ -707,10 +709,105 @@ The content has 17 fighters, in this order:
 | Tarn | `slime-dragon` | dragon | slime | normal | `ooze` | PROPOSED |
 | Brine | `tent-kraken` | kraken | tentacle | normal | `tendril` | PROPOSED |
 
-- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16).
+- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Scoria has only the boxes: its health and its movement are its own.
 - Scoria and Burl have the large body type, so they have its scale and its armor (section 7).
-- Diode, Tithe, Scoria, Gloam and Burl fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
+- Scoria has the bruiser style (section 21).
+- Diode, Tithe, Gloam and Burl fight as the fox does for now. Later tasks give each one its own style, health and movement. `docs/styles/` has the designs.
 - A fighter of a new species shows the model of its body plan until it has its own model.
 - The keys 5 and 6 of the training room go through all 17 fighters.
 - The scenario `roster` plays each kind of player against each kind of dummy one time. Two fighters with the same style, body and movement are one kind of player.
 - The scenario `species` plays each fighter two times. As the player, it hits the training dummy. As the dummy, it takes a hit of the fox.
+
+## 21. The bruiser style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
+
+Style idea: a heavy body that does not stop. Scoria (`dragon`) walks through weak hits and lands one heavy blow. It strikes with fists and feet like stones, it sends quakes along the floor, and it lands on the target with its whole weight. The signature is the move armor: Scoria takes a heavy hit and still finishes its own move.
+
+The style uses the rules of section 7. `docs/styles/bruiser.md` has the full data: the boxes, the stun, the cancels and the combos.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| The heaviest chain: 435 damage, and the brawler does 360. | Each ground normal starts 2 to 3 ticks later than the one of the brawler. |
+| The body armor takes light and medium hits. The move armor takes heavy hits and specials too. | A throw beats all armor. A heavy hit interrupts each move that has no move armor. |
+| The heavy kick reaches 1.50 m after the scale of the body. The roundhouse of the brawler reaches 1.35 m. | The heavy normals are at -8 and -9 on guard. The rubble run and the standing stone are at -15 to -19. |
+| Two quakes in a wide depth band, and a leap over low attacks. | A jump goes over each quake. The heavy leap goes over a target that is near. |
+| A guard with back held charges the rubble run, so the guard becomes an attack. | The slowest biped: a slow walk, a short dash and a low jump. The large body is easy to hit. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Stone knuckle | LP | 6 | 3 | 9 | 40 | The lead fist pushes out a short way, with the shoulder behind it. |
+| Pebble kick | LK | 7 | 3 | 10 | 45 | The front foot kicks low, as at a small stone. |
+| Shale palm | MP | 8 | 4 | 14 | 65 | The open paw comes down flat on the chest of the target. |
+| Ridge kick | MK | 9 | 4 | 16 | 75 | The knee rises, and the shin pushes into the body of the target. |
+| Boulder swing | HP | 12 | 5 | 21 | 100 | Both arms swing level, like one heavy stone on a rope. |
+| Landslip kick | HK | 14 | 5 | 23 | 110 | The body leans back, and the rear leg sweeps forward low and wide. The longest reach of the normals. |
+| Air knuckle | LP in the air | 5 | 6 | until landing | 35 | One fist pushes straight forward. |
+| Scree knee | LK in the air | 6 | 6 | until landing | 40 | One knee pushes forward under the body. |
+| Shale chop | MP in the air | 7 | 6 | until landing | 60 | The edge of the paw cuts down and forward. |
+| Ridge stamp | MK in the air | 8 | 6 | until landing | 65 | One foot stamps forward and down. |
+| Boulder drop | HP in the air | 9 | 6 | until landing | 90 | Both fists lock and come down as one. An air finisher with a spike. |
+| Crater stomp | HK in the air | 10 | 6 | until landing | 95 | Both feet pull up and then stamp straight down. An air finisher with a spike. |
+
+The full chain does 435 damage before the damage scale. That is 20.8 percent more than the brawler, on purpose.
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Crust lifter | forward + HP | 11 | 5 | 26 | 95 | The fist comes up from the floor to the sky. The launcher. On hit, JMP follows the target. |
+| Tremor stomp | forward + HK | 13 | 5 | 28 | 90 | One foot stamps the floor, and a short shock runs out along it. Knockdown. Hits a wide depth band. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Rubble run | hold GRD and back for 40 ticks, then forward + punch | rush | 12 / 14 / 16 | 2 hits of 60, 2 hits of 70, or 3 hits of 60 | The head goes down, and the whole body runs through the target. Move armor. The last hit knocks down. A heavier run goes farther. |
+| Standing stone | QCF + punch | strike | 18 / 22 / 26 | 120 / 135 / 150 | Both fists rise slowly over the head, and then they come down like a pillar. Move armor. It launches, and the target then lies. |
+| Creeping fault | QCF + kick | projectile | 16 / 18 / 20 | 70 / 80 / 90 | One foot stamps, and a crack runs 1.8, 2.7 or 3.8 m along the floor. Knockdown. A jump goes over it. |
+| Tumbling crag | forward, down, down-forward + kick | rush | 25 / 27 / 29 | 120 / 140 / 160 | A short crouch, a high leap of 1.2, 2.1 or 3.1 m, and then the whole body lands on the target. Knockdown. |
+
+The move armor takes light, medium and heavy hits and specials:
+
+| Move | Hits that the armor takes (L / M / H) | Frames with armor |
+|---|---|---|
+| Rubble run | 1 / 1 / 2 | From frame 5 to the last active frame |
+| Standing stone | 1 / 2 / 3 | From frame 4 to the last active frame |
+| Bedrock breaker | 3 | From frame 1 to the last active frame |
+
+After a full charge, a quick QCF + punch gives the rubble run and not the standing stone.
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Quarry toss | LP + LK, near the target | grab | 7 | One paw lifts the target, and both paws throw it down the stage. It does 120 damage. The target lands 1.5 m away. It beats the guard. A miss has 28 ticks of recovery. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Bedrock breaker | QCF, QCF + punch | strike | 12 after a freeze of 30 ticks | One bar. Both fists hit the floor four times, and rock flies up around the body. It does 3 hits of 80, then 110. It reaches 3.25 m after the scale of the body. Move armor. |
+
+The three punches give the same hyper, as with the brawler.
+
+### The combos
+
+The tests play each combo on the training dummy with real inputs, from 0.7 m.
+
+| Combo | Hits | Damage |
+|---|---|---|
+| The full ground chain, light standing stone | 7 | 399 |
+| MK, HP, HK, light standing stone, hyper | 8 | 558 |
+| The full ground chain with back and GRD held, light rubble run | 8 | 393 |
+| Launcher, follow jump, LP, MP, MK, double jump, MK, HP with the spike, LP in the bounce | 7 | 355 |
+
+The air route has less time than the one of the brawler. It connects when each press comes 0 to 2 ticks after the first possible tick, and the one of the brawler permits 3.
+
+A playtest must tune every number in this section.

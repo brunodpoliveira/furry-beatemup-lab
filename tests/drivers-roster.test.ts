@@ -17,6 +17,8 @@ const check = (result: SimResult): string[] => checkRoster(result, ctx.content);
 const NEW_IDS = ['quad', 'slime', 'tentacle'];
 /** The first large fighter of the content. */
 const LARGE = ctx.content.fighters.find((f) => f.bodyType === 'large')!.id;
+/** The large fighter with the style of the fox. */
+const LARGE_BRAWLER = ctx.content.fighters.find((f) => f.bodyType === 'large' && f.styleId === 'brawler')!.id;
 
 /** The same run with changed events. */
 function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
@@ -65,7 +67,8 @@ describe('the check of the roster scenario', () => {
     expect(none.filter((f) => !f.includes(`against ${LARGE}`))).toEqual([]);
     const all = check(edited((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, armor: true } } : e)));
     expect(all).toContain(`fox against ${LARGE}: the armor took hook`);
-    expect(all).toContain(`${LARGE} against fox: the armor took jab`);
+    expect(all).toContain(`${LARGE_BRAWLER} against fox: the armor took jab`);
+    expect(all).toContain(`${LARGE} against fox: the armor took stone-knuckle`);
   });
 
   it('asks for the combo of the heavy normals after the armor', () => {
@@ -125,9 +128,9 @@ describe('the kinds of a content', () => {
   };
   const box = fox.boxes;
 
-  it('are five players and five dummies in the roster, and the fox stands for the training dummy', () => {
+  it('are six players and five dummies in the roster, and the fox stands for the training dummy', () => {
     const { players, dummies } = kindsOf(ctx.content.fighters);
-    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
+    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE, LARGE_BRAWLER]);
     expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
   });
 
@@ -177,7 +180,7 @@ describe('a run with other fighters', () => {
 
   // `training-keys` with a new fighter as the player is the scenario of that fighter. determinism.test.ts runs it with the
   // same seeds, and its check asks for no stuck state and no rejected command too.
-  // The large fighter has the style of the fox and no scenario of its own, so it plays the script here.
+  // The two large fighters have no scenario of their own, so they play the script here. One has the style of the fox.
   it.each([
     ...[...NEW_IDS, LARGE].flatMap((id) => [
       { name: 'training', choice: { dummyFighter: id } },
@@ -185,12 +188,26 @@ describe('a run with other fighters', () => {
       { name: 'training-keys', choice: { dummyFighter: id } },
     ]),
     { name: 'training-keys', choice: { playerFighter: LARGE } },
+    { name: 'training-keys', choice: { playerFighter: LARGE_BRAWLER } },
   ])('has no stuck state in $name with $choice', ({ name, choice }) => {
     const script = findScenario(name);
     // A slow fighter needs more time for the script of `training-keys`. The scenario keeps its own ticks and hashes.
     const result = runScenario({ ...script, ticks: Math.max(script.ticks, 7500) }, 1, { ctx, ...choice });
     expect(checkStuck(result)).toEqual([]);
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
+  });
+
+  it('the key driver does each move with the charge motion, to the right and to the left, and it hits', () => {
+    const charged = (ctx.movesByStyle.get(ctx.fighterById.get(LARGE)!.styleId) ?? []).filter((m) => m.input.motion === 'charge').map((m) => m.id);
+    expect(charged).toHaveLength(3);
+    const script = findScenario('training-keys');
+    for (const seed of [1, 2, 3]) {
+      const { events } = runScenario({ ...script, ticks: 8000 }, seed, { ctx, playerFighter: LARGE });
+      const hits = new Set(events.filter((e) => e.name === 'hit').map((e) => e.detail.moveId));
+      expect(charged.filter((id) => !hits.has(id)), `seed ${seed}`).toEqual([]);
+      // Each one from the start points, and one of them from the other side.
+      expect(events.filter((e) => e.name === 'motion_read' && e.detail.motion === 'charge').length, `seed ${seed}`).toBe(charged.length + 1);
+    }
   });
 
   it.each(NEW_IDS)('the scenario of %s plays the script of `training-keys` with that fighter, and it has a check', (id) => {

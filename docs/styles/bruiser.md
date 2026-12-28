@@ -130,6 +130,12 @@ The stun, the speeds and the meter:
 - A guarded hit gives half of the meter. No move has a meter value of its own.
 - A ground normal has the push of the brawler normal on the same button: 240, 240, 360, 360, 540 and 600.
 - An air normal has a push of 400, as each air normal of the brawler has.
+- PROPOSED (task 0604): the push of the other moves. The task took the values of moves that are like them:
+  - `300`: the two command normals and Standing stone.
+  - `240`: a hit of Rubble run. Its last hit has `360`.
+  - `360`: Creeping fault and Tumbling crag.
+  - `60`: each hit of the hyper.
+- The push of a hit with a launch counts only on a guard and against armor.
 
 Scoria has the large body. The core multiplies each box of a strike, a rush and a beam by 1.25.
 The tables show the data before the scale. The box of a shot and the range of a grab have no scale.
@@ -241,7 +247,7 @@ It gives the slow body a reason for the opponent to jump. The launcher and the l
 |---|---|---|---|
 | Frames | `25 / 17 / 24` | `27 / 19 / 26` | `29 / 21 / 28` |
 | Self motion | `frame 9: forward 350, up 900` | `frame 9: forward 550, up 1000` | `frame 9: forward 750, up 1100` |
-| Distance | `1.2 m` | `2.0 m` | `3.1 m` |
+| Distance | `1.2 m` | `2.1 m` | `3.1 m` |
 | Ends on landing | `yes` | same | same |
 | Damage | `120` | `140` | `160` |
 | Box | `x -0.40 to 0.80, y -0.30 to 0.60, depth 0.45` | same | same |
@@ -254,6 +260,7 @@ The body leaves the floor on frame 9. The active frames are the fall. The recove
 The core has this shape now: the slab drop of the ooze style is a rush that ends on landing.
 In the air, the body armor still takes light and medium hits. A heavy hit from below stops the leap.
 The hyper is a ground move, so the cancel works after the landing only. On guard, it covers the recovery.
+The heavy leap goes over a target that is near. It is the leap for a target about 2 m away.
 
 ### Quarry toss (throw)
 
@@ -321,7 +328,8 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A move can need the stick back for a set time, and then forward with the button.
 - Core: it has this now: the value `charge` of `MOTIONS`, and `rules.input.chargeTicks` (40).
-- Moves: Rubble run. No style in the content uses the motion yet, and the key driver has no plan for it.
+- Moves: Rubble run. The two drivers have a plan for the motion. The key driver got it in task 0604.
+- After a full charge, a quick QCF + punch gives Rubble run and not Standing stone. Rubble run comes first in the style list.
 
 ### 5.4 The ground quake
 
@@ -338,7 +346,10 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 ## 6. Combos
 
-No bot played these combos, because the core has no data for this style yet. PROPOSED: each one comes from the frame data.
+`tests/content-bruiser.test.ts` plays each combo in the core with exact inputs (task 0604). No bot played them yet.
+
+- The combos 1 to 3 connect when each press comes 0 to 3 ticks after the first possible tick.
+- The air route connects at 0 to 2 ticks. At 3 ticks, the target falls under Boulder drop.
 
 - The dummy stands and does not guard.
 - A test passes when one `combo_ended` event shows the hits and the damage of the result line.
@@ -374,7 +385,7 @@ No bot played these combos, because the core has no data for this style yet. PRO
 - Each hit: `40, 45, 58, 60, 70, 66, 30, 24`.
 - Why it connects: the chain lasts more than 40 ticks, so the charge is complete at its end.
 - The hit stun of Landslip kick is 27, and the light Rubble run starts in 12.
-- A bot needs a plan for the charge motion first. The structural driver has one, and the key driver does not.
+- No bot charges in a chain yet. The drivers charge only before a single move.
 
 ### Air route
 
@@ -396,5 +407,6 @@ The move armor is not in a combo. Test it alone:
 - The opponent starts its heavy kick. Scoria starts `standing-stone-l` 4 ticks later.
 - Result: one `hit` on Scoria with the armor detail. Scoria takes 95 damage, and its move goes on.
 - The fists land on frame 19 of the move: one `hit` of 120 on the opponent.
-- The same against a throw: the throw connects, and the move of Scoria ends.
+- The same against a throw, from 0.7 m: the throw connects in the armor frames, and the move of Scoria ends.
+  The throw of the brawler reaches 0.75 m, so 1.0 m is too far for it.
 - The same with the heavy record against two heavy kicks of two opponents: the armor takes the two hits.

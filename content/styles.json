@@ -59,5 +59,20 @@
       "coil-heave",
       "six-line-squall-l", "six-line-squall-m", "six-line-squall-h"
     ]
+  },
+  {
+    "id": "bruiser",
+    "name": "Bruiser",
+    "moves": [
+      "stone-knuckle", "pebble-kick", "shale-palm", "ridge-kick", "boulder-swing", "landslip-kick",
+      "air-knuckle", "scree-knee", "shale-chop", "ridge-stamp", "boulder-drop", "crater-stomp",
+      "crust-lifter", "tremor-stomp",
+      "rubble-run-l", "rubble-run-m", "rubble-run-h",
+      "standing-stone-l", "standing-stone-m", "standing-stone-h",
+      "creeping-fault-l", "creeping-fault-m", "creeping-fault-h",
+      "tumbling-crag-l", "tumbling-crag-m", "tumbling-crag-h",
+      "quarry-toss",
+      "bedrock-breaker-l", "bedrock-breaker-m", "bedrock-breaker-h"
+    ]
   }
 ]
