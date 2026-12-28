@@ -2,18 +2,25 @@
 // It plays with fingers: for each tick it gives the keys that are down. The key layout of the shell makes the commands.
 // It looks at the state of now for the distance and for the end of a move, as a player looks at the picture.
 // It does not react inside a combo. It plays the rhythm that the frame data gives, as a player learns it.
-// The one exception is the bounce after a spike: there it waits until the body comes down to the height of its hit.
+// Two exceptions: after the double jump it looks at the height of the body to choose its normal. After a spike it waits in the
+// bounce until the body comes down to the height of its hit.
+// When the dummy takes inputs (`withOpponent`), the script gives them too: a hit or a shot that the player answers.
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  createRng, DUMMY, isFree, mulPermille, nextInt, PLAYER,
+  BUTTON_ORDER, createRng, DUMMY, isFree, mulPermille, nextInt, PLAYER,
   type Command, type DummyMode, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
   type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
 import { movementOf } from '../core/context.ts';
 import { inputCommand, inputFromKeys, KEYMAP, type StickKey } from '../shell/input.ts';
+import { cancelTicks, CHAIN, chainEnds, comboHypers, fullFormFits, linkSpecials, shortForm, type ShortForm } from './combos.ts';
 import type { Driver } from './driver.ts';
 import { AIR_COMBO, checkHolds, need, reachesFromStart, type CannotDo } from './holds.ts';
+import { hitSpans, isInSpans, type ReachBody, type Span } from './reach.ts';
+import {
+  airShots, armoredMoves, borrowMoves, flightMoves, healingMoves, hitsForArmor, lentMove, warpsThrough,
+} from './signature.ts';
 import type { SimResult } from './sim.ts';
 import { bothFree, checkTraining, contactOf, partsFor } from './training.ts';
 
@@ -30,7 +37,7 @@ const WAIT_CAP = 400;
 /** No normal wait of the script is this long. */
 const QUIET_CAP = 300;
 /** No status except the free ones lasts this long. */
-const STATUS_CAP = 240;
+export const STATUS_CAP = 240;
 /** The player stands this far inside the reach of a move. */
 const REACH_MARGIN = 1500;
 /** The farthest start of a projectile or a beam. */
@@ -47,6 +54,8 @@ const RHYTHM: Range = [-4, 1];
 export const AIR_RHYTHM: Range = [-4, 3];
 /** The button of an air move with no combo comes this many ticks before the landing of the jump. */
 const BEFORE_LANDING: Range = [14, 20];
+/** A button that comes on its tick. The player waits for this one moment. */
+const EXACT: Range = [0, 0];
 /** The button after a bounce comes this many ticks after the player sees that the hit can reach the body. */
 const BOUNCE_LATE: Range = [0, 2];
 /** The body in the bounce must need this many ticks or more to fall through the box of the last hit. */
@@ -55,6 +64,18 @@ const BOUNCE_ROOM = BOUNCE_LATE[1] + 2;
 const AIR_CHAIN = 4;
 const AIR_CHAIN_AFTER = 2;
 const AIR_COMBO_HITS = 1 + AIR_CHAIN + AIR_CHAIN_AFTER + 2;
+/** The landing must come this many ticks after the first active frame of an air move, or later. */
+const LANDING_ROOM = 2;
+/** The ticks that the player and the opponent get before a planned exchange: the longest motion fits in them. */
+const LEAD_TICKS = 30;
+/** The hit of the opponent comes this many frames after the first armor frame of a move. */
+const ARMOR_DEPTH = 4;
+/** The distance between the player and a shot at the tick of a warp through it. The shot is in the safe frames before that tick. */
+const SHOT_GAP = 3500;
+/** The distance to the dummy for a dash in the air that goes into a normal. */
+const AIR_DASH_START: Range = [14500, 16500];
+/** The lowest height for a shot from a flight. */
+const FLIGHT_SHOT_Y = 7000;
 
 // --- the keys of the page ---------------------------------------------------------------------------------------
 
@@ -88,6 +109,8 @@ export interface KeyFrame {
   readonly keys: ReadonlySet<string>;
   /** The training keys that go down on this tick. */
   readonly training: readonly string[];
+  /** The held input of an opponent that takes inputs (`withOpponent`). Absent: its input does not change. */
+  readonly opponent?: InputState;
 }
 
 /** Plays the training script. Call `next` one time for each tick, with the state before that tick. */
@@ -140,6 +163,8 @@ class TrainingFingers implements KeyPlayer {
   private script: Script | null = null;
   private state!: GameState;
   private ctx!: StepContext;
+  /** What the opponent holds on these ticks. On the other ticks it does what the mode of the dummy says. */
+  private readonly opponentPlan = new Map<number, InputState>();
 
   constructor(seed: number) {
     this.rng = createRng((seed ^ SEED_SALT) >>> 0);
@@ -149,8 +174,21 @@ class TrainingFingers implements KeyPlayer {
     this.state = state;
     this.ctx = ctx;
     this.script ??= this.run();
-    const frame = this.script.next();
-    return frame.done ? RELEASED : frame.value;
+    const next = this.script.next();
+    const frame = next.done ? RELEASED : next.value;
+    return this.hasOpponent ? { ...frame, opponent: this.opponentPlan.get(state.tick) ?? this.dummyInput() } : frame;
+  }
+
+  /** True: the dummy takes inputs (`withOpponent`), so the script gives them. */
+  private get hasOpponent(): boolean {
+    return this.dummy.control === 'player';
+  }
+
+  /** The modes of the dummy as inputs. The core plays them only for a dummy that takes no inputs. */
+  private dummyInput(): InputState {
+    const { dummyMode } = this.state.training;
+    const jumps = dummyMode === 'jump' && this.dummy.status === 'neutral' && this.dummy.statusTicks >= this.ctx.content.rules.training.dummyJumpGapTicks;
+    return { x: 0, z: 0, buttons: buttonMask(dummyMode === 'guard-all' ? ['guard'] : jumps ? ['jump'] : []) };
   }
 
   private *run(): Script {
@@ -159,9 +197,10 @@ class TrainingFingers implements KeyPlayer {
       ...this.moves().map((m) => () => this.soloPart(m)),
       ...this.leftMoves().map((m) => () => this.leftPart(m)),
       ...(can.throw ? [() => this.guardThrowPart()] : []),
-      ...(can.groundCombo ? [() => this.groundComboPart()] : []),
+      ...this.groundComboParts(can.groundCombo),
       ...(can.airCombo && this.normals('air').some(hasSpike) ? [() => this.airComboPart()] : []),
       ...this.moves().filter(cutsItself).map((m) => () => this.guardedPart(m)),
+      ...this.signatureParts(),
     ];
     for (const part of this.shuffle(parts)) {
       yield* this.tapTraining('KeyR');
@@ -170,11 +209,30 @@ class TrainingFingers implements KeyPlayer {
     }
   }
 
+  /** The parts for the things that make a style special (`signature.ts`). Each one is there when the data permits it. */
+  private signatureParts(): (() => Script)[] {
+    const moves = this.moves();
+    const [armored, warps, heals] = [armoredMoves(moves), warpsThrough(moves), healingMoves(moves)];
+    const [flights, shots] = [flightMoves(moves), airShots(moves)];
+    const borrows = borrowMoves(moves).filter((m) => lentMove(m, this.dummy.styleId, this.ctx));
+    return [
+      ...(this.hasOpponent && armored.length > 0 ? [() => this.armorPart(this.pick(armored))] : []),
+      ...(this.hasOpponent && warps.length > 0 ? [() => this.warpPart(this.pick(warps))] : []),
+      ...(this.hasOpponent && heals.length > 0 ? [() => this.healPart(this.pick(heals))] : []),
+      ...(borrows.length > 0 ? [() => this.borrowPart(this.pick(borrows))] : []),
+      ...(flights.length > 0 && shots.length > 0 ? [() => this.flightPart(this.pick(flights), this.pick(shots))] : []),
+      ...(movementOf(this.player, this.ctx).airDash ? [() => this.airDashPart()] : []),
+    ];
+  }
+
   /** One move for each motion. The one for the quarter circle forward is a projectile. */
   private leftMoves(): Move[] {
     const moves = this.moves().filter((m) => m.input.motion !== 'none');
     return [...new Set(moves.map((m) => m.input.motion))].map((motion) => {
-      const same = moves.filter((m) => m.input.motion === motion);
+      const all = moves.filter((m) => m.input.motion === motion);
+      // A move on its own fighter shows no hit. A grab of a target in the air is the last choice.
+      const hits = all.filter((m) => m.type !== 'self');
+      const same = hits.some((m) => !takesAirOnly(m)) ? hits.filter((m) => !takesAirOnly(m)) : hits.length > 0 ? hits : all;
       const projectiles = same.filter((m) => m.type === 'projectile');
       return this.pick(projectiles.length > 0 ? projectiles : same);
     });
@@ -190,8 +248,19 @@ class TrainingFingers implements KeyPlayer {
   private *approach(m: Move): Script {
     if (m.onlyFrom === 'run') return yield* this.fromRun(m);
     // The grab at range shows its range: the player does not walk.
-    if (!reachesFromStart(m, this.ctx.content.rules.training.startGapTmm)) yield* this.walkTo(this.startDistance(m));
+    if (!reachesFromStart(m, this.ctx.content.rules.training.startGapTmm)) {
+      const distance = this.startDistance(m);
+      // In the cabinet no reset gives the room back. The player does not walk away when the move reaches from its place.
+      yield* this.goTo(this.distance < distance && this.reachesFrom(m, this.distance) ? this.distance : distance);
+    }
     yield* this.solo(m);
+  }
+
+  /** Walks to this distance from the dummy. The walk back holds guard, so the fighter does not turn. */
+  private *goTo(distance: number): Script {
+    if (this.distance + this.walkSpeed >= distance) return yield* this.walkTo(distance);
+    yield* this.holdUntil(-this.player.facing as Sign, 0, () => this.distance >= distance, ['guard']);
+    yield* this.rest(this.int(3, 8));
   }
 
   /** Two taps forward, and forward stays down. The buttons come when the player sees that the move reaches the dummy. */
@@ -234,7 +303,10 @@ class TrainingFingers implements KeyPlayer {
 
   /** The throw beats the guard. */
   private *guardThrowPart(): Script {
-    const m = must(this.moves().find((x) => x.type === 'grab'), 'a throw');
+    // The first grab, when it needs no meter and takes a target on the ground. If not, the throw of the two buttons.
+    const grabs = this.moves().filter((x) => x.type === 'grab');
+    const fits = (x: Move): boolean => x.meterCost === 0 && !takesAirOnly(x);
+    const m = must(grabs.slice(0, 1).find(fits) ?? grabs.find((x) => x.group === 'throw' && fits(x)) ?? grabs.find(fits), 'a throw');
     yield* this.tapTraining('Digit3');
     yield* this.walkTo(this.startDistance(m));
     yield* this.solo(m);
@@ -242,12 +314,91 @@ class TrainingFingers implements KeyPlayer {
     yield* this.tapTraining('Digit1');
   }
 
+  /** The full ground combo when it fits under the cap of a status. If not, its two parts (`combos.ts`). */
+  private groundComboParts(can: boolean): (() => Script)[] {
+    const { rules } = this.ctx.content;
+    if (can && fullFormFits(this.moves(), rules, STATUS_CAP)) return [() => this.groundComboPart()];
+    const short = shortForm(this.moves(), rules, STATUS_CAP);
+    return [
+      ...(chainEnds(this.moves()).length > 0 ? [() => this.longChainPart()] : []),
+      ...(short ? [() => this.shortHyperPart(short)] : []),
+    ];
+  }
+
+  /** Two quick normals, a heavy one, and a special that starts in its hit stun and that reaches after the push of the chain. */
+  private *longChainPart(): Script {
+    const early = this.pickInOrder(this.normals('ground').filter((m) => m.strength !== 'heavy'), CHAIN - 1);
+    const start = contactOf(this.state, this.ctx).x + this.int(200, 700);
+    const { friction } = movementOf(this.dummy, this.ctx);
+    const slide = (m: Move): number => ((m.hits[0]?.push ?? 0) ** 2) / (2 * friction);
+    const reaches = chainEnds(this.moves()).filter(({ normal, special }) => {
+      const at = start + [...early, normal].reduce((sum, m) => sum + slide(m), 0);
+      const spans = this.spansOf(special);
+      return isInSpans(spans, at) && isInSpans(spans, at + REACH_MARGIN);
+    });
+    const { normal, special } = this.pick(reaches.length > 0 ? reaches : chainEnds(this.moves()));
+    yield* this.setMeter('normal');
+    yield* this.walkTo(start);
+    yield* this.combo([...early, normal, special]);
+  }
+
+  /** The hyper after the longest chain that keeps the combo under the cap of a status. */
+  private *shortHyperPart({ normals, special }: ShortForm): Script {
+    const hyper = this.pick(comboHypers(this.moves()));
+    yield* this.setMeter('refill');
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
+    if (special?.input.motion === 'charge') {
+      const ready = yield* this.chargedChain(normals, special);
+      yield* this.input(hyper, ready);
+    } else if (special) {
+      yield* this.combo([...normals, special, hyper]);
+    } else {
+      const ready = yield* this.combo(normals.slice(0, -1));
+      yield* this.rollInto(must(normals.at(-1), 'a normal'), hyper, ready);
+    }
+  }
+
+  /** The player holds back in the chain, so the charge is there when the chain ends. Returns the first tick that can cancel the special. */
+  private *chargedChain(normals: readonly Move[], special: Move): Script<number> {
+    const back = -this.player.facing as Sign;
+    const links = normals.reduce((sum, m) => sum + this.ticksToCancel(m), 0);
+    const charged = this.state.tick + this.ctx.content.rules.input.chargeTicks + MIN_HOLD_TICKS;
+    yield* this.hold(back, 0, ['guard'], charged - links - this.state.tick + this.int(1, 3));
+    let ready = this.state.tick;
+    for (const m of normals) {
+      const press = ready + this.int(-1, 0);
+      while (this.state.tick < press) yield keysDown(back, 0, ['guard']);
+      ready = Math.max(this.state.tick, ready) + this.ticksToCancel(m);
+      yield* this.hold(back, 0, ['guard', ...m.input.buttons], this.int(...QUICK_TAP));
+    }
+    while (this.state.tick < Math.max(charged, ready - MIN_HOLD_TICKS)) yield keysDown(back, 0, ['guard']);
+    yield* this.hold(this.player.facing, 0, [], MIN_HOLD_TICKS);
+    const press = yield* this.press({ x: this.player.facing, z: 0 }, [], special.input.buttons, QUICK_TAP);
+    return Math.max(press, ready) + this.ticksToCancel(special);
+  }
+
+  /** A normal with a cancel that comes too soon for the whole motion: the first direction is down before the press of the normal. */
+  private *rollInto(m: Move, next: Move, ready: number): Script {
+    const [first, ...others] = MOTION_PLANS[next.input.motion].steps.map(([forward, depth]) => ({ x: (forward * this.player.facing || 0) as Sign, z: depth }));
+    if (!first) {
+      yield* this.combo([m, next], ready);
+      return;
+    }
+    yield* this.restUntil(ready - MIN_HOLD_TICKS);
+    yield* this.hold(first.x, first.z, [], MIN_HOLD_TICKS);
+    const cancel = Math.max(this.state.tick, ready) + this.ticksToCancel(m);
+    yield* this.hold(first.x, first.z, m.input.buttons, MIN_HOLD_TICKS);
+    const left = cancel - this.state.tick - others.length * MIN_HOLD_TICKS;
+    for (const [i, s] of others.entries()) yield* this.hold(s.x, s.z, [], MIN_HOLD_TICKS + (i < left ? 1 : 0));
+    yield* this.press(others.at(-1) ?? first, [], next.input.buttons, QUICK_TAP);
+  }
+
   /** A chain of 3 or 4 normals, a special, then the hyper. */
   private *groundComboPart(): Script {
     const moves = this.moves();
     const normals = this.normals('ground');
     const early = normals.filter((m) => m.strength !== 'heavy');
-    const special = this.pick(moves.filter((m) => m.group === 'special' && (m.type === 'projectile' || m.input.motion === 'qcb')));
+    const special = this.pick(linkSpecials(moves));
     // The slow projectile needs the long hit stun of a heavy normal. The tail needs the short push of the others.
     const chain = special.type === 'projectile'
       ? [...this.pickInOrder(early, 2), this.pick(normals.filter((m) => m.strength === 'heavy'))]
@@ -269,6 +420,7 @@ class TrainingFingers implements KeyPlayer {
     const givesTime = ({ hits: [h] }: Move): boolean => h !== undefined && h.box.y + h.box.h >= BOUNCE_ROOM * bounceSpeed;
     const quick = this.normals('ground').filter((m) => m.strength !== 'heavy');
     const last = this.pick(quick.some(givesTime) ? quick.filter(givesTime) : quick);
+    const others = [...quick].sort((a, b) => a.startup - b.startup);
 
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(500, 2000));
     const launch = yield* this.input(launcher, this.state.tick);
@@ -277,21 +429,63 @@ class TrainingFingers implements KeyPlayer {
     ready = yield* this.combo(this.pickInOrder(air, AIR_CHAIN), ready, AIR_RHYTHM);
     // Some players hold forward in the double jump, and some do not.
     ready = yield* this.comboJump(ready, this.pick<Sign>([0, 1]));
-    yield* this.combo([...this.pickInOrder(air, AIR_CHAIN_AFTER), spike], ready, AIR_RHYTHM);
-    yield* this.hitBounce(last);
+    const after = this.pickInOrder(air, AIR_CHAIN_AFTER);
+    const [next] = after;
+    if (next && !this.meetsInAir(next, ready)) {
+      // The player sees that its jump goes over the body, and takes a normal with a box that is low enough.
+      const low = air.slice(0, -1).filter((m) => this.meetsInAir(m, ready));
+      if (low.length > 0) after.splice(0, after.length, this.pick(low), must(air.at(-1), 'an air normal'));
+    }
+    yield* this.combo([...after, spike], ready, AIR_RHYTHM);
+    yield* this.hitBounce(last, others);
   }
 
-  /** A ground normal on the body in the bounce: the player lands, and presses when the body comes down to the height of the hit. */
-  private *hitBounce(m: Move): Script {
-    const box = must(m.hits[0], 'a hit for the bounce').box;
-    const inReach = (): boolean => {
+  /** True: an air normal that starts at `ready`, or as late as the rhythm permits, meets the height of the dummy in the air. */
+  private meetsInAir(m: Move, ready: number): boolean {
+    const box = must(m.hits[0], 'a hit of an air normal').box;
+    const { air } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
+    const scale = this.ctx.content.rules.bodyScalePermille[this.player.bodyType];
+    const heightIn = (f: FighterState, ticks: number, fall: number): number => f.pos.y + ticks * f.vel.y - (fall * ticks * ticks) / 2;
+    const { gravity } = movementOf(this.player, this.ctx);
+    const fall = mulPermille(movementOf(this.dummy, this.ctx).gravity, this.dummy.combo.gravityPermille);
+    return [AIR_RHYTHM[1], 0].every((late) => {
+      const ticks = ready + late + m.startup + 1 - this.state.tick;
+      const low = heightIn(this.player, ticks, gravity) + mulPermille(box.y, scale);
+      const body = heightIn(this.dummy, ticks, fall);
+      return low < body + air.h && low + mulPermille(box.h, scale) > body;
+    });
+  }
+
+  /**
+   * A ground normal on the body in the bounce: the player lands, and presses when the body comes down to the height of the hit.
+   * A player that lands late sees that `wanted` is too slow, and takes one of the others: the slowest one that is in time.
+   */
+  private *hitBounce(wanted: Move, others: readonly Move[]): Script {
+    const { gravity } = movementOf(this.dummy, this.ctx);
+    /** The height of the body after `ticks` ticks. */
+    const heightIn = (ticks: number): number => {
+      const { pos, vel, combo } = this.dummy;
+      const fall = mulPermille(gravity, combo.gravityPermille);
+      return pos.y + ticks * vel.y - (fall * ticks * ticks) / 2;
+    };
+    const inReach = (m: Move): boolean => {
       const { pos, vel, bounceSpeed } = this.dummy;
+      const { box } = must(m.hits[0], 'a hit for the bounce');
       return bounceSpeed === 0 && pos.y + (m.startup + 1) * vel.y < box.y + box.h;
     };
+    const isNear = (m: Move): boolean => {
+      const { box } = must(m.hits[0], 'a hit for the bounce');
+      const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
+      return this.distance + (m.startup + 1 + BOUNCE_LATE[1]) * Math.abs(this.dummy.vel.x) < mulPermille(box.x + box.w, this.ctx.content.rules.bodyScalePermille[this.player.bodyType]) + (stand.w >> 1);
+    };
+    const inTime = (m: Move): boolean => heightIn(m.startup + 1 + BOUNCE_LATE[1]) > 0;
+    const works = (m: Move): boolean => inTime(m) && isNear(m);
+    const choice = (): Move => (works(wanted) ? wanted : others.findLast(works) ?? others.findLast(inTime) ?? others[0] ?? wanted);
     const landed = (): boolean => this.player.grounded && isFree(this.player);
-    for (let i = 0; i < WAIT_CAP && !(landed() && inReach()); i++) yield RELEASED;
+    for (let i = 0; i < WAIT_CAP && !(landed() && inReach(choice())); i++) yield RELEASED;
+    const { buttons } = choice().input;
     yield* this.rest(this.int(...BOUNCE_LATE));
-    yield* this.tap(m.input.buttons, QUICK_TAP);
+    yield* this.tap(buttons, QUICK_TAP);
   }
 
   /** A jump cancel near the tick `ready`, the first one that can take it. Returns the first tick that can take a move after it. */
@@ -305,6 +499,99 @@ class TrainingFingers implements KeyPlayer {
     return jump + 1;
   }
 
+  // --- the parts with an opponent and the other things that make a style special ----------------------------------
+
+  /** The opponent hits the player inside the armor frames, before the player hits. Both reach each other. */
+  private *armorPart(m: Move): Script {
+    const { rules } = this.ctx.content;
+    const hits = hitsForArmor(this.stylesMoves(this.dummy), m, rules.hit.armor[this.player.bodyType]);
+    if (!m.armor || hits.length === 0) return;
+    const blow = this.pick(hits);
+    const box = must(blow.hits[0], 'a hit of the opponent').box;
+    yield* this.setMeter('normal');
+    yield* this.walkTo(Math.min(this.startDistance(m), box.x + box.w - REACH_MARGIN));
+    const start = this.state.tick + LEAD_TICKS;
+    this.opponentDoes(blow, start + m.armor.fromFrame - 1 + ARMOR_DEPTH - blow.startup);
+    yield* this.input(m, start, EXACT);
+  }
+
+  /** The opponent fires, and the player goes through the shot with the safe frames of the warp. */
+  private *warpPart(m: Move): Script {
+    const shot = this.pick(this.stylesMoves(this.dummy).filter((x) => x.projectile && x.stance === 'ground' && x.meterCost === 0));
+    if (!shot.projectile || !m.warp) return;
+    yield* this.setMeter('normal');
+    yield* this.rest(this.int(5, 20));
+    const ways = this.wayOf(m.input.motion, this.player, MIN_HOLD_TICKS + 1) + this.wayOf(shot.input.motion, this.dummy, MAX_STEP_TICKS);
+    const flight = Math.ceil((this.distance - ways - shot.projectile.offset.x - SHOT_GAP) / shot.projectile.speed);
+    const fire = this.state.tick + LEAD_TICKS;
+    this.opponentDoes(shot, fire);
+    yield* this.input(m, fire + shot.startup + flight - m.warp.frame + 1, EXACT);
+  }
+
+  /** The opponent hits first, so the health of the player has room for the drain. */
+  private *healPart(m: Move): Script {
+    const blow = must(this.stylesMoves(this.dummy).find((x) => x.group === 'normal' && x.stance === 'ground' && x.input.motion === 'none'), 'a normal of the opponent');
+    const box = must(blow.hits[0], 'a hit of the opponent').box;
+    yield* this.setMeter('normal');
+    yield* this.walkTo(Math.max(contactOf(this.state, this.ctx).x + 300, box.x + box.w - REACH_MARGIN));
+    this.opponentDoes(blow, this.state.tick + this.int(2, 8));
+    yield* this.rest(LEAD_TICKS);
+    yield* this.settle();
+    yield* this.approach(m);
+  }
+
+  /** The hold that gives the borrow, then the input of a move with borrow data. It starts the move that the style of the dummy lends. */
+  private *borrowPart(m: Move): Script {
+    yield* this.setMeter('normal');
+    yield* this.approach(m);
+    yield* this.settle();
+    const lent = must(lentMove(m, this.dummy.styleId, this.ctx), 'a lent move');
+    yield* this.goTo(this.startDistance(lent));
+    yield* this.input(m);
+  }
+
+  /** Up in the flight to a height from which the shot reaches the dummy, the shot, then down to the floor. */
+  private *flightPart(lift: Move, shot: Move): Script {
+    yield* this.setMeter('normal');
+    yield* this.input(lift);
+    for (let i = 0; i < WAIT_CAP && !(this.player.buff && this.player.status === 'air'); i++) yield RELEASED;
+    const reaches = (): boolean => this.player.pos.y >= FLIGHT_SHOT_Y
+      && isInSpans(this.spansOf(shot, { y: this.player.pos.y, speedY: 0, flies: true }), this.distance);
+    yield* this.holdUntil(0, -1, () => reaches() || !this.player.buff);
+    yield* this.input(shot);
+    for (let i = 0; i < WAIT_CAP && this.player.status !== 'air' && !this.player.grounded; i++) yield RELEASED;
+    yield* this.holdUntil(0, 1, () => this.player.grounded);
+  }
+
+  /** Two taps forward in the air, then an air normal before the dash ends. */
+  private *airDashPart(): Script {
+    const { airDash } = movementOf(this.player, this.ctx);
+    const m = this.pick(this.normals('air').filter((x) => !hasSpike(x)));
+    const forward = this.player.facing;
+    yield* this.setMeter('normal');
+    yield* this.walkTo(this.int(...AIR_DASH_START));
+    yield* this.tap(['jump']);
+    // The dash keeps the height of now. So it starts in the fall, when the hit box is not over the head of the dummy.
+    const top = this.bodyOf(this.dummy).h - must(m.hits[0], 'a hit').box.y - REACH_MARGIN;
+    for (let i = 0; i < WAIT_CAP && !(this.player.vel.y < 0 && this.player.pos.y <= top); i++) yield RELEASED;
+    yield* this.hold(forward, 0, [], this.int(...QUICK_TAP));
+    yield* this.rest(this.int(...QUICK_TAP));
+    yield* this.hold(forward, 0, [], this.int(MIN_HOLD_TICKS, Math.max(MIN_HOLD_TICKS, (airDash?.ticks ?? 0) >> 1)));
+    yield* this.press({ x: forward, z: 0 }, [], m.input.buttons, QUICK_TAP);
+  }
+
+  /** The opponent does this move: its buttons go down at the tick `at`, and its motion comes before them. */
+  private opponentDoes(m: Move, at: number): void {
+    const { facing } = this.dummy;
+    const steps = MOTION_PLANS[m.input.motion].steps.map(([forward, depth]) => ({ x: (forward * facing || 0) as Sign, z: depth }));
+    const last = steps.at(-1) ?? { x: 0 as Sign, z: 0 as Sign };
+    const from = at - steps.length * MAX_STEP_TICKS;
+    steps.forEach((step, i) => {
+      for (let t = 0; t < MAX_STEP_TICKS; t++) this.opponentPlan.set(from + i * MAX_STEP_TICKS + t, { ...step, buttons: 0 });
+    });
+    for (let t = 0; t < MAX_STEP_TICKS; t++) this.opponentPlan.set(at + t, { ...last, buttons: buttonMask(m.input.buttons) });
+  }
+
   // --- the fingers ----------------------------------------------------------------------------------------------
 
   /** Walks toward the dummy to this distance, then stops. */
@@ -315,15 +602,34 @@ class TrainingFingers implements KeyPlayer {
 
   /** One move with no combo. An air move gets its jump first. */
   private *solo(m: Move): Script {
+    if (takesAirOnly(m)) return yield* this.soloOnJump(m);
     if (m.stance === 'air') {
       // The press comes near the end of the jump, so a low move touches the dummy, and early enough for the active frames.
       const { jumpSpeedY, gravity } = movementOf(this.player, this.ctx);
       const airTicks = Math.floor((2 * jumpSpeedY) / gravity);
-      const press = this.state.tick + this.int(airTicks - BEFORE_LANDING[1], airTicks - BEFORE_LANDING[0]);
+      const press = this.state.tick + this.int(airTicks - BEFORE_LANDING[1], airTicks - Math.max(BEFORE_LANDING[0], m.startup + 1 + LANDING_ROOM));
       yield* this.tap(['jump']);
+      if (m.input.motion !== 'none') {
+        // The motion of a special comes before that tick, so its button is in time too.
+        yield* this.input(m, press, EXACT);
+        return;
+      }
       yield* this.restUntil(press);
     }
     yield* this.input(m);
+  }
+
+  /** A grab that takes a target in the air only: the dummy jumps, and the player acts when it leaves the floor. */
+  private *soloOnJump(m: Move): Script {
+    yield* this.tapTraining('Digit2');
+    // A room with no training keys has no dummy that jumps, so there the player does not wait.
+    const waits = this.state.training.dummyMode === 'jump';
+    const rises = (): boolean => !this.dummy.grounded && this.dummy.vel.y > 0 && this.dummy.statusTicks <= 2;
+    for (let i = 0; waits && i < WAIT_CAP && !rises(); i++) yield RELEASED;
+    if (m.stance === 'air') yield* this.tap(['jump'], QUICK_TAP);
+    yield* this.input(m, this.state.tick);
+    yield* this.settle();
+    yield* this.tapTraining('Digit1');
   }
 
   /**
@@ -397,9 +703,9 @@ class TrainingFingers implements KeyPlayer {
   }
 
   /** Holds the stick until the player sees the end of the way. */
-  private *holdUntil(x: Sign, z: Sign, done: () => boolean): Script {
-    yield* this.hold(x, z, [], MIN_HOLD_TICKS);
-    const frame = keysDown(x, z, []);
+  private *holdUntil(x: Sign, z: Sign, done: () => boolean, buttons: readonly Button[] = []): Script {
+    yield* this.hold(x, z, buttons, MIN_HOLD_TICKS);
+    const frame = keysDown(x, z, buttons);
     for (let i = 0; i < WAIT_CAP && !done(); i++) yield frame;
   }
 
@@ -429,8 +735,52 @@ class TrainingFingers implements KeyPlayer {
     return must(this.state.fighters[DUMMY], 'a dummy');
   }
 
+  private get distance(): number {
+    return Math.abs(this.dummy.pos.x - this.player.pos.x);
+  }
+
+  private get walkSpeed(): number {
+    return movementOf(this.player, this.ctx).walkSpeedX;
+  }
+
   private moves(): readonly Move[] {
-    return must(this.ctx.movesByStyle.get(this.player.styleId), 'a style');
+    return this.stylesMoves(this.player);
+  }
+
+  private stylesMoves(f: FighterState): readonly Move[] {
+    return must(this.ctx.movesByStyle.get(f.styleId), 'a style');
+  }
+
+  /** The distances at which the first hit of a move reaches the standing dummy. An air move starts in the middle of its time to press. */
+  private spansOf(m: Move, from?: { y: number; speedY: number; flies?: boolean }): Span[] {
+    const { bodyScalePermille } = this.ctx.content.rules;
+    const { jumpSpeedY, gravity } = movementOf(this.player, this.ctx);
+    const ticks = Math.floor((2 * jumpSpeedY) / gravity) - ((BEFORE_LANDING[0] + BEFORE_LANDING[1]) >> 1);
+    const jump = { y: ticks * jumpSpeedY - ((gravity * ticks * ticks) >> 1), speedY: jumpSpeedY - ticks * gravity };
+    const at = from ?? (m.stance === 'air' ? jump : { y: 0, speedY: 0 });
+    return hitSpans(m, { scalePermille: bodyScalePermille[this.player.bodyType], gravity, ...at }, this.bodyOf(this.dummy));
+  }
+
+  /** The body of a fighter that stands. */
+  private bodyOf(f: FighterState): ReachBody {
+    const { stand } = must(this.ctx.fighterById.get(f.fighterId), 'the data of a fighter').boxes;
+    const scale = this.ctx.content.rules.bodyScalePermille[f.bodyType];
+    return { halfW: mulPermille(stand.w, scale) >> 1, h: mulPermille(stand.h, scale) };
+  }
+
+  /**
+   * The way that a free fighter goes forward in the motion, when each step lasts `stepTicks`. The lock keeps it slow.
+   * A second tap forward starts a dash.
+   */
+  private wayOf(motion: Motion, f: FighterState, stepTicks: number): number {
+    const { walkSpeedX, dashSpeed } = movementOf(f, this.ctx);
+    const { steps, lock } = MOTION_PLANS[motion];
+    if (lock) return 0;
+    let taps = 0;
+    return steps.reduce((sum, [forward], i) => {
+      if (forward > 0 && steps[i - 1]?.[0] !== forward) taps += 1;
+      return sum + (forward > 0 ? stepTicks * (taps > 1 ? dashSpeed : walkSpeedX) : 0);
+    }, 0);
   }
 
   /** The normals of a stance, in the order of the chain. */
@@ -442,7 +792,7 @@ class TrainingFingers implements KeyPlayer {
 
   /** The ticks from the start of a move to its first cancel, when it hits on its first active frame. A projectile does not stop its owner. */
   private ticksToCancel(m: Move): number {
-    return m.startup + 1 + (m.projectile ? 0 : this.ctx.content.rules.hit.hitStop[m.strength]);
+    return cancelTicks(m, this.ctx.content.rules);
   }
 
   /** A distance to the dummy where the first hit of the move reaches it. */
@@ -457,7 +807,30 @@ class TrainingFingers implements KeyPlayer {
     const plan = MOTION_PLANS[m.input.motion];
     const backTicks = plan.steps.reduce((sum, [forward], i) => sum + (forward < 0 ? MAX_STEP_TICKS + this.chargeOf(plan, i) : 0), 0);
     const walkBack = backTicks * (plan.lock ? mulPermille(walkSpeedX, lockWalkPermille) : walkSpeedX);
-    return Math.max(near, Math.min(distance, reach - walkBack));
+    return this.inReach(m, near, Math.max(near, Math.min(distance, reach - walkBack)));
+  }
+
+  /** This distance, or a new one when the data says that the first hit does not reach the dummy from there. */
+  private inReach(m: Move, near: number, distance: number): number {
+    if (m.onlyFrom || this.reachesFrom(m, distance)) return distance;
+    const best = must(this.spansOf(m).map((s) => ({ near: Math.max(s.near, near), far: s.far })).sort((a, b) => (b.far - b.near) - (a.far - a.near))[0], 'a reach');
+    const margin = Math.floor((best.far - best.near) / 3);
+    return this.stepWay(m, (MIN_HOLD_TICKS + MAX_STEP_TICKS) >> 1) + this.int(best.near + margin, Math.max(best.near + margin, best.far - margin));
+  }
+
+  /** True: the first hit reaches the dummy when the input starts at this distance. True too for a move with no hit. */
+  private reachesFrom(m: Move, distance: number): boolean {
+    const spans = this.spansOf(m);
+    // A dummy in the air does not stop the way of the player.
+    const floor = takesAirOnly(m) ? 0 : contactOf(this.state, this.ctx).x + 300;
+    const reaches = (ticks: number): boolean => isInSpans(spans, Math.max(floor, distance - this.stepWay(m, ticks)));
+    // The tap that turns the fighter is a walk too.
+    return spans.length === 0 || (reaches(MIN_HOLD_TICKS) && reaches(MAX_STEP_TICKS + QUICK_TAP[1]));
+  }
+
+  /** The forward steps of a motion bring the fighter this much nearer before the move starts. */
+  private stepWay(m: Move, ticks: number): number {
+    return m.stance === 'air' ? 0 : this.wayOf(m.input.motion, this.player, ticks);
   }
 
   /** The ticks that step `i` of a motion lasts longer than a normal step, so its shortest time is the time of the charge. */
@@ -496,6 +869,15 @@ function keysDown(x: Sign, z: Sign, buttons: readonly Button[]): KeyFrame {
   return { keys: new Set(targets.map(keyFor)), training: [] };
 }
 
+function buttonMask(buttons: readonly Button[]): number {
+  return buttons.reduce((bits, b) => bits | (1 << BUTTON_ORDER.indexOf(b)), 0);
+}
+
+/** True: a grab that does not take a target on the ground. */
+function takesAirOnly(m: Move): boolean {
+  return m.type === 'grab' && m.grab?.targets === 'air';
+}
+
 function hasSpike(m: Move): boolean {
   return m.hits.some((h) => h.spike);
 }
@@ -514,7 +896,9 @@ export function makeKeyPlayer(seed: number): KeyPlayer {
 export function keyFrameCommands(frame: KeyFrame, before: InputState, state: GameState): { commands: Command[]; held: InputState } {
   const held = inputFromKeys(frame.keys);
   const training = frame.training.map((code) => trainingKeyCommand(code, frame.keys, state));
-  return { commands: [...training, inputCommand(PLAYER, before, held)].filter((c) => c !== null), held };
+  const dummy = state.fighters[DUMMY];
+  const opponent = frame.opponent && dummy ? inputCommand(DUMMY, dummy.input.held, frame.opponent) : null;
+  return { commands: [...training, inputCommand(PLAYER, before, held), opponent].filter((c) => c !== null), held };
 }
 
 /** A new driver for one run. */
@@ -606,7 +990,7 @@ function checkFacings(events: readonly GameEvent[], moves: readonly Move[]): str
     .map(([, side]) => `no hit with the motion ${motion} and the fighter facing ${side}`));
 }
 
-type Phase = 'startup' | 'active' | 'recovery';
+type Phase = 'startup' | 'active' | 'recovery' | 'airRecovery';
 
 /** One play of a move, with its measured phases. A phase that a cancel or a reset cut is not there. */
 export interface MeasuredMove {
@@ -642,6 +1026,7 @@ export function measureMoves(events: readonly GameEvent[], moves: readonly Move[
   let active: number | null = null;
   let recovery: number | null = null;
   let landed: number | null = null;
+  let recoveryKind: 'recovery' | 'airRecovery' = 'recovery';
   /** The last tick of the hit stop of the player. */
   let stopEnd = 0;
   /** The first tick of the hold that the move of the player waits for. */
@@ -658,6 +1043,12 @@ export function measureMoves(events: readonly GameEvent[], moves: readonly Move[
         break;
       case 'hit':
       case 'guarded': {
+        // A hit on the player stops it too. Armor lets the move go on after that.
+        if (detail.target === PLAYER) {
+          pause(time, Number(detail.hitStop));
+          stopEnd = time + Number(detail.hitStop);
+          break;
+        }
         const move = byId.get(String(detail.moveId));
         // A projectile and a beam give no hit stop to their owner. `checkHolds` checks the hits of a hold.
         if (detail.attacker !== PLAYER || !move || move.projectile || move.beam || detail.hold === true) break;
@@ -695,14 +1086,23 @@ export function measureMoves(events: readonly GameEvent[], moves: readonly Move[
       case 'move_recovery':
         if (!isPlayer || !now) break;
         recovery = time;
+        recoveryKind = 'recovery';
         if (held !== null) now.recoveryAfterHold = played(held, time) === 1;
-        if (byId.get(now.moveId)?.endsOnLanding) now.recoveryAtLanding = landed === time;
+        if (held !== null && byId.get(now.moveId)?.endsOnLanding) {
+          // A hold in the air ends before the landing or after it. The recovery starts at the later one of the two.
+          now.recoveryAfterHold ||= landed === time;
+          now.recoveryAtLanding = now.recoveryAfterHold;
+        } else if (byId.get(now.moveId)?.airRecovery !== undefined && landed !== time) {
+          // The air recovery starts after the last active frame. A landing after it starts the landing recovery.
+          recoveryKind = 'airRecovery';
+          if (active !== null) now.phases.active = played(active, time);
+        } else if (byId.get(now.moveId)?.endsOnLanding) now.recoveryAtLanding = landed === time;
         else if (active !== null && !(held !== null && now.hitFrames.length > 0)) now.phases.active = played(active, time);
         break;
       case 'move_ended':
         if (!isPlayer || !now) break;
         // The move ends on the tick of its last recovery frame.
-        if (recovery !== null && detail.reason !== 'cancel') now.phases.recovery = played(recovery, time) + 1;
+        if (recovery !== null && detail.reason !== 'cancel' && detail.reason !== 'hit') now.phases[recoveryKind] = played(recovery, time) + 1;
         now = null;
         break;
       default:
@@ -722,12 +1122,15 @@ function checkFrameData(events: readonly GameEvent[], moves: readonly Move[]): s
   for (const m of moves) {
     const mine = plays.filter((p) => p.moveId === m.id);
     const phases: readonly Phase[] = m.endsOnLanding ? ['startup', 'recovery'] : ['startup', 'active', 'recovery'];
+    // A move with an air recovery ends with it or with the landing recovery, so a run does not always show both.
+    const inAir: readonly Phase[] = m.airRecovery === undefined ? [] : ['active', 'airRecovery'];
     for (const phase of phases) {
+      if (phase === 'recovery' && inAir.length > 0 && mine.some((p) => p.phases.airRecovery !== undefined)) continue;
       if (mine.every((p) => p.phases[phase] === undefined)) failures.push(`${m.id}: nothing measured the ${phase}`);
     }
     for (const p of mine) {
       const at = `${m.id} at tick ${p.start}`;
-      for (const phase of phases) {
+      for (const phase of [...phases, ...inAir]) {
         const ticks = p.phases[phase];
         if (ticks !== undefined && ticks !== m[phase]) failures.push(`${at}: the measured ${phase} is ${ticks} ticks, the data has ${m[phase]}`);
       }

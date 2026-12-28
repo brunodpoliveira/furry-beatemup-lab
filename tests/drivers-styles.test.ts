@@ -1,0 +1,243 @@
+// The drivers with each style of the tasks 0413 to 0417: the scenarios, the signatures, the forms of the ground combo and the reach.
+import { describe, expect, it } from 'vitest';
+import {
+  createGame, DUMMY, hashState, PLAYER, step, type GameEvent, type GameState, type InputState,
+} from '../src/core/index.ts';
+import {
+  checkComboParts, checkSignatures, checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, MIN_HOLD_TICKS, runScenario, signatureData, withOpponent,
+  type KeyFrame, type SimResult,
+} from '../src/drivers/index.ts';
+import { cancelTicks, chainEnds, comboHypers, comboTicks, fullFormFits, fullTicks, linkSpecials, shortForm } from '../src/drivers/combos.ts';
+import { GROUND_COMBO } from '../src/drivers/holds.ts';
+import { checkStuck, STATUS_CAP } from '../src/drivers/keys.ts';
+import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
+import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
+import type { Move } from '../src/content/schema.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const { rules } = ctx.content;
+/** The fighter of each new scenario. */
+const FIGHTERS = ['dragon', 'bear', 'sergal', 'protogen', 'wolf'] as const;
+type Fighter = (typeof FIGHTERS)[number];
+
+function movesOf(fighter: string): readonly Move[] {
+  return ctx.movesByStyle.get(ctx.fighterById.get(fighter)!.styleId)!;
+}
+
+interface Played {
+  readonly result: SimResult;
+  readonly frames: readonly KeyFrame[];
+}
+const memo = new Map<Fighter, Played>();
+
+/** One run of the scenario with seed 1, and the keys of the page player for the same game. The tests read it. */
+function play(fighter: Fighter): Played {
+  const known = memo.get(fighter);
+  if (known) return known;
+  const scenario = findScenario(`training-keys-${fighter}`);
+  const result = runScenario(scenario, 1, { ctx });
+  const player = makeKeyPlayer(1);
+  const frames: KeyFrame[] = [];
+  let held: InputState = { x: 0, z: 0, buttons: 0 };
+  let state: GameState = withOpponent(createGame({ seed: 1, playerFighter: fighter }, ctx), ctx);
+  for (let i = 0; i < scenario.ticks; i++) {
+    const frame = player.next(state, ctx);
+    const next = keyFrameCommands(frame, held, state);
+    held = next.held;
+    state = step(state, next.commands, ctx).state;
+    frames.push(frame);
+  }
+  // The page does these same steps with `bot=1`.
+  expect(hashState(state)).toBe(result.hash);
+  const played = { result, frames };
+  memo.set(fighter, played);
+  return played;
+}
+
+/** The check of the signatures of a run with changed events. */
+function signatures(fighter: Fighter, change: (e: GameEvent) => GameEvent | null = (e) => e): string[] {
+  const { result } = play(fighter);
+  return checkSignatures({ ...result, events: result.events.map(change).filter((e) => e !== null) }, signatureData(result, ctx));
+}
+
+function changed(e: GameEvent, detail: GameEvent['detail']): GameEvent {
+  return { ...e, detail: { ...e.detail, ...detail } };
+}
+
+describe('the key driver with a new style', () => {
+  it.each(FIGHTERS)('gives the page the same game as the scenario of %s, and a replay gives the same hash', (fighter) => {
+    const { result } = play(fighter);
+    const scenario = findScenario(`training-keys-${fighter}`);
+    expect(scenario.fighters).toEqual({ playerFighter: fighter });
+    expect(runScenario(scenario, 1, { ctx, replay: result.inputs }).hash).toBe(result.hash);
+  });
+
+  it.each(FIGHTERS)('has human limits with %s', (fighter) => {
+    const { frames } = play(fighter);
+    const lengths = (values: readonly (string | boolean)[]): { value: string | boolean; ticks: number }[] => {
+      const out: { value: string | boolean; ticks: number }[] = [];
+      for (const value of values) {
+        const last = out.at(-1);
+        if (last?.value === value) last.ticks += 1;
+        else out.push({ value, ticks: 1 });
+      }
+      return out.slice(1, -1);
+    };
+    for (const code of Object.keys(KEYMAP)) {
+      expect(lengths(frames.map((f) => f.keys.has(code))).filter((r) => r.ticks < MIN_HOLD_TICKS), code).toEqual([]);
+    }
+    const sticks = lengths(frames.map((f) => {
+      const { x, z } = inputFromKeys(f.keys);
+      return `${x},${z}`;
+    }));
+    expect(sticks.filter((r) => r.value !== '0,0' && r.ticks < MIN_HOLD_TICKS)).toEqual([]);
+  });
+
+  it('lets each grab of the grappler connect, on the ground and in the air', () => {
+    const { result } = play('bear');
+    const grabs = movesOf('bear').filter((m) => m.type === 'grab');
+    const came = new Set(result.events.filter((e) => e.name === 'grab_connected' && e.detail.attacker === PLAYER).map((e) => e.detail.moveId));
+    expect(grabs.filter((m) => !came.has(m.id)).map((m) => m.id)).toEqual([]);
+    expect(grabs.some((m) => m.grab?.targets === 'air')).toBe(true);
+    // The check finds one that is missing.
+    const lost = grabs.find((m) => m.grab?.targets === 'air')!.id;
+    const events = result.events.filter((e) => !(e.name === 'grab_connected' && e.detail.moveId === lost));
+    const { cannot = [] } = findScenario('training-keys-bear');
+    expect(checkTrainingKeys({ ...result, events }, movesOf('bear'), cannot)).toContain(`${lost}: no hold`);
+  });
+});
+
+describe('the opponent of the key driver', () => {
+  const dummyControl = (fighter: string): string => {
+    const start = createGame({ seed: 1, playerFighter: fighter }, ctx);
+    return withOpponent(start, ctx).fighters[DUMMY]!.control;
+  };
+
+  it('is there only for a style that needs one', () => {
+    expect(['fox', 'quad', 'slime', 'tentacle', 'protogen'].map(dummyControl)).toEqual(Array(5).fill('dummy'));
+    expect(['dragon', 'bear', 'sergal', 'wolf'].map(dummyControl)).toContain('player');
+    expect(['dragon', 'sergal', 'wolf'].map(dummyControl)).toEqual(['player', 'player', 'player']);
+  });
+});
+
+describe('the check of the signatures', () => {
+  it.each(FIGHTERS)('passes the real run of %s', (fighter) => {
+    expect(signatures(fighter)).toEqual([]);
+  });
+
+  it('finds an armor that took no hit, and one with no hit after it', () => {
+    const failure = 'no move with armor took a hit and then hit';
+    expect(signatures('dragon', (e) => (e.name === 'hit' && e.detail.armor === 'move' ? null : e))).toEqual([failure]);
+    expect(signatures('dragon', (e) => (e.name === 'hit' && e.detail.attacker === PLAYER ? null : e))).toContain(failure);
+  });
+
+  it('finds a warp with no shot, and a shot that hit', () => {
+    const failure = 'no warp went through a shot';
+    expect(signatures('sergal', (e) => (e.name === 'projectile_spawned' && e.detail.owner === DUMMY ? null : e))).toContain(failure);
+    expect(signatures('sergal', (e) => (e.name === 'projectile_ended' ? changed(e, { reason: 'hit' }) : e))).toContain(failure);
+  });
+
+  it('finds a dash in the air with no normal after it', () => {
+    expect(signatures('sergal', (e) => (e.name === 'air_dash_ended' ? changed(e, { reason: 'done' }) : e)))
+      .toEqual(['no dash in the air went into an air normal that hit']);
+  });
+
+  it('finds a flight with no shot that hit', () => {
+    expect(signatures('protogen', (e) => (e.name === 'buff_started' ? null : e))).toEqual(['no shot from a flight hit']);
+  });
+
+  it('finds a drain that gives no health, and a borrow that does not hit', () => {
+    expect(signatures('wolf', (e) => (e.name === 'drained' ? changed(e, { health: 0 }) : e))).toEqual(['no drain gave health']);
+    const own = new Set(movesOf('wolf').map((m) => m.id));
+    expect(signatures('wolf', (e) => (e.name === 'hit' && !own.has(String(e.detail.moveId)) ? null : e))).toContain('no borrowed move hit');
+  });
+});
+
+describe('the forms of the ground combo', () => {
+  const fits = (fighter: string): boolean => fullFormFits(movesOf(fighter), rules, STATUS_CAP);
+
+  it('are one full form for a style that has the time for it, and two parts for the others', () => {
+    expect(['fox', ...FIGHTERS].filter(fits)).toEqual(['fox', 'protogen']);
+    for (const fighter of FIGHTERS) {
+      const listed = findScenario(`training-keys-${fighter}`).cannot?.some((c) => c.what === GROUND_COMBO) ?? false;
+      expect(listed, fighter).toBe(!fits(fighter));
+      if (!fits(fighter)) expect(chainEnds(movesOf(fighter)).length, fighter).toBeGreaterThan(0);
+    }
+  });
+
+  it('have the ticks that the causes of the scenarios name', () => {
+    // The three quickest normals, the quickest special that goes into the hyper, and the hyper. No press is late.
+    const least = (fighter: string, into: (moves: readonly Move[]) => readonly Move[]): number[] => {
+      const moves = movesOf(fighter);
+      const ticks = (list: readonly Move[]): number[] => list.map((m) => cancelTicks(m, rules)).sort((a, b) => a - b);
+      const normals = moves.filter((m) => m.group === 'normal' && m.stance === 'ground' && m.onlyFrom === undefined);
+      const chain = ticks(normals).slice(0, 3).reduce((a, b) => a + b, 0);
+      return [chain, ...ticks(into(moves)).slice(0, 1), fullTicks(comboHypers(moves)[0]!, rules)];
+    };
+    expect(least('dragon', (moves) => moves.filter((m) => m.input.motion === 'charge'))).toEqual([45, 22, 174]);
+    expect(least('sergal', linkSpecials)).toEqual([37, 10, 208]);
+    expect(least('wolf', () => [])).toEqual([39, 226]);
+    expect(comboHypers(movesOf('bear'))).toEqual([]);
+  });
+
+  it('must come in the run when the full form cannot', () => {
+    const { result } = play('dragon');
+    const { cannot = [] } = findScenario('training-keys-dragon');
+    const none = { ...result, events: result.events.filter((e) => e.name !== 'combo_ended') };
+    expect(checkComboParts(result, movesOf('dragon'), cannot)).toEqual([]);
+    expect(checkComboParts(none, movesOf('dragon'), cannot))
+      .toEqual(['no combo with a chain of 3 normals and a special', 'no combo with a ground normal and the hyper']);
+    // The scenario asks for them, and a style with no entry does not need them.
+    expect(findScenario('training-keys-dragon').check!(none)).toContain('no combo with a ground normal and the hyper');
+    expect(checkComboParts(none, movesOf('dragon'), [])).toEqual([]);
+    // The bear has no hyper that a cancel can start, so it owes the chain only.
+    expect(checkComboParts(none, movesOf('bear'), cannot)).toEqual(['no combo with a chain of 3 normals and a special']);
+  });
+
+  it('keep the short form under the cap, and it is null with no hyper that a cancel can start', () => {
+    expect(shortForm(movesOf('bear'), rules, STATUS_CAP)).toBeNull();
+    for (const fighter of ['dragon', 'sergal', 'wolf']) {
+      const form = shortForm(movesOf(fighter), rules, STATUS_CAP)!;
+      const links = [...form.normals, ...(form.special ? [form.special] : [])];
+      expect(form.normals.length, fighter).toBeGreaterThan(0);
+      expect(comboTicks(links, form.hyper, rules), fighter).toBeLessThan(STATUS_CAP);
+    }
+  });
+});
+
+describe('the reach of a move', () => {
+  const start = { scalePermille: 1000, gravity: 50, y: 0, speedY: 0 };
+  const body = { halfW: 2000, h: 17000 };
+  const jab = movesOf('fox').find((m) => m.group === 'normal' && m.stance === 'ground')!;
+
+  it('is the box of the first hit and the half body of the target', () => {
+    const { box } = jab.hits[0]!;
+    expect(hitSpans(jab, start, body)).toEqual([{ near: box.x - 2000, far: box.x + box.w + 2000 }]);
+    const [span] = hitSpans(jab, start, body);
+    expect([span!.near, span!.near + 1, span!.far - 1, span!.far].map((d) => isInSpans([span!], d))).toEqual([false, true, true, false]);
+  });
+
+  it('is empty for a box over the head of the target, and larger for a large fighter', () => {
+    expect(hitSpans(jab, start, { halfW: 2000, h: 1 })).toEqual([]);
+    expect(hitSpans(jab, { ...start, scalePermille: 1250 }, body)[0]!.far).toBeGreaterThan(hitSpans(jab, start, body)[0]!.far);
+  });
+
+  it('of a grab is its own range', () => {
+    const grab = movesOf('bear').find((m) => m.grab?.nearTmm)!;
+    expect(hitSpans(grab, start, body)).toEqual([{ near: grab.grab!.nearTmm, far: grab.grab!.rangeTmm }]);
+  });
+});
+
+// The structural driver waited about 400 ticks for the hit of an air shot that its input cannot start on the ground,
+// and it played a combo that is longer than the cap of a status.
+describe('the structural driver with a new style', () => {
+  it.each(FIGHTERS.flatMap((fighter) => [1, 3, 4].map((seed) => [fighter, seed] as const)))(
+    'plays the whole script of %s with no stuck state, seed %i', (fighter, seed) => {
+      const result = runScenario({ ...findScenario('training'), ticks: 7000 }, seed, { ctx, playerFighter: fighter });
+      expect(checkStuck(result)).toEqual([]);
+      expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
+      const started = new Set(result.events.filter((e) => e.name === 'move_started' && e.detail.fighter === PLAYER).map((e) => e.detail.moveId));
+      expect(movesOf(fighter).filter((m) => !started.has(m.id)).map((m) => m.id)).toEqual([]);
+    });
+});

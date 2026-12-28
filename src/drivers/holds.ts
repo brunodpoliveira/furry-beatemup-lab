@@ -17,13 +17,16 @@ export interface CannotDo {
 
 export const GROUND_COMBO = 'ground-combo';
 export const AIR_COMBO = 'air-combo';
+/** The two forms that take the place of a ground combo that cannot come. */
+export const LONG_CHAIN = 'long-chain';
+export const SHORT_HYPER = 'short-hyper';
 export const hitOf = (m: Move): string => `hit:${m.id}`;
 export const holdOf = (m: Move): string => `hold:${m.id}`;
 export const rangeOf = (m: Move): string => `range:${m.id}`;
 
 /** The names that a list of `CannotDo` can use for these moves. */
 export function needNames(moves: readonly Move[]): string[] {
-  return [GROUND_COMBO, AIR_COMBO, ...moves.map(hitOf), ...moves.filter((m) => m.grab).flatMap((m) => [holdOf(m), rangeOf(m)])];
+  return [GROUND_COMBO, AIR_COMBO, LONG_CHAIN, SHORT_HYPER, ...moves.map(hitOf), ...moves.filter((m) => m.grab).flatMap((m) => [holdOf(m), rangeOf(m)])];
 }
 
 /** The failures of one thing that a run must show, or that it must not show because `cannot` names it. */
@@ -90,7 +93,8 @@ function holdFaults(events: readonly GameEvent[], m: Move, grab: Grab, start: Ga
   if (!events.some((e) => e.name === 'status_changed' && e.time === end.time && e.detail.fighter === DUMMY && e.detail.to === after)) {
     faults.push(`does not leave the target in ${after}`);
   }
-  if (kind === 'slam' && !events.some((e) => e.name === 'bounced' && e.time > end.time && e.detail.fighter === DUMMY && e.detail.by === PLAYER)) {
+  // A slam from the floor bounces on the tick of its end, so the order of the events counts, not the tick.
+  if (kind === 'slam' && !events.slice(events.indexOf(end)).some((e) => e.name === 'bounced' && e.detail.fighter === DUMMY && e.detail.by === PLAYER)) {
     faults.push('has no bounce after the slam');
   }
   return faults;

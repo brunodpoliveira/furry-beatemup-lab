@@ -622,6 +622,27 @@ A bot plays each new fighter with real keys and human limits. It holds each key 
 - The style data permits all of this on 20 seeds. A scenario can list a thing that its style cannot do, with the cause. All three lists are empty.
 - After a spike, the bot uses a light or a medium ground normal with a box top of 0.6 m or more. The body passes a lower box in less than 4 ticks, so a late press misses it. The lower ones are the paw swat (0.45 m), the toe lash (0.35 m) and the keel prod (0.5 m).
 
+### The proof of the five biped styles
+
+**Proposal, not confirmed by Bruno.** PROPOSED: the opponent and the two parts of the ground combo.
+
+The same bot plays Scoria, Burl, Gloam, Diode and Tithe, with the same human limits. The scenarios are `training-keys-dragon`, `training-keys-bear`, `training-keys-sergal`, `training-keys-protogen` and `training-keys-wolf`.
+
+- Each move does its work: a strike hits, a grab holds, and a move with no hit gives its warp or its buff.
+- Each signature must come. The armor takes a hit and then hits. The warp goes through a shot. The drain gives health, and the borrowed special hits. A shot from the flight hits. The dash in the air goes into an air normal.
+- Some signatures need an opponent that attacks. The bot then gives the inputs of the training dummy too. In the page, this comes only with `bot=1`.
+- The chain, the special and the hyper are one status `move`. The judge calls a status of more than 240 ticks stuck. When the full combo is longer, the bot plays it in two parts.
+
+| Fighter | The shortest full combo | Part 1: three normals and a special | Part 2: the hyper |
+|---|---|---|---|
+| Scoria | 241 ticks: too long by 1 | 96 to 127 ticks | two normals, rubble run, hyper: 222 to 224 ticks |
+| Burl | none: the hyper is a grab, and no cancel goes into a grab | 135 to 152 ticks | the hyper alone |
+| Gloam | 255 ticks: too long by 15 | 70 to 146 ticks | one normal, night needle, hyper: 231 to 235 ticks |
+| Diode | 199 to 211 ticks in the runs | not needed | not needed |
+| Tithe | 265 ticks with no special: too long by 25 | 92 to 136 ticks | one normal, hyper: 237 ticks |
+
+The combos of the sections 21 to 25 stay possible. The cap is a rule of the test, and not a rule of the game.
+
 ## 17. The feral style: move list
 
 **Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.

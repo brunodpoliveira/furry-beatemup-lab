@@ -3,6 +3,7 @@
 
 import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameState, type InputState } from '../core/index.ts';
 import { fighterKeyCommand, keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
+import { withOpponent } from '../drivers/signature.ts';
 import { loadContent } from './content.ts';
 import { createEffects } from './effects.ts';
 import { createFeel } from './feel.ts';
@@ -68,7 +69,9 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const showPad = createPadPanel(hudEl);
   const readPad = createGamepadReader();
 
-  let state: GameState = createGame({ seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2 }, ctx);
+  const first = createGame({ seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2 }, ctx);
+  // The bot plays the dummy too, when the style of `p1` needs an opponent that attacks.
+  let state: GameState = options.bot ? withOpponent(first, ctx) : first;
   const feel = createFeel(ctx, state, options.shake);
   const sound = createSound({ on: options.sound, volume: options.volume });
   /** True for the ticks of the URL option `skip`. They play no sound. */

@@ -16,7 +16,7 @@ This file puts the fox, the five new biped fighters and the three creature fight
 | Tithe | `wolf` | wolf | biped | normal | `leech` | 950 | In the game, with moves and poses. Not confirmed by Bruno. Design: `leech.md`. |
 | Bracken | `quad` | fox | quad | normal | `feral` | 1000 | In the game. |
 | Dollop | `slime` | slime | slime | normal | `ooze` | 1000 | In the game. |
-| Sargasso | `tentacle` | tentacle | tentacle | normal | `tendril` | 1000 | In the game with no moves. Task 0408 writes the style now. |
+| Sargasso | `tentacle` | tentacle | tentacle | normal | `tendril` | 1000 | In the game, with moves and poses. Its moves are in `docs/GDD.md`, section 19. |
 
 - The five new fighters use the skeleton and the boxes of the fox. The large body type scales them by 1.25.
 - A new fighter id is the species, as the id of the fox is.
@@ -34,7 +34,7 @@ This file puts the fox, the five new biped fighters and the three creature fight
 | Tithe | Drain fighter | It trades at close range, and each trade pays. |
 | Bracken | Feral runner | It runs in on four legs and holds the target on the floor. |
 | Dollop | Slow giant reach | It hits from 1.7 m and takes the target into its body. |
-| Sargasso | Long limbs | Not written yet. The idea of Bruno is a grab at range. |
+| Sargasso | Long limbs | It keeps the target at the end of its reach, and it pulls the target in from far. |
 
 | Fighter | The signature |
 |---|---|
@@ -46,7 +46,7 @@ This file puts the fox, the five new biped fighters and the three creature fight
 | Tithe | Drains, a damage buff, one borrowed special. |
 | Bracken | A run, pounces, a pin. |
 | Dollop | The devour, the lowest body. |
-| Sargasso | Open. |
+| Sargasso | The undertow line: a grab at range, up to 3.2 m. |
 
 ## 3. The numbers side by side
 
@@ -71,7 +71,7 @@ How to read the table:
 - The chain is the damage of the six ground normals before the damage scale.
 - The combo is MP, MK, HP, HK, one special and the hyper, with the damage scale.
 - The combo of Burl is the launcher and the hyper, because no cancel goes into a grab.
-- No bot played these combos. A search can find a better one for each fighter.
+- The key driver plays a shorter combo with the hyper for Scoria, Gloam and Tithe, because one status has a cap of 240 ticks (`docs/GDD.md`, section 16). A search can find a better combo for each fighter.
 
 What the numbers say:
 
@@ -129,7 +129,7 @@ Two risks show in the table:
 
 - **Bracken** is a second fast fighter. Its run gets past shots, so it is good against Diode. Its light bites do not stop a large body.
 - **Dollop** has the longest reach and the slowest walk. It keeps Tithe and Gloam out, and it cannot reach Diode.
-- **Sargasso** has no moves yet. A grab at range does not care for armor, so it can be the second answer to the large bodies.
+- **Sargasso** has a grab at range. That grab does not care for armor, so it can be the second answer to the large bodies.
 
 ## 5. The new rules for each fighter
 
@@ -137,7 +137,7 @@ Two risks show in the table:
 
 | Fighter | Rules | Other needs |
 |---|---|---|
-| Scoria | 1 | Task 0413 (body armor). A plan for the charge motion in the key driver. |
+| Scoria | 1 | Task 0413 (body armor). |
 | Burl | 1, 2 | Task 0413. The circle grab uses rule 2 since task 0617. |
 | Gloam | 3, 4, 5, 6, 7 | none |
 | Diode | 3, 5, 6, 7, 8, 9 | none |

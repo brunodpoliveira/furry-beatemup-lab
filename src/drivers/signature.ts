@@ -1,0 +1,191 @@
+// What makes a style special, read from its data, and the check that a run of the key driver shows it.
+// Three of these things need an opponent that attacks: the armor of a move, a warp through a shot, and a drain that heals.
+// No function knows a move, a style or a fighter.
+
+import type { FighterMovement, Move, Rules, Strength } from '../content/schema.ts';
+import { DUMMY, PLAYER, type GameEvent, type GameState, type StepContext, type TimedCommand } from '../core/index.ts';
+import { movementOf } from '../core/context.ts';
+
+/** The armor frames of a move are of use when they last this long or longer. Shorter ones take a hit on 1 to 3 ticks only. */
+const ARMOR_FRAMES = 10;
+
+export type Lender = Pick<StepContext, 'styleById' | 'moveById'>;
+
+/** Moves with armor that a player can time against a normal of the opponent: a strike from the ground, with no charge and no meter. */
+export function armoredMoves(moves: readonly Move[]): Move[] {
+  return moves.filter((m) => m.armor && m.armor.toFrame - m.armor.fromFrame >= ARMOR_FRAMES
+    && m.stance === 'ground' && m.hits.length > 0 && m.meterCost === 0 && m.input.motion !== 'charge');
+}
+
+/** Moves that go through a shot: a warp forward on a safe frame. */
+export function warpsThrough(moves: readonly Move[]): Move[] {
+  return moves.filter(({ warp, safe, stance }) => warp && stance === 'ground' && warp.x > 0
+    && safe.some((s) => s.against !== 'throw' && s.fromFrame <= warp.frame && s.toFrame >= warp.frame));
+}
+
+/** Moves with a hit that gives health. */
+export function healingMoves(moves: readonly Move[]): Move[] {
+  return moves.filter((m) => m.drain?.healPermille && m.stance === 'ground' && m.meterCost === 0);
+}
+
+export function flightMoves(moves: readonly Move[]): Move[] {
+  return moves.filter((m) => m.buff?.flight);
+}
+
+export function borrowMoves(moves: readonly Move[]): Move[] {
+  return moves.filter((m) => m.buff?.borrow);
+}
+
+/** The shots that a fighter fires in the air. */
+export function airShots(moves: readonly Move[]): Move[] {
+  return moves.filter((m) => m.projectile && m.stance === 'air');
+}
+
+/** The move that a borrow gives to the input of `m` from this style, or undefined. */
+export function lentMove(m: Move, styleId: string, ctx: Lender): Move | undefined {
+  const slot = m.buff?.borrow?.slot;
+  return slot === undefined ? undefined : ctx.moveById.get(ctx.styleById.get(styleId)?.lends?.[slot] ?? '');
+}
+
+/** True: the training script of the style needs an opponent that attacks. */
+export function needsOpponent(moves: readonly Move[]): boolean {
+  return armoredMoves(moves).length + warpsThrough(moves).length + healingMoves(moves).length > 0;
+}
+
+/**
+ * The start state of a game with the key driver. When the style of the player needs an opponent that attacks, the dummy takes
+ * inputs, and the key driver gives them. The rules of the core do not change. The dummy of `createGame` refuses each input.
+ */
+export function withOpponent(start: GameState, ctx: StepContext): GameState {
+  const player = start.fighters[PLAYER];
+  if (!needsOpponent(ctx.movesByStyle.get(player?.styleId ?? '') ?? [])) return start;
+  return { ...start, fighters: start.fighters.map((f) => (f.id === DUMMY ? { ...f, control: 'player' as const } : f)) };
+}
+
+/** A heavy normal of the opponent that only the armor of the move takes, not the armor of the body. */
+export function hitsForArmor(opponent: readonly Move[], armored: Move, body: readonly Strength[]): Move[] {
+  return opponent.filter((m) => m.group === 'normal' && m.stance === 'ground' && m.onlyFrom === undefined && m.input.motion === 'none'
+    && armored.armor?.strengths.includes(m.strength) && !body.includes(m.strength));
+}
+
+// --- the check --------------------------------------------------------------------------------------------------
+
+/** The run and the data that the check reads. */
+export interface SignatureRun {
+  readonly events: readonly GameEvent[];
+  readonly inputs: readonly TimedCommand[];
+}
+export interface SignatureData {
+  readonly moves: readonly Move[];
+  readonly movement: FighterMovement;
+  readonly rules: Rules;
+  /** The walk speed of the dummy along the stage. */
+  readonly dummyWalkX: number;
+  readonly moveById: ReadonlyMap<string, Move>;
+}
+
+export function signatureData(result: { readonly finalState: GameState }, ctx: StepContext): SignatureData {
+  const [player, dummy] = [result.finalState.fighters[PLAYER], result.finalState.fighters[DUMMY]];
+  if (!player || !dummy) throw new Error('the check of the signatures needs two fighters');
+  return {
+    moves: ctx.movesByStyle.get(player.styleId) ?? [], movement: movementOf(player, ctx), rules: ctx.content.rules,
+    dummyWalkX: movementOf(dummy, ctx).walkSpeedX, moveById: ctx.moveById,
+  };
+}
+
+/** One play of a move of the player: its start, its end, and the events from the one to the other. */
+interface Play {
+  readonly id: string;
+  readonly start: number;
+  readonly events: readonly GameEvent[];
+}
+
+function playsOf(events: readonly GameEvent[]): Play[] {
+  return events.flatMap((e, i) => {
+    if (e.name !== 'move_started' || e.detail.fighter !== PLAYER) return [];
+    const id = String(e.detail.moveId);
+    const end = events.findIndex((x, k) => k > i && x.name === 'move_ended' && x.detail.fighter === PLAYER);
+    return [{ id, start: e.time, events: events.slice(i, end < 0 ? undefined : end + 1) }];
+  });
+}
+
+const isHitBy = (e: GameEvent, fighter: number, id?: string): boolean =>
+  e.name === 'hit' && e.detail.attacker === fighter && (id === undefined || e.detail.moveId === id);
+
+/** Each thing that the data of the style makes possible, and that did not come. */
+export function checkSignatures(run: SignatureRun, data: SignatureData): string[] {
+  const { events } = run;
+  const { moves, movement } = data;
+  const plays = playsOf(events);
+  const failures: string[] = [];
+  const ask = (wanted: boolean, came: () => boolean, failure: string): void => {
+    if (wanted && !came()) failures.push(failure);
+  };
+
+  ask(armoredMoves(moves).length > 0, () => plays.some((p) => {
+    const taken = p.events.findIndex((e) => isHitBy(e, DUMMY) && e.detail.armor === 'move');
+    return taken >= 0 && p.events.slice(taken).some((e) => isHitBy(e, PLAYER, p.id));
+  }), 'no move with armor took a hit and then hit');
+  ask(warpsThrough(moves).length > 0, () => events.some((e) => e.name === 'warped' && e.detail.fighter === PLAYER && goesThroughShot(e, run, data)),
+    'no warp went through a shot');
+  ask(healingMoves(moves).length > 0, () => events.some((e) => e.name === 'drained' && e.detail.attacker === PLAYER && Number(e.detail.health) > 0),
+    'no drain gave health');
+  ask(borrowMoves(moves).length > 0, () => {
+    const own = new Set(moves.map((m) => m.id));
+    return events.some((e) => isHitBy(e, PLAYER) && !own.has(String(e.detail.moveId)));
+  }, 'no borrowed move hit');
+  ask(flightMoves(moves).length > 0 && airShots(moves).length > 0, () => shotsInFlight(events, moves), 'no shot from a flight hit');
+  ask(movement.airDash !== undefined, () => events.some((e, i) => e.name === 'air_dash_ended' && e.detail.fighter === PLAYER && e.detail.reason === 'move'
+    && plays.some((p) => p.start === e.time && events.indexOf(p.events[0]!) > i && isAirNormal(data.moveById.get(p.id)) && p.events.some((x) => isHitBy(x, PLAYER, p.id)))),
+  'no dash in the air went into an air normal that hit');
+  return failures;
+}
+
+function isAirNormal(m: Move | undefined): boolean {
+  return m?.group === 'normal' && m.stance === 'air';
+}
+
+/** True: a shot of the player started between the start and the end of a flight, and it hit. */
+function shotsInFlight(events: readonly GameEvent[], moves: readonly Move[]): boolean {
+  const flights = new Set(flightMoves(moves).map((m) => m.id));
+  let flies = false;
+  for (const [i, e] of events.entries()) {
+    if (e.detail.fighter === PLAYER && e.name === 'buff_started') flies = flights.has(String(e.detail.moveId));
+    else if (e.detail.fighter === PLAYER && e.name === 'buff_ended') flies = false;
+    else if (flies && e.name === 'projectile_spawned' && e.detail.owner === PLAYER) {
+      const end = events.slice(i).find((x) => x.name === 'projectile_ended' && x.detail.id === e.detail.id);
+      if (end?.detail.reason === 'hit') return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * True: at the tick of the warp, a shot of the dummy is between the old and the new place of the player, and it never hits.
+ * No event tells the place of a shot. It comes from the start point of the dummy, the ticks of its walk and the speed of the shot.
+ */
+function goesThroughShot(warp: GameEvent, { events, inputs }: SignatureRun, { rules, dummyWalkX, moveById }: SignatureData): boolean {
+  const reset = events.findLast((e) => e.name === 'training_reset' && e.detail.cause === 'command' && e.time <= warp.time);
+  const shot = events.findLast((e) => e.name === 'projectile_spawned' && e.detail.owner === DUMMY && e.time <= warp.time);
+  const data = moveById.get(String(shot?.detail.moveId))?.projectile;
+  if (!reset || !shot || !data || shot.time < reset.time) return false;
+  const end = events.find((e) => e.name === 'projectile_ended' && e.detail.id === shot.detail.id);
+  if (end && (end.time <= warp.time || end.detail.reason === 'hit' || end.detail.reason === 'guard')) return false;
+
+  const start = events.findLast((e) => e.name === 'move_started' && e.detail.fighter === DUMMY && e.time <= shot.time);
+  let walk = 0;
+  let x = 0;
+  let since = reset.time;
+  for (const { tick, command } of [...inputs, { tick: start?.time ?? shot.time, command: null }]) {
+    if (tick < reset.time || tick > (start?.time ?? shot.time)) continue;
+    if (command && (command.kind !== 'input' || command.fighter !== DUMMY)) continue;
+    walk += x * (tick - since);
+    since = tick;
+    x = command ? command.x : 0;
+  }
+  const dummyX = ((rules.room.lengthTmm + rules.training.startGapTmm) >> 1) + walk * dummyWalkX;
+  const shotX = dummyX - data.offset.x - data.speed * (warp.time - shot.time + 1);
+  const { from, to } = warp.detail as { from: { x: number }; to: { x: number } };
+  // The walk can be one tick longer or shorter than the inputs say.
+  return shotX > from.x + dummyWalkX && shotX < to.x - dummyWalkX;
+}

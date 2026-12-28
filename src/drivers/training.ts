@@ -9,7 +9,9 @@ import {
 } from '../core/index.ts';
 import { movementOf } from '../core/context.ts';
 import type { Driver } from './driver.ts';
-import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, need, type CannotDo } from './holds.ts';
+import { CHAIN, chainEnds, comboHypers, fullFormFits, shortForm } from './combos.ts';
+import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, LONG_CHAIN, need, SHORT_HYPER, type CannotDo } from './holds.ts';
+import { STATUS_CAP } from './keys.ts';
 import type { SimResult } from './sim.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
@@ -110,12 +112,13 @@ export class TrainingBot implements Driver {
   protected *run(): Script {
     const moves = this.moves();
     const can = partsFor(moves);
+    const full = can.groundCombo && fullFormFits(moves, this.ctx.content.rules, STATUS_CAP);
     const parts: (() => Script)[] = [
       ...moves.map((m) => () => this.soloPart(m)),
       ...(can.projectile ? [() => this.leftPart(this.pick(moves.filter((m) => m.type === 'projectile')))] : []),
       ...(can.back ? [() => this.leftPart(this.pick(moves.filter((m) => m.input.motion === 'qcb')))] : []),
       ...(can.throw ? [() => this.guardThrowPart()] : []),
-      ...(can.groundCombo ? [() => this.groundComboPart()] : []),
+      ...(full ? [() => this.groundComboPart()] : can.groundCombo ? [() => this.splitComboPart()] : []),
       ...(can.airCombo ? [() => this.airComboPart()] : []),
     ];
     for (const part of this.shuffle(parts)) {
@@ -167,12 +170,35 @@ export class TrainingBot implements Driver {
     const moves = this.moves();
     const normals = this.normals('ground');
     const early = normals.filter((m) => m.strength !== 'heavy');
-    const special = this.pick(moves.filter((m) => m.group === 'special' && (m.type === 'projectile' || m.input.motion === 'qcb')));
+    const picked = this.pick(moves.filter((m) => m.group === 'special' && (m.type === 'projectile' || m.input.motion === 'qcb')));
+    // A special of the air can have the input of a ground special. On the ground its input starts the other one.
+    const special = moves.find((m) => m.group === 'special' && m.stance === 'ground' && m.input.motion === picked.input.motion
+      && m.input.buttons.join() === picked.input.buttons.join()) ?? picked;
     // The slow projectile needs the long hit stun of a heavy normal. The tail needs the short push of the others.
     const chain = special.type === 'projectile'
       ? [...this.pickInOrder(early, 2), this.pick(normals.filter((m) => m.strength === 'heavy'))]
       : this.pickInOrder(early, this.int(3, early.length));
 
+    yield* this.groundCombo(chain, special, moves.filter((m) => m.group === 'hyper'));
+  }
+
+  /** The two parts of the ground combo, for a style with a full combo that is longer than the cap of the judge. */
+  protected *splitComboPart(): Script {
+    const moves = this.moves();
+    const ends = chainEnds(moves);
+    if (ends.length > 0) {
+      const { normal, special } = this.pick(ends);
+      const early = this.normals('ground').filter((m) => m.strength !== 'heavy');
+      yield* this.groundCombo([...this.pickInOrder(early, CHAIN - 1), normal], special, []);
+      yield* this.settle();
+    }
+    // This bot has no plan for a charge in a chain. The key driver has one (`chargedChain`).
+    const short = shortForm(moves.filter((m) => m.input.motion !== 'charge'), this.ctx.content.rules, STATUS_CAP);
+    if (short)yield* this.groundCombo(short.normals, short.special, comboHypers(moves));
+  }
+
+  /** A chain, then a special, then one of the hypers. A part with no special or no hyper is shorter. */
+  private *groundCombo(chain: readonly Move[], special: Move | null, hypers: readonly Move[]): Script {
     yield* this.reset();
     yield [{ kind: 'set-meter-mode', mode: 'refill' }];
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
@@ -181,10 +207,12 @@ export class TrainingBot implements Driver {
       yield* this.press(m.input.buttons);
       yield* this.untilHit(m);
     }
-    yield* this.input(special, { gap: COMBO_GAP, ready: () => this.untilCancel() });
-    // A projectile gives no hit stop to its owner, so the motion of the hyper starts before the hit.
-    if (special.type !== 'projectile') yield* this.untilHit(special);
-    yield* this.input(this.pick(moves.filter((m) => m.group === 'hyper')), { gap: COMBO_GAP, ready: () => this.untilHit(special) });
+    if (special) {
+      yield* this.input(special, { gap: COMBO_GAP, ready: () => this.untilCancel() });
+      // A projectile gives no hit stop to its owner, so the motion of the hyper starts before the hit.
+      if (special.type !== 'projectile') yield* this.untilHit(special);
+    }
+    if (hypers.length > 0) yield* this.input(this.pick(hypers), { gap: COMBO_GAP, ready: () => (special ? this.untilHit(special) : this.untilCancel()) });
     yield* this.settle();
     yield [{ kind: 'set-meter-mode', mode: 'normal' }];
   }
@@ -384,6 +412,12 @@ export function checkTraining(result: SimResult, moves: readonly Move[], cannot:
 
   for (const m of moves) {
     if (!events.some((e) => e.name === 'move_started' && isPlayerMove(e, m))) failures.push(`${m.id} did not start`);
+    if (m.type === 'self') {
+      // A move with no hit and no object: its warp or its buff is its work.
+      const works = events.some((e) => (e.name === 'warped' || e.name === 'buff_started') && isPlayerMove(e, m));
+      failures.push(...need(hitOf(m), works, `${m.id} did not warp, and it gave no buff`, cannot));
+      continue;
+    }
     failures.push(...need(hitOf(m), hits.some((h) => h.move === m), `${m.id} did not ${m.grab ? 'grab' : 'hit'}`, cannot));
   }
   failures.push(...checkStartup(events, moves));
@@ -402,6 +436,19 @@ export function checkTraining(result: SimResult, moves: readonly Move[], cannot:
     failures.push(`the run ends with the fighters in ${result.finalState.fighters.map((f) => f.status).join(' and ')}`);
   }
   return failures;
+}
+
+/**
+ * With an entry for the ground combo in `cannot`, the scenario asks for its two parts, when the data permits them:
+ * the chain with a special, and the hyper after a normal.
+ */
+export function checkComboParts(result: SimResult, moves: readonly Move[], cannot: readonly CannotDo[]): string[] {
+  if (!cannot.some((c) => c.what === GROUND_COMBO)) return [];
+  const { combos } = readFight(result.events, moves);
+  return [
+    ...(chainEnds(moves).length > 0 ? need(LONG_CHAIN, combos.some(isLongChain), 'no combo with a chain of 3 normals and a special', cannot) : []),
+    ...(comboHypers(moves).length > 0 ? need(SHORT_HYPER, combos.some(isShortHyper), 'no combo with a ground normal and the hyper', cannot) : []),
+  ];
 }
 
 function isPlayerMove(e: GameEvent, m: Move): boolean {
@@ -458,11 +505,26 @@ function readFight(events: readonly GameEvent[], moves: readonly Move[]): { hits
   return { hits, combos };
 }
 
+/** n: a normal of the ground. s: a special. h: a hyper. x: something else. */
+function orderOf(c: Combo): string {
+  return c.moves.map((m) => (m.group === 'normal' && m.stance === 'ground' ? 'n' : m.group === 'special' ? 's' : m.group === 'hyper' ? 'h' : 'x')).join('');
+}
+
+function normalsIn(c: Combo): number {
+  return new Set(c.moves.filter((m) => m.group === 'normal')).size;
+}
+
 /** Only normals of the ground, 3 or more different ones, then only specials, then only the hyper. */
 function isGroundCombo(c: Combo): boolean {
-  const order = c.moves.map((m) => (m.group === 'normal' && m.stance === 'ground' ? 'n' : m.group === 'special' ? 's' : m.group === 'hyper' ? 'h' : 'x')).join('');
-  const normals = new Set(c.moves.filter((m) => m.group === 'normal'));
-  return c.hits >= 5 && normals.size >= 3 && /^n+s+h+$/.test(order);
+  return c.hits >= 5 && normalsIn(c) >= 3 && /^n+s+h+$/.test(orderOf(c));
+}
+
+function isLongChain(c: Combo): boolean {
+  return c.hits >= 4 && normalsIn(c) >= 3 && /^n+s+$/.test(orderOf(c));
+}
+
+function isShortHyper(c: Combo): boolean {
+  return c.hits >= 3 && /^n+s*h+$/.test(orderOf(c));
 }
 
 function isAirCombo(c: Combo): boolean {

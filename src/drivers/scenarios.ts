@@ -4,16 +4,17 @@ import fightersJson from '../../content/fighters.json';
 import movesJson from '../../content/moves.json';
 import rulesJson from '../../content/rules.json';
 import stylesJson from '../../content/styles.json';
-import { CONTENT_FILES, type Move } from '../content/schema.ts';
-import { PLAYER, TICK_HZ } from '../core/index.ts';
+import { CONTENT_FILES, type ContentBundle, type Move } from '../content/schema.ts';
+import { makeContext, PLAYER, TICK_HZ, type StepContext } from '../core/index.ts';
 import type { Driver } from './driver.ts';
-import { checkRange, type CannotDo, type StartData } from './holds.ts';
+import { checkRange, GROUND_COMBO, type CannotDo, type StartData } from './holds.ts';
 import type { FighterChoice, SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
 import { checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
 import { checkRoster, makeRosterDriver, type RosterContent } from './roster.ts';
+import { checkSignatures, signatureData } from './signature.ts';
 import { checkSpecies, makeSpeciesDriver, type SpeciesPair } from './species.ts';
-import { checkTraining, makeTrainingDriver } from './training.ts';
+import { checkComboParts, checkTraining, makeTrainingDriver } from './training.ts';
 
 export interface Scenario {
   readonly name: string;
@@ -29,6 +30,8 @@ export interface Scenario {
   readonly makeDriver?: (seed: number) => Driver;
   /** The seeds of the golden hashes. Default: 1, 2 and 3. */
   readonly goldenSeeds?: readonly number[];
+  /** True: the dummy takes the inputs of the driver when the style of the player needs an opponent that attacks (`withOpponent`). */
+  readonly opponent?: boolean;
   /** What the data of the style of the player does not permit. `check` asks that it does not come. */
   readonly cannot?: readonly CannotDo[];
   /** The failures of one finished run, from its events and its final state. Empty: the run did what the scenario is for. */
@@ -58,16 +61,27 @@ function trainingKeysOf(fighter: string, ticks: number, cannot: readonly CannotD
     fighters: { playerFighter: fighter },
     driver: makeTrainingKeysDriver(1),
     makeDriver: makeTrainingKeysDriver,
+    opponent: true,
     cannot,
     check: (result) => {
       const moves = playerMoves(result);
-      return [...checkTrainingKeys(result, moves, cannot), ...checkRange(result, moves, startData(result), cannot)];
+      return [
+        ...checkTrainingKeys(result, moves, cannot), ...checkRange(result, moves, startData(result), cannot),
+        ...checkComboParts(result, moves, cannot), ...checkSignatures(result, signatureData(result, ownContext())),
+      ];
     },
   };
 }
 
+let context: StepContext | null = null;
+/** The step context of the content, for the checks that read it. */
+function ownContext(): StepContext {
+  context ??= makeContext(rosterContent());
+  return context;
+}
+
 /** The content for the checks of the scenarios that play many fighters. */
-function rosterContent(): RosterContent {
+function rosterContent(): RosterContent & ContentBundle {
   return {
     rules: CONTENT_FILES.rules.parse(rulesJson),
     fighters: CONTENT_FILES.fighters.parse(fightersJson),
@@ -108,6 +122,24 @@ export const SCENARIOS: readonly Scenario[] = [
   trainingKeysOf('quad', 130 * TICK_HZ),
   trainingKeysOf('slime', 135 * TICK_HZ),
   trainingKeysOf('tentacle', 110 * TICK_HZ),
+  // The scripts of these five take 6400 to 9200 ticks. An entry in `cannot` asks for the two shorter forms of the combo in its place.
+  trainingKeysOf('dragon', 160 * TICK_HZ, [{
+    what: GROUND_COMBO,
+    cause: 'the shortest full form is one status of 241 ticks, and the cap is 240: the chain 45, rubble-run-l 22, bedrock-breaker 174',
+  }]),
+  trainingKeysOf('bear', 160 * TICK_HZ, [{
+    what: GROUND_COMBO,
+    cause: 'the hyper heartwood-crush is a grab: no cancel goes into a grab, and a target in hit stun is safe from it',
+  }]),
+  trainingKeysOf('sergal', 160 * TICK_HZ, [{
+    what: GROUND_COMBO,
+    cause: 'the shortest full form is one status of 255 ticks, and the cap is 240: the chain 37, night-needle-l 10, longest-night 208',
+  }]),
+  trainingKeysOf('protogen', 160 * TICK_HZ),
+  trainingKeysOf('wolf', 160 * TICK_HZ, [{
+    what: GROUND_COMBO,
+    cause: 'the chain of 39 ticks and the hyper lean-season of 226 ticks are 265 ticks with no special, and the cap of one status is 240',
+  }]),
   {
     name: 'roster',
     description: 'Task 0401: each kind of player against each kind of dummy (`kindsOf`). Walk, dash, jump, guard, the full chain and the launcher.',

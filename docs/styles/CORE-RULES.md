@@ -705,7 +705,7 @@ These needs of the five styles are data today. They need no new rule.
 | Health and movement for each fighter | `FighterSchema.health` and `FighterSchema.movement` | all |
 | Armor of the large body | `hit.armor` of `rules.json` (task 0413) | bruiser, grappler |
 
-The charge motion has one gap: the key driver has no plan for it. The structural driver has one.
+The two drivers have a plan for the charge motion. The key driver can also hold the charge in a chain, so the special comes from a cancel. The structural driver does the charge only outside a combo.
 
 ## 16. Rules that this design leaves out
 
@@ -727,7 +727,7 @@ Each of these was a choice. The design works with no rule for them.
 - `src/content/check.ts`: the checks that the data parts of this file name.
 - `docs/CONTRACT.md`, section 3: the rows of section 14.
 - The state: the new fields change the state hash. The version of the game state goes up. The golden hashes change in the same commit (CLAUDE.md, rule 6).
-- The drivers: a plan for the motions `charge` and `full` in the key driver, and for `full` in the structural driver.
+- The drivers: done. The two drivers have a plan for each motion. The key driver also plays the opponent that a signature needs (`src/drivers/signature.ts`).
 - The training displays: the time of a buff, and the armor that a move has left.
 - The shell: a cue for each new event, and a plain pose for a lent move of another body plan.
 - `docs/GDD.md`, section 7: each rule that Bruno accepts.
@@ -737,7 +737,7 @@ Each of these was a choice. The design works with no rule for them.
 - The fields of the rules 1 to 11 are in `src/content/schema.ts`. Each other name is a proposal for the lead, who owns the schema.
 - `tests/core-rules-a.test.ts` proves the data shapes of the grappler in the core: a special grab, a hyper grab, a running grab, a grab for the air and one for both.
 - The same file proves a beam in the group `special` and a special with the strength `light`.
-- The grappler still needs a bot that plays these grabs in a combo.
+- The scenario `training-keys-bear` plays each grab of the grappler with real inputs, on the ground and in the air. It plays the long haul after a chain. The two grabs after the launcher are in the tests of the content only.
 - A rising special cancels into the hyper only after its landing. The core starts a ground move only on the floor.
 - The rule for the facing in the air comes from the ground dash. The core has no turn in the air (see rule 6, "Facing").
-- No bot played a combo of the five style files. The numbers come from the frame data and from the code of the core.
+- The key driver plays a ground combo and an air combo of each of the five styles (`docs/GDD.md`, section 16). No search looked for the best combo.

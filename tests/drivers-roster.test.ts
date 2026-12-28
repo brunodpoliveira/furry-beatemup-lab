@@ -201,17 +201,19 @@ describe('a run with other fighters', () => {
     ]),
     { name: 'training-keys', choice: { playerFighter: LARGE } },
     { name: 'training-keys', choice: { playerFighter: LARGE_BRAWLER } },
+    { name: 'training', choice: { playerFighter: AIR_DASHER } },
+    { name: 'training-keys', choice: { playerFighter: AIR_DASHER } },
   ])('has no stuck state in $name with $choice', ({ name, choice }) => {
     const script = findScenario(name);
     // A slow fighter needs more time for the script of `training-keys`. The scenario keeps its own ticks and hashes.
-    const result = runScenario({ ...script, ticks: Math.max(script.ticks, 7500) }, 1, { ctx: brawlerCtx, ...choice });
+    const result = runScenario({ ...script, ticks: Math.max(script.ticks, 8500) }, 1, { ctx: brawlerCtx, ...choice });
     expect(checkStuck(result)).toEqual([]);
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
   });
 
   // The cabinet can pick this fighter, and its demo plays with the key driver. Its longest move is its hyper: 66 frames, a
-  // freeze of 30 ticks and 7 hit stops of 16. That is 208 ticks, and the cap of a status is 240. It is not in the rows of
-  // `checkStuck`: a chain, a special and the hyper are one status `move` with no break, and that takes 262 ticks or more.
+  // freeze of 30 ticks and 7 hit stops of 16. That is 208 ticks, and the cap of a status is 240. A chain of three, a
+  // special and the hyper take 255 ticks or more in one status `move`, so the driver plays that combo in two parts (`combos.ts`).
   it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the air dash, and no move is longer than 240 ticks, seed %i', (seed) => {
     const moves = ctx.movesByStyle.get(ctx.fighterById.get(AIR_DASHER)!.styleId)!;
     const result = runScenario({ ...findScenario('training-keys'), ticks: 9000 }, seed, { ctx, playerFighter: AIR_DASHER });
@@ -256,8 +258,11 @@ describe('a run with other fighters', () => {
       const { events } = runScenario({ ...script, ticks: 8000 }, seed, { ctx, playerFighter: LARGE });
       const hits = new Set(events.filter((e) => e.name === 'hit').map((e) => e.detail.moveId));
       expect(charged.filter((id) => !hits.has(id)), `seed ${seed}`).toEqual([]);
-      // Each one from the start points, and one of them from the other side.
-      expect(events.filter((e) => e.name === 'motion_read' && e.detail.motion === 'charge').length, `seed ${seed}`).toBe(charged.length + 1);
+      // Each one from the start points, one of them from the other side, and one more in the combo with the hyper.
+      const read = events.filter((e) => e.name === 'motion_read' && e.detail.motion === 'charge');
+      const inCombo = read.filter((r) => events.some((e) => e.name === 'move_started' && e.time === r.time && e.detail.cancelOf !== null));
+      expect(inCombo, `seed ${seed}`).toHaveLength(1);
+      expect(read.length - inCombo.length, `seed ${seed}`).toBe(charged.length + 1);
     }
   });
 
@@ -266,7 +271,7 @@ describe('a run with other fighters', () => {
     '%s does each move with the circle motion, and it grabs, with %i more to the left, seed %i', (name, left, seed) => {
       const circles = ctx.movesByStyle.get(ctx.fighterById.get(LARGE_GRAPPLER)!.styleId)!.filter((m) => m.input.motion === 'full').map((m) => m.id);
       expect(circles).toHaveLength(3);
-      const result = runScenario({ ...findScenario(name), ticks: 9000 }, seed, { ctx, playerFighter: LARGE_GRAPPLER });
+      const result = runScenario({ ...findScenario(name), ticks: 9600 }, seed, { ctx, playerFighter: LARGE_GRAPPLER });
       const of = (event: GameEvent['name']): GameEvent[] => result.events.filter((e) => e.name === event && circles.includes(String(e.detail.moveId)));
       expect(circles.filter((id) => !of('grab_connected').some((e) => e.detail.moveId === id))).toEqual([]);
       expect(of('grab_missed')).toEqual([]);
