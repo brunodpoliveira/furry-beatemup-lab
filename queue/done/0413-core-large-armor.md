@@ -24,6 +24,7 @@ owns:
   - src/shell/sound-cues.ts
   - tests/shell-feel.test.ts
   - tests/shell-sound.test.ts
+  - tests/shell-anim-slime.test.ts
   - docs/GDD.md
   - docs/CONTRACT.md
 depends: [0412-driver-roster]
@@ -61,6 +62,13 @@ Bruno, 2026-12-27: "large characters stagger when hit (i.e the hit registers but
 
 ## Notes
 
+This is run 2. Run 1 built the armor, the large fighter, the kinds of the scenario `roster` and the tests. It stopped with one failing test in a file outside `owns`. You own that file now. Do these steps in order:
+
+1. Apply the work of run 1: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0413-core-large-armor/run1.patch`. If that command is not permitted, read the patch and write its files again.
+2. `tests/shell-anim-slime.test.ts`, the test "gives each target a ball with the volume of its standing box": the expected volume ignores the body scale. Multiply it by the third power of `rules.bodyScalePermille[bodyType] / 1000` of each fighter. Change nothing more in that file.
+3. Run `pnpm verify`, `pnpm fb run roster --seeds 1..10` and `pnpm fb run training-keys --seeds 1..20`. Commit only when each one is CLEAN.
+4. Read the report of run 1: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0413-core-large-armor/20261228-051507/builder-report.md`. Your report repeats its two questions, its open point, its second lead request and its list of changed old tests.
+
 - Bruno gave the idea, not the numbers. The limits here (light and medium) are the proposal of the lead. Keep each number as data, so Bruno can change it.
 - The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
 - Never weaken an old test. Say each change of an old test in the report.
@@ -71,10 +79,9 @@ Bruno, 2026-12-27: "large characters stagger when hit (i.e the hit registers but
 
 ## Open questions
 
-## Runner report (2026-12-28T08:33:26.704Z)
+## Runner report (2026-12-28T08:43:34.977Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: blocked
-- Run folder: runs/task-0413-core-large-armor/20261228-051507
-- Time: 18.3 min. Tokens: 6.67 M.
-- The branch task/0413-core-large-armor stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-054145-verify-207965 (109.1 s))
+- Run folder: runs/task-0413-core-large-armor/20261228-053556
+- Time: 7.6 min. Tokens: 1.03 M.
