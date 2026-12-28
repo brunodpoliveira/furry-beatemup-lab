@@ -106,6 +106,7 @@ The service button opens it from the attract mode. Stick up and down move the cu
 - The pure cabinet never reads or writes a store. A caller gives the record at the power-on, or nothing for a new cabinet. The cabinet emits `data_changed` with the full record when it changes.
 - The page keeps the record in `localStorage`, key `fb.arcade.v1`. A record that does not pass its schema counts as no record.
 - The first table has five placeholder rows. Their names are three letters with no meaning in another game.
+- The settings have their own record, with the key `fb.settings.v1` (section 21).
 
 ## 10. The words on the screen (placeholders)
 
@@ -431,3 +432,66 @@ The pages:
 - PROPOSED: `PAGE 1/2` stands under the list when there is more than one page. The list has the same place on each page.
 - PROPOSED: two rows are 9 dots apart with 14 rows, and never more than 10 dots.
 - PROPOSED: a name that is longer than its place shows cut. With 2 columns, a place has 12 letters. The large name over the list gets smaller letters first, and then it shows cut.
+
+## 21. The settings record
+
+**Proposal, not confirmed by Bruno.** Task 0704 built it, 2026-12-28.
+
+The record holds the values that the player changed. So a change of a setting needs no rebuild. The pages do not read the record yet: later tasks add the cabinet state and the pages of the service menu.
+
+The files:
+
+| File | Purpose |
+|---|---|
+| `src/arcade/settings.ts` | The type, the check, the overlay on the arcade data and the rule of the remap. Pure. |
+| `src/shell/settings-store.ts` | Reads and writes the record. The caller gives the store. |
+
+The record:
+
+```json
+{
+  "version": 1,
+  "keys": { "layout": null, "custom": null },
+  "play": { "inputMode": null, "speed": null, "setup": null, "turboTicks": null, "turbo2Ticks": null },
+  "game": { "ticks": null, "opponent": null, "opponentMode": null, "meterBars": null, "meterMode": null }
+}
+```
+
+- The page keeps it in `localStorage`, key `fb.settings.v1`. The record of section 9 did not change.
+- `null` means the value of `content/arcade.json`. So a new value of the data file reaches each browser that made no choice for it.
+- The key layout has no value in the data file. Its default is `DEFAULT_LAYOUT` in `src/shell/input.ts`.
+- `keys.layout` is `arrows`, `classic` or `custom`. `keys.custom` is a map from a key code to an input.
+
+The rules:
+
+- `checkSettings` gives the empty record for another version and for a value that is not an object.
+- It checks each of the three parts alone. A bad value empties its part, and the two other parts stay.
+- A number must be one of the choices in the data file. The opponent must be a fighter of the content.
+- A custom layout has 12 inputs, 12 different keys and no reserved key. The layout `custom` needs a custom layout.
+- `effectiveData(data, settings, locked)` gives the arcade data with each choice in its place. A setting of `locked` keeps the value of the data. A URL option locks its setting: for example, `playticks` locks `game.ticks`.
+- `withKey(layout, input, code, reservedKeys)` gives a key to an input. If another input has that key, the two inputs change keys. For a reserved key, it gives `null`.
+- `load` gives the empty record when the store has no text, bad JSON or no permission.
+- `savePart` reads the stored text again, changes one part and writes. So it keeps a change that the other page made.
+
+The data in `content/arcade.json`:
+
+| Key | PROPOSED | What it is | Its setting |
+|---|---|---|---|
+| `play.inputMode` | `easy` | The input mode: `easy` or `manual`. | `play.inputMode` |
+| `play.speed` | `normal` | The game speed: `normal`, `turbo` or `turbo2`. | `play.speed` |
+| `play.setup` | `true` | The step after the fighter pick. | `play.setup` |
+| `play.setupCountFrom` | 10 | The first count of that step. | none |
+| `play.speeds` | 60, 72, 84 | The ticks of each speed in one second. The normal speed is always 60. | `play.turboTicks`, `play.turbo2Ticks` |
+| `game.ticks` | 3600 | The length of a game. | `game.ticks` |
+| `game.opponent` | `dummy` | The opponent of a game. | `game.opponent` |
+| `game.opponentMode` | `stand` | `stand`, `jump`, `guard-all` or `guard-after-first`. | `game.opponentMode` |
+| `game.meterBars` | 0 | The meter bars of the player at the start. | `game.meterBars` |
+| `game.meterMode` | `normal` | `normal` or `refill`. | `game.meterMode` |
+| `game.listTicks` | 1200 | The time that the move list can show in one game. | none |
+| `demo.opponent` | `dummy` | The opponent of the demo. | none |
+| `settings.gameTicks` | 1800, 3600, 5400, 7200, 10800 | The choices of the game time. | |
+| `settings.meterBars` | 0, 1, 2, 3 | The choices of the meter at the start. | |
+| `settings.speedTicks` | 66, 72, 75, 78, 84, 90, 96 | The choices of the two turbo speeds. | |
+
+- The check of the data finds a value that is not one of its choices, and a choice that comes two times.
+- The cabinet reads only `game.ticks` and `game.opponent` of this table now. The demo still uses `game.opponent`. The later tasks read the other values.

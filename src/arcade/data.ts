@@ -3,6 +3,7 @@
 
 import { z } from 'zod';
 import { BUTTONS, type ContentBundle } from '../content/schema.ts';
+import { TICK_HZ, type DummyMode, type MeterMode } from '../core/index.ts';
 import { rosterOf } from './roster.ts';
 
 export const ATTRACT_PAGES = ['title', 'demo', 'scores', 'howto'] as const;
@@ -11,9 +12,16 @@ export const SELFTEST_ROWS = ['rom', 'ram', 'video', 'sound', 'input', 'backup-d
 export const SERVICE_ROWS = [
   'coin-mode', 'bookkeeping', 'input-test', 'sound-test', 'screen-test', 'clear-data', 'exit',
 ] as const;
+export const INPUT_MODES = ['easy', 'manual'] as const;
+export const SPEEDS = ['normal', 'turbo', 'turbo2'] as const;
+export const OPPONENT_MODES = ['stand', 'jump', 'guard-all', 'guard-after-first'] as const satisfies readonly DummyMode[];
+export const METER_MODES = ['normal', 'refill'] as const satisfies readonly MeterMode[];
 
 const nat = z.number().int().min(0);
 const pos = z.number().int().min(1);
+/** The values that one setting goes through. */
+const choices = <T extends z.ZodType<number>>(value: T) => z.array(value).min(1)
+  .refine((list) => new Set(list).size === list.length, 'each choice comes one time');
 const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is kebab-case');
 /** A text on the screen. All are capitals. `{name}` is a place for a value. */
 const word = z.string().min(1).refine((text) => !/[a-z]/.test(text.replace(/\{[a-z]+\}/g, '')), 'a word on the screen is in capitals');
@@ -89,7 +97,7 @@ export const ArcadeSchema = z.strictObject({
     blinkOnTicks: pos, blinkOffTicks: nat,
   }),
   /** The demos go round the fighters. Each round uses the next seed of each fighter. After the last seed, the first one comes again. */
-  demo: z.strictObject({ fighters: z.array(z.strictObject({ id, seeds: z.array(nat).min(1) })).min(1) }),
+  demo: z.strictObject({ opponent: id, fighters: z.array(z.strictObject({ id, seeds: z.array(nat).min(1) })).min(1) }),
   coins: z.strictObject({
     creditLimit: pos,
     defaultMode: z.enum(COIN_MODES),
@@ -108,8 +116,32 @@ export const ArcadeSchema = z.strictObject({
     largeRoster: z.strictObject({ above: nat, countFrom: pos }),
     countTicks: pos,
   }),
-  /** `seed` is also the seed of the model on the select screen. */
-  game: z.strictObject({ opponent: id, seed: nat, ticks: pos, timeUpTicks: pos, gameoverTicks: pos }),
+  /** How a game plays. A settings record can replace some values of `play` and `game` (docs/ARCADE.md, section 21). */
+  play: z.strictObject({
+    inputMode: z.enum(INPUT_MODES),
+    speed: z.enum(SPEEDS),
+    /** True: the player picks the input mode and the speed before each game, while a count goes down from `setupCountFrom`. */
+    setup: z.boolean(),
+    setupCountFrom: pos,
+    /** The ticks of the game in one real second. */
+    speeds: z.strictObject({ normal: z.literal(TICK_HZ), turbo: pos, turbo2: pos }),
+  }),
+  game: z.strictObject({
+    opponent: id,
+    opponentMode: z.enum(OPPONENT_MODES),
+    /** The full meter bars of the player at the start. */
+    meterBars: nat,
+    meterMode: z.enum(METER_MODES),
+    /** Also the seed of the model on the select screen. */
+    seed: nat,
+    ticks: pos,
+    /** The time that the move list can show in one game. */
+    listTicks: pos,
+    timeUpTicks: pos,
+    gameoverTicks: pos,
+  }),
+  /** The choices of the settings that are numbers. `speedTicks` is for the two turbo speeds. */
+  settings: z.strictObject({ gameTicks: choices(pos), meterBars: choices(nat), speedTicks: choices(pos) }),
   /** The points of a hit: its damage times (`comboBase` + its combo count). The combo count stops at `comboMax`. */
   score: z.strictObject({ comboBase: nat, comboMax: pos }),
   initials: z.strictObject({
@@ -128,6 +160,8 @@ export const ArcadeSchema = z.strictObject({
 export type ArcadeData = z.infer<typeof ArcadeSchema>;
 export type AttractPage = (typeof ATTRACT_PAGES)[number];
 export type CoinMode = (typeof COIN_MODES)[number];
+export type InputMode = (typeof INPUT_MODES)[number];
+export type SpeedId = (typeof SPEEDS)[number];
 export type SelftestRow = (typeof SELFTEST_ROWS)[number];
 export type ServiceRow = (typeof SERVICE_ROWS)[number];
 export type ScoreRow = Readonly<z.infer<typeof ScoreRowSchema>>;
@@ -167,6 +201,7 @@ export function checkArcade(raw: unknown, content: Pick<ContentBundle, 'fighters
   const ids: [where: string, ids: readonly string[]][] = [
     ['select.hidden', data.select.hidden],
     ['demo.fighters', data.demo.fighters.map((f) => f.id)],
+    ['demo.opponent', [data.demo.opponent]],
     ['game.opponent', [data.game.opponent]],
     ['table', data.table.map((row) => row.fighterId)],
   ];
@@ -178,6 +213,16 @@ export function checkArcade(raw: unknown, content: Pick<ContentBundle, 'fighters
     if (style?.moves.length === 0) problems.push(`demo.fighters: "${fighterId}" has no moves`);
   }
   if (rosterOf({ data, core: { content } }).length === 0) problems.push('select.hidden: no fighter with moves is left for the select screen');
+  const { game, play, settings } = data;
+  const chosen: [where: string, value: number, list: keyof typeof settings][] = [
+    ['game.ticks', game.ticks, 'gameTicks'],
+    ['game.meterBars', game.meterBars, 'meterBars'],
+    ['play.speeds.turbo', play.speeds.turbo, 'speedTicks'],
+    ['play.speeds.turbo2', play.speeds.turbo2, 'speedTicks'],
+  ];
+  for (const [where, value, list] of chosen) {
+    if (!settings[list].includes(value)) problems.push(`${where}: ${value} is not a choice of settings.${list}`);
+  }
   if (data.powerOn.selftestRowTicks * SELFTEST_ROWS.length > data.powerOn.selftestTicks) {
     problems.push('powerOn.selftestTicks is too short for the rows of the self test');
   }

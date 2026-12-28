@@ -163,7 +163,7 @@ describe('the power-on and the attract mode', () => {
   it('goes round the demo fighters, and each round uses the next seed of each one', () => {
     const fighters = [{ id: 'fox', seeds: [1, 2] }, { id: 'quad', seeds: [3] }, { id: 'slime', seeds: [4, 5, 6] }];
     const pages = data.attract.pages.map((p) => ({ ...p, ticks: 2 }));
-    const p = atTitle({ ...ctx, data: { ...data, demo: { fighters }, attract: { ...data.attract, pages } } }).wait(8 * 8);
+    const p = atTitle({ ...ctx, data: { ...data, demo: { ...data.demo, fighters }, attract: { ...data.attract, pages } } }).wait(8 * 8);
     expect(p.named('demo_started').map((d) => `${d.fighterId} ${d.seed}`)).toEqual(['fox 1', 'quad 3', 'slime 4', 'fox 2', 'quad 3', 'slime 5', 'fox 1', 'quad 3']);
   });
 });
