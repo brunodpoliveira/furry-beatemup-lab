@@ -7,6 +7,7 @@ owns:
   - content/fighters.json
   - content/rules.json
   - tests/content*.test.ts
+  - tests/shell-anim.test.ts
   - tests/golden/hashes.json
   - docs/GDD.md
 depends:
@@ -40,12 +41,14 @@ The fighter `quad` gets its full moveset: about 30 move records in the style `fe
 
 ## Notes
 
-Run 2 (2026-12-27). The PC had no free memory, and the system stopped run 1 after 7 minutes. Run 1 left work that is not complete:
+Run 3 (2026-12-27). Run 2 wrote the full move list and its data: 33 moves, 158 new tests, content-check CLEAN. It stopped as blocked for one cause: an old test in `tests/shell-anim.test.ts` asks for a pose clip for each move of the content, and the feral moves get their clips in a later task. You own that test file now. Do this:
 
-- The patch `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0406-content-feral/run1-partial.patch` has about 500 new lines in `content/moves.json`, and changes in `content/styles.json` and `tests/content-brawler.test.ts`.
-- Apply it as a start: `pnpm exec git apply <that path>`. If that command is not permitted, read the patch.
-- Trust no line of it. Check each record against this task, and write the design section in `docs/GDD.md` first.
-- The patch changes an old test, `tests/content-brawler.test.ts`. Keep that change only if the old test still tests its own rule, and say it in the report.
+1. Apply the work of run 2: `pnpm exec git apply /home/pc/MEGA/code/furry-beatemup-lab/runs/task-0406-content-feral/uncommitted-2026-12-28T02-20-53-670Z.patch`. If that command is not permitted, read the patch and write each file.
+2. Do not write the move list again. Read the diff, and change only what is wrong.
+3. In `tests/shell-anim.test.ts`, the test of the move clips must cover the moves of each style that has clips. Put the list of those styles in one constant at the top of the test (`brawler` now). The task for the poses of a style adds its style to the list. Do not weaken the test for the brawler.
+4. Run `pnpm verify`, and commit on the task branch.
+- If a test fails only with "Test timed out" and the load of the PC is high (`cat /proc/loadavg`), it is not a fault of the code. Run verify one more time. Never change a time limit.
+- The report of run 2 is in `runs/task-0406-content-feral/20261227-230442/builder-report.md`. Copy its METRICS and OPEN points into your report.
 
 - GDD section 8 and `tests/content-brawler.test.ts` are the model for the format.
 - The move ids are kebab-case and new: no id of the brawler.
@@ -58,10 +61,9 @@ Run 2 (2026-12-27). The PC had no free memory, and the system stopped run 1 afte
 
 ## Open questions
 
-## Runner report (2026-12-28T02:20:54.081Z)
+## Runner report (2026-12-28T05:10:35.644Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: blocked
-- Run folder: runs/task-0406-content-feral/20261227-230442
-- Time: 16.2 min. Tokens: 3.97 M.
-- The branch task/0406-content-feral stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261228-020910-verify-67428 (85.2 s))
+- Run folder: runs/task-0406-content-feral/20261228-020359
+- Time: 6.6 min. Tokens: 1.02 M.
