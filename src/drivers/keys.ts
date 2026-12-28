@@ -86,6 +86,10 @@ const DUMMY_MODE_KEYS: Readonly<Record<string, DummyMode>> = {
 export function trainingKeyCommand(code: string, keys: ReadonlySet<string>, state: GameState): Command | null {
   if (code === 'KeyR') return { kind: 'training-reset', dummyPlace: keys.has('ShiftLeft') ? 'wall' : 'center' };
   if (code === 'KeyM') return { kind: 'set-meter-mode', mode: state.training.meterMode === 'normal' ? 'refill' : 'normal' };
+  if (code === 'Digit7') {
+    const player = state.fighters[PLAYER];
+    return player ? { kind: 'set-input-mode', fighter: PLAYER, mode: player.inputMode === 'easy' ? 'manual' : 'easy' } : null;
+  }
   const mode = DUMMY_MODE_KEYS[code];
   return mode ? { kind: 'set-dummy-mode', mode } : null;
 }

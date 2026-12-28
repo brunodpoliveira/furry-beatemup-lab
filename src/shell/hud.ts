@@ -5,7 +5,7 @@
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
   BUTTON_ORDER, currentMove, DUMMY, flightOf, PLAYER,
-  type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputSample, type StepContext,
+  type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputMode, type InputSample, type StepContext,
 } from '../core/index.ts';
 import { KEYMAP, keyNames, type KeyLayout } from './input.ts';
 
@@ -79,6 +79,8 @@ export interface HudModel {
     readonly name: string;
     readonly now: FighterNow;
     readonly status: FighterStatus;
+    /** The word of the input mode. */
+    readonly inputMode: string;
     readonly meter: number;
     readonly fullBars: number;
     /** The fill of each bar, from 0 to 1. */
@@ -131,8 +133,14 @@ const DUMMY_MODE_NAMES: Readonly<Record<DummyMode, string>> = {
   stand: 'stand', jump: 'jump', 'guard-all': 'guard all', 'guard-after-first': 'guard after hit 1',
 };
 
-function inputName(move: Move): string {
-  const buttons = move.input.buttons.map((b) => BUTTON_NAMES[b]).join('+');
+const INPUT_MODE_NAMES: Readonly<Record<InputMode, string>> = { manual: 'MANUAL', easy: 'EASY' };
+
+const buttonNames = (buttons: readonly Button[]): string => buttons.map((b) => BUTTON_NAMES[b]).join('+');
+
+/** `easy` is the value of `move_started`: the chord that started the move, or undefined for a manual start. */
+function inputName(move: Move, easy: unknown, ctx: StepContext): string {
+  if (easy === 'special' || easy === 'hyper') return `easy ${buttonNames(ctx.content.rules.easy[easy])}`;
+  const buttons = buttonNames(move.input.buttons);
   const motion = MOTION_NAMES[move.input.motion];
   return motion ? `${motion} + ${buttons}` : buttons;
 }
@@ -157,7 +165,7 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
         const move = ctx.moveById.get(String(d.moveId));
         if (d.fighter !== PLAYER || !move) break;
         last = { moveId: move.id, frame: 0, endedTick: null, recoveryFrom: null, contact: null, advantage: null, marks: [] };
-        accepted = { input: inputName(move), name: move.name };
+        accepted = { input: inputName(move, d.easy, ctx), name: move.name };
         break;
       }
       case 'dash_started':
@@ -284,6 +292,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
       name: nameOf(player.fighterId),
       now: fighterNow(player, ctx),
       status: player.status,
+      inputMode: INPUT_MODE_NAMES[player.inputMode],
       meter: player.meter,
       fullBars: Math.floor(player.meter / barPoints),
       bars: Array.from({ length: bars }, (_, i) => Math.min(Math.max(player.meter / barPoints - i, 0), 1)),
@@ -333,6 +342,7 @@ export const keyLines = (soundOn: boolean, player: string, dummy: string, layout
   + `   jump ${keyNames(layout, 'jump')}   guard + lock ${keyNames(layout, 'guard')}   0 next key layout`
   + `   next fighter: 5 player (${player})  6 dummy (${dummy})`,
   `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
+  '7 easy or manual input   9 move list',
 ].join('\n');
 
 /** The inner width of the frame bar in px. A long move gets thin cells. */
@@ -344,7 +354,7 @@ const CSS = `
 #hud .left { left: 10px; width: 210px; }
 #hud .right { right: 10px; width: 270px; }
 #hud .left .panel, #hud .right .panel { position: static; }
-#hud .bc { bottom: 62px; left: 50%; transform: translateX(-50%); width: ${BAR_WIDTH}px; }
+#hud .bc { bottom: 72px; left: 50%; transform: translateX(-50%); width: ${BAR_WIDTH}px; }
 #hud .keys { bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; text-align: center; color: #b4bac8; padding: 5px 10px; }
 #hud .title { color: #9aa2b4; font-size: 11px; letter-spacing: 0.08em; }
 #hud .bars { display: flex; gap: 4px; margin: 5px 0; }
@@ -356,6 +366,8 @@ const CSS = `
 #hud .big { font-size: 24px; line-height: 1.2; }
 #hud .now { color: #ffd257; }
 #hud .wrap { white-space: normal; }
+/* The longest motion with its button fits on one line. A second line pushes a long move list over the frame data. */
+#hud .motion { font-size: 12px; }
 #hud .row { display: flex; line-height: 16px; height: 16px; }
 #hud .row :nth-child(1) { width: 34px; text-align: right; color: #9aa2b4; }
 #hud .row :nth-child(2) { width: 34px; text-align: center; }
@@ -439,7 +451,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
   const motionBox = add(right, 'panel wrap');
   add(motionBox, 'title', 'MOTION');
   const acceptedName = add(motionBox, '');
-  const acceptedInput = add(motionBox, '');
+  const acceptedInput = add(motionBox, 'motion');
 
   const clock = add(root, 'panel tc');
 
@@ -483,7 +495,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     if (!model) return;
     const { player, dummy, combo, accepted } = model;
 
-    setText(playerText, `PLAYER  ${player.name}\n${player.now.doing}`);
+    setText(playerText, `PLAYER  ${player.name}\n${player.now.doing}\ninput ${player.inputMode}`);
     setText(playerNow, nowLines(player.now).join('\n'));
     meterFills.forEach((el, i) => {
       const part = player.bars[i] ?? 0;

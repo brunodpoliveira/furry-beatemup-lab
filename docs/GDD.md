@@ -55,6 +55,19 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 - A layout cannot have a key that the pages, the browser or the system use. `RESERVED_KEYS` in `src/shell/input.ts` holds the list.
 - Shift with R gives the reset at the wall in each layout, with each of the two Shift keys.
 
+### The easy mode in the training room
+
+**Proposal, not confirmed by Bruno.** Bruno wrote that he cannot start a hyper by hand (2026-12-28). This mode is the answer. Each rule of this section is PROPOSED.
+
+- In the easy mode, two buttons together start a special or a hyper. The stick chooses the move. `docs/styles/EASY.md` has the rules and the table of each style.
+- MP with HP gives a special, and MK with HK gives a hyper. With the layout `arrows`, these keys are S with D, and X with C.
+- The manual inputs also work in the easy mode.
+- The training room starts in the mode `play.inputMode` of `content/arcade.json`. The value is `easy` now.
+- The key 7 changes the mode: easy, then manual, then easy again. The page does not store the choice.
+- The panel of the player shows EASY or MANUAL. A reset and a change of the fighter keep the mode.
+- The meter starts full, and it fills again when a combo ends. So a hyper is possible at once. The key M changes the meter mode.
+- With the URL option `bot=1`, the room starts in the manual mode with an empty meter that does not fill again. The key 7 then does nothing.
+
 ## 5. Movement
 
 | Item | Proposal | Note |
@@ -535,7 +548,8 @@ A playtest must tune every number in this section.
 | Boxes | Hit boxes, hurt boxes and push boxes, drawn on the fighters. The depth band shows on the floor. |
 | Combo | Hits, damage, and the damage scale of the next hit |
 | Meter | The hyper meter of the fighter |
-| Motion | The name of the motion or the move that the parser accepted |
+| Input mode | EASY or MANUAL, in the panel of the player |
+| Motion | The name of the motion or the move that the parser accepted. For an easy input, the two buttons |
 | Move list | Each move of the fighter of the player, with its input, its meter cost and its kind |
 
 ### The move list
@@ -547,7 +561,11 @@ A playtest must tune every number in this section.
 - One row is one family: the light, the medium and the heavy move with one name.
 - The rows have the order of the input priority: hyper, special, throw, command, normal. The moves in the air have their own section.
 - A normal from a run is in the section COMMAND, because the core gives it that priority.
-- The panel shows the fighter of the player. It changes with the fighter, the facing and the key layout.
+- The panel shows the fighter of the player. It changes with the fighter, the facing, the key layout and the input mode.
+- In the easy mode, the moves have one more column: EASY has the easy input, and MANUAL has the motion. In the manual mode, the column EASY is not there.
+- An easy input shows its direction and its two keys: `S+D`, `→ S+D`, `↑ S+D` or `↓ S+D`. The sign `→` also means the other side: the move goes to the side of the stick.
+- The normals have no easy input, so their list has no such column.
+- The key line names the key 9, also while the panel is hidden.
 - While a controller is connected, the panel shows the controller names. With the URL option `bot=1`, it shows the keys of the bot.
 
 The signs of an input:

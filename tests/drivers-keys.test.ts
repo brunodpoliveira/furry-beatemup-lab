@@ -212,6 +212,16 @@ describe('the key driver', () => {
 });
 
 describe('the training keys', () => {
+  it('7 gives the other input mode of the player', () => {
+    let state = createGame({ seed: 1 }, ctx);
+    for (const mode of ['easy', 'manual', 'easy']) {
+      const command = trainingKeyCommand('Digit7', new Set(), state);
+      expect(command).toEqual({ kind: 'set-input-mode', fighter: PLAYER, mode });
+      state = step(state, command ? [command] : [], ctx).state;
+      expect(state.fighters[PLAYER]?.inputMode).toBe(mode);
+    }
+  });
+
   it('give the commands of the training room', () => {
     const state = createGame({ seed: 1 }, ctx);
     const none = new Set<string>();

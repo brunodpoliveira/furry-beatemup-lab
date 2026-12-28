@@ -1,6 +1,8 @@
 // The browser entry: the requestAnimationFrame loop, the keyboard, the controller and the test hook.
 // The core steps at a fixed 60 Hz. A key change applies at the next tick.
 
+import arcadeJson from '../../content/arcade.json';
+import { checkArcade, type ArcadeData } from '../arcade/index.ts';
 import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameConfig, type GameState, type InputState } from '../core/index.ts';
 import { fighterKeyCommand, keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
 import { withOpponent } from '../drivers/signature.ts';
@@ -16,6 +18,7 @@ import { layoutNames, PAD_NAMES, type ButtonNames } from './move-list.ts';
 import { createMovePanel } from './move-panel.ts';
 import { beamPan, soundCues } from './sound-cues.ts';
 import { createSound } from './sound.ts';
+import { startCommands, startConfig, trainingStart } from './training-settings.ts';
 import { createView } from './view.ts';
 
 const options = parseShellOptions(window.location.search);
@@ -54,16 +57,19 @@ function createPadPanel(root: HTMLElement): (status: PadReading['status']) => vo
 }
 
 const loaded = loadContent();
+const arcade = loaded.bundle ? checkArcade(arcadeJson, loaded.bundle) : null;
 const wrongFighters = fighterErrors(options, loaded.bundle?.fighters.map((f) => f.id) ?? []);
 if (!loaded.bundle) {
   stop(hudRoot, 'The content check is DIRTY. Run: pnpm fb content-check', loaded.problems.map((p) => `${p.file}: ${p.message}`));
+} else if (!arcade?.value) {
+  stop(hudRoot, 'The content check is DIRTY. Run: pnpm fb content-check', (arcade?.problems ?? []).map((p) => `arcade.json: ${p}`));
 } else if (wrongFighters.length > 0) {
   stop(hudRoot, 'The page address has a wrong fighter.', wrongFighters);
 } else {
-  start(loaded.bundle, canvas, hudRoot);
+  start(loaded.bundle, arcade.value, canvas, hudRoot);
 }
 
-function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElement, hudEl: HTMLElement): void {
+function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData, view3d: HTMLCanvasElement, hudEl: HTMLElement): void {
   const ctx = makeContext(bundle);
   const view = createView(view3d, ctx, { boxes: options.boxes });
   const hud = createHud(hudEl, ctx, options.hud);
@@ -72,7 +78,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   const showPad = createPadPanel(hudEl);
   const readPad = createGamepadReader();
 
-  const config: GameConfig = { seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2 };
+  const first = trainingStart(arcadeData, options.bot);
+  const config: GameConfig = { seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2, ...startConfig(first, ctx) };
   // The bot plays the dummy too, when the style of `p1` needs an opponent that attacks.
   let state: GameState = createGame(options.bot ? withOpponent(config, ctx) : config, ctx);
   const feel = createFeel(ctx, state, options.shake);
@@ -80,7 +87,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
   /** True for the ticks of the URL option `skip`. They play no sound. */
   let skipping = true;
   let held: InputState = { x: 0, z: 0, buttons: 0 };
-  let pending: Command[] = [];
+  /** The commands of the next tick, before the change of the held input. */
+  let pending: Command[] = startCommands(first);
   let paused = options.pause;
   let boxes = options.boxes;
   let accMs = 0;
@@ -104,10 +112,13 @@ function start(bundle: NonNullable<typeof loaded.bundle>, view3d: HTMLCanvasElem
     sound.note(soundCues(result.events, cues, state, ctx, skipping), skipping ? null : beamPan(state, ctx));
   }
 
-  // The URL option `skip=N`: N ticks before the first frame. With `bot=1` the bot plays them. Without it, they have no input.
+  // The URL option `skip=N`: N ticks before the first frame. With `bot=1` the bot plays them. Without it, they have only the commands of the start.
   for (let i = 0; i < options.skip; i++) {
     if (bot) botTick(bot);
-    else tick([]);
+    else {
+      tick(pending);
+      pending = [];
+    }
   }
   skipping = false;
 
