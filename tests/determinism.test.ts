@@ -1,17 +1,25 @@
 // The same inputs and seed always give the same state hash (ARCHITECTURE.md, section 2).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findScenario, runScenario } from '../src/drivers/index.ts';
-import { computeGoldenHashes, GOLDEN_FILE } from '../tools/fb.ts';
+import { findScenario, runScenario, SCENARIOS } from '../src/drivers/index.ts';
+import { GOLDEN_FILE, GOLDEN_SEEDS } from '../tools/fb.ts';
 import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
+const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+const pairs = SCENARIOS.flatMap((scenario) =>
+  (scenario.goldenSeeds ?? GOLDEN_SEEDS).map((seed) => ({ key: `${scenario.name}@${seed}`, scenario, seed })));
 
 describe('determinism', () => {
-  it('matches the stored golden hashes', () => {
-    const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
-    // To change a stored hash on purpose: pnpm fb hashes --write, and give the reason in the commit message.
-    expect(computeGoldenHashes()).toEqual(stored);
+  // One test for each pair, so the time limit of a test covers one run and not all the runs.
+  // To change a stored hash on purpose: pnpm fb hashes --write, and give the reason in the commit message.
+  it.each(pairs)('matches the stored golden hash of $key', ({ key, scenario, seed }) => {
+    expect(stored[key]).toBeDefined();
+    expect(runScenario(scenario, seed, { ctx }).hash).toBe(stored[key]);
+  });
+
+  it('stores a golden hash for each scenario and seed, and for no other key', () => {
+    expect(Object.keys(stored).sort()).toEqual(pairs.map((p) => p.key).sort());
   });
 
   it('gives the same hash for the same seed twice', () => {
