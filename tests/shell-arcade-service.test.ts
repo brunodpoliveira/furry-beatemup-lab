@@ -7,14 +7,14 @@ import {
 } from '../src/arcade/index.ts';
 import { BUTTONS } from '../src/content/schema.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
-import { keyName, padName } from '../src/shell/arcade/controls-model.ts';
+import { keyName, padName, withKeyNames } from '../src/shell/arcade/controls-model.ts';
 import { cabinetInput } from '../src/shell/arcade/keys.ts';
 import { createCabinetPad, padPressed } from '../src/shell/arcade/pad.ts';
 import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
 import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
 import { BAR_COLORS, FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type Box, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
-import { buttonBit } from '../src/shell/input.ts';
+import { buttonBit, LAYOUTS, type PresetId } from '../src/shell/input.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
 import { loadContext } from '../tools/content.ts';
 
@@ -372,12 +372,36 @@ describe('the how to play page', () => {
   });
 
   it('takes each name from the layout of the game', () => {
-    expect(BUTTONS.map(keyName)).toEqual(names(howto(false)));
+    expect(BUTTONS.map((button) => keyName(button))).toEqual(names(howto(false)));
     expect(BUTTONS.map(padName)).toEqual(names(howto(true)));
   });
 
   it('has its texts in the right places, with keys and with a controller', () => {
     for (const pad of [false, true]) expect(problems(howto(pad))).toEqual([]);
+  });
+
+  /** The page with the names of a layout, as `main.ts` draws it. */
+  const withLayout = (id: PresetId, pad = false): ScreenModel => withKeyNames(howto(pad), pad, data, LAYOUTS[id]);
+
+  it('shows the names of the layout of the page', () => {
+    const model = withLayout('arrows');
+    expect(names(model)).toEqual(['A', 'S', 'D', 'Z', 'X', 'C', 'SPACE', 'SHIFT']);
+    expect(['up', 'left', 'down', 'right'].map((d) => model.lines.find((l) => l.id === `key-${d}`)?.text)).toEqual(['↑', '←', '↓', '→']);
+    expect([keyName('up', LAYOUTS.arrows), keyName('lp', LAYOUTS.arrows), keyName('guard', LAYOUTS.arrows)]).toEqual(['↑', 'A', 'SHIFT']);
+    expect(withLayout('classic')).toEqual(howto(false));
+  });
+
+  it('keeps the names of the controller with each layout', () => {
+    expect(withLayout('arrows', true)).toEqual(howto(true));
+  });
+
+  it('changes no other screen', () => {
+    const { model } = new Menu('input-test').tap(TAKE);
+    expect(withKeyNames(model, false, data, LAYOUTS.arrows)).toBe(model);
+  });
+
+  it.each(['arrows', 'classic'] as const)('has its texts in the right places with the layout %s', (id) => {
+    expect(problems(withLayout(id))).toEqual([]);
   });
 });
 

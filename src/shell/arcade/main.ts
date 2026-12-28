@@ -11,12 +11,14 @@ import { loadContent } from '../content.ts';
 import { createEffects } from '../effects.ts';
 import { createFeel, type Feel } from '../feel.ts';
 import { recordFrame, type ShellHook } from '../hook.ts';
+import { DEFAULT_LAYOUT, LAYOUTS } from '../input.ts';
 import { ticksDue } from '../loop.ts';
 import { beamPan, SOUND_NAMES, soundCues } from '../sound-cues.ts';
 import { createSound } from '../sound.ts';
 import { createView } from '../view.ts';
 import { createCabinetSound } from './cabinet-sound.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from './cabinet-sounds.ts';
+import { withKeyNames } from './controls-model.ts';
 import { fighterFeel, onlyPlayer } from './fighter-view.ts';
 import { cabinetInput, isCabinetKey } from './keys.ts';
 import { parseArcadeOptions, withOptions } from './options.ts';
@@ -38,6 +40,9 @@ export interface ArcadeHook extends ShellHook {
 }
 
 const TEST_SOUND_POWER = 700;
+
+/** The key layout of this page. */
+const LAYOUT = LAYOUTS[DEFAULT_LAYOUT];
 
 const options = parseArcadeOptions(window.location.search);
 const hook: ArcadeHook = {
@@ -143,7 +148,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   for (let i = 0; i < options.skip; i++) tick(noKeys);
   skipping = false;
 
-  const oneTick = (): void => tick(cabinetInput(keys, pad));
+  const oneTick = (): void => tick(cabinetInput(keys, pad, LAYOUT));
 
   /** The keys of the page that are not on the cabinet. They are the same as in the training room. */
   function pageKey(code: string): boolean {
@@ -159,10 +164,10 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   }
 
   window.addEventListener('keydown', (e) => {
-    if (isCabinetKey(e.code)) e.preventDefault();
+    if (isCabinetKey(e.code, LAYOUT)) e.preventDefault();
     if (e.repeat) return;
     wake();
-    if (isCabinetKey(e.code)) keys.add(e.code);
+    if (isCabinetKey(e.code, LAYOUT)) keys.add(e.code);
     else if (pageKey(e.code)) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => {
@@ -213,7 +218,8 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
       accMs = due.accMs;
       for (let i = 0; i < due.ticks; i++) oneTick();
     }
-    const model = screenModel(cabinet, ctx, pageInfo());
+    const info = pageInfo();
+    const model = withKeyNames(screenModel(cabinet, ctx, info), info.pad, ctx.data, LAYOUT);
     drawFight(model);
     screens.draw(model);
     recordFrame(hook, performance.now() - t0);

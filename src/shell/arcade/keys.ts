@@ -3,7 +3,7 @@
 
 import type { HeldInput } from '../../arcade/index.ts';
 import type { InputState } from '../../core/index.ts';
-import { inputFromKeys, joinInputs, KEYMAP } from '../input.ts';
+import { inputFromKeys, joinInputs, KEYMAP, type KeyLayout } from '../input.ts';
 
 export type CabinetButton = 'start' | 'coin' | 'service';
 export type CabinetButtons = Readonly<Record<CabinetButton, boolean>>;
@@ -17,14 +17,14 @@ export const CABINET_KEYMAP: Readonly<Record<string, CabinetButton>> = {
 export const CABINET_PADMAP: Readonly<Record<number, CabinetButton>> = { 9: 'start', 8: 'coin' };
 
 /** True: the cabinet uses this key, so the browser must not. */
-export function isCabinetKey(code: string): boolean {
-  return KEYMAP[code] !== undefined || CABINET_KEYMAP[code] !== undefined;
+export function isCabinetKey(code: string, layout: KeyLayout = KEYMAP): boolean {
+  return layout[code] !== undefined || CABINET_KEYMAP[code] !== undefined;
 }
 
 const NO_PAD: InputState & CabinetButtons = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false };
 
 /** The held input of the cabinet for a set of key codes and a controller. */
-export function cabinetInput(codes: ReadonlySet<string>, pad: InputState & CabinetButtons = NO_PAD): HeldInput {
+export function cabinetInput(codes: ReadonlySet<string>, pad: InputState & CabinetButtons = NO_PAD, layout: KeyLayout = KEYMAP): HeldInput {
   const down = (button: CabinetButton): boolean => pad[button] || [...codes].some((code) => CABINET_KEYMAP[code] === button);
-  return { ...joinInputs(inputFromKeys(codes), pad), start: down('start'), coin: down('coin'), service: down('service') };
+  return { ...joinInputs(inputFromKeys(codes, layout), pad), start: down('start'), coin: down('coin'), service: down('service') };
 }
