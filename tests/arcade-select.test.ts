@@ -92,7 +92,7 @@ describe('the roster', () => {
   });
 
   it('must have one fighter or more: the check of the data says so', () => {
-    const { problems } = checkArcade({ ...raw, demo: { fighters: [{ id: 'fox', seeds: [1] }] }, table: raw.table.map((r) => ({ ...r, fighterId: 'fox' })), select: { ...raw.select, hidden: ['fox', 'dummy'] } }, { fighters: old, styles });
+    const { problems } = checkArcade({ ...raw, demo: { ...raw.demo, fighters: [{ id: 'fox', seeds: [1] }] }, table: raw.table.map((r) => ({ ...r, fighterId: 'fox' })), select: { ...raw.select, hidden: ['fox', 'dummy'] } }, { fighters: old, styles });
     expect(problems).toEqual(['select.hidden: no fighter with moves is left for the select screen']);
   });
 

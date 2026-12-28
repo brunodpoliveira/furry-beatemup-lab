@@ -1,0 +1,157 @@
+// The settings record: its check, its overlay on the arcade data and the rule of the remap (docs/ARCADE.md, section 21).
+import { describe, expect, it } from 'vitest';
+import {
+  checkSettings, effectiveData, EMPTY_SETTINGS, LAYOUT_INPUTS, withKey,
+  type CustomLayout, type SettingKey, type SettingsRecord, type SettingsRules,
+} from '../src/arcade/index.ts';
+import { createRng, nextInt } from '../src/core/index.ts';
+import { LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
+import { loadArcadeContext } from '../tools/arcade.ts';
+
+const { data, core } = loadArcadeContext();
+const rules: SettingsRules = { data, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS };
+const custom: CustomLayout = withKey(LAYOUTS.arrows, 'lp', 'KeyQ', RESERVED_KEYS)!;
+
+const full: SettingsRecord = {
+  version: 1,
+  keys: { layout: 'custom', custom },
+  play: { inputMode: 'manual', speed: 'turbo', setup: false, turboTicks: 75, turbo2Ticks: 96 },
+  game: { ticks: 1800, opponent: 'fox', opponentMode: 'jump', meterBars: 3, meterMode: 'refill' },
+};
+
+/** Each setting with a choice, and the place of its one value in the data. */
+const SETTINGS: Record<SettingKey, { choice: unknown; path: readonly string[] }> = {
+  'play.inputMode': { choice: 'manual', path: ['play', 'inputMode'] },
+  'play.speed': { choice: 'turbo', path: ['play', 'speed'] },
+  'play.setup': { choice: false, path: ['play', 'setup'] },
+  'play.turboTicks': { choice: 75, path: ['play', 'speeds', 'turbo'] },
+  'play.turbo2Ticks': { choice: 96, path: ['play', 'speeds', 'turbo2'] },
+  'game.ticks': { choice: 1800, path: ['game', 'ticks'] },
+  'game.opponent': { choice: 'fox', path: ['game', 'opponent'] },
+  'game.opponentMode': { choice: 'jump', path: ['game', 'opponentMode'] },
+  'game.meterBars': { choice: 3, path: ['game', 'meterBars'] },
+  'game.meterMode': { choice: 'refill', path: ['game', 'meterMode'] },
+};
+const rows = Object.entries(SETTINGS).map(([key, { choice, path }]) => ({ key: key as SettingKey, choice, path }));
+
+/** A copy of a value with one other value at this path. */
+function withValue<T>(value: T, path: readonly string[], choice: unknown): T {
+  const copy = structuredClone(value);
+  let at = copy as Record<string, unknown>;
+  for (const name of path.slice(0, -1)) at = at[name] as Record<string, unknown>;
+  at[path.at(-1)!] = choice;
+  return copy;
+}
+
+describe('effectiveData', () => {
+  it('gives the data with no change for the empty record', () => {
+    expect(effectiveData(data, EMPTY_SETTINGS)).toEqual(data);
+  });
+
+  it.each(rows)('changes only the value of $key', ({ key, choice, path }) => {
+    const settings = withValue(EMPTY_SETTINGS, key.split('.'), choice);
+    const changed = withValue(data, path, choice);
+    expect(changed).not.toEqual(data);
+    expect(effectiveData(data, settings)).toEqual(changed);
+  });
+
+  it.each(rows)('keeps the value of the data for $key in `locked`', ({ key, path }) => {
+    let own: unknown = data;
+    for (const name of path) own = (own as Record<string, unknown>)[name];
+    expect(effectiveData(data, full, [key])).toEqual(withValue(effectiveData(data, full), path, own));
+  });
+
+  it('does not write into the data', () => {
+    const before = structuredClone(data);
+    effectiveData(data, full);
+    expect(data).toEqual(before);
+  });
+});
+
+describe('checkSettings', () => {
+  it('takes the empty record and a full record', () => {
+    expect(checkSettings(EMPTY_SETTINGS, rules)).toEqual(EMPTY_SETTINGS);
+    expect(checkSettings(full, rules)).toEqual(full);
+  });
+
+  it.each([
+    ['nothing', null], ['no value', undefined], ['a text', 'fb'], ['a number', 1], ['a list', [full]],
+    ['another version', { ...full, version: 2 }], ['no version', { ...full, version: undefined }],
+  ])('gives the empty record for %s', (_, raw) => {
+    expect(checkSettings(raw, rules)).toEqual(EMPTY_SETTINGS);
+  });
+
+  it.each([
+    ['keys', 'layout', 'other'], ['keys', 'custom', {}],
+    ['play', 'inputMode', 'auto'], ['play', 'speed', 'slow'], ['play', 'setup', 1], ['play', 'turboTicks', 73], ['play', 'turbo2Ticks', '84'],
+    ['game', 'ticks', 3601], ['game', 'opponent', 'nobody'], ['game', 'opponentMode', 'attack'], ['game', 'meterBars', 4],
+    ['game', 'meterMode', 'full'], ['game', 'extra', 1], ['game', 'ticks', undefined],
+  ] as const)('empties only the part %s for a bad value of %s: %j', (part, key, value) => {
+    const raw = { ...full, [part]: { ...full[part], [key]: value } };
+    expect(checkSettings(raw, rules)).toEqual({ ...full, [part]: EMPTY_SETTINGS[part] });
+  });
+
+  it('empties a part that is missing', () => {
+    expect(checkSettings({ version: 1, play: full.play }, rules)).toEqual({ ...EMPTY_SETTINGS, play: full.play });
+  });
+});
+
+describe('the check of a custom layout', () => {
+  const keysWith = (layout: Record<string, string>): SettingsRecord['keys'] =>
+    checkSettings({ ...full, keys: { layout: 'arrows', custom: layout } }, rules).keys;
+  const without = (code: string): Record<string, string> => Object.fromEntries(Object.entries(custom).filter(([key]) => key !== code));
+
+  it('takes 12 inputs with 12 different keys', () => {
+    expect(keysWith(custom)).toEqual({ layout: 'arrows', custom });
+  });
+
+  it.each([
+    ['11 inputs', without('KeyQ')],
+    ['an input with two keys', { ...custom, KeyW: 'up' }],
+    ['12 keys with an input two times and one input missing', { ...without('KeyQ'), KeyW: 'up' }],
+    ['a reserved key', { ...without('KeyQ'), Enter: 'lp' }],
+    ['a key with no code', { ...without('KeyQ'), '': 'lp' }],
+    ['an unknown input', { ...without('KeyQ'), KeyQ: 'start' }],
+  ])('refuses %s', (_, layout) => {
+    expect(keysWith(layout)).toEqual(EMPTY_SETTINGS.keys);
+  });
+
+  it('refuses the choice `custom` with no custom layout', () => {
+    expect(checkSettings({ ...full, keys: { layout: 'custom', custom: null } }, rules)).toEqual({ ...full, keys: EMPTY_SETTINGS.keys });
+  });
+});
+
+describe('withKey', () => {
+  it('gives a free key to the input, and the old key is free', () => {
+    const { KeyA: _, ...others } = LAYOUTS.arrows;
+    expect(withKey(LAYOUTS.arrows, 'lp', 'KeyQ', RESERVED_KEYS)).toEqual({ ...others, KeyQ: 'lp' });
+  });
+
+  it('changes the keys of two inputs when the key is taken', () => {
+    expect(withKey(LAYOUTS.arrows, 'lp', 'KeyZ', RESERVED_KEYS)).toEqual({ ...LAYOUTS.arrows, KeyZ: 'lp', KeyA: 'lk' });
+  });
+
+  it('gives the same layout for the key that the input has', () => {
+    expect(withKey(LAYOUTS.arrows, 'lp', 'KeyA', RESERVED_KEYS)).toEqual(LAYOUTS.arrows);
+  });
+
+  it('gives null for a reserved key and for a key with no code', () => {
+    for (const code of [...RESERVED_KEYS, '']) expect(withKey(LAYOUTS.arrows, 'lp', code, RESERVED_KEYS)).toBeNull();
+  });
+
+  it('gives a layout with 12 different keys after each change', () => {
+    const codes = [...Object.keys(LAYOUTS.arrows), ...Object.keys(LAYOUTS.classic), 'KeyQ', 'KeyE', 'Numpad4', 'ShiftRight', 'Enter', 'KeyP'];
+    const rng = createRng(1);
+    let layout: CustomLayout = LAYOUTS.classic;
+    for (let i = 0; i < 200; i++) {
+      const input = LAYOUT_INPUTS[nextInt(rng, 0, LAYOUT_INPUTS.length - 1)]!;
+      const code = codes[nextInt(rng, 0, codes.length - 1)]!;
+      const next = withKey(layout, input, code, RESERVED_KEYS);
+      expect(next === null).toBe(RESERVED_KEYS.has(code));
+      if (!next) continue;
+      layout = next;
+      expect(layout[code]).toBe(input);
+      expect(checkSettings({ ...full, keys: { layout: 'custom', custom: layout } }, rules).keys.custom).toEqual(layout);
+    }
+  });
+});

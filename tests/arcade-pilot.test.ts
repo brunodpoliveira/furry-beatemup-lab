@@ -25,7 +25,7 @@ interface Played {
 
 /** START skips the power-on, then the attract mode runs with the pilot. */
 function watch(ticks: number, fighters: ArcadeData['demo']['fighters'] = data.demo.fighters): Played {
-  const ctx = makeArcadeContext({ ...data, demo: { fighters } }, core);
+  const ctx = makeArcadeContext({ ...data, demo: { ...data.demo, fighters } }, core);
   const pilot = makeDemoPilot(core);
   let state = createCabinet(ctx);
   const played = { events: [] as CabinetEvent[], coreEvents: [] as GameEvent[], commands: [] as Command[] };

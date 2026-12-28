@@ -11,6 +11,7 @@
     "blinkOffTicks": 30
   },
   "demo": {
+    "opponent": "dummy",
     "fighters": [
       { "id": "fox", "seeds": [1, 11, 7, 21, 12, 8, 5, 16] },
       { "id": "quad", "seeds": [6, 14, 11, 12, 21, 2, 10, 16] },
@@ -33,7 +34,29 @@
     "largeRoster": { "above": 8, "countFrom": 30 },
     "countTicks": 60
   },
-  "game": { "opponent": "dummy", "seed": 1, "ticks": 3600, "timeUpTicks": 120, "gameoverTicks": 240 },
+  "play": {
+    "inputMode": "easy",
+    "speed": "normal",
+    "setup": true,
+    "setupCountFrom": 10,
+    "speeds": { "normal": 60, "turbo": 72, "turbo2": 84 }
+  },
+  "game": {
+    "opponent": "dummy",
+    "opponentMode": "stand",
+    "meterBars": 0,
+    "meterMode": "normal",
+    "seed": 1,
+    "ticks": 3600,
+    "listTicks": 1200,
+    "timeUpTicks": 120,
+    "gameoverTicks": 240
+  },
+  "settings": {
+    "gameTicks": [1800, 3600, 5400, 7200, 10800],
+    "meterBars": [0, 1, 2, 3],
+    "speedTicks": [66, 72, 75, 78, 84, 90, 96]
+  },
   "score": { "comboBase": 9, "comboMax": 30 },
   "initials": { "length": 3, "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "ticks": 1800 },
   "trailMax": 64,

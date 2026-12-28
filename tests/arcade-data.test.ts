@@ -27,7 +27,7 @@ describe('content/arcade.json', () => {
 
   it('names only fighters of fighters.json', () => {
     const known = content.fighters.map((f) => f.id);
-    const used = [...raw.select.hidden, ...raw.demo.fighters.map((f) => f.id), raw.game.opponent, ...raw.table.map((r) => r.fighterId)];
+    const used = [...raw.select.hidden, ...raw.demo.fighters.map((f) => f.id), raw.demo.opponent, raw.game.opponent, ...raw.table.map((r) => r.fighterId)];
     expect(used.filter((id) => !known.includes(id))).toEqual([]);
     expect(raw.select.hidden).toEqual(['dummy']);
     // Other tasks add fighters to the content, so the end of the roster is open.
@@ -44,6 +44,19 @@ describe('content/arcade.json', () => {
     expect(raw.initials).toMatchObject({ length: 3, ticks: 1800 });
     expect(raw.trailMax).toBe(64);
     expect(raw.table).toHaveLength(5);
+  });
+
+  it('has the values of the settings and their choices', () => {
+    expect(raw.play).toEqual({
+      inputMode: 'easy', speed: 'normal', setup: true, setupCountFrom: 10, speeds: { normal: 60, turbo: 72, turbo2: 84 },
+    });
+    expect(raw.game).toMatchObject({ opponent: 'dummy', opponentMode: 'stand', meterBars: 0, meterMode: 'normal', listTicks: 1200 });
+    expect(raw.demo.opponent).toBe('dummy');
+    expect(raw.settings).toEqual({
+      gameTicks: [1800, 3600, 5400, 7200, 10800], meterBars: [0, 1, 2, 3], speedTicks: [66, 72, 75, 78, 84, 90, 96],
+    });
+    // The meter of the core has no more bars than this.
+    expect(Math.max(...raw.settings.meterBars)).toBeLessThanOrEqual(content.rules.meter.bars);
   });
 
   it('has the cells of one page of the sound test, and no list of sounds', () => {
@@ -71,14 +84,24 @@ describe('the check of the data', () => {
     expect(problemsOf((d) => { d.select.hidden.push('nobody'); })).toBe('select.hidden: unknown fighter "nobody"');
     expect(problemsOf((d) => { d.demo.fighters = [{ id: 'nobody', seeds: [1] }]; })).toBe('demo.fighters: unknown fighter "nobody"');
     expect(problemsOf((d) => { d.game.opponent = 'nobody'; })).toBe('game.opponent: unknown fighter "nobody"');
+    expect(problemsOf((d) => { d.demo.opponent = 'nobody'; })).toBe('demo.opponent: unknown fighter "nobody"');
     expect(problemsOf((d) => { d.table[0]!.fighterId = 'nobody'; })).toBe('table: unknown fighter "nobody"');
+  });
+
+  it('finds a value that is not a choice of its setting, and a choice that comes two times', () => {
+    expect(problemsOf((d) => { d.game.ticks = 3601; })).toBe('game.ticks: 3601 is not a choice of settings.gameTicks');
+    expect(problemsOf((d) => { d.game.meterBars = 4; })).toBe('game.meterBars: 4 is not a choice of settings.meterBars');
+    expect(problemsOf((d) => { d.play.speeds.turbo = 73; })).toBe('play.speeds.turbo: 73 is not a choice of settings.speedTicks');
+    expect(problemsOf((d) => { d.play.speeds.turbo2 = 85; })).toBe('play.speeds.turbo2: 85 is not a choice of settings.speedTicks');
+    expect(problemsOf((d) => { d.settings.gameTicks.push(1800); })).toContain('each choice comes one time');
+    expect(problemsOf((d) => { Object.assign(d.play.speeds, { normal: 61 }); })).toContain('play.speeds.normal');
   });
 
   it('finds a demo fighter with no moves', () => {
     // The real styles get their moves over time, so this test takes the moves of one style away.
     const styleId = content.fighters.find((f) => f.id === 'slime')?.styleId;
     const styles = content.styles.map((s) => (s.id === styleId ? { ...s, moves: [] } : s));
-    const demo = { fighters: [{ id: 'slime', seeds: [1] }] };
+    const demo = { ...raw.demo, fighters: [{ id: 'slime', seeds: [1] }] };
     expect(checkArcade({ ...raw, demo }, { ...content, styles }).problems).toEqual(['demo.fighters: "slime" has no moves']);
   });
 
