@@ -122,6 +122,7 @@ A move can need one full turn of the stick before its button. The parser looks f
 - The parser reads the stick as the player holds it, not relative to the facing. The input history has these values now (`x` and `z` of a sample).
 - A sample between two main directions does not break the turn. So a turn through the diagonals fits, and a turn with no diagonals fits too.
 - Each main direction comes at most `circleStepTicks` after the one before it.
+- The player can hold the first main direction for any time (task 0623, PROPOSED). The time to the second one counts from the last tick of that hold.
 - The button comes at most `motionButtonTicks` after the fourth direction.
 
 ### Data
@@ -147,7 +148,7 @@ circleStepTicks: pos.default(12),   // ticks from one main direction of the turn
 - **Grab:** A throw takes a fighter that guards in its turn. In the hold, the turn starts no move. This is the rule of each motion.
 - **Armor:** A hit that armor takes does not stop the turn, because the input history stays.
 - **Double tap:** With GRD held, two steps back in `dashTapTicks` start a back dash. A turn that starts at a back diagonal and ends at back in 12 ticks or less does that. So its button gives no move. A turn with 3 ticks for each of the eight directions is safe.
-- **Walk:** The fighter walks a little in the turn. The longest turn lasts 36 ticks.
+- **Walk:** The fighter walks a little in the turn. The longest turn from a tap of the first direction lasts 36 ticks. A hold of the first direction adds its own time.
 - **Other motions:** A turn through the diagonals also holds a QCF and a QCB. The style lists the move with the turn first, so the turn wins.
 - **Hit stop and freeze:** The input counts in a hit stop and in a freeze, as for each motion. So a player can turn the stick in that time.
 - **The air:** The motion works in the air. No move of the five styles uses it there.
@@ -159,7 +160,7 @@ circleStepTicks: pos.default(12),   // ticks from one main direction of the turn
 2. The other way (right, up, left, down): one `motion_read`.
 3. A start at down (down, left, up, right): one `motion_read`.
 4. Three main directions and the button: no `motion_read`.
-5. One step that comes later than `circleStepTicks`: no `motion_read`.
+5. One step that comes later than `circleStepTicks`: no `motion_read`. For the first direction, the stick goes to rest before the delay.
 6. A turn through the eight directions, with GRD and with no GRD: one `motion_read` each time.
 
 ## 5. Rule 3: a move with no hit

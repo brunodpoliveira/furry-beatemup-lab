@@ -87,6 +87,8 @@ export function isHeld(input: FighterInput, button: Button): boolean {
 /**
  * True: the steps are a subsequence of the history, each one at most `stepTicks` after the one before it,
  * and the last one at most `motionButtonTicks` before `tick`. `fits` tells if a sample is a step.
+ * The stick can stay at the first step for any time: the time to the second step counts from the end of that hold.
+ * The time after each later step counts from the tick at which the stick came to it.
  */
 function stepsDone<Step extends object>(
   history: readonly InputSample[], steps: readonly Step[], fits: (sample: InputSample, step: Step) => boolean,
@@ -96,7 +98,13 @@ function stepsDone<Step extends object>(
   // lastTick[i]: the newest tick at which the steps 0 to i were done in time, or null.
   // The newest one is always the best start for the next step.
   const lastTick: (number | null)[] = steps.map(() => null);
+  let hold: InputSample | null = null; // The newest sample of the first step, while the stick stays there.
   for (const sample of history) {
+    // A new button does not end the hold. A change of the stick ends it, and the tick before was its last tick.
+    if (hold && !isPlace(sample, hold)) {
+      lastTick[0] = Math.max(hold.tick, sample.tick - 1);
+      hold = null;
+    }
     // From the last step to the first, so one sample is never two steps.
     for (let i = steps.length - 1; i >= 0; i--) {
       const step = steps[i];
@@ -104,6 +112,7 @@ function stepsDone<Step extends object>(
       const before = i === 0 ? sample.tick : (lastTick[i - 1] ?? null);
       // The one check of the time between two steps, for each motion that has steps.
       if (before !== null && sample.tick - before <= stepTicks) lastTick[i] = sample.tick;
+      if (i === 0) hold = sample;
     }
   }
   const end = lastTick.at(-1) ?? null;

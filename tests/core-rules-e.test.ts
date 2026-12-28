@@ -177,22 +177,31 @@ describe('rule 2: the circle motion', () => {
   it.each([1, 2, 3])('test 5: step %i comes circleStepTicks after the one before, or one tick later', (late) => {
     for (const [ticks, want] of [[circleStepTicks, WHIRL], [circleStepTicks + 1, []]] as const) {
       const sim = new Sim();
-      MAIN.forEach((place, i) => sim.hold(place, ['guard'], i === late - 1 ? ticks : 2));
+      MAIN.forEach((place, i) => {
+        if (i === 0 && late === 1) {
+          // The time of a hold of the first direction does not count, so the stick goes to rest after one tick.
+          sim.hold(place, ['guard']);
+          sim.hold([0, 0], ['guard'], ticks - 1);
+        } else sim.hold(place, ['guard'], i === late - 1 ? ticks : 2);
+      });
       sim.hold(UP, ['guard', 'mk']);
       sim.tick(20);
       expect(sim.read(), `${ticks} ticks`).toEqual(want);
     }
   });
 
-  it('test 5: the time of the turn is circleStepTicks and not motionStepTicks, and the longest turn lasts 36 ticks', () => {
+  it('test 5: the time of the turn is circleStepTicks and not motionStepTicks, and the longest turn from a tap lasts 36 ticks', () => {
     expect(circleStepTicks).toBeGreaterThan(motionStepTicks);
     const sim = new Sim();
-    for (const place of MAIN.slice(0, 3)) sim.hold(place, ['guard'], circleStepTicks);
+    // The time of a hold of the first direction does not count, so the stick goes to rest after one tick.
+    sim.hold(RIGHT, ['guard']);
+    sim.hold([0, 0], ['guard'], circleStepTicks - 1);
+    for (const place of [DOWN, LEFT]) sim.hold(place, ['guard'], circleStepTicks);
     sim.hold(UP, ['guard']);
     sim.hold(UP, ['guard', 'mk']);
     expect(sim.read()).toEqual(WHIRL);
     const ticks = sim.f.input.history.map((s) => s.tick);
-    expect(ticks[3]! - ticks[0]!).toBe(36);
+    expect(ticks[4]! - ticks[0]!).toBe(36);
   });
 
   describe.each([true, false])('test 6: a turn through the eight directions, with GRD %s', (lock) => {

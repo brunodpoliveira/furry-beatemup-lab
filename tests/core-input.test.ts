@@ -25,9 +25,9 @@ function send(state: GameState, f: FighterState, x: Sign, z: Sign, ...buttons: B
   inputCommand(state, f, { kind: 'input', fighter: PLAYER, x, z, buttons: mask(...buttons) }, ctx, []);
 }
 
-/** Stick directions for a fighter that faces right, by the number pad: 2 is down, 6 is forward, 4 is back. */
+/** Stick directions for a fighter that faces right, by the number pad: 2 is down, 6 is forward, 4 is back, 8 is up. */
 const PAD: Record<number, readonly [Sign, Sign]> = {
-  1: [-1, 1], 2: [0, 1], 3: [1, 1], 4: [-1, 0], 5: [0, 0], 6: [1, 0],
+  1: [-1, 1], 2: [0, 1], 3: [1, 1], 4: [-1, 0], 5: [0, 0], 6: [1, 0], 8: [0, -1],
 };
 type Script = readonly (readonly [tick: number, pad: number, ...buttons: Button[]])[];
 
@@ -143,6 +143,15 @@ describe('the press buffer', () => {
 const QCF: Script = [[0, 2], [4, 3], [8, 6]];
 const QCB: Script = [[0, 2, 'guard'], [4, 1, 'guard'], [8, 4, 'guard']];
 
+/** Each motion with steps: its directions, 2 ticks apart, after a first direction that ends at tick `at`. */
+const STEPS: readonly (readonly [motion: Motion, pads: readonly [first: number, ...rest: number[]], held: Button[]])[] = [
+  ['rise', [6, 2, 3], []], ['qcf', [2, 3, 6], []], ['qcf-qcf', [2, 3, 6, 2, 3, 6], []], ['qcb', [2, 1, 4], ['guard']],
+  ['full', [6, 2, 4, 8], ['guard']], ['full', [8, 4, 2, 6], ['guard']],
+];
+const restOf = (pads: readonly number[], held: readonly Button[], at: number): Script =>
+  pads.slice(1).map((pad, i) => [at + 2 * i, pad, ...held] as const);
+const lastOf = (script: Script): number => script.at(-1)?.[0] ?? 0;
+
 describe.each([1, -1] as const)('motionDone with facing %i', (facing) => {
   const cases: [name: string, motion: Motion, script: Script, tick: number, want: boolean][] = [
     ['none is always true', 'none', [], 0, true],
@@ -165,16 +174,43 @@ describe.each([1, -1] as const)('motionDone with facing %i', (facing) => {
     ['no down-forward', 'qcf', [[0, 2], [8, 6]], 10, false],
     ['samples between the steps', 'qcf', [[0, 2], [2, 5], [4, 3], [5, 3, 'lk'], [6, 2], [8, 6], [9, 5]], 10, true],
 
-    ['the slowest qcf', 'qcf', [[0, 2], [10, 3], [20, 6]], 30, true],
-    ['step 2 too late', 'qcf', [[0, 2], [11, 3], [15, 6]], 16, false],
+    // The stick goes to rest after the first direction, or the time of its hold does not count.
+    ['the slowest qcf', 'qcf', [[0, 2], [1, 5], [10, 3], [20, 6]], 30, true],
+    ['step 2 too late', 'qcf', [[0, 2], [1, 5], [11, 3], [15, 6]], 16, false],
     ['step 3 too late', 'qcf', [[0, 2], [4, 3], [15, 6]], 16, false],
     ['the button too late', 'qcf', QCF, 19, false],
     ['the button too late, with its own sample', 'qcf', [...QCF, [19, 6, 'lp']], 19, false],
-    ['a slow start, then a good qcf', 'qcf', [[0, 2], [15, 3], [16, 2], [18, 3], [20, 6]], 21, true],
+    ['a slow start, then a good qcf', 'qcf', [[0, 2], [1, 5], [15, 3], [16, 2], [18, 3], [20, 6]], 21, true],
     ['a later sample does not hide a step in time', 'qcf', [...QCF, [16, 6, 'lk']], 18, true],
     ['the second qcf too late', 'qcf-qcf', [...QCF, [19, 2], [22, 3], [25, 6]], 26, false],
-    ['a slow qcb', 'qcb', [[0, 2], [11, 1], [15, 4]], 16, false],
+    ['a slow qcb', 'qcb', [[0, 2], [1, 5], [11, 1], [15, 4]], 16, false],
     ['a slow rise', 'rise', [[0, 6], [4, 2], [15, 3]], 16, false],
+
+    // A hold of the first direction (GDD, section 4, "Motion window").
+    ...STEPS.flatMap(([motion, pads, held]): typeof cases => {
+      const name = `${motion} from ${pads[0]}`;
+      const after = (at: number): Script => restOf(pads, held, at);
+      return [
+        ...[11, 30, 120].map((ticks): (typeof cases)[number] => {
+          const script: Script = [[0, pads[0], ...held], ...after(ticks)];
+          return [`${name}, the first direction held for ${ticks} ticks`, motion, script, lastOf(script) + 1, true];
+        }),
+        [`${name}, a button alone in the hold`, motion, [[0, pads[0], ...held], [15, pads[0], ...held, 'lk'], [17, pads[0], ...held], ...after(40)], lastOf(after(40)) + 1, true],
+        // The hold ends at tick 29. The rest lasts one tick more than each step time.
+        [`${name}, a hold, then a rest that is too long`, motion, [[0, pads[0], ...held], [30, 5, ...held], ...after(42)], lastOf(after(42)) + 1, false],
+        [`${name}, a hold, then the button too late with the last direction held`, motion, [[0, pads[0], ...held], ...after(30)], lastOf(after(30)) + 11, false],
+        [`${name}, a hold, then the button at the last tick in time`, motion, [[0, pads[0], ...held], ...after(30)], lastOf(after(30)) + 10, true],
+      ];
+    }),
+    // The stick left forward at tick 30, so tick 29 was the last one there.
+    ['a hold, then a rest with step 2 on the last tick in time', 'rise', [[0, 6], [30, 5], [39, 2], [41, 3]], 42, true],
+    ['a hold, then a rest of 11 ticks', 'rise', [[0, 6], [30, 5], [41, 2], [43, 3]], 44, false],
+    ['a hold, then a rest with step 2 one tick too late', 'rise', [[0, 6], [30, 5], [40, 2], [42, 3]], 43, false],
+    ['a hold, then a late middle step', 'rise', [[0, 6], [30, 2], [41, 3]], 42, false],
+    ['a hold, then a late middle step with a button in it', 'rise', [[0, 6], [30, 2], [41, 3, 'hp']], 41, false],
+    ['a hold, then a late last step of the second qcf', 'qcf-qcf', [[0, 2], [30, 3], [32, 6], [34, 2], [45, 3], [47, 6]], 48, false],
+    ['a hold, then a late second main direction', 'full', [[0, 6, 'guard'], [30, 2, 'guard'], [43, 4, 'guard'], [45, 8, 'guard']], 46, false],
+    ['a hold, then a second main direction on the last tick in time', 'full', [[0, 6, 'guard'], [30, 2, 'guard'], [42, 4, 'guard'], [44, 8, 'guard']], 45, true],
 
     ['a charge that is one tick short', 'charge', [[0, 4], [39, 6]], 40, false],
     ['a charge with a break', 'charge', [[0, 4], [20, 5], [21, 4], [45, 6]], 46, false],

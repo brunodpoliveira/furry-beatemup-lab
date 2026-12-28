@@ -414,7 +414,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 |---|---|
 | Input buffer | A button press stays valid for 6 ticks. A move that is not possible now starts at the first possible tick inside that time. |
 | Two-button window | The second button of a two-button move can come up to 3 ticks after the first one. The move then replaces the normal of the first button, if that normal started from a free state and is in its startup with no hit. |
-| Motion window | Each step of a motion must come within 10 ticks of the step before it. The button must come within 10 ticks of the last step. |
+| Motion window | Each step of a motion must come within 10 ticks of the step before it. The button must come within 10 ticks of the last step. PROPOSED: the player can hold the first direction for any time. The 10 ticks to the second step start when the stick leaves the first direction. A button press does not end that hold. A hold of a later direction gives no more time. The charge has its own rule. |
 | Motions | Quarter circle forward (QCF), quarter circle back (QCB), rising motion (forward, down, down-forward), double QCF, double tap |
 | Charge | Hold back for 40 ticks, then forward and a button. The player holds GRD too, because back alone turns the fighter. The brawler does not use it. The bruiser does (section 21). |
 | Priority | Hyper, then special, then command normal, then normal. With two buttons on one tick, the throw input wins. |
@@ -428,7 +428,7 @@ A move can need one full turn of the stick before its button. Its motion is `ful
 
 - The turn passes the four main directions in order: right, down, left, up. It can start at each of them, and it can go each way.
 - The diagonals between them do not count, and they do not break the turn.
-- Each main direction must come within 12 ticks of the one before it (`circleStepTicks`). The button must come within 10 ticks of the fourth one.
+- Each main direction must come within 12 ticks of the one before it (`circleStepTicks`). The player can hold the first one for any time, as in each motion (see "Motion window" above). The button must come within 10 ticks of the fourth one.
 - The turn does not read the facing. With no GRD, the stick turns the fighter, so the move goes toward the last side of the turn. With GRD held, the facing stays.
 - With GRD held, the fighter guards in the turn. A throw still beats that guard.
 - The input counts in a hit stop and in a freeze, as each motion does. It also works in the air.
