@@ -5,6 +5,7 @@ export {
   checkTrainingKeys, FIGHTER_KEYS, fighterKeyCommand, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS,
   trainingKeyCommand, type KeyFrame, type KeyPlayer, type MeasuredMove,
 } from './keys.ts';
+export { checkCannotNames, checkHolds, checkRange, needNames, type CannotDo, type StartData } from './holds.ts';
 export { checkRoster, makeRosterDriver, type RosterContent } from './roster.ts';
 export { findScenario, SCENARIOS, type Scenario } from './scenarios.ts';
 export { runScenario, type FighterChoice, type SimOptions, type SimResult } from './sim.ts';
