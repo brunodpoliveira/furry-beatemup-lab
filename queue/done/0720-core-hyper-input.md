@@ -78,3 +78,10 @@ The acceptance items, from the design text:
 - For this task only, the lead gives you these lead-only paths: `src/core/game.ts`, `src/core/contracts/`, `src/content/schema.ts`, `src/content/check.ts`, `tests/helpers/bundle.ts`, `docs/CONTRACT.md`.
 
 ## Open questions
+
+## Runner report (2026-12-29T14:38:44.569Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-113427-verify-1151120 (256.3 s, 373.5 CPU s))
+- Run folder: runs/task-0720-core-hyper-input/20261229-111701
+- Time: 21.7 min. Tokens: 5.63 M.
