@@ -2,7 +2,7 @@
 // Pure. The names of the keys and of the controller buttons come from the layout in `../input.ts`.
 
 import type { ArcadeData } from '../../arcade/index.ts';
-import type { Button } from '../../content/schema.ts';
+import { PLANE_BUTTONS, type Button } from '../../content/schema.ts';
 import { BUTTON_ORDER, type InputState } from '../../core/index.ts';
 import { buttonBit, KEYMAP, keyNames, PADMAP, type KeyLayout, type StickKey } from '../input.ts';
 import { block, box, line, type Box, type Line, type PageInfo } from './screen-parts.ts';
@@ -25,10 +25,11 @@ export function padName(target: Button): string {
 const BUTTON_SIZE = 26;
 /** The width of a button with a long name. */
 const WIDE = 46;
+/** The width of a plane button in the input test. The two together are as wide as the eight buttons over them. */
+const PLANE_WIDE = 78;
 
-export function buttonShape(id: string, text: string, x: number, y: number, look: { lit?: boolean; wide?: boolean } = {}): Shapes {
-  const { lit = false, wide = false } = look;
-  const width = wide ? WIDE : BUTTON_SIZE;
+export function buttonShape(id: string, text: string, x: number, y: number, look: { lit?: boolean; width?: number } = {}): Shapes {
+  const { lit = false, width = BUTTON_SIZE } = look;
   return {
     lines: [line(id, text, y - 3, { x })],
     boxes: [box(id, x - width / 2, y - BUTTON_SIZE / 2, width, BUTTON_SIZE, { color: lit ? 'orange' : 'dim', full: lit, round: true })],
@@ -46,11 +47,14 @@ export function stickShape(x: number, y: number, unit: number, held: Pick<InputS
   ];
 }
 
-/** The place of each button: the punches over the kicks, and jump over guard. `column` is the space between two buttons. */
-function buttonPlaces(x: number, y: number, column: number, row: number): { button: Button; x: number; y: number; wide: boolean }[] {
-  return BUTTON_ORDER.map((button, i) => {
+/** The six attack buttons, jump and guard. */
+const EIGHT_BUTTONS = BUTTON_ORDER.filter((button) => !PLANE_BUTTONS.some((b) => b === button));
+
+/** The place of each of the eight buttons: the punches over the kicks, and jump over guard. `column` is the space between two buttons. */
+function buttonPlaces(x: number, y: number, column: number, row: number): { button: Button; x: number; y: number; width: number }[] {
+  return EIGHT_BUTTONS.map((button, i) => {
     const wide = i >= 6;
-    return { button, wide, x: wide ? x + 3 * column + 10 : x + (i % 3) * column, y: y + (wide ? i - 6 : Math.floor(i / 3)) * row };
+    return { button, width: wide ? WIDE : BUTTON_SIZE, x: wide ? x + 3 * column + 10 : x + (i % 3) * column, y: y + (wide ? i - 6 : Math.floor(i / 3)) * row };
   });
 }
 
@@ -61,16 +65,20 @@ function join(parts: readonly Shapes[]): Shapes {
 /** The input test: each control, lit while it is held. */
 export function inputTest(held: InputState & { readonly start: boolean; readonly coin: boolean }, { words }: ArcadeData): Shapes {
   const names = words.controls;
+  const planes = PLANE_BUTTONS.map((button, i) => ({ button, x: 162 + i * 88, y: 160, width: PLANE_WIDE }));
   return join([
     { boxes: stickShape(64, 104, 20, held), lines: [line('stick', names.stick, 144, { x: 64 })] },
-    ...buttonPlaces(136, 88, 40, 36).map(({ button, x, y, wide }) =>
-      buttonShape(`button-${button}`, names.buttons[button], x, y, { wide, lit: (held.buttons & buttonBit(button)) !== 0 })),
-    buttonShape('button-start', names.start, 146, 176, { wide: true, lit: held.start }),
-    buttonShape('button-coin', names.coin, 206, 176, { wide: true, lit: held.coin }),
+    ...[...buttonPlaces(136, 88, 40, 36), ...planes].map(({ button, x, y, width }) =>
+      buttonShape(`button-${button}`, names.buttons[button], x, y, { width, lit: (held.buttons & buttonBit(button)) !== 0 })),
+    buttonShape('button-start', names.start, 162, 196, { width: WIDE, lit: held.start }),
+    buttonShape('button-coin', names.coin, 250, 196, { width: WIDE, lit: held.coin }),
   ]);
 }
 
-/** The how to play page: each control with the name of its key, or of the controller button, and what it does. */
+/**
+ * The how to play page: each control with the name of its key, or of the controller button, and what it does.
+ * The two plane buttons come with the task `1116-arcade-plane-inputs`.
+ */
 export function controlsPage({ pad, layout }: Pick<PageInfo, 'pad' | 'layout'>, { words: { howto } }: ArcadeData): Shapes {
   const [x, y, unit] = [48, 84, 16];
   const far = unit * 1.5;
@@ -90,7 +98,7 @@ export function controlsPage({ pad, layout }: Pick<PageInfo, 'pad' | 'layout'>, 
   howto.lines.forEach((text, i) => tips.push(...block(`tip-${i}`, text, 148 + 16 * i)));
   return join([
     { boxes: stickShape(x, y, unit), lines: [...stick, line('move', howto.move, 126, { x, color: 'orange' })] },
-    ...places.map(({ button, x: bx, y: by, wide }) => buttonShape(`button-${button}`, pad ? padName(button) : keyName(button, layout), bx, by, { wide })),
+    ...places.map(({ button, x: bx, y: by, width }) => buttonShape(`button-${button}`, pad ? padName(button) : keyName(button, layout), bx, by, { width })),
     {
       boxes: [],
       lines: [

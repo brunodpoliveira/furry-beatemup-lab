@@ -142,11 +142,31 @@ describe('BOOKKEEPING', () => {
 describe('INPUT TEST', () => {
   const open = (): Menu => new Menu('input-test').tap(TAKE);
 
-  it('shows the stick, the eight game buttons, START and COIN, with nothing lit', () => {
+  it('shows the stick, the ten game buttons, START and COIN, with nothing lit', () => {
     const { model } = open();
     expect(model.boxes.filter((b) => b.id.startsWith('button-')).map((b) => b.id)).toEqual([...BUTTONS, 'start', 'coin'].map((b) => `button-${b}`));
-    expect(model.lines.filter((l) => l.id.startsWith('button-')).map((l) => l.text)).toEqual(['LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'JUMP', 'GUARD', 'START', 'COIN']);
+    expect(model.lines.filter((l) => l.id.startsWith('button-')).map((l) => l.text))
+      .toEqual(['LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'JUMP', 'GUARD', 'PLANE BACK', 'PLANE FRONT', 'START', 'COIN']);
     expect(litOf(model)).toEqual([]);
+  });
+
+  it('has a clear space of 5 dots or more between each name and the two edges of its button', () => {
+    const { model } = open();
+    for (const button of model.boxes.filter((b) => b.id.startsWith('button-'))) {
+      const name = lineArea(model.lines.find((l) => l.id === button.id)!);
+      expect(Math.min(name.x0 - button.x, button.x + button.width - name.x1), button.id).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('has each name inside its button, and no button over another one', () => {
+    const { model } = open();
+    const buttons = model.boxes.filter((b) => b.id.startsWith('button-'));
+    for (const [i, a] of buttons.entries()) {
+      const name = lineArea(model.lines.find((l) => l.id === a.id)!);
+      expect(name.x0 > a.x && name.x1 < a.x + a.width && name.y0 > a.y && name.y1 < a.y + a.height, a.id).toBe(true);
+      const over = buttons.slice(i + 1).filter((b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height);
+      expect(over.map((b) => b.id), a.id).toEqual([]);
+    }
   });
 
   it.each(BUTTONS)('lights the button %s only while it is held', (button) => {
@@ -356,10 +376,12 @@ describe('the how to play page', () => {
     return screenModel(page, ctx, { width: 960, height: 720, pad, layout });
   };
   const names = (model: ScreenModel): string[] => model.lines.filter((l) => l.id.startsWith('button-')).map((l) => l.text);
+  /** The page shows the two plane buttons with the task `1116-arcade-plane-inputs`. Then each button is here. */
+  const SHOWN = BUTTONS.filter((b) => b !== 'plane-back' && b !== 'plane-front');
 
   it('shows the stick and the eight buttons as shapes with the names of their keys', () => {
     const model = howto(false);
-    expect(model.boxes.filter((b) => b.id.startsWith('button-')).map((b) => b.id)).toEqual(BUTTONS.map((b) => `button-${b}`));
+    expect(model.boxes.filter((b) => b.id.startsWith('button-')).map((b) => b.id)).toEqual(SHOWN.map((b) => `button-${b}`));
     expect(model.boxes.filter((b) => b.id.startsWith('stick-'))).toHaveLength(6);
     expect(names(model)).toEqual(['U', 'I', 'O', 'J', 'K', 'L', 'SPACE', 'SHIFT']);
     expect(['up', 'left', 'down', 'right'].map((d) => model.lines.find((l) => l.id === `key-${d}`)?.text)).toEqual(['W', 'A', 'S', 'D']);
@@ -373,8 +395,8 @@ describe('the how to play page', () => {
   });
 
   it('takes each name from the layout of the game', () => {
-    expect(BUTTONS.map((button) => keyName(button))).toEqual(names(howto(false)));
-    expect(BUTTONS.map(padName)).toEqual(names(howto(true)));
+    expect(SHOWN.map((button) => keyName(button))).toEqual(names(howto(false)));
+    expect(SHOWN.map(padName)).toEqual(names(howto(true)));
   });
 
   it('has its texts in the right places, with keys and with a controller', () => {

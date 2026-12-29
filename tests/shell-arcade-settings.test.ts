@@ -140,8 +140,8 @@ describe('the page CONTROLS', () => {
   it('shows the layout and each input with the name of its key', () => {
     const model = screenModel(openControls(EMPTY_SETTINGS.keys), ctx);
     expect(ids.map((id) => text(model, `row-${id}`)))
-      .toEqual(['LAYOUT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'JUMP', 'GUARD']);
-    expect(values(model)).toEqual(['ARROWS', '↑', '↓', '←', '→', 'A', 'S', 'D', 'Z', 'X', 'C', 'SPACE', 'SHIFT']);
+      .toEqual(['LAYOUT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'JUMP', 'GUARD', 'PLANE BACK', 'PLANE FRONT']);
+    expect(values(model)).toEqual(['ARROWS', '↑', '↓', '←', '→', 'A', 'S', 'D', 'Z', 'X', 'C', 'SPACE', 'SHIFT', 'Q', 'E']);
     expect([text(model, 'title'), text(model, 'back')]).toEqual(['CONTROLS', 'STICK - MOVE   ATTACK - CHANGE   SERVICE - BACK']);
     expect(values(screenModel(openControls({ layout: 'classic', custom: null }), ctx)).slice(0, 6)).toEqual(['CLASSIC', 'W', 'S', 'A', 'D', 'U']);
   });

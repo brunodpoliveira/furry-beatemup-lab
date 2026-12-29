@@ -10,7 +10,10 @@ const nat = int.min(0);
 const permille = int.min(0).max(1000);
 const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is kebab-case');
 
-export const BUTTONS = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'jump', 'guard'] as const;
+/** The buttons of the plane change. Proposal, not confirmed by Bruno: the names. */
+export const PLANE_BUTTONS = ['plane-back', 'plane-front'] as const;
+/** The index of a button is its bit in a button mask, so a new button comes last. */
+export const BUTTONS = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'jump', 'guard', ...PLANE_BUTTONS] as const;
 export const ButtonSchema = z.enum(BUTTONS);
 export const BODY_TYPES = ['cub', 'normal', 'large'] as const;
 /** The build of a body: two legs, four legs, a soft body with no limbs, or a core on tentacles. */

@@ -2,6 +2,7 @@
 // Pure: a caller reads the store and gives the raw value. `null` means the value of content/arcade.json.
 
 import { z } from 'zod';
+import { PLANE_BUTTONS } from '../content/schema.ts';
 import type { DummyMode, MeterMode } from '../core/index.ts';
 import {
   DOT_SIZES, INPUT_MODES, LAYOUT_IDS, LAYOUT_INPUTS, METER_MODES, OPPONENT_MODES, SPEEDS,
@@ -67,12 +68,34 @@ export interface SettingsRules {
 /** The shape of a key code. A browser gives an empty code or `Unidentified` for a key that it does not know. */
 const CODE = /^(?!Unidentified$)[A-Za-z0-9]+$/;
 
+/** The keys of the two plane buttons in each preset of the shell. A test compares them with the presets. */
+const PLANE_KEYS: Readonly<Record<(typeof PLANE_BUTTONS)[number], string>> = { 'plane-back': 'KeyQ', 'plane-front': 'KeyE' };
+/**
+ * The keys for a plane button when its own key has another input. PROPOSED: the first five.
+ * The other letters come last. More than 14 letters are not reserved, and a full layout has 14 keys, so one letter is always free.
+ */
+const SPARE_KEYS: readonly string[] = ['KeyF', 'KeyT', 'KeyG', 'KeyH', 'KeyY', ...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `Key${letter}`)];
+
+/**
+ * A stored layout from before the plane buttons, with a free key for each of the two. The keys of the player stay.
+ * A layout with one of the two buttons is not an old one, so it stays as it is, and the check judges it.
+ */
+function withPlaneKeys(layout: CustomLayout, reservedKeys: ReadonlySet<string>): CustomLayout {
+  if (PLANE_BUTTONS.some((button) => Object.values(layout).includes(button))) return layout;
+  const full: Record<string, LayoutInput> = { ...layout };
+  for (const button of PLANE_BUTTONS) {
+    const code = [PLANE_KEYS[button], ...SPARE_KEYS].find((key) => full[key] === undefined && !reservedKeys.has(key));
+    if (code !== undefined) full[code] = button;
+  }
+  return full;
+}
+
 const HeadSchema = z.looseObject({ version: z.literal(1) });
 
 function partSchemas({ data, fighterIds, reservedKeys }: SettingsRules): { [P in SettingsPart]: z.ZodType<Required<SettingsRecord>[P]> } {
   const oneOf = (list: readonly number[]) => z.number().refine((value) => list.includes(value)).nullable();
   const { gameTicks, meterBars, speedTicks } = data.settings;
-  const custom = z.record(z.string().regex(CODE), z.enum(LAYOUT_INPUTS)).refine((layout) => {
+  const custom = z.record(z.string().regex(CODE), z.enum(LAYOUT_INPUTS)).transform((layout) => withPlaneKeys(layout, reservedKeys)).refine((layout) => {
     const inputs = Object.values(layout);
     return inputs.length === LAYOUT_INPUTS.length && new Set(inputs).size === inputs.length
       && !Object.keys(layout).some((code) => reservedKeys.has(code));

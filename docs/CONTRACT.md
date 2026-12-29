@@ -274,7 +274,8 @@ A change that makes verify use more CPU time than the budget needs faster tests,
 - `reachDown` of a hit moves the bottom edge of its box down. `hitBox` in `src/core/geometry.ts` gives the box that touches a body. The spark stays at the height of `box`.
 - A fighter can replace some values of `rules.movement`. Core code reads each movement value through `movementOf` in `src/core/context.ts`, and never from the rules.
 - A frame of a move counts from 1. Frame 1 is the first tick of the move. The first active frame is `startup + 1`.
-- Buttons in a mask: bit 0 to bit 7 are lp, mp, hp, lk, mk, hk, jump, guard.
+- Buttons in a mask: bit 0 to bit 7 are lp, mp, hp, lk, mk, hk, jump, guard. Bit 8 is `plane-back` and bit 9 is `plane-front` (task 1105. The two names are a proposal, not confirmed by Bruno).
+- Only the buttons of `ATTACK_BUTTONS` are attack buttons. The jump, the guard and the two plane buttons are not.
 - Stick: x is -1 for left and 1 for right. z is -1 for up (away from the camera) and 1 for down (toward the camera).
 - Ids: kebab-case, for example `brawler` or `rising-knee`. Task ids: `0101-core-movement`.
 - The lab uses other axes for its models: a model from the 3D service faces +x, and the motion data faces +z (`README.md`). The shell converts. The core never knows a model.

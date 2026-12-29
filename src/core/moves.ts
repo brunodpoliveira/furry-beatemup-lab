@@ -4,7 +4,7 @@
 import type { Button, CancelTarget, Move, MoveGroup } from '../content/schema.ts';
 import { moveToStart, startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
-import type { FighterState, GameState, StepContext } from './contracts/types.ts';
+import { ATTACK_BUTTONS, type FighterState, type GameState, type StepContext } from './contracts/types.ts';
 import { isRunning, movementOf } from './context.ts';
 import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
@@ -59,7 +59,7 @@ export function moveSelect(state: GameState, f: FighterState, launched: readonly
  * `movementTick` turns only a fighter with no move. So without this rule, fast presses start each move on the old side.
  */
 function turnsFirst(f: FighterState, fresh: readonly Button[]): boolean {
-  return f.grounded && (f.status === 'neutral' || f.status === 'guard') && fresh.some((b) => b !== 'jump' && b !== 'guard');
+  return f.grounded && (f.status === 'neutral' || f.status === 'guard') && fresh.some((b) => ATTACK_BUTTONS.includes(b));
 }
 
 /** Starts the next entry of the auto list, when a cancel rule of the move that plays permits it now. */

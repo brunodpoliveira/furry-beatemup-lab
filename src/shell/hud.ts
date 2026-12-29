@@ -123,6 +123,7 @@ const ARROWS: Readonly<Record<string, string>> = {
 /** The button names of GDD section 4. */
 const BUTTON_NAMES: Readonly<Record<Button, string>> = {
   lp: 'LP', mp: 'MP', hp: 'HP', lk: 'LK', mk: 'MK', hk: 'HK', jump: 'JMP', guard: 'GRD',
+  'plane-back': 'PLB', 'plane-front': 'PLF',
 };
 
 const MOTION_NAMES: Readonly<Record<Motion, string>> = {
@@ -359,7 +360,7 @@ export interface Hud {
 /** The key line, with the key names of the layout. The keys 5 and 6 are `FIGHTER_KEYS` of the key driver. */
 export const keyLines = (soundOn: boolean, player: string, dummy: string, layout: KeyLayout = KEYMAP): string => [
   `move ${keyNames(layout, 'up', 'left', 'down', 'right')}   punch ${keyNames(layout, 'lp', 'mp', 'hp')}   kick ${keyNames(layout, 'lk', 'mk', 'hk')}`
-  + `   jump ${keyNames(layout, 'jump')}   guard + lock ${keyNames(layout, 'guard')}   0 next key layout`
+  + `   jump ${keyNames(layout, 'jump')}   guard + lock ${keyNames(layout, 'guard')}   plane ${keyNames(layout, 'plane-back', 'plane-front')}   0 next key layout`
   + `   next fighter: 5 player (${player})  6 dummy (${dummy})`,
   `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
   '7 easy or manual input   8 next speed   9 move list',

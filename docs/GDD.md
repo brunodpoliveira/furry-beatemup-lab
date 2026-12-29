@@ -28,7 +28,7 @@ The slice has no character creator. Sections 13 and 14 list what comes later. Se
 
 ## 4. Controls
 
-Eight buttons and one stick or eight directions. Guard and facing lock are one button (Bruno, round 3). Bruno tests with the keyboard, so the keyboard layout comes first.
+Ten buttons and one stick or eight directions. Guard and facing lock are one button (Bruno, round 3). Bruno tests with the keyboard, so the keyboard layout comes first.
 
 | Action | Name in this document | Keyboard, layout `arrows` | Keyboard, layout `classic` (proposal) | Gamepad (proposal, Xbox names) |
 |---|---|---|---|---|
@@ -37,7 +37,10 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 | Light, medium, heavy kick | LK, MK, HK | Z, X, C | J, K, L | A, B, RT |
 | Jump | JMP | Space (proposal) | Space | LB |
 | Guard and facing lock | GRD | Left Shift (proposal) | Left Shift | LT |
+| To the back plane | PLB (proposal) | Q | Q | none yet |
+| To the front plane | PLF (proposal) | E | E | none yet |
 
+- The keys Q and E are from Bruno (2026-12-28, round 24). The input reads the two plane buttons, but no rule uses them yet. They are not attack buttons.
 - Left and right move along the stage. Up and down move in the depth of the belt.
 - A motion input uses the stick directions relative to the facing: forward, back, and the two depth directions.
 - In a motion, "down" is the direction toward the camera. A quarter circle forward is: down, down-forward, forward.
@@ -52,7 +55,8 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 - A change of the layout stops each held key. The key counts again after a new press.
 - The key line shows the key names of the layout of now. A name is the name of the key place on a US keyboard.
 - The bots play with `classic`. With the URL option `bot=1`, the key 0 does nothing.
-- Each layout has one key for each of the 12 inputs.
+- Each layout has one key for each of the 14 inputs: the four directions and the ten buttons.
+- A stored custom layout from before the plane buttons keeps its 12 keys. `docs/ARCADE.md`, section 21, has the rule for the two new inputs.
 - A layout cannot have a key that the pages, the browser or the system use. `RESERVED_KEYS` in `src/shell/input.ts` holds the list.
 - Shift with R gives the reset at the wall in each layout, with each of the two Shift keys.
 

@@ -3,8 +3,8 @@
 
 import { z } from 'zod';
 import {
-  AUTO_JUMP, CONTENT_FILES, EASY_SLOTS,
-  type Buff, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type Grab, type Move, type Movement,
+  AUTO_JUMP, CONTENT_FILES, EASY_SLOTS, PLANE_BUTTONS,
+  type Buff, type Button, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type Grab, type Move, type Movement,
   type Rules, type Style,
 } from './schema.ts';
 
@@ -88,7 +88,17 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   }
   if (m.group === 'throw' && m.type !== 'grab') at('the group "throw" needs the type "grab"');
   if (new Set(m.input.buttons).size !== m.input.buttons.length) at('input.buttons names a button two times');
-  if (m.input.buttons.includes('jump') || m.input.buttons.includes('guard')) at('a move uses attack buttons only');
+  checkButtons(m.input.buttons, at);
+}
+
+const isPlaneButton = (button: Button): boolean => PLANE_BUTTONS.some((b) => b === button);
+const isAttackButton = (button: Button): boolean => button !== 'jump' && button !== 'guard' && !isPlaneButton(button);
+
+/** A move uses attack buttons. One plane button can come with exactly one of them. Proposal, not confirmed by Bruno. */
+function checkButtons(buttons: readonly Button[], at: (message: string) => void): void {
+  if (buttons.includes('jump') || buttons.includes('guard')) at('a move does not use the jump button or the guard button');
+  if (PLANE_BUTTONS.every((b) => buttons.includes(b))) at('input.buttons has the two plane buttons, and a move can have only one of them');
+  else if (buttons.some(isPlaneButton) && buttons.filter(isAttackButton).length !== 1) at('a plane button in input.buttons needs exactly one attack button with it');
 }
 
 /** True: the move is a part of a series, and not its head. Only a link starts it. */
@@ -403,7 +413,7 @@ function checkPlanes({ planes, room }: Rules, at: Report): void {
 function checkChords(easy: Rules['easy'], moves: readonly Move[], at: Report): void {
   for (const name of ['special', 'hyper'] as const) {
     const [first, second] = easy[name];
-    if (first === second || easy[name].some((b) => b === 'jump' || b === 'guard')) {
+    if (first === second || !easy[name].every(isAttackButton)) {
       at(`easy rule 8: easy.${name} needs two different attack buttons, and it has "${first}" and "${second}"`);
       continue;
     }

@@ -13,7 +13,7 @@ import { loadArcadeContext } from '../tools/arcade.ts';
 const ctx = loadArcadeContext();
 const { arrows, classic } = LAYOUTS;
 /** Keys that no preset has. */
-const FREE = ['KeyQ', 'KeyE', 'KeyT', 'KeyY', 'KeyF', 'KeyG', 'KeyH', 'Comma', 'Period', 'Slash', 'Numpad4', 'ShiftRight', 'Numpad7', 'Numpad8', 'Numpad9'];
+const FREE = ['KeyT', 'KeyY', 'KeyF', 'KeyG', 'KeyH', 'Comma', 'Period', 'Slash', 'Numpad4', 'ShiftRight', 'Numpad7', 'Numpad8', 'Numpad9', 'Semicolon'];
 const keysOf = (layout: SettingsRecord['keys']['layout'], custom: CustomLayout | null = null): SettingsRecord['keys'] => ({ layout, custom });
 
 /** The page CONTROLS and a keyboard. */
@@ -101,8 +101,8 @@ const ALL = LAYOUT_INPUTS.toSorted();
 
 describe('the rules of the remap', () => {
   it('1: each input has one key, and one key has one input', () => {
-    const p = new Keyboard().wait('lp').tap('KeyQ');
-    expect(p.keyOf('lp')).toBe('KeyQ');
+    const p = new Keyboard().wait('lp').tap('KeyT');
+    expect(p.keyOf('lp')).toBe('KeyT');
     expect(p.layout.KeyA).toBeUndefined();
     expect(inputsOf(p.layout)).toEqual(ALL);
   });
@@ -116,7 +116,7 @@ describe('the rules of the remap', () => {
   });
 
   it('2: no other input starts the wait', () => {
-    const p = new Keyboard().to('lp').tap('Space', 'ShiftLeft', 'ArrowLeft', 'ArrowRight', 'Enter', 'Digit5', 'KeyQ');
+    const p = new Keyboard().to('lp').tap('Space', 'ShiftLeft', 'ArrowLeft', 'ArrowRight', 'Enter', 'Digit5', 'KeyQ', 'KeyE', 'KeyT');
     expect(p.screen).toMatchObject({ row: 5, remap: 'idle' });
     expect(p.events).toEqual([]);
   });
@@ -140,7 +140,7 @@ describe('the rules of the remap', () => {
     expect(p.screen).toMatchObject({ open: 'controls', row: 5, remap: 'refused' });
     expect([p.state.settings, p.state.credits, p.state.record]).toEqual([settings, credits, record]);
     // The page still waits.
-    expect(p.tap('KeyQ').keyOf('lp')).toBe('KeyQ');
+    expect(p.tap('KeyT').keyOf('lp')).toBe('KeyT');
     expect(p.screen.remap).toBe('wait');
   });
 
@@ -158,8 +158,8 @@ describe('the rules of the remap', () => {
   });
 
   it('6: a fast hand can press the next key before it releases the last one', () => {
-    const p = new Keyboard().wait('lp').down('KeyQ').down('KeyE').up('KeyQ').down('KeyT').up('KeyE').up('KeyT');
-    expect([p.keyOf('lp'), p.keyOf('mp'), p.keyOf('hp')]).toEqual(['KeyQ', 'KeyE', 'KeyT']);
+    const p = new Keyboard().wait('lp').down('KeyF').down('KeyY').up('KeyF').down('KeyT').up('KeyY').up('KeyT');
+    expect([p.keyOf('lp'), p.keyOf('mp'), p.keyOf('hp')]).toEqual(['KeyF', 'KeyY', 'KeyT']);
   });
 
   it('6: the key that the input has already is right too, and it makes no custom layout', () => {
@@ -173,15 +173,15 @@ describe('the rules of the remap', () => {
     const p = new Keyboard().wait('lp').tap('F2');
     expect(p.screen).toMatchObject({ open: 'controls', row: 5, remap: 'idle' });
     expect(p.rows).toEqual(['lp stopped']);
-    expect(p.tap('KeyQ').state.settings).toEqual(EMPTY_SETTINGS);
+    expect(p.tap('KeyT').state.settings).toEqual(EMPTY_SETTINGS);
     expect(p.tap('F2').screen).toMatchObject({ open: null, cursor: 2 });
     expect(p.rows.at(-1)).toBe('controls closed');
   });
 
   it('8: the first new key makes the layout custom, from a copy of the layout of now', () => {
     const { KeyU: _, ...others } = classic;
-    const p = new Keyboard(keysOf('classic')).wait('lp').tap('KeyQ');
-    const wanted = keysOf('custom', { ...others, KeyQ: 'lp' });
+    const p = new Keyboard(keysOf('classic')).wait('lp').tap('KeyT');
+    const wanted = keysOf('custom', { ...others, KeyT: 'lp' });
     expect(p.state.settings.keys).toEqual(wanted);
     expect(p.saved).toEqual([wanted]);
   });
@@ -246,23 +246,24 @@ describe('the page CONTROLS', () => {
   });
 
   it('reads no press of a key that gets another input in the last step of the wait', () => {
-    const p = new Keyboard().wait('guard').down('ArrowUp').tick();
-    expect(p.keyOf('up')).toBe('ShiftLeft');
-    // ShiftLeft is the stick up now. ArrowUp is still down, so it gives no press.
-    expect(p.down('ShiftLeft').screen.row).toBe(LAYOUT_INPUTS.length);
-    expect(p.up('ShiftLeft').up('ArrowUp').tap('ShiftLeft').screen.row).toBe(LAYOUT_INPUTS.length - 1);
+    const p = new Keyboard().wait('plane-front').down('ArrowUp').tick();
+    expect(p.screen).toMatchObject({ row: LAYOUT_INPUTS.length, remap: 'idle' });
+    expect(p.keyOf('up')).toBe('KeyE');
+    // KeyE is the stick up now. ArrowUp is still down, so it gives no press.
+    expect(p.down('KeyE').screen.row).toBe(LAYOUT_INPUTS.length);
+    expect(p.up('KeyE').up('ArrowUp').tap('KeyE').screen.row).toBe(LAYOUT_INPUTS.length - 1);
   });
 
   it('gives the same hash in a replay, and another one without the keys', () => {
-    const p = new Keyboard().wait('lp').tap('KeyQ', 'Enter', 'KeyZ', 'F2');
+    const p = new Keyboard().wait('lp').tap('KeyT', 'Enter', 'KeyZ', 'F2');
     const run = { coinMode: ctx.data.coins.defaultMode, ticks: p.state.tick, inputs: p.inputs };
-    expect(p.state.settings.keys.custom).toMatchObject({ KeyQ: 'lp', KeyZ: 'mp' });
+    expect(p.state.settings.keys.custom).toMatchObject({ KeyT: 'lp', KeyZ: 'mp' });
     expect(replayArcade(JSON.parse(JSON.stringify(run)) as typeof run, ctx)).toBe(hashState(p.state));
     expect(replayArcade({ ...run, inputs: p.inputs.map((input) => ({ ...input, key: null })) }, ctx)).not.toBe(hashState(p.state));
   });
 
   it('gives a key of a stored input to its one tick only', () => {
-    const p = new Keyboard().wait('lp').tap('KeyQ').tick().tick();
+    const p = new Keyboard().wait('lp').tap('KeyT').tick().tick();
     // A run stores an input only when it changes, so the ticks after it have no record.
     const inputs = p.inputs.filter((input, i) => {
       const { tick: _, key, ...held } = input;

@@ -145,7 +145,9 @@ describe('the key driver', () => {
       expect(inputs.length).toBeGreaterThan(200);
       for (const { command, keys } of inputs) expect(command).toEqual({ kind: 'input', fighter: PLAYER, ...inputFromKeys(keys ?? new Set()) });
       expect(frames.flatMap((f) => [...f.keys]).every((code) => KEYMAP[code] !== undefined)).toBe(true);
-      expect(new Set(frames.flatMap((f) => [...f.keys])).size).toBe(Object.keys(KEYMAP).length);
+      // The bot uses each key but the two plane keys: no rule reads them before the task `1106`.
+      const used = Object.keys(KEYMAP).filter((code) => KEYMAP[code] !== 'plane-back' && KEYMAP[code] !== 'plane-front');
+      expect(new Set(frames.flatMap((f) => [...f.keys]))).toEqual(new Set(used));
 
       for (const code of Object.keys(KEYMAP)) {
         const short = runLengths(frames.map((f) => f.keys.has(code))).filter((r) => r.ticks < MIN_HOLD_TICKS);
