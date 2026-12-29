@@ -21,9 +21,11 @@ const NONE: HyperPattern = { kind: 'none' };
 /**
  * The pattern of a state. A hyper of each type acts while its move plays, and the hold of a grab is a part of the move.
  * A recovery also counts. So the stage does not come back a moment after the rays when a hyper misses (rule L17).
- * With two hypers, the one that started last has the stage.
+ * With two hypers, the one that started last has the stage. With `flashes` false, a hyper keeps the stage: the pattern is a large change
+ * between dark and light (the setting of the large flashes in `settings.ts`).
  */
-export function hyperPattern(state: GameState, ctx: StepContext): HyperPattern {
+export function hyperPattern(state: GameState, ctx: StepContext, flashes = true): HyperPattern {
+  if (!flashes) return NONE;
   let last: { readonly f: FighterState; readonly frame: number; readonly freezeTicks: number } | null = null;
   for (const f of state.fighters) {
     const move = currentMove(f, ctx);

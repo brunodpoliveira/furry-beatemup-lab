@@ -17,7 +17,10 @@ const full: SettingsRecord = {
   keys: { layout: 'custom', custom },
   play: { inputMode: 'manual', speed: 'turbo', setup: false, turboTicks: 75, turbo2Ticks: 96 },
   game: { ticks: 1800, opponent: 'fox', opponentMode: 'jump', meterBars: 3, meterMode: 'refill' },
+  look: { dot: 3, twos: false, flashes: false },
 };
+/** The part `look` with no choice. The empty record has no such part, and a record from before the look settings has none. */
+const NO_LOOK: NonNullable<SettingsRecord['look']> = { dot: null, twos: null, flashes: null };
 
 /** Each setting with a choice, and the place of its one value in the data. */
 const SETTINGS: Record<SettingKey, { choice: unknown; path: readonly string[] }> = {
@@ -31,6 +34,9 @@ const SETTINGS: Record<SettingKey, { choice: unknown; path: readonly string[] }>
   'game.opponentMode': { choice: 'jump', path: ['game', 'opponentMode'] },
   'game.meterBars': { choice: 3, path: ['game', 'meterBars'] },
   'game.meterMode': { choice: 'refill', path: ['game', 'meterMode'] },
+  'look.dot': { choice: 3, path: ['look', 'dot'] },
+  'look.twos': { choice: false, path: ['look', 'twos'] },
+  'look.flashes': { choice: false, path: ['look', 'flashes'] },
 };
 const rows = Object.entries(SETTINGS).map(([key, { choice, path }]) => ({ key: key as SettingKey, choice, path }));
 
@@ -49,7 +55,7 @@ describe('effectiveData', () => {
   });
 
   it.each(rows)('changes only the value of $key', ({ key, choice, path }) => {
-    const settings = withValue(EMPTY_SETTINGS, key.split('.'), choice);
+    const settings = withValue({ ...EMPTY_SETTINGS, look: NO_LOOK }, key.split('.'), choice);
     const changed = withValue(data, path, choice);
     expect(changed).not.toEqual(data);
     expect(effectiveData(data, settings)).toEqual(changed);
@@ -86,9 +92,17 @@ describe('checkSettings', () => {
     ['play', 'inputMode', 'auto'], ['play', 'speed', 'slow'], ['play', 'setup', 1], ['play', 'turboTicks', 73], ['play', 'turbo2Ticks', '84'],
     ['game', 'ticks', 3601], ['game', 'opponent', 'nobody'], ['game', 'opponentMode', 'attack'], ['game', 'meterBars', 4],
     ['game', 'meterMode', 'full'], ['game', 'extra', 1], ['game', 'ticks', undefined],
+    ['look', 'dot', 4], ['look', 'dot', '2'], ['look', 'twos', 1], ['look', 'flashes', 'off'], ['look', 'extra', 1], ['look', 'dot', undefined],
   ] as const)('empties only the part %s for a bad value of %s: %j', (part, key, value) => {
     const raw = { ...full, [part]: { ...full[part], [key]: value } };
-    expect(checkSettings(raw, rules)).toEqual({ ...full, [part]: EMPTY_SETTINGS[part] });
+    expect(checkSettings(raw, rules)).toEqual({ ...full, [part]: { ...EMPTY_SETTINGS, look: NO_LOOK }[part] });
+  });
+
+  it('keeps each choice of a record from before the look settings, and the look has its defaults', () => {
+    const { look: _, ...old } = full;
+    expect(checkSettings(JSON.parse(JSON.stringify(old)), rules)).toEqual(old);
+    expect(effectiveData(data, old).look).toEqual(data.look);
+    expect(effectiveData(data, old)).toEqual({ ...effectiveData(data, full), look: data.look });
   });
 
   it('empties a part that is missing', () => {

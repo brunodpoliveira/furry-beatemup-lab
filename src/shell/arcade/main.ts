@@ -23,7 +23,7 @@ import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from './cabinet-soun
 import { fighterFeel, onlyPlayer } from './fighter-view.ts';
 import { cabinetInput, createKeyFeed, isCabinetKey } from './keys.ts';
 import { clockStood, loopTicks } from './loop-speed.ts';
-import { parseArcadeOptions, withOptions } from './options.ts';
+import { lockedSettings, parseArcadeOptions, withOptions } from './options.ts';
 import { createCabinetPad, padPressed } from './pad.ts';
 import { NO_HITS, noteHits, screenModel, type HitMemory, type ScreenModel } from './screen-model.ts';
 import { FRAME_WIDTH, type PageInfo } from './screen-parts.ts';
@@ -78,16 +78,20 @@ function fitScreens(root: HTMLElement, frame: HTMLElement): void {
 }
 
 function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElement, root: HTMLElement): void {
-  // The URL option `playticks` wins against the stored game time.
-  const ctx = makeArcadeContext(withOptions(fileData, options), core, SOUND_NAMES, options.playTicks === null ? [] : ['game.ticks']);
+  // A URL option wins against the stored value of its setting.
+  const ctx = makeArcadeContext(withOptions(fileData, options), core, SOUND_NAMES, lockedSettings(options));
   const openStore = (): TextStore | null => (options.store ? window.localStorage : null);
   const records = createRecords(openStore, fileData, options.coin);
   const settings = createSettingsStore(openStore, {
     data: fileData, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: ctx.keys.reserved,
   });
   const pilot = makeDemoPilot(core);
-  const poses = createPoseClock(options.twos);
-  const view = createView(canvas, core, { boxes: false, poses });
+  let cabinet = createCabinet(ctx, records.load(), settings.load());
+  /** The look of now, with the choices of the player. */
+  const lookNow = (): ArcadeData['look'] => effectiveContext(cabinet, ctx).data.look;
+  let look = lookNow();
+  let poses = createPoseClock(look.twos);
+  const view = createView(canvas, core, { boxes: false, look, poses: { shown: (state, id) => poses.shown(state, id) } });
   const frameEl = frameOf(canvas);
   const effects = createEffects(view.scene, core);
   const screens = createScreens(root);
@@ -103,7 +107,6 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     cabinetSound.wake();
   };
 
-  let cabinet = createCabinet(ctx, records.load(), settings.load());
   /** The keys that play now. */
   const layout = (): KeyLayout => layoutOf(cabinet, ctx);
   /** The fight of the last tick, its feel and the memory of its hits. Null: the screen has no fight. */
@@ -119,6 +122,13 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   const newKeys = createKeyFeed();
   let pad = readPad();
 
+  /** Only the service menu changes the look, and it has no fight. So a new pose clock loses nothing. */
+  function changeLook(): void {
+    look = lookNow();
+    poses = createPoseClock(look.twos);
+    view.setLook(look);
+  }
+
   /** Gives the fight of this tick to the feel, the effects and the sound. */
   function noteFight({ state: { screen }, coreEvents }: CabinetStep): void {
     const state = 'fight' in screen ? screen.fight : null;
@@ -131,7 +141,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     poses.note(state);
     if (!fight || state.tick === 0) {
       // A new fight. The effects of the last one go away: no effect is alive at the tick -1.
-      fight = { state, feel: createFeel(core, state), hits: NO_HITS };
+      fight = { state, feel: createFeel(core, state, 100, look.flashes), hits: NO_HITS };
       effects.draw(-1);
       effects.note([], state, []);
       return;
@@ -153,7 +163,11 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     noteFight(step);
     for (const event of step.events) {
       if (event.name === 'data_changed') records.save(event.detail.data);
-      if (event.name === 'settings_changed') settings.savePart(event.detail.part, event.detail.settings[event.detail.part]);
+      if (event.name === 'settings_changed') {
+        const { part } = event.detail;
+        settings.savePart(part, event.detail.settings[part]);
+        if (part === 'look') changeLook();
+      }
       if (event.name === 'sound_test' && !skipping) {
         // A sound of the game, or one of the cabinet.
         const { name } = event.detail;

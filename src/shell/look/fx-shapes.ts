@@ -92,8 +92,8 @@ const SPARK_WAY = [0, 0.3, 0.6, 0.82, 1] as const;
 const GUARD_DRAWINGS = [[1.35, 1.1, 0], [1, 1, 0.35], [0.9, 0.92, 0.6], [0.65, 0.75, 0.8], [0.4, 0.5, 0.92], [0.2, 0.25, 1]] as const;
 /** The size of the lumps of dust in each drawing. */
 const DUST_GROWTH = [0.6, 0.88, 1, 1, 0.9, 0.74, 0.55, 0.35, 0.16] as const;
-/** The same for a fall. It starts small: after a hit, a large light cloud at once is one more flash (rule L17). */
-const FALL_GROWTH = [0.45, 0.72, 0.88, 1, 0.96, 0.8, 0.6, 0.38, 0.16] as const;
+/** The same for the small cloud of a cue with `small`, such as a fall. After a hit, a large light cloud at once is one more flash (rule L17). */
+const SMALL_GROWTH = [0.45, 0.72, 0.88, 1, 0.96, 0.8, 0.6, 0.38, 0.16] as const;
 
 /** The life of each effect in ticks. */
 export const FX_TICKS: Readonly<Record<FxKind, number>> = {
@@ -252,7 +252,7 @@ function guardDrawing(cue: FxCue, drawing: number): FxPart[] {
 function dustDrawing(cue: FxCue, drawing: number): FxPart[] {
   const t = drawing / (DUST_GROWTH.length - 1);
   const out = 1 - (1 - t) * (1 - t); // Fast at the start, then slow.
-  const growth = pick(cue.kind === 'fall' ? FALL_GROWTH : DUST_GROWTH, drawing);
+  const growth = pick(cue.small ? SMALL_GROWTH : DUST_GROWTH, drawing);
   const dash = cue.kind === 'dash' ? cue.dir : 0;
   return DUST_PLACES.flatMap(([along, up, size], i) => {
     const outline = pick(LUMPS, i + cue.tick);

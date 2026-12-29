@@ -10,7 +10,7 @@ import { createCabinetSound } from '../src/shell/arcade/cabinet-sound.ts';
 import { CABINET_RECIPES, CABINET_SOUNDS, cabinetSounds, makeArcadeContext, type CabinetSoundName } from '../src/shell/arcade/cabinet-sounds.ts';
 import { fighterFeel, onlyPlayer } from '../src/shell/arcade/fighter-view.ts';
 import { CABINET_KEYMAP, cabinetInput, createKeyFeed, isCabinetKey } from '../src/shell/arcade/keys.ts';
-import { parseArcadeOptions, withOptions } from '../src/shell/arcade/options.ts';
+import { lockedSettings, parseArcadeOptions, withOptions } from '../src/shell/arcade/options.ts';
 import { createCabinetPad } from '../src/shell/arcade/pad.ts';
 import {
   BOLD_HEIGHT, BOLD_OUTLINE, BOLD_SHADE, BOLD_WIDTH, boldText, boldTextWidth, hasBoldGlyph, hasGlyph, textPath, textWidth, wrapText,
@@ -92,8 +92,10 @@ class Page {
   }
 }
 
-const coinMode = (mode: CoinMode) => (d: ArcadeData): ArcadeData => withOptions(d, { seed: null, coin: mode, playTicks: null });
-const game = (ticks: number) => (d: ArcadeData): ArcadeData => withOptions(d, { seed: null, coin: null, playTicks: ticks });
+/** No option in the address. */
+const NONE = parseArcadeOptions('');
+const coinMode = (mode: CoinMode) => (d: ArcadeData): ArcadeData => withOptions(d, { ...NONE, coin: mode });
+const game = (ticks: number) => (d: ArcadeData): ArcadeData => withOptions(d, { ...NONE, playTicks: ticks });
 /** A table where each score, also 0, has a place. */
 const lowTable = (d: ArcadeData): ArcadeData => ({ ...game(5)(d), table: d.table.map((row) => ({ ...row, score: 0 })) });
 
@@ -736,13 +738,13 @@ describe('the storage', () => {
 describe('the URL options', () => {
   it('has the defaults of a normal page load', () => {
     expect(parseArcadeOptions('')).toEqual({
-      seed: null, skip: 0, pause: false, sound: true, volume: 70, greybox: false, twos: true, store: true, coin: null, playTicks: null,
+      seed: null, skip: 0, pause: false, sound: true, volume: 70, greybox: false, dot: null, twos: null, flashes: null, store: true, coin: null, playTicks: null,
     });
   });
 
   it('reads each option', () => {
-    expect(parseArcadeOptions('?seed=7&skip=700&pause=1&sound=0&volume=30&greybox=1&twos=0&store=0&coin=two&playticks=300')).toEqual({
-      seed: 7, skip: 700, pause: true, sound: false, volume: 30, greybox: true, twos: false, store: false, coin: 'two', playTicks: 300,
+    expect(parseArcadeOptions('?seed=7&skip=700&pause=1&sound=0&volume=30&greybox=1&dot=3&twos=0&flashes=0&store=0&coin=two&playticks=300')).toEqual({
+      seed: 7, skip: 700, pause: true, sound: false, volume: 30, greybox: true, dot: 3, twos: false, flashes: false, store: false, coin: 'two', playTicks: 300,
     });
   });
 
@@ -752,10 +754,17 @@ describe('the URL options', () => {
   });
 
   it('changes only the data that the options name', () => {
-    expect(withOptions(data, { seed: null, coin: null, playTicks: null })).toEqual(data);
-    const changed = withOptions(data, { seed: 9, coin: 'one', playTicks: 300 });
+    expect(withOptions(data, NONE)).toEqual(data);
+    const changed = withOptions(data, { ...NONE, seed: 9, coin: 'one', playTicks: 300, dot: 1, flashes: false });
+    expect(changed.look).toEqual({ dot: 1, twos: true, flashes: false });
     expect(changed.game).toEqual({ ...data.game, seed: 9, ticks: 300 });
     expect(changed.coins).toEqual({ ...data.coins, defaultMode: 'one' });
     expect(new Page(() => changed).state.record.coinMode).toBe('one');
+  });
+
+  it('holds the settings that the options name, and no other one', () => {
+    expect(lockedSettings(NONE)).toEqual([]);
+    expect(lockedSettings(parseArcadeOptions('?dot=1'))).toEqual(['look.dot']);
+    expect(lockedSettings(parseArcadeOptions('?playticks=300&dot=2&twos=0&flashes=0'))).toEqual(['game.ticks', 'look.dot', 'look.twos', 'look.flashes']);
   });
 });

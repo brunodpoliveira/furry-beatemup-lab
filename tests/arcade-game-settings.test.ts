@@ -92,6 +92,9 @@ const ROWS: Record<ChoiceRow, { choices: readonly unknown[]; first: unknown }> =
   'opponent-action': { choices: ['stand', 'jump', 'guard-all', 'guard-after-first'], first: 'stand' },
   'meter-at-start': { choices: [0, 1, 2, 3], first: 0 },
   'meter-mode': { choices: ['normal', 'refill'], first: 'normal' },
+  'dot-size': { choices: [1, 2, 3], first: 2 },
+  'poses-on-twos': { choices: [true, false], first: true },
+  'large-flashes': { choices: [true, false], first: true },
 };
 const rows = Object.entries(ROWS).map(([row, rest]) => ({ row: row as ChoiceRow, ...rest }));
 
@@ -100,6 +103,7 @@ const changed: SettingsRecord = {
   keys: { layout: 'classic', custom: LAYOUTS.classic },
   play: { inputMode: 'manual', speed: 'turbo', setup: false, turboTicks: 75, turbo2Ticks: 96 },
   game: { ticks: 1800, opponent: 'quad', opponentMode: 'jump', meterBars: 2, meterMode: 'refill' },
+  look: { dot: 3, twos: false, flashes: false },
 };
 
 describe('the rows of GAME SETTINGS', () => {
@@ -109,7 +113,7 @@ describe('the rows of GAME SETTINGS', () => {
 
   it('move the cursor with the stick up and down, and it goes round', () => {
     const p = new Player().toRow('input-mode').press(UP, UP, DOWN, DOWN, DOWN);
-    expect(p.named('cursor_moved').map((d) => `${d.where} ${d.index}`)).toEqual(['settings 10', 'settings 9', 'settings 10', 'settings 0', 'settings 1']);
+    expect(p.named('cursor_moved').map((d) => `${d.where} ${d.index}`)).toEqual(['settings 13', 'settings 12', 'settings 13','settings 0', 'settings 1']);
     expect(p.screen('service')).toMatchObject({ open: 'game-settings', cursor: 1, row: 1 });
     expect(p.state.settings).toBe(EMPTY_SETTINGS);
   });
@@ -157,14 +161,14 @@ describe('the rows of GAME SETTINGS', () => {
 });
 
 describe('FACTORY SETTINGS', () => {
-  it('needs two presses, then empties `play` and `game`, and keeps `keys`', () => {
+  it('needs two presses, then empties `play`, `game` and `look`, and keeps `keys`', () => {
     const p = new Player(changed).toRow('factory-settings').press(TAKE);
     expect(p.state.settings).toEqual(changed);
     expect(p.screen('service').clear).toBe('confirm');
     p.press(TAKE);
-    expect(p.state.settings).toEqual({ ...EMPTY_SETTINGS, keys: changed.keys });
+    expect(p.state.settings).toEqual({ ...EMPTY_SETTINGS, keys: changed.keys, look: { dot: null, twos: null, flashes: null } });
     expect(p.named('service_row')).toEqual([{ row: 'factory-settings', value: 'confirm' }, { row: 'factory-settings', value: 'cleared' }]);
-    expect(p.named('settings_changed').map((d) => d.part)).toEqual(['play', 'game']);
+    expect(p.named('settings_changed').map((d) => d.part)).toEqual(['play', 'game', 'look']);
   });
 
   it('does nothing for stick left and right', () => {

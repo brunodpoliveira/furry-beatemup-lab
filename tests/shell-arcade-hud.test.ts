@@ -145,6 +145,12 @@ describe('the hit counter', () => {
     }
   });
 
+  it('has the word of the data', () => {
+    const other = makeArcadeContext({ ...data, words: { ...data.words, playing: { ...data.words.playing, hits: 'COMBO!' } } }, core);
+    expect(textOf(show({ hits: 2 }), 'hits-word')).toBe('HITS');
+    expect(textOf(screenModel({ ...game, screen: { ...screen, fight: fightWith({ hits: 2 }) } }, other, undefined, HIT), 'hits-word')).toBe('COMBO!');
+  });
+
   it('keeps the last number of a combo for a short time, until a new combo starts', () => {
     const { tick } = screen.fight;
     const ended = (ago: number, hits: number): HitMemory => ({ enemy: DUMMY, ended: { hits, tick: tick - ago } });
@@ -236,7 +242,11 @@ describe('the places of the HUD', () => {
     const most: Partial<Playing> = { score: 9_999_999, inputMode: 'manual', speed: 'turbo2' };
     const best = { ...game, record: { ...game.record, table: game.record.table.map((row) => ({ ...row, score: 9_999_999 })) } };
     // The longest time of the settings has three digits.
-    const long = makeArcadeContext({ ...data, game: { ...data.game, ticks: Math.max(...data.settings.gameTicks) } }, core);
+    const long = makeArcadeContext({
+      ...data, game: { ...data.game, ticks: Math.max(...data.settings.gameTicks) },
+      // The longest word that the check of the data takes, with the widest letter.
+      words: { ...data.words, playing: { ...data.words.playing, hits: 'MMMMMM' } },
+    }, core);
     const fight = fightWith({ ...FULL, fighterId });
     for (const more of [{}, { timeUp: true }]) {
       const model = screenModel({ ...best, screen: { ...screen, ...most, ...more, fighterId, fight } }, long, undefined, HIT);

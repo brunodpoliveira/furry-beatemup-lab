@@ -52,6 +52,7 @@
     "timeUpTicks": 120,
     "gameoverTicks": 240
   },
+  "look": { "dot": 2, "twos": true, "flashes": true },
   "settings": {
     "gameTicks": [1800, 3600, 5400, 7200, 10800],
     "meterBars": [0, 1, 2, 3],
@@ -160,7 +161,7 @@
         "martial": "MARTIAL"
       }
     },
-    "playing": { "score": "SCORE", "time": "TIME", "best": "BEST", "timeUp": "TIME UP" },
+    "playing": { "score": "SCORE", "time": "TIME", "best": "BEST", "timeUp": "TIME UP", "hits": "HITS" },
     "gameover": { "title": "GAME OVER", "score": "SCORE" },
     "initials": { "title": "ENTER YOUR NAME", "rank": "RANK", "score": "SCORE" },
     "service": {
@@ -199,6 +200,9 @@
           { "id": "opponent-action", "label": "OPPONENT ACTION" },
           { "id": "meter-at-start", "label": "METER AT START" },
           { "id": "meter-mode", "label": "METER MODE" },
+          { "id": "dot-size", "label": "DOT SIZE" },
+          { "id": "poses-on-twos", "label": "POSES ON TWOS" },
+          { "id": "large-flashes", "label": "LARGE FLASHES" },
           { "id": "factory-settings", "label": "FACTORY SETTINGS" }
         ],
         "inputMode": { "easy": "EASY", "manual": "MANUAL" },
@@ -206,6 +210,7 @@
         "setup": { "on": "ON", "off": "OFF" },
         "opponentMode": { "stand": "STAND", "jump": "JUMP", "guard-all": "GUARD ALL", "guard-after-first": "GUARD AFTER HIT" },
         "meterMode": { "normal": "NORMAL", "refill": "REFILL" },
+        "look": { "on": "ON", "off": "OFF" },
         "time": "{seconds} SECONDS",
         "meter": "{bars} OF {most} BARS"
       },

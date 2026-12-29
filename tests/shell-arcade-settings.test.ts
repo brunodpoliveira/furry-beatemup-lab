@@ -54,12 +54,12 @@ function problems({ lines }: ScreenModel): string[] {
 }
 
 describe('the page GAME SETTINGS', () => {
-  it('shows the eleven rows of the design with the values of the data file', () => {
+  it('shows the fourteen rows of the design with the values of the data file', () => {
     const model = screenModel(openPage(), ctx);
     expect(rows.map(({ id }) => [text(model, `row-${id}`), text(model, `value-${id}`)])).toEqual([
       ['INPUT MODE', 'EASY'], ['GAME SPEED', 'NORMAL'], ['MODE SELECT', 'ON'], ['TURBO TICKS', '72'], ['TURBO 2 TICKS', '84'],
       ['GAME TIME', '60 SECONDS'], ['OPPONENT', 'TRAINING DUMMY'], ['OPPONENT ACTION', 'STAND'], ['METER AT START', '0 OF 3 BARS'],
-      ['METER MODE', 'NORMAL'], ['FACTORY SETTINGS', undefined],
+      ['METER MODE', 'NORMAL'], ['DOT SIZE', '2'], ['POSES ON TWOS', 'ON'], ['LARGE FLASHES', 'ON'], ['FACTORY SETTINGS', undefined],
     ]);
     expect([text(model, 'title'), text(model, 'back')]).toEqual(['GAME SETTINGS', 'STICK, ATTACK - CHANGE   SERVICE - BACK']);
   });
@@ -77,6 +77,7 @@ describe('the page GAME SETTINGS', () => {
     ['game-time', ['90 SECONDS', '120 SECONDS', '180 SECONDS', '30 SECONDS', '60 SECONDS']],
     ['opponent-action', ['JUMP', 'GUARD ALL', 'GUARD AFTER HIT', 'STAND']],
     ['meter-at-start', ['1 OF 3 BARS', '2 OF 3 BARS', '3 OF 3 BARS', '0 OF 3 BARS']], ['meter-mode', ['REFILL', 'NORMAL']],
+    ['dot-size', ['3', '1', '2']], ['poses-on-twos', ['OFF', 'ON']], ['large-flashes', ['OFF', 'ON']],
   ] as const)('shows each choice of %s after a press', (id, wanted) => {
     let state = openPage(EMPTY_SETTINGS, rows.findIndex((r) => r.id === id));
     expect(wanted.map(() => {

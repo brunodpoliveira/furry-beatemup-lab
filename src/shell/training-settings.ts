@@ -3,7 +3,9 @@
 
 import { effectiveData, type ArcadeData, type CustomLayout, type LayoutId, type SettingsRecord, type SpeedId } from '../arcade/index.ts';
 import type { Command, GameConfig, InputMode, MeterMode, StepContext } from '../core/index.ts';
+import type { ShellOptions } from './hook.ts';
 import { DEFAULT_LAYOUT, LAYOUTS, nextLayout, type KeyLayout } from './input.ts';
+import { lookWith, type LookSettings } from './look/settings.ts';
 import type { SettingsStore } from './settings-store.ts';
 
 export interface TrainingStart {
@@ -28,6 +30,11 @@ export function trainingStart(data: ArcadeData, record: SettingsRecord, bot: boo
   if (bot) return { layout: 'classic', custom: null, inputMode: 'manual', meterMode: CORE_METER_MODE, speed: 'normal', speeds: data.play.speeds };
   const { inputMode, speed, speeds } = effectiveData(data, record).play;
   return { layout: record.keys.layout ?? DEFAULT_LAYOUT, custom: record.keys.custom, inputMode, meterMode: 'refill', speed, speeds };
+}
+
+/** The look of the room. An option of the address wins over the record. The room of the bot reads no choice, as in `trainingStart`. */
+export function trainingLook(data: ArcadeData, record: SettingsRecord, options: Pick<ShellOptions, 'bot' | keyof LookSettings>): LookSettings {
+  return lookWith(options.bot ? data.look : effectiveData(data, record).look, options);
 }
 
 /** The layout after this one: `arrows`, `classic`, then `custom` if there is one. */

@@ -123,6 +123,7 @@ All words are data in `content/arcade.json`. All are capitals.
 | The year | 2026 |
 | The title | `FUR & IRON`, and under it `REPRISAL`. Not a placeholder: Bruno chose it (`docs/RULINGS.md`, rounds 19 and 20). |
 | The notice | (C) 2026 RFAB GAMES. ALL RIGHTS RESERVED. / ALL CHARACTERS IN THIS GAME ARE ORIGINAL. |
+| The hit counter | HITS, in `words.playing.hits`. A word has 1 to 6 characters of the bold font. |
 | The how to play page | The stick, the six buttons, jump and guard, and three lines: chain light to heavy, launch and follow, a quarter circle for a special move. |
 
 ## 11. The events of the cabinet
@@ -148,7 +149,7 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `table_changed` | rank, name, score |
 | `service_row` | row, value. The row is one of the menu, of the page GAME SETTINGS or of the page CONTROLS. |
 | `sound_test` | name |
-| `settings_changed` | part (`keys`, `play` or `game`), settings (the full settings record). Section 22 has its rules. |
+| `settings_changed` | part (`keys`, `play`, `game` or `look`), settings (the full settings record). Section 22 has its rules. |
 | `data_changed` | data (the full stored record) |
 
 ## 12. The parts in the code
@@ -281,6 +282,9 @@ URL options:
 | `store=0` | No storage, so each load is a new cabinet with no settings. |
 | `coin=free`, `coin=one`, `coin=two` | The coin mode of this load. The store keeps its own mode, until the service menu changes the mode. |
 | `playticks=N` | The length of the score attack in ticks. It wins against the stored game time. |
+| `dot=1`, `dot=2`, `dot=3` | The size of a dot of the 3D picture. It wins against the stored value. |
+| `twos=0`, `twos=1` | The poses on twos: off or on. It wins against the stored value. |
+| `flashes=0`, `flashes=1` | The large flashes: off or on. It wins against the stored value. |
 
 The test hook `window.__fb` has the fields of the training page and these:
 
@@ -450,6 +454,7 @@ The record holds the values that the player changed. So a change of a setting ne
 
 - The training room reads the record since task 0713, and its keys save a part of it.
 - The cabinet reads the record since task 0714 (section 22). Its page GAME SETTINGS changes the parts `play` and `game` since task 0715 (section 23). Its page CONTROLS changes the part `keys` since task 0716 (section 24).
+- The part `look` is new since task 0824. The two pages read it, and the page GAME SETTINGS changes it.
 
 The files:
 
@@ -465,7 +470,8 @@ The record:
   "version": 1,
   "keys": { "layout": null, "custom": null },
   "play": { "inputMode": null, "speed": null, "setup": null, "turboTicks": null, "turbo2Ticks": null },
-  "game": { "ticks": null, "opponent": null, "opponentMode": null, "meterBars": null, "meterMode": null }
+  "game": { "ticks": null, "opponent": null, "opponentMode": null, "meterBars": null, "meterMode": null },
+  "look": { "dot": null, "twos": null, "flashes": null }
 }
 ```
 
@@ -473,11 +479,13 @@ The record:
 - `null` means the value of `content/arcade.json`. So a new value of the data file reaches each browser that made no choice for it.
 - The key layout has no value in the data file. Its default is `DEFAULT_LAYOUT` in `src/shell/input.ts`.
 - `keys.layout` is `arrows`, `classic` or `custom`. `keys.custom` is a map from a key code to an input.
+- A record from before task 0824 has no part `look`. It is still good: its other choices stay, and the look has the values of the data file.
+- The empty record has no part `look` too. The first change of the look adds it.
 
 The rules:
 
 - `checkSettings` gives the empty record for another version and for a value that is not an object.
-- It checks each of the three parts alone. A bad value empties its part, and the two other parts stay.
+- It checks each of the four parts alone. A bad value empties its part, and the other parts stay.
 - A number must be one of the choices in the data file. The opponent must be a fighter of the content.
 - A custom layout has 12 inputs, 12 different keys and no reserved key. The layout `custom` needs a custom layout.
 - `effectiveData(data, settings, locked)` gives the arcade data with each choice in its place. A setting of `locked` keeps the value of the data. A URL option locks its setting: for example, `playticks` locks `game.ticks`.
@@ -501,6 +509,9 @@ The data in `content/arcade.json`:
 | `game.meterMode` | `normal` | `normal` or `refill`. | `game.meterMode` |
 | `game.listTicks` | 1200 | The time that the move list can show in one game. | none |
 | `demo.opponent` | `dummy` | The opponent of the demo. | none |
+| `look.dot` | 2 | The size of a dot of the 3D picture: 1, 2 or 3. Bruno chose 2. | `look.dot` |
+| `look.twos` | `true` | A body shows a new pose on each second tick only. | `look.twos` |
+| `look.flashes` | `true` | The large flashes (section 23). | `look.flashes` |
 | `settings.gameTicks` | 1800, 3600, 5400, 7200, 10800 | The choices of the game time. | |
 | `settings.meterBars` | 0, 1, 2, 3 | The choices of the meter at the start. | |
 | `settings.speedTicks` | 66, 72, 75, 78, 84, 90, 96 | The choices of the two turbo speeds. | |
@@ -518,14 +529,14 @@ The state and the context:
 - `CabinetState.version` is 2 since this change.
 - `ArcadeContext.data` has no setting of the player in it. `effectiveContext(state, ctx)` in `src/arcade/readout.ts` puts the settings into the data.
 - Each step of the cabinet uses the effective data. The screens, the sounds and the checks of a run use it too.
-- `ArcadeContext.locked` names the settings that keep the value of the data. The page puts `game.ticks` there when the address has `playticks`.
+- `ArcadeContext.locked` names the settings that keep the value of the data. The page puts `game.ticks` there when the address has `playticks`. It puts `look.dot`, `look.twos` and `look.flashes` there for `dot`, `twos` and `flashes`.
 - `ArcadeContext.keys` has the two presets, the default layout and the reserved keys. `makeArcadeContext` fills it from `src/shell/input.ts`.
 - `layoutOf(state, ctx)` gives the keys of the layout of now.
 
 The rules:
 
 - When a step changes a part of the settings, the cabinet emits one `settings_changed` for that part. It comes before `data_changed`.
-- The page GAME SETTINGS changes the parts `play` and `game` (section 23). The page CONTROLS changes the part `keys` (section 24).
+- The page GAME SETTINGS changes the parts `play`, `game` and `look` (section 23). The page CONTROLS changes the part `keys` (section 24).
 - The game uses `game.opponent`. The demo and the select screen use `demo.opponent`, so a setting never changes them.
 - CLEAR DATA and a power-on keep the settings.
 
@@ -561,6 +572,9 @@ The rows of the page:
 | OPPONENT ACTION | STAND, JUMP, GUARD ALL, GUARD AFTER HIT | STAND | `game.opponentMode` |
 | METER AT START | 0, 1, 2, 3 bars | 0 | `game.meterBars` |
 | METER MODE | NORMAL, REFILL | NORMAL | `game.meterMode` |
+| DOT SIZE | 1, 2, 3 | 2 | `look.dot` |
+| POSES ON TWOS | ON, OFF | ON | `look.twos` |
+| LARGE FLASHES | ON, OFF | ON | `look.flashes` |
 | FACTORY SETTINGS | none | | |
 
 - The words are data, in `words.service.settings` of `content/arcade.json`. `ROW_SETTINGS` in `src/arcade/settings.ts` gives each row its setting and its choices.
@@ -572,7 +586,7 @@ The controls of the page:
 - Stick right or an attack button gives the next choice. Stick left gives the choice before. The ends go round.
 - When the stick goes two ways on one tick, only left or right counts.
 - Each change emits `service_row` and then `settings_changed`. The page saves it at once, and the next game uses it.
-- An attack button on FACTORY SETTINGS asks for a second press. The second press empties `play` and `game`. The keys stay.
+- An attack button on FACTORY SETTINGS asks for a second press. The second press empties `play`, `game` and `look`. The keys stay.
 - A move of the cursor or SERVICE takes the question away. Stick left and right do nothing on this row.
 - SERVICE closes the page.
 - A setting that a URL option gives does not change, and its value is dim. For example, `playticks` holds GAME TIME.
@@ -588,6 +602,24 @@ The speed of the page:
 
 - `loopTicks` in `src/shell/arcade/loop-speed.ts` gives the ticks of the game speed while the clock of a game counts. In each other case, it gives 60. The page MOVE LIST is such a case.
 - The clock of the game counts ticks. So a game of 60 seconds takes 50 real seconds at 72 ticks.
+
+### The look settings
+
+**Proposal, not confirmed by Bruno.** Task 0824 built the rows DOT SIZE, POSES ON TWOS and LARGE FLASHES, 2026-12-29.
+
+- The settings change only the picture. The rules of a fight, its score and its hash do not change.
+- DOT SIZE is the size of a dot of the 3D picture. A larger dot gives a picture with fewer dots. The texts of the cabinet keep their size.
+- With POSES ON TWOS off, a body shows a new pose on each tick.
+- The setting LARGE FLASHES is for a player who does not want strong light changes. With the value OFF:
+  - A body that takes a blow does not become white, and a guard gives no tint.
+  - A spark has no white first drawing. Each hit keeps its small star.
+  - Each dust cloud is small.
+  - A hyper keeps the stage. Its pattern does not replace the room.
+- With LARGE FLASHES on, the flash limit of `src/shell/feel.ts` still applies (the look rule L17): one body gets at most 3 flashes in 64 ticks, and the hits in a hold give at most 2 of them.
+- The demo and the games of the cabinet use the look settings.
+- A change shows at once. There is one exception: the smooth edges of a dot of 1 come with the next load of the page, because a canvas cannot change them later.
+- The training room reads the same settings when it loads. With `bot=1`, it reads no stored setting.
+- An option of the address wins: `dot`, `twos` and `flashes` (section 16). The row then has a dim value and does not change.
 
 Section 24 has the page CONTROLS.
 

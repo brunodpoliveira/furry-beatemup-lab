@@ -250,19 +250,38 @@ describe('the size and the side of a spark', () => {
     }
   });
 
-  it('makes only the dust of a fall smaller, and it grows more slowly', () => {
-    const [cue] = feelCues([event('landed', { fighter: PLAYER })], game(), new Map(), ctx);
+  /** One event of the floor for each kind of dust. */
+  const FLOOR: readonly (readonly [FeelCue['kind'], GameEvent])[] = [
+    ['land', event('landed', { fighter: PLAYER })], ['jump', event('jumped', { fighter: PLAYER, kind: 'ground' })],
+    ['dash', event('dash_started', { fighter: PLAYER, back: false })], ['bounce', event('bounced', { fighter: PLAYER, by: DUMMY, speed: 1500 })],
+    ['fall', event('knocked_down', { target: PLAYER })],
+  ];
+  const dustCue = (floor: GameEvent, flashes = true): FeelCue => {
+    const [cue] = feelCues([floor], game(), new Map(), ctx, [], flashes);
     if (!cue) throw new Error('no cue');
-    const growth = (kind: FeelCue['kind']): number[] => {
-      const heights = Array.from({ length: FX_TICKS.dust / 2 }, (_, d) => Math.max(...fxParts('dust', { ...cue, kind }, 2 * d).map((p) => p.scaleX)));
-      return heights.map((h) => h / Math.max(...heights));
-    };
-    for (const kind of ['land', 'jump', 'dash', 'bounce'] as const) {
-      expect(dustOf([{ ...cue, kind, power: 400 }])[0]?.size, kind).toBeCloseTo(0.9);
-      expect(growth(kind)[0], kind).toBeCloseTo(0.6);
+    return cue;
+  };
+  const growth = (cue: FeelCue): number[] => {
+    const heights = Array.from({ length: FX_TICKS.dust / 2 }, (_, d) => Math.max(...fxParts('dust', cue, 2 * d).map((p) => p.scaleX)));
+    return heights.map((h) => h / Math.max(...heights));
+  };
+
+  it('makes only the dust of a fall smaller with no flash before it, and it grows more slowly', () => {
+    for (const [kind, floor] of FLOOR) {
+      const cue = dustCue(floor);
+      const small = kind === 'fall';
+      expect(cue, kind).toMatchObject({ kind, small });
+      expect(dustOf([{ ...cue, power: 400 }])[0]?.size, kind).toBeCloseTo(small ? 0.7 : 0.9);
+      expect(growth(cue)[0], kind).toBeCloseTo(small ? 0.45 : 0.6);
     }
-    expect(dustOf([{ ...cue, kind: 'fall', power: 400 }])[0]?.size).toBeCloseTo(0.7);
-    expect(growth('fall')[0]).toBeCloseTo(0.45);
+  });
+
+  it('makes each dust cloud small with the large flashes off', () => {
+    for (const [kind, floor] of FLOOR) {
+      const cue = dustCue(floor, false);
+      expect(dustOf([{ ...cue, power: 400 }])[0]?.size, kind).toBeCloseTo(0.7);
+      expect(growth(cue)[0], kind).toBeCloseTo(0.45);
+    }
   });
 
   it('sends the streaks of a guard back to the attacker, and the dust of a dash behind the body', () => {
@@ -538,6 +557,25 @@ describe('the room in a hyper', () => {
     if (!back || !room) throw new Error('no pattern or no room');
     return { back: back as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>, room };
   }
+
+  it('stays in a hyper with the large flashes off, and the setting works at once', () => {
+    const renderer = { render: () => undefined, setSize: () => undefined };
+    const view = createView({} as HTMLCanvasElement, ctx, { boxes: false, renderer, look: { dot: 2, flashes: false } });
+    const { back, room } = parts(view);
+    const state = createGame({ seed: 1 }, ctx);
+    const f = state.fighters[PLAYER];
+    if (!f) throw new Error('no player');
+    f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    const feel = createFeel(ctx, state);
+    const seen = (): boolean[] => [20, 0].flatMap((freeze) => {
+      state.freeze = freeze;
+      view.draw(state, feel);
+      return [room.visible, back.visible];
+    });
+    expect(seen()).toEqual([true, false, true, false]);
+    view.setLook({ dot: 2, flashes: true });
+    expect(seen()).toEqual([false, true, false, true]);
+  });
 
   it('gives its place to the pattern, with the tones of the fighter that acts, and comes back', () => {
     const view = createView({} as HTMLCanvasElement, ctx, { boxes: false, renderer: { render: () => undefined, setSize: () => undefined } });

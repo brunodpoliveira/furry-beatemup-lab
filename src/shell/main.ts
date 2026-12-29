@@ -20,7 +20,7 @@ import { createSettingsStore } from './settings-store.ts';
 import { beamPan, soundCues } from './sound-cues.ts';
 import { createSound } from './sound.ts';
 import { frameTicks, nextSpeed, speedStatus } from './speed.ts';
-import { layoutKeys, nextTrainingLayout, saveLayout, savePlay, startCommands, startConfig, trainingStart } from './training-settings.ts';
+import { layoutKeys, nextTrainingLayout, saveLayout, savePlay, startCommands, startConfig, trainingLook, trainingStart } from './training-settings.ts';
 import { createView } from './view.ts';
 
 const options = parseShellOptions(window.location.search);
@@ -73,22 +73,24 @@ if (!loaded.bundle) {
 
 function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData, view3d: HTMLCanvasElement, hudEl: HTMLElement): void {
   const ctx = makeContext(bundle);
-  const poses = createPoseClock(options.twos);
-  const view = createView(view3d, ctx, { boxes: options.boxes, poses });
+  const settings = createSettingsStore(() => window.localStorage, {
+    data: arcadeData, fighterIds: bundle.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS,
+  });
+  const record = settings.load();
+  const look = trainingLook(arcadeData, record, options);
+  const poses = createPoseClock(look.twos);
+  const view = createView(view3d, ctx, { boxes: options.boxes, look, poses });
   const hud = createHud(hudEl, ctx, options.hud);
   const effects = createEffects(view.scene, ctx);
   const movePanel = createMovePanel(hudEl, ctx);
   const showPad = createPadPanel(hudEl);
   const readPad = createGamepadReader();
 
-  const settings = createSettingsStore(() => window.localStorage, {
-    data: arcadeData, fighterIds: bundle.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS,
-  });
-  const first = trainingStart(arcadeData, settings.load(), options.bot);
+  const first = trainingStart(arcadeData, record, options.bot);
   const config: GameConfig = { seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2, ...startConfig(first, ctx) };
   // The bot plays the dummy too, when the style of `p1` needs an opponent that attacks.
   let state: GameState = createGame(options.bot ? withOpponent(config, ctx) : config, ctx);
-  const feel = createFeel(ctx, state, options.shake);
+  const feel = createFeel(ctx, state, options.shake, look.flashes);
   const sound = createSound({ on: options.sound, volume: options.volume });
   /** True for the ticks of the URL option `skip`. They play no sound. */
   let skipping = true;

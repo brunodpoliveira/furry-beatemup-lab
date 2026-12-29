@@ -619,6 +619,7 @@ describe('the settings', () => {
     expect(changedParts(EMPTY_SETTINGS, { ...EMPTY_SETTINGS })).toEqual([]);
     expect(changedParts(EMPTY_SETTINGS, { ...EMPTY_SETTINGS, play })).toEqual(['play']);
     expect(changedParts(EMPTY_SETTINGS, { version: 1, keys, play, game })).toEqual(['keys', 'play', 'game']);
+    expect(changedParts(EMPTY_SETTINGS, { ...EMPTY_SETTINGS, look: { dot: 3, twos: null, flashes: null } })).toEqual(['look']);
   });
 });
 

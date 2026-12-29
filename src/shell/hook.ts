@@ -2,10 +2,15 @@
 // docs/CONTRACT.md, section 7, describes both.
 
 import type { FighterStatus } from '../core/index.ts';
-import { DOTS, LOOK, type Dot } from './look/settings.ts';
+import { DOTS, type LookOptions } from './look/settings.ts';
 
-/** The options in the page URL. All are optional. */
-export interface ShellOptions {
+/**
+ * The options in the page URL. All are optional. The options of the look are null with no value: then the settings give it.
+ * `dot=1`, `dot=2` or `dot=3`: the size of a dot of the 3D picture.
+ * `twos=0`: a body shows a new pose on each tick. `twos=1`: on each second tick.
+ * `flashes=0`: no large flashes. `flashes=1`: with them.
+ */
+export interface ShellOptions extends LookOptions {
   /** The seed of the game. Default: 1. The training room has no random part yet. */
   readonly seed: number;
   /** `skip=N`: step N ticks at once before the first frame. */
@@ -30,10 +35,6 @@ export interface ShellOptions {
   readonly p1: string;
   /** `p2=<fighter id>`: the fighter that is the dummy. Default: dummy. */
   readonly p2: string;
-  /** `dot=1`, `dot=2` or `dot=3`: the size of a dot of the 3D picture. Default: `LOOK.dot` of `look/settings.ts`. */
-  readonly dot: Dot;
-  /** `twos=0`: a body shows a new pose on each tick. `twos=1`: on each second tick. Default: `LOOK.twos` of `look/settings.ts`. */
-  readonly twos: boolean;
 }
 
 /** The largest value of the option `shake`. */
@@ -42,6 +43,8 @@ export const MAX_SHAKE_PERCENT = 200;
 export const MAX_VOLUME_PERCENT = 100;
 
 const int = (v: string | null): number | null => (v !== null && /^\d{1,9}$/.test(v) ? Number(v) : null);
+/** `1` is on and `0` is off. Null: no option, or another value. */
+const flag = (v: string | null): boolean | null => (v === '1' ? true : v === '0' ? false : null);
 
 export function parseShellOptions(search: string): ShellOptions {
   const q = new URLSearchParams(search);
@@ -58,8 +61,9 @@ export function parseShellOptions(search: string): ShellOptions {
     volume: Math.min(int(q.get('volume')) ?? 70, MAX_VOLUME_PERCENT),
     p1: q.get('p1') ?? 'fox',
     p2: q.get('p2') ?? 'dummy',
-    dot: DOTS.find((dot) => String(dot) === q.get('dot')) ?? LOOK.dot,
-    twos: LOOK.twos ? q.get('twos') !== '0' : q.get('twos') === '1',
+    dot: DOTS.find((dot) => String(dot) === q.get('dot')) ?? null,
+    twos: flag(q.get('twos')),
+    flashes: flag(q.get('flashes')),
   };
 }
 
