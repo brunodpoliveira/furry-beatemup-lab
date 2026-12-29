@@ -217,8 +217,45 @@ describe('the looks of the beams', () => {
     expect(ends).toHaveLength(3);
     expect(extent(ends).y1 - extent(ends).y0).toBeGreaterThan(1.32 * size.height);
     expect(extent(parts).x1).toBeCloseTo(size.length);
-    expect(ends[0]).toMatchObject({ x: size.length - (ends[0]?.scaleX ?? 0) });
+    expect((ends[0]?.x ?? 0) + (ends[0]?.scaleX ?? 0)).toBeLessThanOrEqual(size.length);
     expect(beamParts(DEFAULT_BEAM, { ...size, length: 0 }, 30)).toEqual([]);
+  });
+
+  it('lets the burst grow round one middle, up to 1.15 times the hit box at the end of the beam (rule L17)', () => {
+    // The last beam is shorter than its burst is wide. There, the burst stays before the attacker.
+    for (const [height, length] of [[0.4, 6], [0.5, 6], [1.2, 6], [1.2, 2]] as const) {
+      // The three stars of the burst are the last parts.
+      const bursts = Array.from({ length: 30 }, (_, i) => beamParts(DEFAULT_BEAM, { length, height }, 60 - 2 * i).at(-3));
+      const sizes = bursts.map((p) => p?.scaleX ?? 0);
+      const full = 1.15 * height;
+      expect(new Set(bursts.map((p) => `${p?.x.toFixed(6)} ${p?.turn}`))).toEqual(new Set([`${Math.max(length - full, full).toFixed(6)} 0`]));
+      expect(Math.max(...sizes)).toBeCloseTo(full);
+      // It grows in each drawing. The last two drawings are thin, and the one before them has the full size.
+      expect(sizes[27]).toBeCloseTo(full);
+      expect(sizes.slice(1, 28).every((s, i) => s > (sizes[i] ?? 0))).toBe(true);
+      expect(sizes[0]).toBeGreaterThan(0.69 * full);
+    }
+  });
+
+  it('moves the teeth away from the attacker, slowly, and they are not deeper in metres in a tall beam (rule L17)', () => {
+    /** The places of the peaks and the depth of the teeth on the top edge, in metres. */
+    const teeth = (height: number, left: number): { peaks: number[]; deep: number } => {
+      const [band] = bandsOf(beamParts(DEFAULT_BEAM, { length: 6, height }, left));
+      const top = (band?.outline ?? []).filter(([, y]) => y > 0).map(([x, y]) => [x * (band?.scaleX ?? 0), y * (band?.scaleY ?? 0)] as const);
+      const ys = top.map(([, y]) => y);
+      const peaks = top.filter(([, y], i) => y > (ys[i - 1] ?? Infinity) && y > (ys[i + 1] ?? Infinity)).map(([x]) => x);
+      return { peaks, deep: Math.max(...ys) - Math.min(...ys) };
+    };
+    const [before, after] = [teeth(0.5, 40), teeth(0.5, 38)];
+    expect(before.peaks.length).toBeGreaterThan(10);
+    before.peaks.slice(0, 10).forEach((x, i) => {
+      const way = (after.peaks[i] ?? 0) - x;
+      expect(way).toBeGreaterThan(0);
+      expect(way).toBeLessThan(0.01);
+    });
+    expect(before.deep).toBeGreaterThan(0.1);
+    expect(teeth(1.2, 40).deep).toBeCloseTo(before.deep);
+    expect(teeth(0.4, 40).deep).toBeLessThan(before.deep);
   });
 
   it('changes on each second tick, and gets thin at its end', () => {
