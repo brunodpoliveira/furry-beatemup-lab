@@ -76,3 +76,10 @@ The acceptance items, from the design text:
 - The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions
+
+## Runner report (2026-12-29T19:44:15.110Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-164143-verify-109588 (151.2 s, 358.0 CPU s))
+- Run folder: runs/task-1110-driver-plane-walk/20261229-162530
+- Time: 18.7 min. Tokens: 7.85 M.
