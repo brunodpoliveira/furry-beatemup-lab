@@ -15,6 +15,8 @@ owns:
   - tests/shell-arcade*.test.ts
   - tests/arcade*.test.ts
   - tests/*.test.ts
+  - src/shell/view.ts
+  - src/shell/anim/tentacle-animate.ts
 depends: [1158-shell-poses-low]
 merge: authorized
 timeout_min: 120
@@ -36,7 +38,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `16`, and the sections before it give each rule and each table.
 - The task `1117-content-crouch-box` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1117-content-crouch-box/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/input.ts`, `src/shell/gamepad.ts`, `src/shell/arcade/pad.ts`, `src/shell/arcade/keys.ts`, `tests/shell-input.test.ts`, `tests/shell-gamepad.test.ts` (new), `src/shell/move-list.ts`, `src/shell/arcade/*.ts`, `src/shell/main.ts`, `tests/shell-move-list.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `tests/*.test.ts`.
+The files of this task: `src/shell/input.ts`, `src/shell/gamepad.ts`, `src/shell/arcade/pad.ts`, `src/shell/arcade/keys.ts`, `tests/shell-input.test.ts`, `tests/shell-gamepad.test.ts` (new), `src/shell/move-list.ts`, `src/shell/arcade/*.ts`, `src/shell/main.ts`, `tests/shell-move-list.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `tests/*.test.ts`, `src/shell/view.ts`, `src/shell/anim/tentacle-animate.ts`.
 
 The acceptance items, from the design text:
 
@@ -88,5 +90,13 @@ The acceptance items, from the design text:
 - The lead tried the new table on 2026-12-29. The names of the pad buttons come from `PADMAP` in two more places: `PAD_NAMES` in `src/shell/move-list.ts` and `src/shell/arcade/controls-model.ts`. The guard has no single button now, so both places give the text `?` for it. Give the chord one name for each place: `LB+RB`. The jump button has the name `LS` (the click of the left stick).
 - Old tests that name the old table and need a repair: `tests/shell-input.test.ts`, `tests/shell-move-list.test.ts` (2 tests), `tests/shell-arcade-moves.test.ts` (1), `tests/shell-arcade-service.test.ts` (the how to play page and the input test). The task `1116-arcade-plane-inputs` comes next and changes the words and the pictures of the cabinet pages. So change here only what the new table breaks.
 - The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
+- A small repair from the report of `1117-content-crouch-box`, in this task because it is the next one: `buildFigure` in `src/shell/view.ts` reads the size of the body from the box of now. A model that loads while its fighter crouches keeps the crouch height. Read the box with `{ ...f, grounded: true, status: 'neutral' }`, so the size always comes from the stand box. Do the same in `poseScale` of `src/shell/anim/tentacle-animate.ts`, if your `main` still needs it. A test: a figure that is built from a crouching fighter has the size of a figure from a standing one.
 
 ## Open questions
+
+## Runner report (2026-12-29T22:12:17.379Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-190820-verify-218240 (236.0 s, 425.4 CPU s))
+- Run folder: runs/task-1115-shell-plane-pad/20261229-185255
+- Time: 19.4 min. Tokens: 2.80 M.
