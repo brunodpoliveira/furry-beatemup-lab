@@ -23,19 +23,19 @@ export const CITY_COLORS = {
   // The wall behind the belt, and the posts at its two ends.
   wallCap: 0xe4d8f4, wallLight: 0xb8acdc, wallShade: 0x8c80c4, wallJoint: 0x7468b0, wallFoot: 0x5438a8,
   // The floor: the belt, its two edges, and the street before it.
-  stoneLight: 0xe0d4ec, stoneMiddle: 0xd0c4e4, stoneWarm: 0xecd4d4, stoneJoint: 0x9c8cc8,
-  edgeLight: 0xfff0d8, edgeWarm: 0xf09a58, gutter: 0x1c0826,
+  // The stones and their joints are near to each other, so a person sees the bands of the planes before the stones.
+  // No color here is near to the color of the player: that color marks the edges of the lit band.
+  stoneLight: 0xe0d4ec, stoneMiddle: 0xd8cce8, stoneWarm: 0xe8d4e0, stoneJoint: 0xbcacdc,
+  edgeLight: 0xfff0d8, edgeShade: 0xb48cd8, gutter: 0x1c0826,
   streetLight: 0xa094cc, streetMiddle: 0x9084c4, streetJoint: 0x6644b4,
 } as const;
 export type StageColor = keyof typeof CITY_COLORS;
 
 /**
- * A band of the floor, in parts of the depth of the belt: 0 is the far edge and 1 is the near edge.
- * There is one band today. Bruno asked for three fixed planes (`docs/RULINGS.md`, round 18): then each plane gets its own band.
+ * The stones of one band of the belt. Each plane has a band (`planes.ts` gives its place and its tone).
+ * These are the colors of the middle band while the player is on another plane.
  */
 export interface FloorBand {
-  readonly from: number;
-  readonly to: number;
   readonly rows: number;
   readonly stones: readonly StageColor[];
   readonly joint: StageColor;
@@ -110,7 +110,7 @@ interface CityTable {
   /** The two ends of the room: a high post at the wall, and a low wall over the depth of the belt. */
   readonly ends: Readonly<Record<'wide' | 'tall' | 'cap' | 'low' | 'thick', number>>;
   readonly floor: {
-    readonly bands: readonly FloorBand[];
+    readonly band: FloorBand;
     readonly stone: number;
     /** Half of a joint along the stage and in the depth, and the cut corner of a stone. */
     readonly joint: Readonly<Record<'x' | 'z' | 'cut', number>>;
@@ -168,8 +168,9 @@ export const CITY: CityTable = {
   },
   ends: { wide: 1, tall: 2.5, cap: 0.9, low: 0.42, thick: 0.2 },
   floor: {
-    bands: [{ from: 0, to: 1, rows: 6, stones: ['stoneLight', 'stoneMiddle', 'stoneLight', 'stoneWarm', 'stoneMiddle'], joint: 'stoneJoint' }],
-    stone: 0.7,
+    // One row of long stones in each band. So each joint along the stage is the limit of a band.
+    band: { rows: 1, stones: ['stoneLight', 'stoneMiddle', 'stoneLight', 'stoneWarm', 'stoneMiddle'], joint: 'stoneJoint' },
+    stone: 1.3,
     joint: { x: 0.03, z: 0.04, cut: 0.1 },
     edge: { light: 0.09, deep: 0.26 },
     street: { deep: 16, row: 0.85, stone: 1.3, stones: ['streetLight', 'streetMiddle', 'streetMiddle'] },
@@ -181,5 +182,8 @@ const rgbOf = (color: number): Rgb => ({ r: (color >> 16) / 255, g: ((color >> 8
 /** The two colors of the city for the tones of the fighters. */
 export const CITY_TONES: StageTones = { light: rgbOf(CITY.light), shade: rgbOf(CITY.shade) };
 
-/** The flat shadow of a fighter on the floor (rule L12). `wide` is its width as a part of the width of the body. */
-export const SHADOW = { color: 0x35173f, wide: 1.45 } as const;
+/**
+ * The flat shadow of a fighter on the floor (rule L12). `wide` is its width as a part of the width of the body.
+ * It is as deep as it is wide, but not deeper than `deepest`, in metres. So the shadow of a long body stays in the band of its plane.
+ */
+export const SHADOW = { color: 0x35173f, wide: 1.45, deepest: 0.92 } as const;
