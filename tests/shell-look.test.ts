@@ -1,10 +1,13 @@
 // The dots of the 3D picture (task 0812, the look rule L10): the grid, the URL option `dot`, and the size of the canvas.
+// The poses on twos in the view (task 0823, the look rule L21): the URL option `twos`, the pose and the place of a body.
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createGame } from '../src/core/index.ts';
+import { createGame, PLAYER, step, type FighterState } from '../src/core/index.ts';
+import { createPoseClock } from '../src/shell/anim/pose-clock.ts';
 import { createFeel } from '../src/shell/feel.ts';
 import { parseShellOptions } from '../src/shell/hook.ts';
 import { DOTS, dotGrid, LOOK } from '../src/shell/look/settings.ts';
+import type { LoadedModel } from '../src/shell/rig/registry.ts';
 import { createView } from '../src/shell/view.ts';
 import { testContext, testFighter } from './helpers/bundle.ts';
 
@@ -58,17 +61,79 @@ describe('the URL option `dot`', () => {
   });
 });
 
-describe('the canvas of the view', () => {
-  const ctx = testContext({ fighters: [testFighter('fox'), testFighter('dummy')] });
+describe('the URL option `twos`', () => {
+  it('is on by default, and only 0 turns it off', () => {
+    expect(LOOK.twos).toBe(true);
+    for (const search of ['', '?twos=', '?twos=1', '?twos=off']) expect(parseShellOptions(search).twos, search).toBe(true);
+    expect(parseShellOptions('?twos=0').twos).toBe(false);
+  });
+});
 
-  beforeEach(() => {
-    // The name over a plain body needs a 2D canvas.
-    const pen = { measureText: () => ({ width: 40 }), strokeText: () => undefined, fillText: () => undefined };
-    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pen }) });
+const ctx = testContext({ fighters: [testFighter('fox'), testFighter('dummy')] });
+
+beforeEach(() => {
+  // The name over a plain body needs a 2D canvas.
+  const pen = { measureText: () => ({ width: 40 }), strokeText: () => undefined, fillText: () => undefined };
+  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pen }) });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('the pose and the place of a body in the view', () => {
+  /** Walks for 9 ticks, with one picture after each `ticksInFrame` ticks. `poseTicks` are the status ticks of the pose in each picture. */
+  async function walk(search: string, ticksInFrame = 1): Promise<{ poseTicks: number[]; x: number[]; coreX: number[] }> {
+    vi.stubGlobal('window', { location: { search }, devicePixelRatio: 1 });
+    const shown: FighterState[] = [];
+    const load = (): Promise<LoadedModel> => Promise.resolve({
+      make: () => ({ object: new THREE.Group(), setTint: () => undefined, show: (f) => { if (f.id === PLAYER) shown.push(f); } }),
+      dispose: () => undefined,
+    });
+    const poses = createPoseClock(parseShellOptions(search).twos);
+    const renderer = { render: () => undefined, setSize: () => undefined };
+    const view = createView({} as HTMLCanvasElement, ctx, { boxes: false, renderer, load, poses });
+    let state = createGame({ seed: 1 }, ctx);
+    const feel = createFeel(ctx, state);
+    await vi.waitFor(() => {
+      view.draw(state, feel);
+      expect(view.loading()).toBe(false);
+    });
+    view.draw(state, feel);
+    shown.length = 0;
+    const x: number[] = [];
+    const coreX: number[] = [];
+    for (let tick = 1; tick <= 9; tick++) {
+      state = step(state, tick === 1 ? [{ kind: 'input', fighter: PLAYER, x: 1, z: 0, buttons: 0 }] : [], ctx).state;
+      poses.note(state);
+      if (tick % ticksInFrame !== 0) continue;
+      view.draw(state, feel);
+      x.push(view.fighterGroup(PLAYER)?.position.x ?? NaN);
+      coreX.push((state.fighters[PLAYER]?.pos.x ?? NaN) / 10000);
+    }
+    // The pose gets the place of now, so the floor rule of a pose stays right.
+    expect(shown.map((f) => f.pos.x / 10000)).toEqual(coreX);
+    return { poseTicks: shown.map((f) => f.statusTicks), x, coreX };
+  }
+
+  it('shows a new pose on each second tick, and a new place on each tick', async () => {
+    const { poseTicks, x, coreX } = await walk('');
+    expect(poseTicks).toEqual([1, 1, 3, 3, 5, 5, 7, 7, 9]);
+    coreX.forEach((place, i) => expect(x[i]).toBeCloseTo(place, 9));
+    expect(new Set(x).size).toBe(9);
   });
-  afterEach(() => {
-    vi.unstubAllGlobals();
+
+  it('shows a new pose on each tick with `twos=0`', async () => {
+    const { poseTicks, x, coreX } = await walk('?twos=0');
+    expect(poseTicks).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    coreX.forEach((place, i) => expect(x[i]).toBeCloseTo(place, 9));
   });
+
+  it('counts the ticks and not the pictures', async () => {
+    expect((await walk('', 3)).poseTicks).toEqual([3, 5, 9]);
+  });
+});
+
+describe('the canvas of the view', () => {
 
   /** The view of a page with this address, after one `resize` to a size of the style sheet. */
   function shown(search: string, width: number, height: number, devicePixelRatio = 1): { style: Record<string, string>; size: unknown[]; aspect: number } {

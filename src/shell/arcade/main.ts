@@ -7,6 +7,7 @@ import {
   type ArcadeData, type CabinetState, type CabinetStep, type HeldInput,
 } from '../../arcade/index.ts';
 import { createGame, makeContext, type GameState, type StepContext } from '../../core/index.ts';
+import { createPoseClock } from '../anim/pose-clock.ts';
 import { loadContent } from '../content.ts';
 import { createEffects } from '../effects.ts';
 import { createFeel, type Feel } from '../feel.ts';
@@ -85,7 +86,8 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     data: fileData, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: ctx.keys.reserved,
   });
   const pilot = makeDemoPilot(core);
-  const view = createView(canvas, core, { boxes: false });
+  const poses = createPoseClock(options.twos);
+  const view = createView(canvas, core, { boxes: false, poses });
   const frameEl = frameOf(canvas);
   const effects = createEffects(view.scene, core);
   const screens = createScreens(root);
@@ -126,6 +128,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     }
     // At TIME UP and while the move list shows, the fight stands.
     if (state === fight?.state) return;
+    poses.note(state);
     if (!fight || state.tick === 0) {
       // A new fight. The effects of the last one go away: no effect is alive at the tick -1.
       fight = { state, feel: createFeel(core, state), hits: NO_HITS };

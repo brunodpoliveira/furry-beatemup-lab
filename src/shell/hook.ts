@@ -32,6 +32,8 @@ export interface ShellOptions {
   readonly p2: string;
   /** `dot=1`, `dot=2` or `dot=3`: the size of a dot of the 3D picture. Default: `LOOK.dot` of `look/settings.ts`. */
   readonly dot: Dot;
+  /** `twos=0`: a body shows a new pose on each tick. `twos=1`: on each second tick. Default: `LOOK.twos` of `look/settings.ts`. */
+  readonly twos: boolean;
 }
 
 /** The largest value of the option `shake`. */
@@ -57,6 +59,7 @@ export function parseShellOptions(search: string): ShellOptions {
     p1: q.get('p1') ?? 'fox',
     p2: q.get('p2') ?? 'dummy',
     dot: DOTS.find((dot) => String(dot) === q.get('dot')) ?? LOOK.dot,
+    twos: LOOK.twos ? q.get('twos') !== '0' : q.get('twos') === '1',
   };
 }
 

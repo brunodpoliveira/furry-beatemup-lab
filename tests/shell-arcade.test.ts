@@ -736,13 +736,13 @@ describe('the storage', () => {
 describe('the URL options', () => {
   it('has the defaults of a normal page load', () => {
     expect(parseArcadeOptions('')).toEqual({
-      seed: null, skip: 0, pause: false, sound: true, volume: 70, greybox: false, store: true, coin: null, playTicks: null,
+      seed: null, skip: 0, pause: false, sound: true, volume: 70, greybox: false, twos: true, store: true, coin: null, playTicks: null,
     });
   });
 
   it('reads each option', () => {
-    expect(parseArcadeOptions('?seed=7&skip=700&pause=1&sound=0&volume=30&greybox=1&store=0&coin=two&playticks=300')).toEqual({
-      seed: 7, skip: 700, pause: true, sound: false, volume: 30, greybox: true, store: false, coin: 'two', playTicks: 300,
+    expect(parseArcadeOptions('?seed=7&skip=700&pause=1&sound=0&volume=30&greybox=1&twos=0&store=0&coin=two&playticks=300')).toEqual({
+      seed: 7, skip: 700, pause: true, sound: false, volume: 30, greybox: true, twos: false, store: false, coin: 'two', playTicks: 300,
     });
   });
 

@@ -6,6 +6,7 @@ import { checkArcade, type ArcadeData, type LayoutId } from '../arcade/index.ts'
 import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameConfig, type GameState, type InputState } from '../core/index.ts';
 import { fighterKeyCommand, keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
 import { withOpponent } from '../drivers/signature.ts';
+import { createPoseClock } from './anim/pose-clock.ts';
 import { loadContent } from './content.ts';
 import { createEffects } from './effects.ts';
 import { createFeel } from './feel.ts';
@@ -72,7 +73,8 @@ if (!loaded.bundle) {
 
 function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData, view3d: HTMLCanvasElement, hudEl: HTMLElement): void {
   const ctx = makeContext(bundle);
-  const view = createView(view3d, ctx, { boxes: options.boxes });
+  const poses = createPoseClock(options.twos);
+  const view = createView(view3d, ctx, { boxes: options.boxes, poses });
   const hud = createHud(hudEl, ctx, options.hud);
   const effects = createEffects(view.scene, ctx);
   const movePanel = createMovePanel(hudEl, ctx);
@@ -113,6 +115,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
   function tick(commands: readonly Command[]): void {
     const result = step(state, commands, ctx);
     state = result.state;
+    poses.note(state);
     hud.note(result.events, state);
     const cues = feel.note(result.events, state);
     effects.note(result.events, state, cues);
