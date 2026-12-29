@@ -2,7 +2,7 @@
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule, each field name and each value in this file.
 
-The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). Task 0708 built the chords in the core (section 5). The core does not read the auto lists yet.
+The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). Task 0708 built the chords in the core (section 5). Task 0710 built the auto step (section 6).
 
 ## 1. The words
 
@@ -147,7 +147,8 @@ The table shows how far from the dummy a list can start. 0% is the contact of th
 - The player pressed each input on the tick after the hit before it. A late press can give another result.
 - The tendril could keep the six normals, but only at the contact of the bodies. So its list is short too.
 - From a place that is farther away, the first normals hit and a later move of the list misses.
-- No measurement shows how far the auto lists of the air go. The scenario of the design task T11 measures them.
+- From the contact of the bodies, each fighter also goes through its whole air list. The test of section 6 shows it for one press time.
+- No measurement shows how far the air lists go from other places. The scenario of the design task T11 measures them.
 
 `tests/content-easy-tables.test.ts` plays each ground list with each fighter, from 0%, 20% and 40%, to the two sides.
 
@@ -179,15 +180,48 @@ These rules apply only to a fighter with the input mode `easy` and a style with 
 
 ### One chord button waits in a cancel
 
-- While a move plays, a press of a chord button starts no normal and no command move before it is `multiPressTicks` ticks old.
+- While a move plays, a press of a chord button waits until it is `multiPressTicks` ticks old. Before that, it starts no normal, no command move and no auto step.
 - This time lets the other button of the chord come. With no such rule, the first button starts the next normal of the chain, and the special does not come.
 - The age counts each tick, also the ticks of a hit stop. So an early press in a hit stop does not wait after it.
 - A free fighter does not wait. `lp` and `lk` are in no chord, so they never wait.
-- The rule also applies in the air to a style with no air special. Its air chain by `mp`, `hp`, `mk` or `hk` can come 3 ticks later.
+- A chord button waits only when its chord can start a move in the stance of now. The core reads the table for this: the map of the chord in that stance has an entry.
+- So `mp` and `hp` wait in the air only for a style with an air special. No style has an air hyper now, so `mk` and `hk` never wait in the air.
+- The wait does not read the meter, the slot or the cancel rules. With an empty meter, `mk` and `hk` still wait on the ground.
 
 ### The event
 
-- `move_started` has the key `easy` with the value `special` or `hyper`. A manual start has no such key.
+- `move_started` has the key `easy` with the value `special` or `hyper`. An auto step has the value `auto` (section 6). A manual start has no such key.
 - An easy start emits no `motion_read`.
 
 The tests are in `tests/core-easy-inputs.test.ts`.
+
+## 6. The auto step in the core
+
+**Proposal, not confirmed by Bruno.**
+
+Repeated presses of one attack button play the auto list. This section applies only to a fighter with the input mode `easy` and a style with a table. The code is in `src/core/easy.ts` and `src/core/moves.ts`.
+
+### The step
+
+- The core reads the auto list of the stance of now. The move that plays is one entry, and the next entry is the candidate.
+- A new press of an attack button starts the candidate, if a cancel rule of the move that plays permits it now.
+- The press counts as the input of the candidate. No other button and no motion is necessary.
+- One press gives one step. A held button gives no step.
+- When two attack buttons have a new press, the step uses the older press. A chord button that waits (section 5) does not count.
+- The word `jump` gives the jump of the `jump` cancel. After a launch, it is the follow jump. In the air, it is an air jump.
+
+### When no step starts
+
+- Each other rule comes first: a manual input, a chord and the jump button.
+- After a whiff, no step starts, because no entry of now has a cancel on `whiff`.
+- After a guarded hit, a step starts only where the cancel data has `guard`. So a guarded launcher gives no jump.
+- The last entry gives no step. A move that is not in the list gives no step.
+- A free fighter gets no step. Its press starts a manual move. So the first move of each list is a manual start.
+- No step starts a hyper, because rule 6 of section 3 permits no hyper in a list. So no step costs meter.
+
+### The event of a step
+
+- `move_started` has the key `easy` with the value `auto`. A step emits no `motion_read`.
+- The entry `jump` starts no move. It emits `jumped`, with no `easy` key.
+
+The tests are in `tests/core-easy-auto.test.ts`.
