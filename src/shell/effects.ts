@@ -5,11 +5,11 @@
 
 import * as THREE from 'three';
 import { bodyScale, hurtBox, placeBox, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3 } from '../core/index.ts';
-import type { Buff } from '../content/schema.ts';
-import { shotLook, STRIKE_LOOKS, tonesOf } from './anim/shot-looks.ts';
+import type { Buff, Move } from '../content/schema.ts';
+import { beamLook, shotLook, STRIKE_LOOKS, tonesOf } from './anim/shot-looks.ts';
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
 import {
-  FX_TICKS, fxParts, fxSize, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
+  FX_TICKS, fxParts, fxSize, GUARD_SIZES, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
   type BuffKind, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
 } from './look/fx-shapes.ts';
 
@@ -17,6 +17,8 @@ export { trackProjectiles, type ProjectileTrack, type ProjectileTracks } from '.
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
+
+type Beam = NonNullable<Move['beam']>;
 
 // --- the records (pure) -----------------------------------------------------------------------------------------
 
@@ -52,15 +54,36 @@ export interface Effect {
   /** The drain took health, meter, or both. */
   readonly drain?: { readonly health: boolean; readonly meter: boolean };
   readonly buff?: BuffKind;
-  /** The move of a shot or of a strike. Its look is in `anim/shot-looks.ts`. */
+  /** The move of a shot, of a strike or of a beam. Its look is in `anim/shot-looks.ts`. */
   readonly moveId?: string;
-  /** The size of the box of a strike, in core units. */
+  /** The size of the box of a strike or of a beam, in core units. */
   readonly box?: { readonly w: number; readonly h: number };
+  /** The fighter that starts a beam. */
+  readonly owner?: number;
 }
+
+/** The name of the group of the burst at the start of a beam. `view.ts` hides it for a body that is its own beam. */
+export const beamBurstName = (owner: number): string => `beam burst ${owner}`;
 
 /** The size of the stone plate of an armored hit. It grows with the power of the blow. */
 function plateSize(cue: FeelCue): number {
   return (0.6 + 1.1 * (cue.power / 1000)) * (cue.repeat ? 0.6 : 1);
+}
+
+/** The middle of the near side of the hit box of a beam, and the size of the box. */
+function beamStart(owner: FighterState, { box }: Beam, ctx: StepContext): { at: Vec3; box: { w: number; h: number } } {
+  const { x0, x1, y0, y1 } = placeBox(box, owner.pos, owner.facing, bodyScale(owner, ctx));
+  return { at: { x: owner.facing === 1 ? x0 : x1, y: (y0 + y1) / 2, z: owner.pos.z }, box: { w: x1 - x0, h: y1 - y0 } };
+}
+
+/**
+ * The place of the mark of a beam hit. A near target stands behind the near side of the beam, and there the mark would hide the face of
+ * the attacker. So the middle of the mark is at least its own radius in front of `nearX`. Only its thin streaks and its chips can go back.
+ */
+function beforeBeam({ at, kind, strength }: FeelCue, size: number, nearX: number, facing: -1 | 1): Vec3 {
+  const radius = kind === 'guard' ? GUARD_SIZES[strength ?? 'medium'] : SPARK_SIZES[strength ?? 'medium'].radius;
+  const least = nearX + (facing * radius * size) / M;
+  return { ...at, x: facing === 1 ? Math.max(at.x, least) : Math.min(at.x, least) };
 }
 
 /** The cues that send dust up from the floor. */
@@ -99,7 +122,10 @@ export function effectsOf(
       case 'hit':
       case 'guarded': {
         const cue = blows.shift();
-        if (cue?.armorLeft === null) put(e.name, cue.at, { size: fxSize(cue), cue });
+        const attacker = state.fighters[Number(d.attacker)];
+        const size = cue ? fxSize(cue) : 1;
+        const at = cue && attacker && move?.beam ? beforeBeam(cue, size, beamStart(attacker, move.beam, ctx).at.x, attacker.facing) : cue?.at;
+        if (cue?.armorLeft === null && at) put(e.name, at, { size, cue });
         else if (cue) put('armor', cue.at, { size: plateSize(cue), cue });
         break;
       }
@@ -166,8 +192,8 @@ export function effectsOf(
       case 'beam_started': {
         const owner = state.fighters[Number(d.owner)];
         if (!owner || !move?.beam) break;
-        const box = placeBox(move.beam.box, owner.pos, owner.facing, bodyScale(owner, ctx));
-        put(e.name, { x: owner.facing === 1 ? box.x0 : box.x1, y: (box.y0 + box.y1) / 2, z: owner.pos.z });
+        const { at, box } = beamStart(owner, move.beam, ctx);
+        put(e.name, at, { dir: owner.facing, moveId: move.id, box, owner: owner.id });
         break;
       }
       case 'freeze_started': {
@@ -216,6 +242,10 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
       const look = STRIKE_LOOKS[moveId];
       if (!look || !box) throw new Error(`the strike "${moveId}" has no look or no box`);
       return { kind, look: { ...look, tones: tonesOf(moveId, look.tones) }, w: box.w * M, h: box.h * M };
+    }
+    case 'beam_started': {
+      if (!box) throw new Error(`the beam "${moveId}" has no box`);
+      return { kind, dir, tones: beamLook(moveId).tones, h: box.h * M };
     }
     default: return { kind };
   }
@@ -314,6 +344,7 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
         }
         const group = old ?? new THREE.Group();
         if (!old) {
+          if (effect.owner !== undefined) group.name = beamBurstName(effect.owner);
           group.scale.setScalar(effect.size);
           group.position.set(effect.at.x * M, effect.at.y * M, effect.at.z * M);
           scene.add(group);

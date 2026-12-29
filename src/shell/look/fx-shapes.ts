@@ -284,6 +284,14 @@ interface StrikeFx {
   readonly w: number;
   readonly h: number;
 }
+/** The burst at the start of a beam. Its place is the middle of the near side of the hit box. */
+interface BeamStartFx {
+  readonly kind: 'beam_started';
+  readonly dir: -1 | 1;
+  readonly tones: Tones;
+  /** The height of the hit box. */
+  readonly h: number;
+}
 /** What the drawings of each other effect read. Lengths are in metres. */
 export type StyleFx =
   | { readonly kind: 'armor'; readonly armorLeft: number }
@@ -294,7 +302,8 @@ export type StyleFx =
   | { readonly kind: 'shot_spark'; readonly dir: -1 | 1; readonly look: ShotLook }
   | { readonly kind: 'projectile_ended'; readonly look: ShotLook }
   | StrikeFx
-  | { readonly kind: 'launched' | 'knocked_down' | 'beam_started' | 'freeze_started' };
+  | BeamStartFx
+  | { readonly kind: 'launched' | 'knocked_down' | 'freeze_started' };
 export type StyleKind = StyleFx['kind'];
 
 /** The life of each other effect in ticks. The data of the move can replace the life of a warp and of a strike. */
@@ -572,6 +581,24 @@ function strikeDrawing({ look: { tones }, w, h }: StrikeFx, { d, count }: Moment
   ];
 }
 
+/**
+ * The size of the burst at the start of a beam, in metres: a fixed part, and a part of the height of the hit box.
+ * `turn` is its turn in each drawing. A faster turn of the largest burst gives a flicker above the limit of rule L17.
+ */
+const BEAM_START = { size: 0.42, ofHeight: 0.5, turn: 0.12 } as const;
+
+/**
+ * The burst at the start of a beam to the right. Its rearmost ray touches x 0, the near side of the hit box, in each drawing.
+ * So the body of the attacker is free, and the burst closes into the round start of the beam.
+ */
+function beamStartDrawing({ tones, h }: BeamStartFx, { d, t }: Moment): FxPart[] {
+  const outline = pick(BURSTS.hyper, 0);
+  const turn = d * BEAM_START.turn;
+  const size = (BEAM_START.size + BEAM_START.ofHeight * h) * shrink(t, 0.25);
+  const back = Math.max(...outline.map(([x, y]) => y * Math.sin(turn) - x * Math.cos(turn)));
+  return bands(outline, tones, { x: back * size * (tones.rim === undefined ? 1 : RIM), turn, ...square(size) });
+}
+
 /** A ring with spikes that closes on the fighter at the start of a hyper. */
 function freezeDrawing({ t }: Moment): FxPart[] {
   const tones = STYLE_TONES.power;
@@ -606,7 +633,7 @@ function fallDrawing({ t }: Moment): FxPart[] {
 }
 
 function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
-  const { d, t } = now;
+  const { t } = now;
   switch (fx.kind) {
     case 'armor': return armorDrawing(fx.armorLeft, now);
     // The pool of the start stays open at its end, because `warp_out` closes it from there.
@@ -624,7 +651,7 @@ function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
     case 'strike': return strikeDrawing(fx, now);
     case 'launched': return launchDrawing(now);
     case 'knocked_down': return fallDrawing(now);
-    case 'beam_started': return bands(pick(BURSTS.hyper, 0), STYLE_TONES.power, { turn: d * 0.22, ...square(0.56 * shrink(t, 0.25)) });
+    case 'beam_started': return beamStartDrawing(fx, now);
     case 'freeze_started': return freezeDrawing(now);
   }
 }
