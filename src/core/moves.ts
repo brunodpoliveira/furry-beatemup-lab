@@ -63,7 +63,8 @@ export function moveSelect(state: GameState, f: FighterState, launched: readonly
  * A fighter in a plane change keeps its facing. On the tick after the change it is free, so it turns.
  */
 function turnsFirst(f: FighterState, fresh: readonly Button[]): boolean {
-  return f.grounded && (f.status === 'neutral' || f.status === 'guard' || isPlaneChangeOver(f)) && fresh.some((b) => ATTACK_BUTTONS.includes(b));
+  return f.grounded && (f.status === 'neutral' || f.status === 'guard' || f.status === 'crouch' || isPlaneChangeOver(f))
+    && fresh.some((b) => ATTACK_BUTTONS.includes(b));
 }
 
 /** Starts the next entry of the auto list, when a cancel rule of the move that plays permits it now. */

@@ -160,7 +160,7 @@ describe('the kinds of a content', () => {
   it('are one kind for two fighters with the same data, with any id, name, species, health and order of the keys', () => {
     const twin = testFighter('twin', {
       name: 'Twin', species: 'slime', health: 5, movement: {},
-      boxes: { push: { depth: 2500, w: 4500 }, air: { ...box.air }, stand: { ...box.stand } },
+      boxes: { push: { depth: 2500, w: 4500 }, air: { ...box.air }, crouch: { h: 10500, w: 5000 }, stand: { ...box.stand } },
     });
     expect(ids(twin)).toEqual({ players: ['fox'], dummies: ['fox'] });
   });
@@ -171,7 +171,8 @@ describe('the kinds of a content', () => {
     ['body plan', { bodyPlan: 'quad' }, true],
     ['body type', { bodyType: 'large' }, true],
     ['standing box', { boxes: { ...box, stand: { ...box.stand, h: 17001 } } }, true],
-    ['box in the air', { boxes: { ...box, air: { ...box.air, w: 5001 } } }, true],
+    ['crouch box', { boxes: { ...box, crouch: { ...box.crouch, h: 10501 } } }, true],
+    ['box in the air',{ boxes: { ...box, air: { ...box.air, w: 5001 } } }, true],
     ['push box', { boxes: { ...box, push: { ...box.push, depth: 2501 } } }, true],
   ] as const)('are two player kinds after a change of the %s', (_, change, isDummyKind) => {
     expect(ids(testFighter('other', change))).toEqual({ players: ['fox', 'other'], dummies: isDummyKind ? ['fox', 'other'] : ['fox'] });

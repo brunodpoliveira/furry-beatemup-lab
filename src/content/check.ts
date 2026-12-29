@@ -284,6 +284,17 @@ function checkGrab(m: Move, g: Grab, at: (message: string) => void): void {
   }
 }
 
+/** The crouch box is not higher than the stand box. After the body scale, it has the least height of the rules if the stand box is above it. */
+function checkCrouchBox({ boxes: { stand, crouch }, bodyType }: FighterDef, rules: Rules, at: (message: string) => void): void {
+  if (crouch.h > stand.h) at(`boxes.crouch: the height ${crouch.h} is more than the height ${stand.h} of the stand box`);
+  // The rounding of `mulPermille` in the core.
+  const scaled = (h: number): number => Math.trunc((h * rules.bodyScalePermille[bodyType]) / 1000);
+  const { minHeightTmm } = rules.crouch;
+  if (scaled(crouch.h) < minHeightTmm && scaled(stand.h) > minHeightTmm) {
+    at(`boxes.crouch: the height ${scaled(crouch.h)} after the body scale is less than crouch.minHeightTmm ${minHeightTmm} of the rules`);
+  }
+}
+
 /** The rules between two movement values must stay true with the values of the fighter. */
 function checkFighterMovement(own: NonNullable<FighterDef['movement']>, shared: Movement, at: (message: string) => void): void {
   const { ticks, minSpeedY } = shared.followJump;
@@ -520,6 +531,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       problems.push({ file: 'fighters.json', message: `${f.id}: ${message}` });
     };
     if (!styles.has(f.styleId)) at(`unknown style "${f.styleId}"`);
+    checkCrouchBox(f, bundle.rules, at);
     if (f.movement) checkFighterMovement(f.movement, bundle.rules.movement, at);
   }
   for (const need of REQUIRED_FIGHTERS) {

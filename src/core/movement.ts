@@ -1,4 +1,4 @@
-// Movement in the belt: walk, facing and lock, guard status, dash, back dash, jump, gravity, friction, walls (GDD, sections 5 and 6),
+// Movement in the belt: walk, facing and lock, guard status, crouch, dash, back dash, jump, gravity, friction, walls (GDD, sections 5 and 6),
 // and the plane change (docs/CONTRACT.md, "The plane change").
 // The signatures are part of the M2 contract.
 
@@ -27,7 +27,7 @@ export function movementTick(state: GameState, f: FighterState, ctx: StepContext
   const flight = f.grounded ? undefined : flightOf(f, ctx);
   if (isRunning(f, ctx) && f.input.held.x !== f.facing) stopRun(state, f, events);
   if (f.status === 'plane' || startPlaneChange(state, f, ctx, events)) planeTick(state, f, ctx, events);
-  else if (f.grounded && (f.status === 'neutral' || f.status === 'guard')) freeTick(state, f, ctx, events);
+  else if (f.grounded && (f.status === 'neutral' || f.status === 'guard' || f.status === 'crouch')) freeTick(state, f, ctx, events);
   else if (f.grounded && f.status === 'dash') tryJump(state, f, ctx, events);
   else if (f.status === 'air' && canAirJump(f, ctx) && freshPresses(f.input).includes('jump')) startAirJump(state, f, ctx, events);
   else if (f.status === 'air') {
@@ -132,19 +132,23 @@ function tellPlaneChangeDone(state: GameState, f: FighterState, events: GameEven
   emit(state, events, 'plane_change_ended', { fighter: f.id, plane: f.planeTo, reason: 'done' });
 }
 
-/** The held input of a free fighter on the ground: guard, turn, jump, dash, then the walk speed. */
+/**
+ * The held input of a free fighter on the ground: guard or crouch, turn, jump, dash, then the walk speed.
+ * The stick at Down is the crouch, also with left or right. The guard button wins over it. A crouching fighter does not walk.
+ */
 function freeTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const rules = movementOf(f, ctx);
   const { held } = f.input;
   const guard = isHeld(f.input, 'guard');
-  setStatus(state, f, guard ? 'guard' : 'neutral', 0, events);
+  const crouch = !guard && held.z === 1;
+  setStatus(state, f, guard ? 'guard' : crouch ? 'crouch' : 'neutral', 0, events);
   turn(state, f, events);
   if (tryJump(state, f, ctx, events)) return;
   if (doubleTap(f.input.history, guard ? -1 : 1, state.tick, rules.dashTapTicks)) {
     startDash(state, f, guard, ctx, events);
     return;
   }
-  const part = guard ? rules.lockWalkPermille : 1000;
+  const part = guard ? rules.lockWalkPermille : crouch ? 0 : 1000;
   f.vel.x = mulPermille(buffedSpeed(f, held.x * rules.walkSpeedX, ctx), part) || 0; // Never -0.
   f.vel.z = 0; // The stick does not move a fighter in depth. Only the plane change does.
 }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FighterMovementSchema, MovementSchema } from '../src/content/schema.ts';
-import { DEPTH_WALK_KEY as KEY, runMode, walk } from '../tools/planes-data.ts';
+import { crouch, crouchHeight, DEPTH_WALK_KEY as KEY, runMode, walk } from '../tools/planes-data.ts';
 import { testRules } from './helpers/bundle.ts';
 
 describe('the mode walk', () => {
@@ -24,6 +24,53 @@ describe('the mode walk', () => {
 
   it('stops at a value that it cannot remove', () => {
     expect(() => walk(`{ "a": 1, "${KEY}": "fast" }`)).toThrow(/does not remove exactly/);
+  });
+});
+
+describe('the mode crouch', () => {
+  const bodyScalePermille = { cub: 750, normal: 1000, large: 1250 };
+  const change = (file: string, text: string): ReturnType<typeof crouch> => crouch(text, { file, bodyScalePermille });
+  const fighter = (boxes: string, bodyType = 'normal'): string => `{ "bodyType": "${bodyType}", "boxes": ${boxes} }`;
+
+  it.each([
+    ['a biped', 17000, 1000, 10500],
+    ['a large biped', 17000, 1250, 10500],
+    ['a cub', 17000, 750, 10500],
+    ['a quadruped', 10500, 1000, 7000],
+    ['a large quadruped', 10500, 1250, 6500],
+    ['the cub of a quadruped', 10500, 750, 9334],
+    ['a tentacle body', 11600, 1000, 7100],
+    ['a slime', 7800, 1000, 7000],
+    ['a body that stands under the least height', 6000, 1000, 6000],
+    ['a cub that stands under the least height', 9000, 750, 9000],
+  ])('gives %s with the stand height %i and the scale %i the height %i', (_name, stand, scale, height) => {
+    expect(crouchHeight(stand, scale)).toBe(height);
+  });
+
+  it.each([
+    ['on lines of their own', '{\n  "stand": { "w": 5, "h": 17000 },\n  "air": { "w": 1 }\n}', '{\n  "stand": { "w": 5, "h": 17000 },\n  "crouch": { "w": 5, "h": 10500 },\n  "air": { "w": 1 }\n}'],
+    ['on one line', '{ "stand": { "w": 5, "h": 17000 }, "air": 1 }', '{ "stand": { "w": 5, "h": 17000 }, "crouch": { "w": 5, "h": 10500 }, "air": 1 }'],
+    ['with the stand box as the last one', '{ "stand": { "w": 5, "h": 17000 } }', '{ "stand": { "w": 5, "h": 17000 }, "crouch": { "w": 5, "h": 10500 } }'],
+    ['with the line ends of Windows', '{\r\n  "stand": { "w": 5, "h": 17000 }\r\n}', '{\r\n  "stand": { "w": 5, "h": 17000 },\r\n  "crouch": { "w": 5, "h": 10500 }\r\n}'],
+    ['with an old crouch box', '{ "stand": { "w": 5, "h": 17000 }, "crouch": { "w": 5, "h": 9 }, "air": 1 }', '{ "stand": { "w": 5, "h": 17000 }, "crouch": { "w": 5, "h": 10500 }, "air": 1 }'],
+  ])('writes the box after the stand box %s, and keeps the other text', (_name, before, after) => {
+    const [old, now] = [before, after].map((boxes) => `[${fighter(boxes)}, ${fighter(boxes, 'large')}]\n`) as [string, string];
+    expect(change('fighters.json', old)).toEqual({ text: now, counts: { crouch: 2 } });
+    expect(change('fighters.json', now)).toEqual({ text: now, counts: { crouch: 0 } });
+  });
+
+  it('writes the least height after the body scales of the rules, and changes no other file', () => {
+    const rules = '{\n  "a": 1,\n  "bodyScalePermille": { "cub": 750 }\n}\n';
+    const text = '{\n  "a": 1,\n  "bodyScalePermille": { "cub": 750 },\n  "crouch": { "minHeightTmm": 7000 }\n}\n';
+    expect(change('rules.json', rules)).toEqual({ text, counts: { crouch: 1 } });
+    expect(change('rules.json', text)).toEqual({ text, counts: { crouch: 0 } });
+    expect(change('moves.json', rules)).toEqual({ text: rules, counts: { crouch: 0 } });
+  });
+
+  it('stops at a crouch box in another place, and at a body type with no scale', () => {
+    const other = `[${fighter('{ "crouch": { "w": 5, "h": 9 }, "stand": { "w": 5, "h": 17000 } }')}]`;
+    expect(() => change('fighters.json', other)).toThrow(/does not write exactly one key "crouch"/);
+    expect(() => change('fighters.json', `[${fighter('{ "stand": { "w": 5, "h": 17000 } }', 'giant')}]`)).toThrow(/no body scale for the body type "giant"/);
   });
 });
 

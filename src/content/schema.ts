@@ -171,6 +171,11 @@ export const RulesSchema = z.strictObject({
   }),
   /** The scale of the boxes for each body type. */
   bodyScalePermille: z.strictObject({ cub: pos, normal: pos, large: pos }),
+  /**
+   * minHeightTmm: the least height of a crouch box after the body scale, for a body that stands higher than that. Only the content
+   * check reads it. `tools/planes-data.ts` writes it. Proposal, not confirmed by Bruno.
+   */
+  crouch: z.strictObject({ minHeightTmm: pos }),
 });
 
 // --- moves.json ------------------------------------------------------------------------------------------------
@@ -453,6 +458,11 @@ export const FighterSchema = z.strictObject({
   boxes: z.strictObject({
     /** The body on the ground: a box with its centre on the fighter position. */
     stand: z.strictObject({ w: pos, h: pos, depth: pos }),
+    /**
+     * The low body on the ground (`isLow` in src/core/posture.ts). It has the depth of the stand box.
+     * `tools/planes-data.ts` writes it. Proposal, not confirmed by Bruno.
+     */
+    crouch: z.strictObject({ w: pos, h: pos }),
     air: z.strictObject({ w: pos, h: pos, depth: pos }),
     /** Keeps two fighters apart on the ground. */
     push: z.strictObject({ w: pos, depth: pos }),
