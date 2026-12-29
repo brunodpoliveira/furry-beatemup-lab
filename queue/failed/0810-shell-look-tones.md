@@ -23,7 +23,10 @@ The toon material shows each color as four flat tones with a hue shift (L1 to L8
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The first run made the complete work, and its verify is CLEAN. It ended as `partial` only because its shell refused `python3`. The lead measured item 5 on its picture `fox.png`: a mean saturation of 63 percent, and 100 percent for the light dots. So item 5 passes.
+- Start from `main`, and bring back the three files of the first run. They are in the commit `0e06720` of this repo: `git show 0e06720:src/shell/rig/tones.ts`, `git show 0e06720:src/shell/rig/toon.ts` and `git show 0e06720:tests/shell-rig-tones.test.ts`. Write each file with the same text. Do not design the work again.
+- Its report is `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0810-shell-look-tones/20261229-020437/builder-report.md`. Check that `git diff 0e06720 -- src/shell/rig tests/shell-rig-tones.test.ts` is empty, and then run the proofs again: verify, the pictures and `fb perf`.
+- The pictures of all 17 fighters of the first run are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0810-shell-look-tones/shots/`, in the folders `20261229-021829-shots-833449` and `20261229-021712-shots-832473`. They show the same code. So name them in the report for item 4, and take only the pictures of the fox and of the flash again.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/LOOK.md`. Its part "Tasks" has this task as `1`, and the sections before it give each rule and each table.
 
 The files of this task: `src/shell/rig/toon.ts`, `src/shell/rig/tones.ts` (new), `tests/shell-rig-tones.test.ts` (new).
@@ -65,17 +68,17 @@ The acceptance items, from the design text:
 - This task changes only how the shell draws. The core, the content and the drivers stay the same, and no golden hash changes.
 - A tick number of the design text is from the `main` of 2026-12-28 at 17:00. Other tasks change the bot, so the same moment can have another tick in your `main`. Find it in the `events.jsonl` of `pnpm fb run training --seed 1`, and give each new number in the report.
 - Each new file of the shell needs a row in `docs/CONTRACT.md`, section 7. That file is lead-only: write the request under LEAD-REQUESTS.
-- The measure scripts are `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/tools/stats.py` (a whole frame), `fighter_stats.py` (one body) and `edge.py` (a line). Run each one with `python3` and the full path.
+- Your shell refuses `python3`, so use the same measurements in TypeScript: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/tools/measure.ts`, with no other command before it on the line. `stats full FILES...` is `stats.py` (a whole frame). `fighter FILE x0,y0,x1,y1 0.27` is `fighter_stats.py` (one body, the box in dots). `edge FILE row INDEX FROM TO` or `edge FILE col INDEX FROM TO` is `edge.py` (a line). The lead compared them with the Python scripts on real pictures: the numbers are the same. If your shell refuses this command too, write the path of the picture and the box in the report: the lead measures it, and the task is not `partial` for that reason.
 - The frame budget does not change: `pnpm fb perf` must be CLEAN.
 - `src/shell/rig/tones.ts` is in a pure folder of the shell: no `three`, no DOM, no clock. `src/shell/rig/toon.ts` is not pure, and it can use `three`.
 - The design text says 16 models. Your `main` can have more fighters. Take a picture of each fighter id of `content/fighters.json`.
 
 ## Open questions
 
-## Runner report (2026-12-29T05:29:31.518Z)
+## Runner report (2026-12-29T06:22:09.616Z)
 
 - Result: FAILED
-- Reason: the builder reported STATUS: partial
-- Run folder: runs/task-0810-shell-look-tones/20261229-020437
-- Time: 24.9 min. Tokens: 3.60 M.
+- Reason: proof failed: "pnpm fb shots --shot fox 'p1=fox&p2=dummy&seed=1&skip=30&pause=1'" (exit 1), see proof-3.log
+- Run folder: runs/task-0810-shell-look-tones/20261229-030201
+- Time: 20.1 min. Tokens: 1.76 M.
 - The branch task/0810-shell-look-tones stays for review.
