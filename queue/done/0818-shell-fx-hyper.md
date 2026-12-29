@@ -8,6 +8,7 @@ owns:
   - src/shell/look/hyper-back.ts
   - tests/shell-feel.test.ts
   - tests/shell-effects.test.ts
+  - src/shell/look/fx-shapes.ts
 depends: [0817-shell-fx-beam]
 merge: authorized
 timeout_min: 120
@@ -31,7 +32,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/LOOK.md`. Its part "Tasks" has this task as `9`, and the sections before it give each rule and each table.
 - The task `0817-shell-fx-beam` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0817-shell-fx-beam/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/feel.ts`, `src/shell/effects.ts`, `src/shell/look/hyper-back.ts` (new), `tests/shell-feel.test.ts`, `tests/shell-effects.test.ts`.
+The files of this task: `src/shell/view.ts`, `src/shell/feel.ts`, `src/shell/effects.ts`, `src/shell/look/hyper-back.ts` (new), `tests/shell-feel.test.ts`, `tests/shell-effects.test.ts`, `src/shell/look/fx-shapes.ts`.
 
 The acceptance items, from the design text:
 
@@ -57,7 +58,8 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -75,5 +77,14 @@ The acceptance items, from the design text:
 - Bruno chose a dot of 2 pixels on 2026-12-28 (`docs/RULINGS.md`, round 15). The lead reads this as option (b) of question 2: fighters at 40 percent of the picture height. He did not answer the other questions yet. For those, build with the recommended option: stages of flat shapes in code, black fire for the power of Blackfire, and no blood. Keep each of these values in one table, so one line changes it later.
 - If the field `hyperKind` of the hypers design is in the content of your `main`, the pattern function reads the kind of a hyper from that field. If it is not, read the move type and the grab flag, as the design text says.
 - The table of main hues has a fighter id as its key. That is allowed in a table of the shell. A fighter that the table does not have gets a default hue.
+- Task `0816` moved the drawings of all effects into `src/shell/look/fx-shapes.ts`. The lead added that file to `owns`. Change it only if the flash of the freeze (`freezeDrawing`) must agree with the rays.
+- Task `0814` gave each model a palette and a second color set for a mirror match. The hue of the pattern is opposite to the hue that the fighter shows. So the second fox (blue) gets an orange pattern.
 
 ## Open questions
+
+## Runner report (2026-12-29T10:54:15.955Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-075216-verify-1000086 (119.2 s, 305.1 CPU s))
+- Run folder: runs/task-0818-shell-fx-hyper/20261229-073118
+- Time: 23.0 min. Tokens: 7.18 M.
