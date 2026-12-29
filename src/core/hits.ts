@@ -416,7 +416,7 @@ function endCombo(state: GameState, f: FighterState, events: GameEvent[]): void 
     return;
   }
   emit(state, events, 'combo_ended', { target: f.id, hits, damage });
-  f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 };
+  f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1, shoves: 0 };
   f.spikesTaken = 0;
   if (f.control === 'dummy') state.training.comboEndedTick = state.tick;
 }

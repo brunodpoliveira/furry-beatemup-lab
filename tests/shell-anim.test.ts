@@ -47,6 +47,7 @@ const movesOf = (id: string): readonly Move[] => {
 /** The compiler wants every status here, so a new status needs a clip. */
 const STATUSES = Object.keys({
   neutral: 0, dash: 0, backdash: 0, air: 0, guard: 0, move: 0, hitstun: 0, blockstun: 0, launched: 0, knockdown: 0, getup: 0, thrown: 0,
+  plane: 0, jumpstart: 0, crouch: 0,
 } satisfies Record<FighterStatus, 0>) as FighterStatus[];
 
 function fighter(over: Partial<FighterState> = {}): FighterState {
@@ -162,6 +163,12 @@ describe('the clips', () => {
   it('cover each fighter status', () => {
     expect(Object.keys(STATUS_CLIPS).sort()).toEqual([...STATUSES].sort());
     for (const status of STATUSES) expect(STATUS_CLIPS[status].motion.keys.length).toBeGreaterThan(0);
+  });
+
+  it('show the stand for a crouch and a jump startup, and the dash for a plane change', () => {
+    expect(STATUS_CLIPS.crouch).toBe(STATUS_CLIPS.neutral);
+    expect(STATUS_CLIPS.jumpstart).toBe(STATUS_CLIPS.neutral);
+    expect(STATUS_CLIPS.plane).toBe(STATUS_CLIPS.dash);
   });
 
   it.each(STYLES)('cover each move of the style $id, and no other move', ({ rig, moves }) => {

@@ -18,6 +18,7 @@
     "backdashSpeed": 800,
     "backdashTicks": 14,
     "backdashSafeTicks": 6,
+    "jumpStartTicks": 0,
     "jumpSpeedY": 1188,
     "jumpSpeedX": 400,
     "airJumps": 1,

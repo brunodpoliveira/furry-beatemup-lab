@@ -277,7 +277,7 @@ describe('the damage, the combo and the meter of an armored hit', () => {
       const sim = new Sim(context({ dummy }));
       // The fifth hit of a combo.
       Object.assign(sim.dummy, { status: 'hitstun', ticksLeft: 30 });
-      sim.dummy.combo = { hits: 4, damage: 200, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0 };
+      sim.dummy.combo = { hits: 4, damage: 200, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0, shoves: 0 };
       sim.jab();
       const { damage, scalePermille, comboHits } = sim.one('hit').detail;
       return { damage, scalePermille, comboHits, combo: sim.dummy.combo, health: sim.dummy.health, meter: sim.f.meter };

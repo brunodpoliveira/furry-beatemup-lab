@@ -6,7 +6,7 @@ The lead owns this file. Agents read it before every task and ask for changes in
 
 | Module | Paths | Owner | Notes |
 |---|---|---|---|
-| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `easy.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
+| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `easy.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `planes.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
 | core: skeleton | `src/core/game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` | lead only | The step order, the lookup tables, the box rules, the status change, the hash and the generator |
 | core: contracts | `src/core/contracts/` | lead only | State types, event names, command types |
 | content: data | `content/*.json` | furry-beatemup-content | `rules.json`, `moves.json`, `styles.json`, `fighters.json` |
@@ -89,6 +89,13 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `grab_connected` | attacker, target, moveId, hide (true: the target has no body for the hold), holdTicks. After "on hit, grab", the `hit` comes before it on the same tick. | core: hits |
 | `grab_missed` | attacker, moveId. It comes on the last active frame, when the move took no target. For a grab with more than one active frame, it comes one time: in a hit stop on that frame, it waits for the end of the stop. A landing before that frame gives no event. Two fighters that grab each other on their last active frame both emit it. A strike or a rush with grab data does not emit it. | core: hits |
 | `grab_ended` | attacker, target, moveId, hide, end (`throw`, `slam`, `release`, `pin`, or `broken`: a hit took the move of the attacker) | core: hits |
+| `plane_change_started` | fighter, from, to (plane numbers: 0 back, 1 middle, 2 front). Tick 1 of a plane change. | core, not yet: see "The names of the plane change" below |
+| `plane_changed` | fighter, from, to. Tick 7 of a plane change. It also comes on the tick when a shove or the pull of a hold moves a target to another plane. | core, not yet |
+| `plane_change_ended` | fighter, plane (where it is), reason (`done`: tick 17, or a move that starts from tick 12, `hit`, `grab`, `guard`: a press of the guard button in the startup, `move`: the start of a shove in the startup) | core, not yet |
+| `plane_change_refused` | fighter, side (`back` or `front`). The tick of a press toward a plane that is not there. | core, not yet |
+| `plane_miss` | attacker, target, moveId. The box of a strike crosses the body in x and y, but not in z. It comes on the first active frame of the hit window. It changes no state. | core, not yet |
+| `guard_failed` | attacker, target, moveId, level (`low`: it beats the stand guard, `over`: it beats the crouch guard). It comes before the `hit` event of that hit. | core, not yet |
+| `shoved` | attacker, target, moveId, from, to (plane numbers), slide (`moved`, `edge`: the target is on the last plane of that side, `combo`: a second shove in one combo). It comes on the tick of the hit. With `edge` and `combo`, the target gets a knockdown and no slide. With `edge`, `to` is equal to `from`. A guarded hit, a hit that armor takes and a hit on a target in the air give no `shoved`. | core, not yet |
 | `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
 | `training_setting_changed` | setting (dummy-mode, meter-mode, input-mode), value, fighter (only for `input-mode`) | core: training |
 | `fighter_changed` | fighter (the place), from, to (fighter ids). A `training_reset` with the cause `command` follows on the same tick. | core: training |
@@ -212,6 +219,20 @@ Proposal, not confirmed by Bruno (task 0722). `docs/GDD.md`, section 7, has the 
 - `projectile.volley` has `count` and `gapTicks`. `firesOn` in `src/core/objects.ts` gives the frames on which an object leaves.
 - An object does not leave while the fighter has `projectile.max` objects of the move in the room. The move does not fire that object later.
 - The content check wants `(count - 1) * gapTicks + 1` active frames or more, and a `max` of `count` or more.
+
+### The names of the plane change
+
+Proposal, not confirmed by Bruno (task 1101). The seven events from `plane_change_started` to `shoved` are part of this proposal. No rule sets these names or emits these events yet. Later tasks add the rules.
+
+- `FighterStatus` has three new values: `plane` (a plane change), `jumpstart` (the startup of a jump) and `crouch`. Of these three, only `crouch` is free (`isFree`).
+- `FighterState.planeTo` is the number of the plane to which the fighter goes, or -1.
+- `FighterState.shoveTicks` is the ticks left of the slide after a shove, or 0.
+- `ComboState.shoves` counts the shoves of a combo. It is 0 at the start of a combo.
+- A `training-reset` sets the two fields and the count to their start values.
+- `rules.movement.jumpStartTicks` is the ticks on the ground before a jump. The schema permits 0 to 10, and the value is 0.
+- `src/core/planes.ts` gives the plane of a z value. It reads `rules.planes`.
+- In the pose tables of the shell, `crouch` and `jumpstart` show the clip of `neutral`, and `plane` shows the clip of `dash`.
+- The state version is 14 since this change.
 
 ## 4. Budgets
 

@@ -471,7 +471,7 @@ describe('data shape: a grab with the targets "air"', () => {
     sim.motion('rise', 'mp');
     Object.assign(sim.dummy, { status: 'launched', grounded: false, knockdownOnLanding: true });
     Object.assign(sim.dummy.pos, { y: 12000 });
-    sim.dummy.combo = { hits: 1, damage: 80, scalePermille: 1000, gravityPermille: 1000, lastHitTick: 0 };
+    sim.dummy.combo = { hits: 1, damage: 80, scalePermille: 1000, gravityPermille: 1000, lastHitTick: 0, shoves: 0 };
     sim.untilEvent('grab_connected');
     expect(sim.dummy.combo).toMatchObject({ hits: 2, damage: 190, gravityPermille: 1080 });
     expect(sim.untilEvent('grab_ended').detail.end).toBe('slam');

@@ -47,6 +47,11 @@ export const MovementSchema = z.strictObject({
   backdashTicks: pos,
   /** No hit touches the fighter for this number of ticks at the start of a back dash. */
   backdashSafeTicks: nat,
+  /**
+   * The ticks on the ground before a jump from the ground leaves it. 0: the fighter leaves the ground at once.
+   * No rule reads it yet. Proposal, not confirmed by Bruno.
+   */
+  jumpStartTicks: nat.max(10),
   jumpSpeedY: pos,
   jumpSpeedX: nat,
   /** The jumps that a fighter has in the air, with the speeds of a normal jump. A landing gives them back. 0: no jump in the air. */

@@ -42,6 +42,14 @@ export const EVENT_NAMES = [
   'grab_connected',
   'grab_missed',
   'grab_ended',
+  // The planes, the guard levels and the shove. No rule emits them yet.
+  'plane_change_started',
+  'plane_changed',
+  'plane_change_ended',
+  'plane_change_refused',
+  'plane_miss',
+  'guard_failed',
+  'shoved',
   // M2: training
   'training_reset',
   'training_setting_changed',

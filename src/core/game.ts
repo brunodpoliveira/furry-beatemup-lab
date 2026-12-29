@@ -58,7 +58,9 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     spikesTaken: 0,
     heldBy: -1,
     heldMove: -1,
-    combo: { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 },
+    planeTo: -1,
+    shoveTicks: 0,
+    combo: { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1, shoves: 0 },
     input: { held: { x: 0, z: 0, buttons: 0 }, stopTicks: 0, history: [], presses: [] },
   };
 }
@@ -69,7 +71,7 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
   player.inputMode = config.playerInputMode ?? 'manual';
   player.meter = clamp(config.playerMeter ?? 0, 0, bars * barPoints);
   return {
-    version: 13,
+    version: 14,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),
