@@ -355,3 +355,162 @@ Lead notes:
 - The word of Bruno for a push after each merged task is in force (round 11). This commit goes to GitHub with the next such push.
 - The tasks of the title room and of the themes room have no merge word yet.
 
+## Round 17 — the title is one entry of a series (2026-12-28)
+
+The lead asked for a title or a word that sounds right, because Bruno liked no title of the first list (round 16). Bruno wrote at about 19:10:
+
+> i prefer something that implies an ongoing series, and this is just the latest entry, if that makese sense? apologies for the vagueposting, i't just that i'm finding the style as i see what i don't like
+
+| Point | Status |
+|---|---|
+| The form of the title | CANON. The title reads as the latest entry of an ongoing series. |
+| The series name, the entry mark and the number | OPEN. The title room makes a second list in this form (`runs/design/story/TITLE.md`). |
+| The method of Bruno | He finds the style when he sees what he does not like. So a room gives him short lists with different kinds, and it asks which one is nearest. |
+
+Lead notes:
+
+- The reading of the lead, not the words of Bruno: the form has a series name, an entry mark (a number, an edition word or a year) and an optional subtitle.
+- No older game of the series exists. The copyright line of the cabinet keeps the true year.
+
+## Round 18 — three fixed planes, up is the jump, down is the crouch (2026-12-28)
+
+Bruno wrote at about 19:16, while the lead worked. The text between the two parts of his message is a text that he pasted:
+
+> i want a change from design:
+>
+> Instead of free Z-axis movement like Final Fight or Streets of Rage, players hop between three fixed planes — foreground, middleground, background — using the L and R shoulder buttons, with Up as jump and Down as crouch just like a fighting game.
+>
+> Because most attacks only connect on the plane they originate from, lane-shifting doubles as both offense and evasion, letting you slip out of a crowd or flank enemies.
+>
+> ; do the change once the other tasks are done
+
+| Point | Status |
+|---|---|
+| The planes | CANON. Three fixed planes replace the free move in depth: front, middle and back. This replaces "Belt scroll with depth" of round 1. |
+| The plane change | CANON. Two buttons move the fighter to the next plane. The text names the two shoulder buttons of a gamepad. OPEN: the two keys of the keyboard, and the rules of the change (its time, its limits, a hit on the fighter during it). |
+| The jump | CANON. Up is the jump. This replaces "Jump is a button" of round 1. OPEN: the use of the old jump key. |
+| The crouch | CANON. Down is the crouch. This replaces "No crouch" of round 2. OPEN: crouch moves, and a high and a low guard. |
+| The hits | CANON. Most attacks connect only on the plane where they start. OPEN: which attacks reach another plane. |
+| The purpose | CANON. A plane change is attack and defense: the fighter leaves a crowd, or it comes at an enemy from another plane. |
+| The time | CANON. The change runs after the other tasks. |
+
+Lead notes:
+
+- A design room writes the rules, the questions and the tasks first: `runs/design/lanes/LANES.md`. Then the tasks are ready when the queue is empty.
+- A known brawler of 1996 has this plane rule. The game takes the rule only, as the originality rule of `CLAUDE.md` says.
+- The core has the depth as the number `z` of a position, and each box has a half width in depth. The room judges if a plane is a fixed depth.
+- The tasks in the queue build on the free depth until the change. The room lists the parts that the change replaces.
+- The merge of the plane tasks has no word of Bruno yet.
+
+## Round 19 — the name of the game (2026-12-28)
+
+The lead showed six examples of a series title at 19:29. It said that nobody checked the names against other works yet. One example was `FUR & IRON '99`. Bruno wrote at about 19:42:
+
+> the game is name Fur & Iron
+
+| Point | Status |
+|---|---|
+| The name of the game | CANON. `FUR & IRON`. |
+| The entry mark and the subtitle | OPEN. The example had the year `'99`, and Bruno gave the name with no mark. Round 17 asks for a title that reads as the latest entry of a series. |
+| The check against other works | The lead made a first check with two web searches. No work has this name. Three games have near names: two games of 2025 with the form "Fur and" plus one word, and one game of 2021 with the form "Tails of Iron". The title room makes the full check. |
+
+Lead notes:
+
+- The cabinet font has no sign `&` (`src/shell/arcade/pixel-font.ts`). A task adds it.
+- The cabinet shows the working title until a task changes `content/arcade.json`. That task has no merge word yet.
+- The repo, the package and the page titles keep their names until Bruno asks for a change.
+
+## Round 20 — the title is FUR & IRON: REPRISAL, with no tagline (2026-12-28)
+
+The lead showed six complete titles of the title room, each with a tagline, and asked which one Bruno takes. It also asked for the merge word of the task `0719-arcade-title-name`. Bruno wrote at about 20:16:
+
+> REPRISAL, no tagline
+
+| Point | Status |
+|---|---|
+| The title | CANON. `FUR & IRON: REPRISAL`. It was place 5 of the list: a word for a return. |
+| The tagline | CANON. The game has no tagline. The line `THEY CAME BACK FOR EVERYTHING.` is out. |
+| The merge of the title task | OPEN. The message has no word about it, so the task file has no merge marker. |
+
+Lead notes:
+
+- The title room found a film of 2018 and two small games with the name `REPRISAL`, and no fight game. It makes one more search.
+- On the cabinet, `FUR & IRON` is the title line and `REPRISAL` is the subtitle line. The data has both fields now.
+
+## Round 21 — all theme groups, the recommended ones first (2026-12-28)
+
+The lead showed the result of the themes research (`runs/design/themes/THEMES.md`) and asked: "Which theme groups come first: SIZE, HOLDS, POWER and PAWS (recommended), SWALLOW and SIZE, or CHANGE and MIND?" Bruno wrote at about 20:17:
+
+> theme groups:all of them, the recommenede ones first
+
+| Point | Status |
+|---|---|
+| The theme groups | CANON. The game gets all nine groups: SIZE, HOLDS, POWER, PAWS, SWALLOW, CHANGE, MIND, SCENT and PUFF. |
+| The order | CANON. SIZE, HOLDS, POWER and PAWS come first. |
+| The other four questions of the research | OPEN: how strong the display is, if enemies use the moves on the player, if the groups are on at the start, and the new looks of the creator. The lead builds with the recommended answers until Bruno answers. |
+| The merge of the theme tasks | OPEN. The message has no word about it. |
+
+Lead notes:
+
+- The six limits of `runs/design/themes/THEMES.md`, part 1, bind each theme task: each fighter is an adult, the game shows no nudity and no sex act, and a grab in a fight is combat.
+- The themes room writes the task list now. The tasks run after the packs that they need: the hands, the look, the hypers, the slime and the tentacle tasks. The plane change of round 18 runs after them.
+
+## Round 22 — the word for the merge of the title task and of the theme tasks (2026-12-28)
+
+The lead told Bruno that a stealth game got a new version in 2023 with the subtitle `REPRISAL`, and that it keeps the word unless he gives another one. Then it asked: "Do you want me to merge the title task `0719-arcade-title-name` and the theme tasks into `main` when their checks pass, as for the other packs?" Bruno wrote at about 20:39:
+
+> merge when done
+
+| Point | Status |
+|---|---|
+| The merge of the title task | CANON. The task `0719-arcade-title-name` gets the marker `merge: authorized`. |
+| The merge of the theme tasks | CANON. Each theme task (0900 and up) gets the marker. Its branch goes to `main` when the builder, the critic and verify pass. |
+| The word `REPRISAL` | Bruno saw the fact about the stealth game and named no other word. The title stays `FUR & IRON: REPRISAL`. |
+
+Lead notes:
+
+- This word does not cover the tasks of the three planes (round 18) or the tasks of the story cards.
+
+## Round 23 — the other four questions of the themes: the recommended answers (2026-12-28)
+
+At 20:18 the lead wrote about the themes: "Your other four questions are open. I build with the recommended answers". It named the four answers. Bruno wrote at about 20:40:
+
+> other four questions: the recommended route
+
+The full questions are in `runs/design/themes/THEMES.md`, "Questions for Bruno", 2 to 5.
+
+| Point | Status |
+|---|---|
+| How strong is the display? | CANON. A clear cue: each theme special has a named look, a pose and a screen word. Only a hyper and a Closing Look make the theme the center of the picture. |
+| Do enemies use these moves on the player? | CANON. Yes, with the struggle rule: each press of the player makes a hold shorter. The two lieutenants and the boss use them first. |
+| Are the theme groups on at the start? | CANON. Yes. The page THEMES of the service menu turns a group off. |
+| Which new looks does the creator get? | CANON. The build first, then the material. Both change the look only. |
+
+Lead notes:
+
+- The reading of the lead: "other four questions" means the questions 2 to 5 of the themes, because the lead used these words for them. The open questions about the story are not answered.
+
+## Round 24 — the five answers about the three planes (2026-12-28)
+
+The lead showed five questions of the planes design (`runs/design/lanes/LANES.md`), each with the options (a), (b) and (c). The lead recommended (a) for each one. Bruno wrote at about 21:15:
+
+> 1b,c 2c, 3a 4a 5c
+
+| Question | Status |
+|---|---|
+| 1. How deep is the crouch? | CANON: (b) and (c). Each style gets six crouch normals. The game gets a high and a low guard. This replaces "No high and low guard" of round 2. |
+| 2. Which attacks reach another plane? | CANON: (c). The wide moves reach the next plane, and each hyper reaches each plane. |
+| 3. How safe is a plane change? | CANON: (a). No safe tick: 17 ticks with no guard, and an attack can start from tick 12. |
+| 4. Which keys and which gamepad buttons? | CANON: (a). `Q` and `E` change the plane, and `Space` stays a jump key. On the gamepad, LB and RB change the plane. PROPOSED: the rest of the gamepad table of the design, because the chat did not show it to Bruno. LT and RT are the heavy attacks, LB with RB is the guard, and the click of the left stick is the jump button. |
+| 5. Can a hit or a throw send its target to another plane? | CANON: (c). Each style gets one shove move, which sends a target on the ground to the next plane. |
+
+Lead notes:
+
+- The planes room now writes the rules and the tasks for these answers. The first text had 33 tasks for the answers (a). The room estimated about 53 more tasks: 28 for the crouch normals, 17 for the two guards and 8 for the shoves.
+- Each number of the design is still a proposal, apart from the numbers in the table.
+- The message has no word about the merge of the plane tasks, so the lead asked again. The question named the commit and the push of this file (rounds 17 to 24), and the merge of the plane tasks. Bruno wrote at about 21:16:
+
+> commit, push, merge when passes
+
+- So each plane task gets the marker `merge: authorized`. Its branch goes to `main` when the builder, the critic and verify pass.
+
