@@ -2,7 +2,7 @@
 // One tick is always 1/60 of a game second, and the game speed sets the ticks in one real second. A key change applies at the next tick.
 
 import arcadeJson from '../../content/arcade.json';
-import { checkArcade, type ArcadeData } from '../arcade/index.ts';
+import { checkArcade, type ArcadeData, type LayoutId } from '../arcade/index.ts';
 import { createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameConfig, type GameState, type InputState } from '../core/index.ts';
 import { fighterKeyCommand, keyFrameCommands, makeKeyPlayer, trainingKeyCommand, type KeyPlayer } from '../drivers/keys.ts';
 import { withOpponent } from '../drivers/signature.ts';
@@ -12,13 +12,14 @@ import { createFeel } from './feel.ts';
 import { createGamepadReader, type PadReading } from './gamepad.ts';
 import { fighterErrors, parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
-import { DEFAULT_LAYOUT, gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, LAYOUTS, nextLayout, type PresetId } from './input.ts';
+import { gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, RESERVED_KEYS, type KeyLayout } from './input.ts';
 import { layoutNames, PAD_NAMES, type ButtonNames } from './move-list.ts';
 import { createMovePanel } from './move-panel.ts';
+import { createSettingsStore } from './settings-store.ts';
 import { beamPan, soundCues } from './sound-cues.ts';
 import { createSound } from './sound.ts';
 import { frameTicks, nextSpeed, speedStatus } from './speed.ts';
-import { startCommands, startConfig, trainingStart } from './training-settings.ts';
+import { layoutKeys, nextTrainingLayout, saveLayout, savePlay, startCommands, startConfig, trainingStart } from './training-settings.ts';
 import { createView } from './view.ts';
 
 const options = parseShellOptions(window.location.search);
@@ -78,7 +79,10 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
   const showPad = createPadPanel(hudEl);
   const readPad = createGamepadReader();
 
-  const first = trainingStart(arcadeData, options.bot);
+  const settings = createSettingsStore(() => window.localStorage, {
+    data: arcadeData, fighterIds: bundle.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS,
+  });
+  const first = trainingStart(arcadeData, settings.load(), options.bot);
   const config: GameConfig = { seed: options.seed, playerFighter: options.p1, dummyFighter: options.p2, ...startConfig(first, ctx) };
   // The bot plays the dummy too, when the style of `p1` needs an opponent that attacks.
   let state: GameState = createGame(options.bot ? withOpponent(config, ctx) : config, ctx);
@@ -98,9 +102,10 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
   /** True until the models of the two first fighters are there, or did not load. The clock stands until then. */
   let starting = true;
   const keys = new Set<string>();
-  /** The key layout of now. The bot plays with the keys of `classic`, so the key line shows them. */
-  let layout: PresetId = options.bot ? 'classic' : DEFAULT_LAYOUT;
-  const keyboardNames: Readonly<Record<PresetId, ButtonNames>> = { arrows: layoutNames(LAYOUTS.arrows), classic: layoutNames(LAYOUTS.classic) };
+  /** The key layout of now, its keys and their names. */
+  let layout: LayoutId = first.layout;
+  let layoutMap: KeyLayout = layoutKeys(layout, first.custom);
+  let keyboardNames: ButtonNames = layoutNames(layoutMap);
   let pad: PadReading = readPad();
   /** The URL option `bot=1`: the real-input driver plays in place of the keyboard. It reads its script from the style of `p1`. */
   const bot = options.bot ? makeKeyPlayer(options.seed) : null;
@@ -133,7 +138,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
 
   function oneTick(): void {
     if (bot) return botTick(bot);
-    const now = joinInputs(inputFromKeys(keys, LAYOUTS[layout]), pad.input);
+    const now = joinInputs(inputFromKeys(keys, layoutMap), pad.input);
     const change = inputCommand(PLAYER, held, now);
     held = now;
     const commands = change ? [...pending, change] : pending;
@@ -143,8 +148,16 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
 
   /** A held key can have another input in the new layout. So each held key stops, and it counts again after a new press. */
   function changeLayout(): void {
-    layout = nextLayout(layout);
+    layout = nextTrainingLayout(layout, first.custom);
+    layoutMap = layoutKeys(layout, first.custom);
+    keyboardNames = layoutNames(layoutMap);
     keys.clear();
+    saveLayout(settings, layout, first.custom);
+  }
+
+  function changeSpeed(): void {
+    speed = nextSpeed(speed);
+    savePlay(settings, { speed });
   }
 
   /** Keys of the training room that are not game inputs. `shift` is true while a Shift key is down. */
@@ -155,20 +168,23 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
       case 'KeyN': if (paused) oneTick(); return true;
       case 'KeyV': sound.toggle(); return true;
       case 'Digit0': if (!bot) changeLayout(); return true;
-      case 'Digit8': if (!bot) speed = nextSpeed(speed); return true;
+      case 'Digit8': if (!bot) changeSpeed(); return true;
       case 'Digit9': movePanel.next(); return true;
       default: {
         // Shift+R does not depend on the guard key of the layout.
         const command = trainingKeyCommand(code, new Set(shift ? ['ShiftLeft'] : []), state) ?? fighterKeyCommand(code, state, ctx);
         // The bot has its own training keys. One more command would break its script.
-        if (command && !bot) pending.push(command);
+        if (command && !bot) {
+          pending.push(command);
+          if (command.kind === 'set-input-mode') savePlay(settings, { inputMode: command.mode });
+        }
         return command !== null;
       }
     }
   }
 
   window.addEventListener('keydown', (e) => {
-    const isInput = LAYOUTS[layout][e.code] !== undefined;
+    const isInput = layoutMap[e.code] !== undefined;
     if (e.repeat) {
       if (isInput) e.preventDefault();
       return;
@@ -201,7 +217,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
     pad = readPad();
     if ((pad.input.buttons & ~before) !== 0) sound.wake();
     showPad(pad.status);
-    const speedNow = speedStatus(speed, arcadeData.play.speeds);
+    const speedNow = speedStatus(speed, first.speeds);
     const due = frameTicks(accMs, dt, speedNow.ticksPerSecond, paused || starting);
     accMs = due.accMs;
     for (let i = 0; i < due.ticks; i++) oneTick();
@@ -209,9 +225,9 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
     view.draw(state, feel);
     if (!view.loading()) starting = false;
     hook.sounds = sound.played;
-    hud.draw(state, boxes, paused, sound, LAYOUTS[layout], speedNow);
+    hud.draw(state, boxes, paused, sound, layoutMap, speedNow);
     // The bot does not read the controller, so its list has the names of its keys.
-    if (options.hud) movePanel.draw(state, pad.status === 'ready' && !bot ? PAD_NAMES : keyboardNames[layout]);
+    if (options.hud) movePanel.draw(state, pad.status === 'ready' && !bot ? PAD_NAMES : keyboardNames);
     recordFrame(hook, performance.now() - t0);
     hook.tick = state.tick;
     hook.statuses = [state.fighters[PLAYER]?.status ?? 'neutral', state.fighters[DUMMY]?.status ?? 'neutral'];
