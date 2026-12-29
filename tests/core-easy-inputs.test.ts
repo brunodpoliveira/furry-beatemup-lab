@@ -338,6 +338,43 @@ describe('an easy input in a cancel', () => {
     expect(wait('lk', 'easy')).toEqual([0, singleOf(style, 'lk').id]);
   });
 
+  /** The ticks that this button waits in an air normal that hit, before the next air normal starts. */
+  function airWait(style: Style, button: Button): number {
+    const first = move(easyOf(style).air.auto[0]);
+    const next = (ctx.movesByStyle.get(style.id) ?? [])
+      .find((m) => m.group === 'normal' && m.stance === 'air' && m.input.buttons.length === 1 && m.input.buttons[0] === button)!;
+    const sim = new Sim(style);
+    sim.jump();
+    sim.press(...first.input.buttons);
+    sim.press();
+    // The dummy is far away, so the test gives the result of the hit.
+    while (sim.move.frame < first.cancels[0]!.fromFrame) sim.tick();
+    sim.move.result = 'hit';
+    sim.press(button);
+    let ticks = 0;
+    for (; sim.started().length === 1 && ticks < 20; ticks++) sim.tick();
+    expect(sim.started()).toEqual([first.id, next.id]);
+    return ticks;
+  }
+  const airSpecials = styles.filter((s) => easyOf(s).air.special.neutral !== undefined);
+
+  it('in the air, no chord button waits in a style with no air slot', () => {
+    const none = styles.filter((s) => !airSpecials.includes(s) && easyOf(s).air.hyper.neutral === undefined);
+    expect(none).toContain(brawler);
+    for (const style of none) {
+      for (const button of ['mp', 'hp', 'mk', 'hk'] as const) expect(airWait(style, button), `${style.id} ${button}`).toBe(0);
+    }
+  });
+
+  it('in the air, a button of the chord "special" waits in a style with an air special', () => {
+    expect(airSpecials.length).toBeGreaterThan(0);
+    for (const style of airSpecials) {
+      for (const button of rules.easy.special) expect(airWait(style, button), `${style.id} ${button}`).toBe(multiPressTicks);
+      const hyperWait = easyOf(style).air.hyper.neutral === undefined ? 0 : multiPressTicks;
+      for (const button of rules.easy.hyper) expect(airWait(style, button), `${style.id} ${button}`).toBe(hyperWait);
+    }
+  });
+
   it('the hit stop counts for the age of the press, so an early press does not wait after it', () => {
     const starts = (['easy', 'manual'] as const).map((mode) => {
       const sim = new Sim(brawler, { near: true, mode });

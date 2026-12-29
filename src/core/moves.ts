@@ -6,7 +6,7 @@ import { moveToStart, startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
 import { isRunning, movementOf } from './context.ts';
-import { easyWays, waitingButtons, type InputWay } from './easy.ts';
+import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
 import { canAirJump, endAirDash, keepInRoom, motionOn, startAirJump, startFollowJump, startJump } from './movement.ts';
@@ -21,6 +21,7 @@ import { isFree, setStatus } from './status.ts';
  * While a borrow runs, the input of a move with borrow data starts a lent move (`moveToStart`). The buttons, the motion and the
  * place in the priority are those of the input. All the other conditions are those of the move that starts.
  * In the input mode `easy`, a move also starts from its easy input (easy.ts). Its other conditions stay.
+ * When no other rule starts a move or a jump, a press of an attack button asks for the next entry of the auto list.
  * `launched` holds the launched fighters in the air as they were before a fighter moved on this tick. The follow jump aims at them.
  */
 export function moveSelect(state: GameState, f: FighterState, launched: readonly FighterState[], ctx: StepContext, events: GameEvent[]): void {
@@ -31,9 +32,26 @@ export function moveSelect(state: GameState, f: FighterState, launched: readonly
   if (next) {
     if (canReplace(f, next.move, next.way, ctx)) dropReplaced(state, f, ctx, events);
     startMove(state, f, moveToStart(f, next.move, ctx), next.way, ctx, events);
-  } else if (fresh.includes('jump') && (f.grounded || canAirJump(f, ctx)) && hasCancel(f, 'jump', ctx)) {
-    cancelIntoJump(state, f, launched, ctx, events);
+  } else if (fresh.includes('jump') && canCancelIntoJump(f, ctx)) {
+    cancelIntoJump(state, f, launched, 'jump', ctx, events);
+  } else {
+    startAutoStep(state, f, fresh, launched, ctx, events);
   }
+}
+
+/** Starts the next entry of the auto list, when a cancel rule of the move that plays permits it now. */
+function startAutoStep(
+  state: GameState, f: FighterState, fresh: readonly Button[], launched: readonly FighterState[], ctx: StepContext, events: GameEvent[],
+): void {
+  const auto = autoStep(state, f, ctx);
+  if (!auto) return;
+  if (auto.entry === 'jump') {
+    if (canCancelIntoJump(f, ctx)) cancelIntoJump(state, f, launched, auto.button, ctx, events);
+    return;
+  }
+  const m = ctx.moveById.get(auto.entry);
+  const way: InputWay = { input: { motion: 'none', buttons: [auto.button] }, easy: 'auto' };
+  if (m && canStart(state, f, m, way, fresh, ctx)) startMove(state, f, moveToStart(f, m, ctx), way, ctx, events);
 }
 
 /** The first move of the style, in the order of the priority, that can start now, with the input that starts it. */
@@ -62,15 +80,25 @@ function canStart(state: GameState, f: FighterState, m: Move, way: InputWay, fre
     && motionDone(f.input, way.input.motion, state.tick, ctx);
 }
 
-/** In the air: an air jump. On the ground: the follow jump after a launch, or else a jump toward the facing. */
-function cancelIntoJump(state: GameState, f: FighterState, launched: readonly FighterState[], ctx: StepContext, events: GameEvent[]): void {
+/** True: the fighter has a jump left, and the move that plays has a `jump` cancel that fits now. */
+function canCancelIntoJump(f: FighterState, ctx: StepContext): boolean {
+  return (f.grounded || canAirJump(f, ctx)) && hasCancel(f, 'jump', ctx);
+}
+
+/**
+ * In the air: an air jump. On the ground: the follow jump after a launch, or else a jump toward the facing.
+ * `button` is the press that asks for it: the jump button, or the attack button of an auto step.
+ */
+function cancelIntoJump(
+  state: GameState, f: FighterState, launched: readonly FighterState[], button: Button, ctx: StepContext, events: GameEvent[],
+): void {
   const target = movementOf(f, ctx).followJump.ticks > 0 ? launchedTarget(f, launched, ctx) : undefined;
   endMove(state, f, 'cancel', events);
+  usePresses(f.input, [button]);
   if (!f.grounded) {
     startAirJump(state, f, ctx, events);
     return;
   }
-  usePresses(f.input, ['jump']);
   if (target) startFollowJump(state, f, target, ctx, events);
   else startJump(state, f, f.facing, ctx, events);
 }
