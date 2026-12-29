@@ -1,7 +1,7 @@
 // Draws the record of `screen-model.ts` with DOM elements. The style sheet is in arcade.html.
 // Each text is an inline SVG with the dots of `pixel-font.ts`. One dot of the picture is one CSS pixel, and the page scales the layer.
 
-import { GLYPH_HEIGHT, textPath, textWidth } from './pixel-font.ts';
+import { boldText, GLYPH_HEIGHT, textPath, textWidth } from './pixel-font.ts';
 import { LOGO_TILES, type ScreenModel } from './screen-model.ts';
 import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, type Box, type Line } from './screen-parts.ts';
 
@@ -21,14 +21,29 @@ function place(el: HTMLElement | SVGElement, x: number, y: number, width: number
   Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
 }
 
-function drawLine(line: Line): SVGElement {
-  // One more dot on each side for the shadow.
-  const [width, height] = [textWidth(line.text) + 1, GLYPH_HEIGHT + 1];
+/** An empty picture for a text, in its place. `width` and `height` are in dots of a letter. */
+function textPicture(line: Line, width: number, height: number): SVGElement {
   const el = svg('svg', { class: `text c-${line.color}${line.on ? '' : ' off'}`, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': line.text });
-  const d = textPath(line.text);
-  el.append(svg('path', { class: 'shadow', d, transform: 'translate(1 1)' }), svg('path', { d }));
   const { x0, y0 } = lineArea(line);
   place(el, x0, y0, width * line.size, height * line.size);
+  return el;
+}
+
+function drawLine(line: Line): SVGElement {
+  if (line.bold) {
+    // The bold font has its own outline and block shade.
+    const { width, height, letters, outline, shade } = boldText(line.text);
+    const el = textPicture(line, width, height);
+    el.append(svg('path', { class: 'shade', d: shade }), svg('path', { class: 'dark', d: outline }), svg('path', { d: letters }));
+    return el;
+  }
+  // One more dot on each side for the shadow.
+  const el = textPicture(line, textWidth(line.text) + 1, GLYPH_HEIGHT + 1);
+  const d = textPath(line.text);
+  // The outline is one dot of the picture on each side, for each size of the letters. Half of a stroke is outside of its shape.
+  el.append(
+    svg('path', { class: 'dark', d, transform: 'translate(1 1)' }), svg('path', { class: 'dark outline', d, 'stroke-width': 2 / line.size }), svg('path', { d }),
+  );
   return el;
 }
 

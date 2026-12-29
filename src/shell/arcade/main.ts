@@ -24,7 +24,7 @@ import { cabinetInput, createKeyFeed, isCabinetKey } from './keys.ts';
 import { clockStood, loopTicks } from './loop-speed.ts';
 import { parseArcadeOptions, withOptions } from './options.ts';
 import { createCabinetPad, padPressed } from './pad.ts';
-import { screenModel, type ScreenModel } from './screen-model.ts';
+import { NO_HITS, noteHits, screenModel, type HitMemory, type ScreenModel } from './screen-model.ts';
 import { FRAME_WIDTH, type PageInfo } from './screen-parts.ts';
 import { createScreens } from './screens.ts';
 import { createRecords, type TextStore } from './storage.ts';
@@ -104,8 +104,8 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   let cabinet = createCabinet(ctx, records.load(), settings.load());
   /** The keys that play now. */
   const layout = (): KeyLayout => layoutOf(cabinet, ctx);
-  /** The fight of the last tick and its feel. Null: the screen has no fight. */
-  let fight: { state: GameState; feel: Feel } | null = null;
+  /** The fight of the last tick, its feel and the memory of its hits. Null: the screen has no fight. */
+  let fight: { state: GameState; feel: Feel; hits: HitMemory } | null = null;
   /** The ticks of the select screen. The camera swings with them. */
   let nearTicks = 0;
   /** True for the ticks of the URL option `skip`. They play no sound. */
@@ -128,12 +128,13 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     if (state === fight?.state) return;
     if (!fight || state.tick === 0) {
       // A new fight. The effects of the last one go away: no effect is alive at the tick -1.
-      fight = { state, feel: createFeel(core, state) };
+      fight = { state, feel: createFeel(core, state), hits: NO_HITS };
       effects.draw(-1);
       effects.note([], state, []);
       return;
     }
     fight.state = state;
+    fight.hits = noteHits(fight.hits, coreEvents);
     const cues = fight.feel.note(coreEvents, state);
     effects.note(coreEvents, state, cues);
     // The demo, the select screen and the setup step have no fight sound.
@@ -248,7 +249,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     const due = frameTicks(accMs, dt, loopTicks(cabinet, effectiveContext(cabinet, ctx).data), paused);
     accMs = due.accMs;
     for (let i = 0; i < due.ticks; i++) oneTick();
-    const model = screenModel(cabinet, ctx, pageInfo());
+    const model = screenModel(cabinet, ctx, pageInfo(), fight?.hits);
     drawFight(model);
     screens.draw(model);
     recordFrame(hook, performance.now() - t0);
