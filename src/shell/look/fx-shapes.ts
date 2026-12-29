@@ -1,13 +1,22 @@
-// The spark of a hit, the mark of a guard and the dust, as large flat shapes. Proposal, not confirmed by Bruno.
+// Each effect and each shot as large flat shapes. Proposal, not confirmed by Bruno.
 // The rules are L14 to L17 of the look study: a white core, one light tone and one strong tone. No part is transparent.
 // An effect is a row of drawings. Each drawing lasts 2 ticks, and the last one is small.
-// Pure: `fxParts` gives the parts of an effect at an age. `effects.ts` draws them. Each shape is our own drawing.
+// The first part has the spark of a hit, the mark of a guard and the dust (`fxParts`). The second part has all other effects
+// (`styleParts`), the shots (`shotParts`) and the fire of a flight (`flameParts`).
+// Pure: each function gives the parts at an age. `effects.ts` and `view.ts` draw them. Each shape is our own drawing.
 
 import type { Strength } from '../../content/schema.ts';
+import { tonesOf, type ShotLook, type StrikeLook, type Tones } from '../anim/shot-looks.ts';
 import type { FeelCue } from '../feel.ts';
 
 /** The corners of a flat shape. The same shape is always the same object, so a drawer can keep its geometry. */
 export type Outline = readonly (readonly [x: number, y: number])[];
+
+/**
+ * over: over the bodies. near: a little before the middle of its body, so a nearer body hides it. behind: behind its body.
+ * floor: flat on the floor. There, x goes along the stage and y goes away from the camera.
+ */
+export type FxPlane = 'over' | 'near' | 'behind' | 'floor';
 
 /** One flat part of a drawing, in metres from the place of the effect. The scale comes first, then the turn, then the place. */
 export interface FxPart {
@@ -15,6 +24,9 @@ export interface FxPart {
   readonly color: number;
   readonly x: number;
   readonly y: number;
+  /** Toward the camera. */
+  readonly z: number;
+  readonly plane: FxPlane;
   /** In radians. */
   readonly turn: number;
   /** Below 0: the mirror picture. */
@@ -26,18 +38,13 @@ export interface FxPart {
 
 export type FxKind = 'hit' | 'guarded' | 'dust';
 /** What the shapes read from a cue. */
-export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'>;
+export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'> & Partial<Pick<FeelCue, 'moveId'>>;
 
 // --- the tables -------------------------------------------------------------------------------------------------
 
 export const FX_WHITE = 0xffffff;
 /** One drawing lasts this many ticks. */
 export const DRAWING_TICKS = 2;
-
-export interface Tones {
-  readonly light: number;
-  readonly strong: number;
-}
 
 /** The two tones of a spark with its white core, by the strength of the hit. */
 export const SPARK_TONES: Readonly<Record<Strength, Tones>> = {
@@ -148,10 +155,14 @@ const DUST_PLACES = [[-1, 0.16, 0.85], [-0.66, 0.5, 0.75], [-0.38, 0.14, 1], [0.
 
 // --- the drawings -----------------------------------------------------------------------------------------------
 
-const LAYER = { back: 0, strong: 1, light: 2, core: 3 } as const;
+const LAYER = { back: 0, strong: 1, light: 2, core: 3, top: 4 } as const;
+/** The size of the rim band. The strong band is 1. */
+const RIM = 1.18;
 
-function part(outline: Outline, color: number, layer: number, place: Partial<Omit<FxPart, 'outline' | 'color' | 'layer'>>): FxPart {
-  return { outline, color, layer, x: 0, y: 0, turn: 0, scaleX: 1, scaleY: 1, ...place };
+type Place = Partial<Omit<FxPart, 'outline' | 'color' | 'layer'>>;
+
+function part(outline: Outline, color: number, layer: number, place: Place): FxPart {
+  return { outline, color, layer, x: 0, y: 0, z: 0, plane: 'over', turn: 0, scaleX: 1, scaleY: 1, ...place };
 }
 const sized = (outline: Outline, color: number, layer: number, size: number): FxPart[] =>
   size > 0 ? [part(outline, color, layer, { scaleX: size, scaleY: size })] : [];
@@ -169,10 +180,11 @@ function pick<T>(list: readonly T[], i: number): T {
 function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
   const strength = cue.strength ?? 'medium';
   const { radius, streaks } = SPARK_SIZES[strength];
-  const tones = SPARK_TONES[strength];
+  const tones = tonesOf(cue.moveId, SPARK_TONES[strength]);
+  const { core: coreTone = FX_WHITE, rim = FX_WHITE } = tones;
   const seed = cue.tick + cue.fighter * 2;
   // A beam hits each 3 ticks. A white drawing for each of these hits is a fast flicker, so only its first hit has one (rule L17).
-  if (drawing === 0 && !cue.repeat) return sized(pick(FLASHES[strength], seed), FX_WHITE, LAYER.core, Math.min(radius, FLASH_RADIUS));
+  if (drawing === 0 && !cue.repeat) return sized(pick(FLASHES[strength], seed), coreTone,LAYER.core, Math.min(radius, FLASH_RADIUS));
   const step = Math.max(0, drawing - 1);
   const [strong, light, core] = SPARK_BANDS[step] ?? [0, 0, 0];
   const way = SPARK_WAY[step] ?? 1;
@@ -184,7 +196,7 @@ function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
     const turn = (i / (count - 1) - 0.5) * 1.5 + (next() - 0.5) * 0.16;
     const far = 0.85 + 0.4 * next();
     const [x, y] = polar(turn, radius * (0.55 + 0.75 * way * far));
-    return part(STREAK, i % 2 === 0 ? FX_WHITE : tones.light, LAYER.back, {
+    return part(STREAK, i % 2 === 0 ? rim : tones.light, LAYER.back, {
       x, y, turn, scaleX: radius * far * (0.95 - 0.75 * way), scaleY: radius * 0.2 * (1 - 0.6 * way),
     });
   });
@@ -197,9 +209,10 @@ function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
   });
   return [
     ...fan, ...chips,
+    ...(tones.rim === undefined ? [] : sized(star, rim, LAYER.back, radius * strong * RIM)),
     ...sized(star, tones.strong, LAYER.strong, radius * strong),
     ...sized(star, tones.light, LAYER.light, radius * light),
-    ...sized(star, FX_WHITE, LAYER.core, radius * core),
+    ...sized(star, coreTone, LAYER.core, radius * core),
   ];
 }
 
@@ -230,7 +243,7 @@ function dustDrawing(cue: FxCue, drawing: number): FxPart[] {
     const y = 0.12 + up * (0.3 + 0.6 * out);
     /** A light tone sits up and to the left, on the side of the light. The strong tone shows under it. */
     const tone = (color: number, layer: number, scale: number, lift: number): FxPart =>
-      part(outline, color, layer, { x: x - 0.5 * lift * radius, y: y + lift * radius, scaleX: radius * scale, scaleY: radius * scale });
+      part(outline, color, layer, { plane: 'near', x: x - 0.5 * lift * radius, y: y + lift * radius, scaleX: radius * scale, scaleY: radius * scale });
     // Only the large lumps have a white core, and they lose it when they get small.
     return [
       tone(DUST_TONES.strong, LAYER.strong, 1, 0), tone(DUST_TONES.light, LAYER.light, 0.78, 0.2),
@@ -251,4 +264,411 @@ export function fxParts(kind: FxKind, cue: FxCue, age: number): readonly FxPart[
 /** The size of the spark or of the mark of one hit. One more hit of a beam is smaller, and so is a hit that armor takes. */
 export function fxSize({ repeat, armor }: Pick<FeelCue, 'repeat' | 'armor'>): number {
   return repeat ? 0.6 : armor ? 0.75 : 1;
+}
+
+// --- the tables of the other effects ----------------------------------------------------------------------------
+
+/** What a buff gives. Each one has its own shape and its own tones. */
+export type BuffKind = 'plain' | 'flight' | 'borrow';
+
+interface DrainFx {
+  readonly kind: 'drained';
+  /** The way from the target to the attacker. */
+  readonly to: { readonly x: number; readonly y: number; readonly z: number };
+  readonly health: boolean;
+  readonly meter: boolean;
+}
+interface StrikeFx {
+  readonly kind: 'strike';
+  readonly look: StrikeLook;
+  readonly w: number;
+  readonly h: number;
+}
+/** What the drawings of each other effect read. Lengths are in metres. */
+export type StyleFx =
+  | { readonly kind: 'armor'; readonly armorLeft: number }
+  | { readonly kind: 'warp_sink' | 'warp_out' | 'warp_in'; readonly inAir: boolean }
+  | { readonly kind: 'air_dash' | 'air_dash_ended'; readonly dir: -1 | 1 }
+  | { readonly kind: 'buff_started' | 'buff_ended'; readonly buff: BuffKind }
+  | DrainFx
+  | { readonly kind: 'shot_spark'; readonly dir: -1 | 1; readonly look: ShotLook }
+  | { readonly kind: 'projectile_ended'; readonly look: ShotLook }
+  | StrikeFx
+  | { readonly kind: 'launched' | 'knocked_down' | 'beam_started' | 'freeze_started' };
+export type StyleKind = StyleFx['kind'];
+
+/** The life of each other effect in ticks. The data of the move can replace the life of a warp and of a strike. */
+export const STYLE_TICKS: Readonly<Record<StyleKind, number>> = {
+  armor: 18, warp_sink: 8, warp_out: 10, warp_in: 12, air_dash: 14, air_dash_ended: 10, buff_started: 30, buff_ended: 18, drained: 26,
+  shot_spark: 10, projectile_ended: 14, strike: 16, launched: 18, knocked_down: 20, beam_started: 16, freeze_started: 30,
+};
+/** The light of a strike gets thin in these ticks after the last active frame. */
+export const STRIKE_END_TICKS = 8;
+
+/** The tones of each effect that has no look of a shot or of a strike. */
+export const STYLE_TONES = {
+  stone: { light: 0xffc870, strong: 0xa8501a },
+  night: { light: 0xc08aff, strong: 0x5a1ad0 },
+  air: { light: 0xa8f0ff, strong: 0x2a9aff },
+  launch: { light: 0xffe23a, strong: 0xff7a1a },
+  power: { light: 0xffd21a, strong: 0xff7a1a },
+  plain: { light: 0xff9a6a, strong: 0xe0183a },
+  flight: { light: 0xffd21a, strong: 0xff5a1a },
+  /** Wool is white, so its shade is blue (rule L5). */
+  borrow: { light: 0xdce8ff, strong: 0x7a8ae0 },
+  smoke: { light: 0xb4b8e8, strong: 0x5a5a9a },
+  /** Health is green, as the bar in the display. Meter is yellow. */
+  health: { light: 0x6aff8a, strong: 0x0aa84a },
+  meter: { light: 0xffe23a, strong: 0xe08a0a },
+} as const satisfies Readonly<Record<string, Tones>>;
+
+// --- the outlines of the other effects --------------------------------------------------------------------------
+
+/** Six corners, 2 high. */
+const HEX: Outline = Array.from({ length: 6 }, (_, i) => polar((i * Math.PI) / 3 + Math.PI / 2, 1));
+/** A disc with a ragged edge. */
+const SPLAT: Outline = Array.from({ length: 28 }, (_, i) => polar((i * Math.PI) / 14, i % 2 === 0 ? 1 : 0.84));
+/** A bent crack from (0, 0) to (1, 0). */
+const CRACK: Outline = [[0, 0.08], [0.5, 0.24], [1, 0], [0.46, 0.05], [0, -0.1]];
+/** Four long points. */
+const GLINT: Outline = Array.from({ length: 8 }, (_, i) => polar((i * Math.PI) / 4, i % 2 === 0 ? 1 : 0.22));
+/** One piece of a ring: from -1 to 1 along the ring, and 1 thick. */
+const DASH: Outline = [[-1, 0], [-0.86, 0.5], [0.86, 0.5], [1, 0], [0.86, -0.5], [-0.86, -0.5]];
+/** A flame that points down from (0, 0) to (0, -1). */
+const FLAME: Outline = [
+  [-0.5, -0.14], [-0.26, 0.06], [0, 0.12], [0.26, 0.06], [0.5, -0.14], [0.42, -0.42], [0.2, -0.66], [0, -1], [-0.2, -0.66], [-0.42, -0.42],
+];
+/** An arrow head that points up. `half` is half of its thickness. */
+const chevron = (half: number): Outline => [[-0.5, -half], [0, 0.4 - half], [0.5, -half], [0.5, half], [0, 0.4 + half], [-0.5, half]];
+const CHEVRONS = { strong: chevron(0.16), light: chevron(0.095), core: chevron(0.04) } as const;
+/** A pillar of light, 1 wide and 1 high from the floor, with ragged sides. */
+function columnOutline(first: 0 | 1): Outline {
+  const side = Array.from({ length: 11 }, (_, i) => [(i + first) % 2 === 0 ? 0.5 : 0.42, i / 10] as const);
+  return [...side, ...side.map(([x, y]) => [-x, y] as const).reverse()];
+}
+const COLUMNS: readonly Outline[] = [columnOutline(0), columnOutline(1)];
+/** A flame that flies to +x: a round front, and a tail of three tongues. It is 1 long and 1 high. */
+const FLARES: readonly Outline[] = [
+  [[0.34, 0], [0.27, 0.24], [0.1, 0.42], [-0.08, 0.5], [-0.42, 0.42], [-0.24, 0.24], [-0.66, 0.04], [-0.26, -0.16], [-0.5, -0.36], [-0.08, -0.48], [0.1, -0.42], [0.27, -0.24]],
+  [[0.34, 0], [0.27, 0.24], [0.1, 0.42], [-0.08, 0.48], [-0.52, 0.32], [-0.26, 0.16], [-0.6, -0.08], [-0.24, -0.22], [-0.4, -0.44], [-0.08, -0.5], [0.1, -0.42], [0.27, -0.24]],
+];
+/** A thin body with two sharp ends. It is 1 long and 1 high. */
+const NEEDLE: Outline = [[0.5, 0], [0.12, 0.5], [-0.5, 0], [0.12, -0.5]];
+/** A pointed stone, 1 wide and 1 high from the floor. */
+const STONE: Outline = [[-0.5, 0], [-0.34, 0.62], [0.02, 1], [0.3, 0.66], [0.5, 0]];
+
+// --- the tools of the other effects -----------------------------------------------------------------------------
+
+type Inner = readonly [light: number, core: number];
+
+/** The bands of one shape, from the edge to the core. `inner` gives the sizes of the light band and of the core. `along` is for x only. */
+function bands(outline: Outline, tones: Tones, place: Place, inner: Inner = [0.7, 0.36], along: Inner = inner): FxPart[] {
+  const { scaleX = 1, scaleY = 1 } = place;
+  const band = (color: number, layer: number, x: number, y: number): FxPart =>
+    part(outline, color, layer, { ...place, scaleX: scaleX * x, scaleY: scaleY * y });
+  return [
+    ...(tones.rim === undefined ? [] : [band(tones.rim, LAYER.back, RIM, RIM)]),
+    band(tones.strong, LAYER.strong, 1, 1),
+    band(tones.light, LAYER.light, along[0], inner[0]),
+    band(tones.core ?? FX_WHITE, LAYER.core, along[1], inner[1]),
+  ];
+}
+const square = (size: number): Pick<FxPart, 'scaleX' | 'scaleY'> => ({ scaleX: size, scaleY: size });
+
+interface Hoop {
+  readonly x?: number;
+  readonly y?: number;
+  readonly z?: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly thick: number;
+  readonly count: number;
+  /** The length of each piece. With 1 the ring is closed, and below 1 it is open. */
+  readonly fill: number;
+  /** The ring goes from this angle below the x axis to the same angle over it. Default: the whole ring. */
+  readonly half?: number;
+  readonly plane?: FxPlane;
+}
+
+/** A ring of straight pieces. At its end, the pieces get short and thin. */
+function hoop(tones: Tones, { x = 0, y = 0, z = 0, rx, ry, thick, count, fill, half = Math.PI, plane = 'over' }: Hoop): FxPart[] {
+  const at = (k: number): readonly [number, number] => {
+    const a = ((2 * k) / count - 1) * half;
+    return [Math.cos(a) * rx, Math.sin(a) * ry];
+  };
+  return Array.from({ length: count }, (_, i) => {
+    const [[x0, y0], [x1, y1]] = [at(i), at(i + 1)];
+    const place = { x: x + (x0 + x1) / 2, y: y + (y0 + y1) / 2, z, plane, turn: Math.atan2(y1 - y0, x1 - x0) };
+    return bands(DASH, tones, { ...place, scaleX: Math.hypot(x1 - x0, y1 - y0) * 0.58 * fill, scaleY: thick }, [0.62, 0.28], [1, 1]);
+  }).flat();
+}
+
+const clamp = (v: number): number => Math.min(1, Math.max(0, v));
+/** Fast at the start, then slow. */
+const ease = (t: number): number => 1 - (1 - t) * (1 - t);
+/** The size at a part of the life: full until `hold`, then smaller. The last drawing is small, and no part fades (rule L15). */
+const shrink = (t: number, hold = 0.4): number => (t <= hold ? 1 : 1 - (0.86 * (t - hold)) / (1 - hold));
+
+/** One drawing: its number, the count of all drawings, and the part of the life from 0 to 1. The last drawing has 1. */
+interface Moment {
+  readonly d: number;
+  readonly count: number;
+  readonly t: number;
+}
+
+// --- the drawings of the other effects --------------------------------------------------------------------------
+
+/** A stone plate on the side of the blow. It has more cracks when less armor is left. With none left, it breaks into shards. */
+function armorDrawing(armorLeft: number, { d, t }: Moment): FxPart[] {
+  const tones = STYLE_TONES.stone;
+  const breaks = armorLeft <= 0;
+  const first = d === 0 ? 1.12 : 1;
+  const plate = breaks ? (d < 2 ? first : 0) : first * shrink(t);
+  const [w, h] = [0.36 * plate, 0.56 * plate];
+  const cracks = breaks ? 9 : armorLeft === 1 ? 6 : 3;
+  const crack = (_: unknown, i: number): FxPart => {
+    const turn = (i / cracks) * 2 * Math.PI + 0.5;
+    const long = 0.86 / Math.hypot(Math.cos(turn) / w, Math.sin(turn) / h);
+    return part(CRACK, tones.strong, LAYER.top, { turn, scaleX: long, scaleY: i % 2 === 0 ? long : -long });
+  };
+  const count = breaks ? 11 : 4;
+  const shards = breaks && d === 0 ? [] : Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * 2 * Math.PI + 0.4;
+    const [x, y] = polar(a, 0.42 + 0.72 * ease(t));
+    return bands(CHIP, tones, { x, y: y - 0.5 * t * t, turn: a + 4 * t, ...square((breaks ? 0.2 : 0.15) * (1 - 0.8 * t)) });
+  }).flat();
+  return [
+    ...(plate > 0 ? [...bands(HEX, tones, { scaleX: w, scaleY: h }, [0.8, 0.5]), ...Array.from({ length: cracks }, crack)] : []),
+    ...shards,
+    ...(d < 2 ? [part(GLINT, FX_WHITE, LAYER.top, square(d === 0 ? 0.5 : 0.3))] : []),
+  ];
+}
+
+/** One end of a warp. On the floor it is a flat pool under the body, and in the air it is a disc behind the body. */
+function poolDrawing(open: number, wisps: number, inAir: boolean, { d, t }: Moment, thin = shrink(t, 0.2)): FxPart[] {
+  const tones = STYLE_TONES.night;
+  const rising = Array.from({ length: wisps }, (_, i) => bands(STREAK, tones, {
+    x: (i / (wisps - 1) - 0.5) * 1.2 * (0.6 + 0.5 * t), y: (inAir ? 0.4 : 0) + 0.6 * t * (1 + (i % 3) * 0.4), turn: Math.PI / 2,
+    scaleX: 0.62 * thin, scaleY: 0.17 * thin,
+  })).flat();
+  const pool = { y: inAir ? 0.75 : 0, plane: inAir ? 'behind' : 'floor', turn: d * 0.3 } as const;
+  return [...bands(SPLAT, tones, { ...pool, ...square(0.84 * open) }, [0.8, 0.46]), ...rising];
+}
+
+/** Lines of air that go with a dash to the right, and a ring at the place where it starts. */
+function airDashDrawing({ t }: Moment): FxPart[] {
+  const s = shrink(t);
+  const streaks = [0.52, 0.24, -0.05, -0.34, -0.62].flatMap((y, i) => bands(STREAK, STYLE_TONES.air, {
+    // The thick end follows the body, and the thin end points back to the start.
+    x: 1.05 * ease(t) - 0.12 * (i % 3), y, turn: Math.PI, scaleX: (0.45 + 0.75 * ease(t)) * s, scaleY: 0.15 * s,
+  }));
+  return [...hoop(STYLE_TONES.air, { x: -0.2, rx: 0.17 + 0.12 * t, ry: 0.5 + 0.45 * ease(t), thick: 0.13 * s, count: 12, fill: s }), ...streaks];
+}
+
+/** Two short arcs of air in front of a body that goes to the right, where the dash stops. */
+function airStopDrawing({ t }: Moment): FxPart[] {
+  const s = shrink(t, 0.2);
+  return [0.1, 0.32].flatMap((x, i) =>
+    hoop(STYLE_TONES.air, { x: x + 0.16 * ease(t), rx: 0.32, ry: 0.5 + 0.18 * t - 0.08 * i, thick: 0.13 * s, count: 5, fill: s, half: 1.1 }));
+}
+
+/** A ring that lies round the body. The camera is low, so the ring is a flat ellipse. */
+const beltRing = (tones: Tones, y: number, r: number, s: number, thick = 0.12): FxPart[] =>
+  hoop(tones, { y, rx: r, ry: 0.26 * r, thick: thick * s, count: 14, fill: s });
+
+function buffStartDrawing(kind: BuffKind, { t }: Moment): FxPart[] {
+  const tones = STYLE_TONES[kind];
+  const s = shrink(t);
+  if (kind === 'flight') {
+    // The feet fire down: three flames, and rings of heat on the way out.
+    const flames = [-0.26, 0, 0.26].flatMap((x, i) =>
+      bands(FLAME, tones, { x: x * (1 + t), y: 0.05, scaleX: 0.36 * s, scaleY: (i === 1 ? 0.92 : 0.66) * s }));
+    return [...beltRing(tones, -0.12, 0.3 + 0.95 * ease(t), s), ...beltRing(tones, -0.2, 0.18 + 0.6 * ease(t), s), ...flames];
+  }
+  // One thick ring opens at the feet. A ring that goes up through the flames gives a flicker above the limit of rule L17.
+  const rings = beltRing(tones, 0.1 + 0.2 * ease(t), 0.5 + 0.4 * ease(t), s, 0.2);
+  // A plain buff: flames go up, as fur that stands. A borrow: soft balls of wool come to the body.
+  const extra = kind === 'plain'
+    ? Array.from({ length: 6 }, (_, i) => {
+      const x = (i / 5 - 0.5) * 1.1;
+      return bands(FLAME, tones, { x, y: 0.25 + (i % 3) * 0.36 + 0.5 * ease(t), turn: Math.PI - 0.5 * x, scaleX: 0.24 * s, scaleY: 0.6 * s });
+    })
+    : Array.from({ length: 9 }, (_, i) => {
+      const [x, y] = polar((i / 9) * 2 * Math.PI, 1.05 - 0.72 * ease(t));
+      return bands(pick(LUMPS, i), tones, { x: 0.8 * x, y: 0.9 + y, ...square(0.18 * shrink(t, 0.55)) });
+    });
+  return [...rings, ...extra.flat()];
+}
+
+function buffEndDrawing(kind: BuffKind, { t }: Moment): FxPart[] {
+  const s = shrink(t);
+  if (kind === 'flight') {
+    // The fire goes out: one last small flame, and smoke.
+    const smoke = [-0.24, 0.02, 0.26].flatMap((x, i) =>
+      bands(pick(LUMPS, i), STYLE_TONES.smoke, { x: x * (1 + 0.8 * t), y: -0.08 + (0.42 + 0.14 * i) * t, ...square((0.15 + 0.1 * ease(t)) * s) }));
+    return [...smoke, ...(t < 0.5 ? bands(FLAME, STYLE_TONES.flight, { scaleX: 0.26 * (1 - t), scaleY: 0.5 * (1 - t) }) : [])];
+  }
+  // Two rings go down the body to the floor.
+  const ring = (y: number, r: number): FxPart[] => beltRing(STYLE_TONES[kind], 0.05 + y * (1 - t), r + 0.2 * t, s);
+  return [...ring(1.3, 0.5), ...ring(0.8, 0.42)];
+}
+
+/** Drops that go from the target to the attacker, one after the other. The attacker takes them: a ring closes round it. */
+function drainDrawing({ to, health, meter }: DrainFx, { t }: Moment): FxPart[] {
+  const rows: readonly Tones[] = [...(health ? [STYLE_TONES.health] : []), ...(meter ? [STYLE_TONES.meter] : [])];
+  const [first] = rows;
+  if (!first) return [];
+  const count = 7;
+  const drops = Array.from({ length: count }, (_, i) => {
+    const way = clamp(0.06 + t * 1.7 - (i / count) * 0.7);
+    if (way <= 0 || way >= 1) return [];
+    const wave = Math.sin(way * Math.PI) * (i % 2 === 0 ? 0.36 : -0.22);
+    return bands(pick(LUMPS, i), pick(rows, i), { x: to.x * way, y: to.y * way + wave, z: to.z * way, ...square(0.16 * (1 - 0.3 * (i / count))) }, [0.74, 0.42]);
+  }).flat();
+  const r = 0.62 * (1.06 - t);
+  return [...drops, ...(t >= 0.4 ? hoop(first, { ...to, rx: r, ry: r, thick: 0.13 * shrink(t, 0.6), count: 10, fill: 1 }) : [])];
+}
+
+/** The spark at the paw when a shot to the right starts. A shot of stone throws chips up from the floor. */
+function shotSparkDrawing({ shape, tones }: ShotLook, { d, t }: Moment): FxPart[] {
+  if (shape === 'wave') {
+    return Array.from({ length: 7 }, (_, i) => {
+      const x = i / 6 - 0.5;
+      return bands(CHIP, tones, { x: x * (0.6 + t), y: 0.1 + (0.95 - Math.abs(x)) * ease(t) * (1 - 0.6 * t), turn: i + 5 * t, ...square(0.17 * (1 - 0.8 * t)) });
+    }).flat();
+  }
+  const s = shrink(t, 0.2);
+  const rays = [-0.6, -0.2, 0.2, 0.6].flatMap((turn, i) =>
+    bands(STREAK, tones, { turn, scaleX: (0.5 + 0.12 * (i % 2) + 0.35 * ease(t)) * s, scaleY: 0.18 * s }));
+  return [...rays, ...bands(pick(BURSTS.light, 0), tones, { turn: d * 0.3, ...square(0.27 * s) })];
+}
+
+/** The end of a shot: an open ring with chips and a small burst. The spark of a hit is over it. */
+function shotEndDrawing({ tones }: ShotLook, { t }: Moment): FxPart[] {
+  const s = shrink(t, 0.2);
+  const chips = Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * 2 * Math.PI + 0.3;
+    const [x, y] = polar(a, 0.25 + 0.7 * ease(t));
+    return bands(CHIP, tones, { x, y: y - 0.25 * t * t, turn: a + 3 * t, ...square(0.11 * s) });
+  }).flat();
+  const r = 0.2 + 0.55 * ease(t);
+  const all = [...hoop(tones, { rx: r, ry: r, thick: 0.13 * s, count: 9, fill: 0.86 * s }), ...chips, ...bands(pick(BURSTS.light, 1), tones, square(0.26 * s))];
+  return all.map((p) => ({ ...p, plane: 'near' }));
+}
+
+/** The width of the pillar in its last drawings. Before them, it has the full width of the hit box. */
+const STRIKE_WIDTHS = [0.78, 0.5, 0.26, 0.08] as const;
+
+/** A pillar of light with the size of the hit box. It is full on each active frame, and then it gets thin. The bodies stand before it. */
+function strikeDrawing({ look: { tones }, w, h }: StrikeFx, { d, count }: Moment): FxPart[] {
+  const wide = STRIKE_WIDTHS[d - (count - STRIKE_WIDTHS.length)] ?? 1;
+  const motes = [-0.38, -0.14, 0.16, 0.4].flatMap((x, i) => bands(STREAK, tones, {
+    x: x * w * wide, y: h * ((0.1 + 0.23 * i + 0.09 * d) % 0.8), plane: 'behind', turn: Math.PI / 2, scaleX: 0.5 * wide, scaleY: 0.13 * wide,
+  }));
+  return [
+    ...bands(SPLAT, tones, { plane: 'floor', turn: d * 0.3, ...square(w * 0.8 * wide) }, [0.8, 0.5]),
+    ...bands(pick(COLUMNS, d), tones, { plane: 'behind', scaleX: w * wide, scaleY: h }, [1, 1], [0.72, 0.36]),
+    ...motes.map((p) => ({ ...p, layer: p.layer + LAYER.top })),
+  ];
+}
+
+/** A ring with spikes that closes on the fighter at the start of a hyper. */
+function freezeDrawing({ t }: Moment): FxPart[] {
+  const tones = STYLE_TONES.power;
+  const r = 2 - 1.72 * t;
+  const spikes = Array.from({ length: 14 }, (_, i) => {
+    const turn = (i / 14) * 2 * Math.PI;
+    const [x, y] = polar(turn, r * 1.04);
+    return bands(STREAK, tones, { x, y, turn, scaleX: (0.6 + 0.3 * (i % 2)) * (1 - 0.8 * t), scaleY: 0.24 * (1 - 0.7 * t) });
+  }).flat();
+  return [...hoop(tones, { rx: r, ry: r, thick: 0.2 * (1 - 0.75 * t), count: 28, fill: 1 }), ...spikes];
+}
+
+/** The arrows of a launch are over the pillar of light, and both are behind the bodies. */
+const ARROW_LAYER = 8;
+
+/** Three arrow heads that go up behind the body, one above the other. */
+function launchDrawing({ t }: Moment): FxPart[] {
+  const { light, strong } = STYLE_TONES.launch;
+  return [0, 0.5, 1].flatMap((up) => {
+    const place = { plane: 'behind', y: 0.3 + up + 0.8 * t, ...square(1.1 * shrink(t, 0.5)) } as const;
+    return [
+      part(CHEVRONS.strong, strong, ARROW_LAYER + LAYER.strong, place), part(CHEVRONS.light, light, ARROW_LAYER + LAYER.light, place),
+      part(CHEVRONS.core, FX_WHITE, ARROW_LAYER + LAYER.core, place),
+    ];
+  });
+}
+
+/** A ring of dust that opens on the floor. */
+function fallDrawing({ t }: Moment): FxPart[] {
+  const r = 0.4 + 0.95 * ease(t);
+  return hoop(DUST_TONES, { rx: r, ry: r, thick: 0.26 * shrink(t), count: 14, fill: shrink(t), plane: 'floor' });
+}
+
+function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
+  const { d, t } = now;
+  switch (fx.kind) {
+    case 'armor': return armorDrawing(fx.armorLeft, now);
+    // The pool of the start stays open at its end, because `warp_out` closes it from there.
+    case 'warp_sink': return poolDrawing(0.35 + 0.65 * t, 4, fx.inAir, now, 1 - 0.4 * t);
+    case 'warp_out': return poolDrawing(shrink(t, 0), 6, fx.inAir, now);
+    // The pose is out of the floor at 0.4 of its recovery. Then the pool closes.
+    case 'warp_in': return poolDrawing(shrink(t, 0.45), 6, fx.inAir, now);
+    case 'air_dash': return airDashDrawing(now);
+    case 'air_dash_ended': return airStopDrawing(now);
+    case 'buff_started': return buffStartDrawing(fx.buff, now);
+    case 'buff_ended': return buffEndDrawing(fx.buff, now);
+    case 'drained': return drainDrawing(fx, now);
+    case 'shot_spark': return shotSparkDrawing(fx.look, now);
+    case 'projectile_ended': return shotEndDrawing(fx.look, now);
+    case 'strike': return strikeDrawing(fx, now);
+    case 'launched': return launchDrawing(now);
+    case 'knocked_down': return fallDrawing(now);
+    case 'beam_started': return bands(pick(BURSTS.hyper, 0), STYLE_TONES.power, { turn: d * 0.22, ...square(0.56 * shrink(t, 0.25)) });
+    case 'freeze_started': return freezeDrawing(now);
+  }
+}
+
+/** The parts of each other effect at an age in ticks, for a size of 1. `life` is its life in ticks. After it, there are none. */
+export function styleParts(fx: StyleFx, age: number, life = STYLE_TICKS[fx.kind]): readonly FxPart[] {
+  if (age < 0 || age >= life) return [];
+  const count = Math.ceil(life / DRAWING_TICKS);
+  const d = Math.floor(age / DRAWING_TICKS);
+  const parts = styleDrawing(fx, { d, count, t: count > 1 ? d / (count - 1) : 0 });
+  return 'dir' in fx && fx.dir === -1 ? parts.map(mirror) : parts;
+}
+
+// --- the shots and the fire of a flight -------------------------------------------------------------------------
+
+/** The stones of a wave: [along the path, height, width, lean]. The highest one is near the front. */
+const STONES = [[-0.62, 0.4, 0.2, 0.1], [-0.34, 0.66, 0.25, -0.08], [-0.05, 0.84, 0.28, -0.16], [0.24, 1, 0.32, -0.28], [0.52, 0.55, 0.22, -0.5]] as const;
+
+/** The parts of a shot that goes to +x. `tick` is a count of ticks from 0, for example the life that is left. So a pause holds the picture. */
+export function shotParts({ shape, tones, length, height }: ShotLook, tick: number): readonly FxPart[] {
+  const d = Math.floor(tick / DRAWING_TICKS);
+  const flip = d % 2 === 0 ? 1 : -1;
+  const body = { plane: 'near', scaleX: length, scaleY: height } as const;
+  /** Two short lines of speed behind the shot. */
+  const tail = (back: number, y: number, long: number): FxPart[] => [1, -1].flatMap((side) =>
+    bands(STREAK, tones, { plane: 'near', x: -back, y: side * y, turn: Math.PI, scaleX: long * (1 + 0.25 * flip * side), scaleY: 0.1 }));
+  switch (shape) {
+    case 'ball': return bands(pick(FLARES, d), tones, body);
+    case 'dart': return [...tail(length * 0.34, height * 0.75, length * 0.5), ...bands(NEEDLE, tones, body, [0.62, 0.3], [0.84, 0.62])];
+    case 'bolt': return [
+      ...tail(length * 0.25, height * 0.18, length * 0.8),
+      ...bands(pick(BURSTS.light, d % 2), tones, { ...body, scaleX: length / 2, scaleY: height / 2 }, [0.76, 0.46]),
+    ];
+    case 'wave': return [
+      ...bands(NEEDLE, tones, { plane: 'floor', x: -length * 0.3, scaleX: length * 2, scaleY: 0.55 }),
+      // The stones go up and down one after the other.
+      ...STONES.flatMap(([x, h, w, lean], i) =>
+        bands(STONE, tones, { plane: 'near', x: x * length, turn: lean, scaleX: w, scaleY: h * height * (0.8 + 0.2 * Math.sin(d * 1.6 + i * 1.9)) })),
+    ];
+  }
+}
+
+/** The flame under one foot in a flight. It points down from its place. The flicker comes from the tick. */
+export function flameParts(tick: number, foot: number): readonly FxPart[] {
+  const flicker = 0.85 + 0.15 * Math.sin(Math.floor(tick / DRAWING_TICKS) * 3.4 + foot * 2.1);
+  return bands(FLAME, STYLE_TONES.flight, { plane: 'near', scaleX: 0.24 * (1.9 - flicker), scaleY: 0.48 * flicker }, [0.68, 0.38]);
 }

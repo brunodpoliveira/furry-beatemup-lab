@@ -8,9 +8,10 @@ import {
   bodyScale, createGame, DUMMY, hashState, PLAYER, placeBox, type Facing, type FighterState, type GameEvent, type GameState,
 } from '../src/core/index.ts';
 import { motionFrame, moveFrame, poseOf } from '../src/shell/anim/animate.ts';
-import { DEFAULT_SHOT, shotAngle, shotLook, SHOT_LOOKS, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
-import { createEffects, effectAge, effectsOf, type Effect, type EffectKind } from '../src/shell/effects.ts';
+import { CHURCH_MOVES, CHURCH_TONES, DEFAULT_SHOT, shotAngle, shotLook, SHOT_LOOKS, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
+import { createEffects, effectAge, effectParts, effectsOf, type Effect, type EffectKind } from '../src/shell/effects.ts';
 import { createFeel, feelCues } from '../src/shell/feel.ts';
+import { FX_WHITE, shotParts, type FxPart } from '../src/shell/look/fx-shapes.ts';
 import { createView, type View } from '../src/shell/view.ts';
 import { loadContext } from '../tools/content.ts';
 
@@ -50,6 +51,17 @@ function one(events: readonly GameEvent[], state = game()): Effect {
   expect(effects).toHaveLength(1);
   return effects[0] as Effect;
 }
+/** The relative luminance of a color, from 0 to 1. */
+function luminance(color: number): number {
+  const { r, g, b } = new THREE.Color(color);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** True when the mesh shows the full color of its paint: no part is transparent. */
+const isFlat = ({ material }: THREE.Mesh): boolean =>
+  material instanceof THREE.MeshBasicMaterial && material.opacity === 1 && material.blending === THREE.NoBlending;
+/** The highest layer of the parts with this color. */
+const layerOf = (parts: readonly FxPart[], color: number): number => Math.max(...parts.filter((p) => p.color === color).map((p) => p.layer));
+
 /** The number of frames that show the effect. */
 const lifeOf = (e: Effect): number => Array.from({ length: 200 }, (_, i) => effectAge(e, e.bornTick + i)).filter((a) => a !== null).length;
 
@@ -67,16 +79,64 @@ describe('the looks of the shots', () => {
     for (const id of shots) expect(shotLook(id), id).toBe(DEFAULT_SHOT);
   });
 
-  it('gives a needle a thin dark body with a lighter edge, and the fault a low wave', () => {
-    const light = (color: number): number => new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }).l;
+  it('gives a needle a thin body with a dark violet band and a light core, and the fault a low wave', () => {
     const needle = shotLook('night-needle-l');
     expect(needle.shape).toBe('dart');
     expect(needle.length).toBeGreaterThan(5 * needle.height);
-    expect(light(needle.color)).toBeLessThan(0.15);
-    expect(light(needle.edge)).toBeGreaterThan(0.7);
+    // The look rule L14 puts the light at the core. The dark tone of the shadow is the band round it.
+    expect(luminance(needle.tones.strong)).toBeLessThan(0.1);
+    expect(luminance(needle.tones.light)).toBeGreaterThan(3 * luminance(needle.tones.strong));
+    expect(needle.tones.core).toBeUndefined();
     const fault = shotLook('creeping-fault-l');
     expect(fault.shape).toBe('wave');
     expect(fault.height).toBeLessThan(0.5);
+  });
+
+  it('draws each shot in flat bands with the lightest tone at the core, and it changes on each second tick', () => {
+    for (const id of ['fox-fire-l', ...Object.keys(SHOT_LOOKS)]) {
+      const look = shotLook(id);
+      const { light, strong } = look.tones;
+      for (let tick = 0; tick < 12; tick += 2) {
+        const parts = shotParts(look, tick);
+        expect(new Set(parts.map((p) => p.color)), id).toEqual(new Set([FX_WHITE, light, strong]));
+        expect(shotParts(look, tick + 1)).toEqual(parts);
+        expect(shotParts(look, tick + 2), id).not.toEqual(parts);
+      }
+      expect(luminance(light), id).toBeGreaterThan(luminance(strong));
+      expect(layerOf(shotParts(look, 0), FX_WHITE)).toBeGreaterThan(layerOf(shotParts(look, 0), light));
+      expect(layerOf(shotParts(look, 0), light)).toBeGreaterThan(layerOf(shotParts(look, 0), strong));
+    }
+  });
+
+  it('shows each effect of a move of the church with a dark core and a hot edge, and no other effect (rule W5)', () => {
+    const ids = CHURCH_MOVES as Set<string>;
+    const { core = 0, light, strong, rim = 0 } = CHURCH_TONES;
+    const church = new Set([core, light, strong, rim]);
+    const state = game();
+    const shotId = 'glint-bolt-l';
+    const strikeId = 'beacon-pillar-l';
+    const spawned = [event('projectile_spawned', { id: 4, owner: PLAYER, moveId: shotId })];
+    const ended = [...spawned, event('projectile_ended', { id: 4, reason: 'wall' })];
+    const active = [event('move_active', { fighter: PLAYER, moveId: strikeId, frame: 13 })];
+    const hit = [event('hit', { attacker: PLAYER, target: DUMMY, moveId: 'jab', damage: 30, hitStop: 9 })];
+    const colors = (): Set<number>[] => [
+      ...[...effectsFrom(ended, state), ...effectsFrom(active, state), ...effectsFrom(hit, state)].map((e) => new Set(effectParts(e, 2).map((p) => p.color))),
+      new Set(shotParts(shotLook(shotId), 0).map((p) => p.color)),
+    ];
+    try {
+      for (const id of [shotId, strikeId, 'jab']) ids.add(id);
+      const all = colors();
+      expect(all).toHaveLength(5);
+      for (const set of all) expect(set).toEqual(church);
+      const parts = shotParts(shotLook(shotId), 0);
+      const layers = [rim, strong, light, core].map((c) => layerOf(parts.filter((p) => p.outline.length > 8), c));
+      expect([...layers].sort((a, b) => a - b)).toEqual(layers);
+      expect(luminance(core)).toBeLessThan(luminance(light));
+      expect(luminance(strong)).toBeLessThan(luminance(rim));
+    } finally {
+      ids.clear();
+    }
+    for (const set of colors()) expect(set.has(FX_WHITE) && !set.has(core)).toBe(true);
   });
 
   it('points a shot along its path', () => {
@@ -215,7 +275,7 @@ describe('the effects of the five new styles', () => {
         expect(scene.children.length).toBeGreaterThan(0);
         scene.traverse((o) => {
           expect([...o.position.toArray(), ...o.scale.toArray()].every(Number.isFinite)).toBe(true);
-          if (o instanceof THREE.Mesh) expect((o.material as THREE.Material).opacity).toBeGreaterThanOrEqual(0);
+          if (o instanceof THREE.Mesh && o.visible) expect(isFlat(o)).toBe(true);
         });
       }
       effects.draw(state.tick + life);
@@ -265,6 +325,9 @@ describe('the view of a shot and of a flight', () => {
       expect(front.x, id).toBeCloseTo((facing * speed) / Math.hypot(speed, speedY));
       expect(front.y, id).toBeCloseTo(speedY / Math.hypot(speed, speedY));
       expect(shot.position.y).toBeCloseTo(9000 * M);
+      const meshes = shot.children[0]?.children ?? [];
+      expect(meshes, id).toHaveLength(shotParts(shotLook(id), 20).length);
+      for (const mesh of meshes) expect(isFlat(mesh as THREE.Mesh), id).toBe(true);
     }
   });
 
@@ -301,6 +364,8 @@ describe('the view of a shot and of a flight', () => {
       expect(flame.position.x).toBeCloseTo(6, 0);
       expect(flame.position.y).toBeGreaterThan(1);
       expect(flame.position.y).toBeLessThan(1.3);
+      expect(flame.children).toHaveLength(3);
+      for (const mesh of flame.children) expect(isFlat(mesh as THREE.Mesh)).toBe(true);
     }
     const shadows = view.scene.children.filter((o) => o instanceof THREE.Mesh && o.geometry instanceof THREE.CircleGeometry && o.visible);
     const shadow = shadows.find((o) => Math.abs(o.position.x - 6) < 0.01);
