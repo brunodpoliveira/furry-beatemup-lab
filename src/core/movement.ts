@@ -123,6 +123,7 @@ function tryAirDash(state: GameState, f: FighterState, ctx: StepContext, events:
   f.airDashesUsed += 1;
   f.airDashTicks = airDash.ticks;
   f.hangTicks = 0;
+  endFollow(f);
   f.vel = { x: back ? -f.facing * airDash.backSpeed : f.facing * airDash.speed, y: 0, z: 0 };
   emit(state, events, 'dash_started', { fighter: f.id, back, air: true });
 }
@@ -176,7 +177,7 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
   }
   const fall = fallSpeed(f, f.hangTicks, ctx);
   if (f.hangTicks > 0) f.hangTicks -= 1;
-  f.pos.x += f.vel.x;
+  stageStep(f);
   // The mean of the speeds before and after gravity. So the jump has the apex and the air time of the GDD.
   f.pos.y += f.vel.y - (fall >> 1);
   f.vel.y -= fall;
@@ -185,6 +186,31 @@ function airTick(state: GameState, f: FighterState, ctx: StepContext, events: Ga
   f.pos.y = 0;
   if (f.bounceSpeed > 0) bounce(state, f, events);
   else land(state, f, events);
+}
+
+/**
+ * One tick along the stage. In a follow jump, the fighter goes to its target, and then beside it with the same speed.
+ * It stops when the target stops.
+ */
+function stageStep(f: FighterState): void {
+  if (f.followTicks > 0) {
+    f.pos.x += f.vel.x;
+    f.followTicks -= 1;
+    if (f.followTicks === 0) f.vel.x = f.followSpeedX;
+  } else if (f.followSpeedX !== 0 && Math.abs(f.followStopX - f.pos.x) <= Math.abs(f.followSpeedX)) {
+    f.pos.x = f.followStopX;
+    f.vel.x = 0;
+    endFollow(f);
+  } else {
+    f.pos.x += f.vel.x;
+  }
+}
+
+/** Ends the rule that keeps the fighter beside the target of its follow jump. The speed stays, or the caller sets a new one. */
+export function endFollow(f: FighterState): void {
+  f.followTicks = 0;
+  f.followSpeedX = 0;
+  f.followStopX = 0;
 }
 
 /** The self motion of the move on this frame, or undefined. */
@@ -232,6 +258,7 @@ function land(state: GameState, f: FighterState, events: GameEvent[]): void {
 export function touchDown(state: GameState, f: FighterState, events: GameEvent[]): void {
   f.grounded = true;
   f.hangTicks = 0;
+  endFollow(f);
   f.airJumpsUsed = 0;
   f.airDashesUsed = 0;
   endAirDash(state, f, 'land', events);
@@ -271,6 +298,7 @@ export function startAirJump(state: GameState, f: FighterState, ctx: StepContext
 /**
  * The jump after a launch: it brings the fighter to `target`, which is in the air (`rules.movement.followJump`).
  * The speed comes from the arc of the target, one time. Both arcs use the steps of `airTick`.
+ * The rule that keeps the fighter beside the target also comes from here, one time. `stageStep` plays it.
  * `target` is the fighter before the movement of this tick, so the jump is the same in each place of `state.fighters`.
  */
 export function startFollowJump(state: GameState, f: FighterState, target: FighterState, ctx: StepContext, events: GameEvent[]): void {
@@ -284,6 +312,33 @@ export function startFollowJump(state: GameState, f: FighterState, target: Fight
   const vx = Math.trunc((targetX - side * gapTmm - f.pos.x) / ticks);
   const vy = Math.trunc((targetY - belowTmm - f.pos.y + arcDrop(ticks, movement.gravity)) / ticks);
   takeOff(state, f, clamp(vx, -maxSpeedX, maxSpeedX), clamp(vy, minSpeedY, maxSpeedY), 'follow', events);
+
+  // The way of the target along the stage. It stops at a wall, and where it lands.
+  const landing = fallTicks(target, ctx);
+  const targetAt = (tick: number): number => clamp(target.pos.x + Math.min(tick, landing) * target.vel.x, halfW, room.lengthTmm - halfW);
+  const distanceAt = (tick: number): number => targetAt(tick) - f.pos.x - tick * f.vel.x;
+  // Both fighters also move on this tick, so it is tick 1. A landing of the fighter ends the rule, so no later tick counts.
+  const last = fallTicks(f, ctx);
+  let meet = 1;
+  while (meet < last && side * distanceAt(meet) > gapTmm) meet += 1;
+  f.followTicks = meet;
+  f.followSpeedX = target.vel.x;
+  f.followStopX = targetAt(landing) - distanceAt(meet);
+}
+
+/** The ticks until a fighter in the air lands, with the steps of `airTick`. A flight stays at its height for its time first. */
+export function fallTicks(f: FighterState, ctx: StepContext): number {
+  let { y } = f.pos;
+  const flightTicks = f.buff && flightOf(f, ctx) ? f.buff.ticksLeft : null;
+  let speed = flightTicks === null ? f.vel.y : Math.min(f.vel.y, 0);
+  let ticks = 0;
+  do {
+    const fall = fallSpeed(f, f.hangTicks - ticks, ctx);
+    y += speed - (fall >> 1);
+    speed -= fall;
+    ticks += 1;
+  } while (y > 0 || speed >= 0);
+  return ticks + (flightTicks ?? 0);
 }
 
 /** The height that an arc loses in `ticks` ticks, when each tick takes `fall` from the y speed. */
@@ -299,6 +354,7 @@ function takeOff(
   f.vel = { x: vx || 0, y: vy, z: 0 }; // Never -0.
   f.grounded = false;
   f.hangTicks = 0;
+  endFollow(f);
   f.chainUsed = [];
   setStatus(state, f, 'air', 0, events);
   emit(state, events, 'jumped', { fighter: f.id, vx: f.vel.x, kind });

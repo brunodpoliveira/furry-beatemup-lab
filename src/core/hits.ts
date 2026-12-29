@@ -10,7 +10,7 @@ import { emit } from './emit.ts';
 import { bodyScale, hitBox, hurtBox, mulPermille, overlap } from './geometry.ts';
 import { isHeld } from './input.ts';
 import { drainTick, gainMeter, type DrainHit } from './meter.ts';
-import { endAirDash, fallSpeed, keepInRoom, touchDown } from './movement.ts';
+import { endAirDash, endFollow, fallTicks, keepInRoom, touchDown } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
 import { setStatus } from './status.ts';
 
@@ -58,6 +58,8 @@ export function applyHit(
     return 'guard';
   }
 
+  // The hit changes the way of the target, so an attacker in a follow jump does not keep to the old one.
+  endFollow(attacker);
   const { damage, scalePermille } = comboDamage(state, target, full, ctx);
   const armor = armorOf(target, move, ctx);
   if (armor === 'move' && target.move) target.move.armorLeft -= 1;
@@ -162,9 +164,10 @@ function react(
   }
 }
 
-/** Ends the move, the dash in the air and the flight of a target that a hit or a grab touched. */
+/** Ends the move, the dash in the air, the rule of the follow jump and the flight of a target that a hit or a grab touched. */
 function breakMove(state: GameState, target: FighterState, ctx: StepContext, events: GameEvent[]): void {
   endAirDash(state, target, 'hit', events);
+  endFollow(target);
   endFlight(state, target, 'hit', ctx, events);
   if (!target.move) return;
   emit(state, events, 'move_ended', { fighter: target.id, moveId: target.move.moveId, frames: target.move.frame, reason: 'hit' });
@@ -236,21 +239,6 @@ function moveTicksLeft(f: FighterState, ctx: StepContext): number | null {
   }
   if (f.move.landedAtFrame > 0 || m.stance === 'air') return Math.max(f.move.landedAtFrame + m.recovery - f.move.frame, 0);
   return null; // The move did not leave the ground yet.
-}
-
-/** The ticks until a fighter in a move lands. The same arc as `airTick` in movement.ts. A flight stays at its height for its time first. */
-function fallTicks(f: FighterState, ctx: StepContext): number {
-  let { y } = f.pos;
-  const flightTicks = f.buff && flightOf(f, ctx) ? f.buff.ticksLeft : null;
-  let speed = flightTicks === null ? f.vel.y : Math.min(f.vel.y, 0);
-  let ticks = 0;
-  do {
-    const fall = fallSpeed(f, f.hangTicks - ticks, ctx);
-    y += speed - (fall >> 1);
-    speed -= fall;
-    ticks += 1;
-  } while (y > 0 || speed >= 0);
-  return ticks + (flightTicks ?? 0);
 }
 
 /** The timers of hitstun, blockstun, thrown, knockdown and getup of one fighter, the landing of a launched fighter, and the end of the combo on it. */
@@ -566,6 +554,7 @@ function connectGrab(
   const { move, grab } = hold;
   emit(state, events, 'grab_connected', { ...grabDetail(attacker, target, hold), holdTicks: grab.holdTicks });
   breakMove(state, target, ctx, events);
+  endFollow(attacker);
   target.recoilX = 0;
   if (grab.damage > 0) {
     const { damage } = comboDamage(state, target, buffedDamage(attacker, grab.damage, ctx), ctx);

@@ -29,8 +29,8 @@ function details(events: readonly GameEvent[], name: GameEvent['name']): GameEve
 const setMode = (fighter: number, mode: InputMode): Command => ({ kind: 'set-input-mode', fighter, mode });
 
 describe('a new game', () => {
-  it('has the state version 11', () => {
-    expect(newGame().version).toBe(11);
+  it('has the state version 12', () => {
+    expect(newGame().version).toBe(12);
   });
 
   it('gives manual and an empty meter to the two fighters with no new value', () => {

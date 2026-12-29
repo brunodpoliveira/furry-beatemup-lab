@@ -143,6 +143,17 @@ Proposal, not confirmed by Bruno (task 0706).
 - The start meter emits no `meter_changed`. In the meter mode `normal`, a `training-reset` empties the meter, as before.
 - The state version is 11 since this change.
 
+### The way of a follow jump
+
+Proposal, not confirmed by Bruno (task 0690). `docs/GDD.md`, section 5, has the rule.
+
+- `FighterState` has three new integers. `startFollowJump` sets them one time, and `endFollow` sets them to 0. With 0 in each of them, there is no rule.
+- `followTicks` is the ticks until the fighter is `followJump.gapTmm` or less from its target. Then the fighter takes the speed `followSpeedX`.
+- `followSpeedX` is the x speed of the target at the start of the jump.
+- `followStopX` is the x where the fighter stops, because the target stops then: at a wall, or where it lands.
+- Code that gives a fighter in the air a new way along the stage calls `endFollow` of `src/core/movement.ts`.
+- The state version is 12 since this change.
+
 ## 4. Budgets
 
 | Budget | Limit | Checked by |
