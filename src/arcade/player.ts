@@ -7,6 +7,7 @@ import {
   type GameState, type RngState, type Sign,
 } from '../core/index.ts';
 import { keyFrameCommands, makeKeyPlayer, MIN_HOLD_TICKS } from '../drivers/index.ts';
+import { INPUT_MODES, SPEEDS, type SetupRow } from './data.ts';
 import { isPaid } from './readout.ts';
 import { rosterOf, stepToward } from './roster.ts';
 import type { ArcadeContext, CabinetState, HeldInput, Phase, ScreenOf } from './types.ts';
@@ -27,6 +28,7 @@ const POWER_ON_SKIP_PERMILLE = 600;
 /** The look at the attract mode before a game. The demo starts after 480 ticks. */
 const ATTRACT_LOOK: Range = [20, 900];
 const SELECT_LOOK: Range = [15, 90];
+const SETUP_LOOK: Range = [10, 60];
 /** The look at GAME OVER before START skips it. After 240 ticks it ends by itself. */
 const GAMEOVER_LOOK: Range = [20, 300];
 /** The stick is held this long and the fighter goes nowhere useful: the fingers are lost. They walk past the dummy for about 55 ticks at most. */
@@ -91,6 +93,7 @@ class CabinetFingers implements CabinetPlayer {
       switch (this.state.screen.phase) {
         case 'attract': yield* this.attractPart(); break;
         case 'select': yield* this.selectPart(); break;
+        case 'setup': yield* this.setupPart(); break;
         case 'playing': yield* this.playingPart(); break;
         case 'gameover': yield* this.gameoverPart(); break;
         case 'initials': yield* this.initialsPart(); break;
@@ -119,6 +122,26 @@ class CabinetFingers implements CabinetPlayer {
       yield* this.press(step);
     }
     if (this.shows('select')) yield* this.press(chance(this.rng, 500) ? { start: true } : this.attack());
+  }
+
+  /** Picks an input mode and a speed for this game. The seed decides both. */
+  private *setupPart(): Script {
+    const inputMode = this.int(0, INPUT_MODES.length - 1);
+    const speed = this.int(0, SPEEDS.length - 1);
+    yield* this.look(SETUP_LOOK, () => this.shows('setup'));
+    yield* this.setupRow('mode', INPUT_MODES.length, inputMode, (screen) => INPUT_MODES.indexOf(screen.inputMode));
+    yield* this.setupRow('speed', SPEEDS.length, speed, (screen) => SPEEDS.indexOf(screen.speed));
+    if (this.shows('setup')) yield* this.press(chance(this.rng, 500) ? { start: true } : this.attack());
+  }
+
+  /** Goes to a row of the setup step, and then to the choice with the index `target`, the short way round. */
+  private *setupRow(id: SetupRow, length: number, target: number, now: (screen: ScreenOf<'setup'>) => number): Script {
+    const index = this.ctx.data.words.setup.rows.findIndex((row) => row.id === id);
+    for (let screen = this.screen('setup'); screen; screen = this.screen('setup')) {
+      const way = (target - now(screen) + length) % length;
+      if (way === 0) return;
+      yield* this.press(screen.row !== index ? { z: 1 } : { x: way * 2 <= length ? 1 : -1 });
+    }
   }
 
   /**

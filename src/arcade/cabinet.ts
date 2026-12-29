@@ -6,7 +6,9 @@ import {
   ATTACK_BUTTONS, BUTTON_ORDER, createGame, DUMMY, PLAYER, step,
   type Command, type GameEvent, type GameState,
 } from '../core/index.ts';
-import { checkStored, firstRecord, type AttractPage, type Counts, type ServiceRow, type StoredRecord } from './data.ts';
+import {
+  checkStored, firstRecord, INPUT_MODES, setupTicks, SPEEDS, type AttractPage, type Counts, type ServiceRow, type StoredRecord,
+} from './data.ts';
 import { effectiveContext, holdsTitle, isPaid, layoutOf } from './readout.ts';
 import { moveCursor, rosterOf, selectCount } from './roster.ts';
 import {
@@ -14,7 +16,8 @@ import {
   type ChoiceRow, type LayoutInput, type SettingsPart, type SettingsRecord,
 } from './settings.ts';
 import type {
-  ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, Screen, ScreenOf, TrailEntry,
+  ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, GameChoice, Screen, ScreenOf,
+  TrailEntry,
 } from './types.ts';
 
 const ATTACK_MASK = ATTACK_BUTTONS.reduce((mask, button) => mask | (1 << BUTTON_ORDER.indexOf(button)), 0);
@@ -111,6 +114,7 @@ function screenStep(t: Tick, screen: Screen): void {
     case 'notice': return powerOnStep(t, screen);
     case 'attract': return attractStep(t, screen);
     case 'select': return selectStep(t, screen);
+    case 'setup': return setupStep(t, screen);
     case 'playing': return playingStep(t, screen);
     case 'gameover': return gameoverStep(t, screen);
     case 'initials': return initialsStep(t, screen);
@@ -157,6 +161,11 @@ function at<T>(list: readonly T[], index: number): T {
   const item = list[index];
   if (item === undefined) throw new Error(`no entry ${index} in a list of ${list.length}`);
   return item;
+}
+
+/** The choice after this one, or the one before, round the ends of the list. */
+function nextOf<T>(list: readonly T[], now: T, move: -1 | 1): T {
+  return at(list, around(list.indexOf(now), move, list.length));
 }
 
 /** A fight with no setting of the player: the demo, and the model of the select screen. */
@@ -293,21 +302,47 @@ function selectStep(t: Tick, screen: ScreenOf<'select'>): void {
     fight = stepFight(t, fight, []);
   }
   t.next.screen = { ...screen, ticks, cursor, fight };
-  if (press.attack || press.start || ticks >= selectCount(ctx) * countTicks) startGame(t, at(roster, cursor));
+  if (press.attack || press.start || ticks >= selectCount(ctx) * countTicks) takeFighter(t, at(roster, cursor), fight);
 }
 
-function startGame(t: Tick, fighterId: string): void {
+/** The setup step comes next. When the settings turn it off, the game starts with the two values of the settings. */
+function takeFighter(t: Tick, fighterId: string, fight: GameState): void {
+  const { inputMode, speed, setup } = t.ctx.data.play;
   emit(t, 'fighter_taken', { fighterId });
-  const { core, data: { game, play } } = t.ctx;
+  if (setup) enter(t, { phase: 'setup', ticks: 0, fighterId, row: 0, inputMode, speed, fight });
+  else startGame(t, fighterId, { inputMode, speed });
+}
+
+/** The rows MODE and SPEED. When the stick goes two ways on one tick, only left or right counts, as on the select screen. */
+function setupStep(t: Tick, screen: ScreenOf<'setup'>): void {
+  const { press, ctx: { data } } = t;
+  const { rows } = data.words.setup;
+  const ticks = screen.ticks + 1;
+  let { row, inputMode, speed } = screen;
+  if (press.x !== 0) {
+    const { id } = at(rows, row);
+    if (id === 'mode') inputMode = nextOf(INPUT_MODES, inputMode, press.x);
+    else speed = nextOf(SPEEDS, speed, press.x);
+    emit(t, 'setup_changed', { row: id, value: id === 'mode' ? inputMode : speed });
+  } else if (press.z !== 0) {
+    row = around(row, press.z, rows.length);
+    emit(t, 'cursor_moved', { where: 'setup', index: row });
+  }
+  t.next.screen = { ...screen, ticks, row, inputMode, speed, fight: stepFight(t, screen.fight, []) };
+  if (press.attack || press.start || ticks >= setupTicks(data)) startGame(t, screen.fighterId, { inputMode, speed });
+}
+
+function startGame(t: Tick, fighterId: string, { inputMode, speed }: GameChoice): void {
+  const { core, data: { game } } = t.ctx;
   const fight = createGame({
     seed: game.seed, playerFighter: fighterId, dummyFighter: game.opponent,
-    playerInputMode: play.inputMode, playerMeter: game.meterBars * core.content.rules.meter.barPoints,
+    playerInputMode: inputMode, playerMeter: game.meterBars * core.content.rules.meter.barPoints,
   }, core);
   enter(t, {
-    phase: 'playing', ticks: 0, fighterId, score: 0, fight, speed: play.speed, timeUp: false, staleButtons: t.input.buttons & ATTACK_MASK,
+    phase: 'playing', ticks: 0, fighterId, score: 0, fight, inputMode, speed, timeUp: false, staleButtons: t.input.buttons & ATTACK_MASK,
   });
   count(t, { gamesStarted: 1 });
-  emit(t, 'game_started', { fighterId });
+  emit(t, 'game_started', { fighterId, inputMode, speed });
 }
 
 function playingStep(t: Tick, screen: ScreenOf<'playing'>): void {
@@ -499,7 +534,7 @@ function changeSetting(t: Tick, row: ChoiceRow, move: -1 | 1): void {
   const { key, now, choices } = ROW_SETTINGS[row];
   if (locked.includes(key)) return;
   const list = choices(data, core.content.fighters.map((f) => f.id));
-  const choice = at(list, around(list.indexOf(now(data)), move, list.length));
+  const choice = nextOf(list, now(data), move);
   next.settings = withChoice(next.settings, row, choice);
   emit(t, 'service_row', { row, value: String(choice) });
 }

@@ -2,7 +2,9 @@
 // The state is plain data: integers, strings, booleans, arrays, plain objects and null.
 
 import type { Command, GameEvent, GameState, InputState, StepContext } from '../core/index.ts';
-import type { ArcadeData, AttractPage, CoinMode, SelftestRow, ServiceRow, SettingRow, SpeedId, StoredRecord } from './data.ts';
+import type {
+  ArcadeData, AttractPage, CoinMode, InputMode, SelftestRow, ServiceRow, SettingRow, SetupRow, SpeedId, StoredRecord,
+} from './data.ts';
 import type { CustomLayout, LayoutId, LayoutInput, SettingKey, SettingsPart, SettingsRecord } from './settings.ts';
 
 /** What the player holds on one tick. The cabinet finds a new press itself. */
@@ -22,6 +24,13 @@ export interface CabinetInput extends Readonly<HeldInput> {
 /** The service rows that open a page. */
 export type ServicePage = Extract<ServiceRow, 'game-settings' | 'controls' | 'bookkeeping' | 'input-test' | 'screen-test'>;
 
+/** What the player picks on the setup step. It counts for one game, and the settings do not change. */
+export interface GameChoice {
+  readonly inputMode: InputMode;
+  /** Only the page reads the speed. One step of the cabinet is one tick at each speed. */
+  readonly speed: SpeedId;
+}
+
 /** What the cabinet shows now. `ticks` counts the ticks in this phase, or on this attract page. */
 export type Screen =
   | { readonly phase: 'logo'; readonly ticks: number }
@@ -32,10 +41,10 @@ export type Screen =
   | { readonly phase: 'attract'; readonly ticks: number; readonly page: AttractPage; readonly fight: GameState | null }
   /** `cursor` is an index of the roster (`rosterOf`). `fight` holds the fighter under the cursor, with no input. */
   | { readonly phase: 'select'; readonly ticks: number; readonly cursor: number; readonly fight: GameState }
-  | {
+  /** The step after the fighter pick. `row` is the index of the row under the cursor. `fight` is the one of the select screen, and it goes on. */
+  | GameChoice & { readonly phase: 'setup'; readonly ticks: number; readonly fighterId: string; readonly row: number; readonly fight: GameState }
+  | GameChoice & {
     readonly phase: 'playing'; readonly ticks: number; readonly fighterId: string; readonly score: number; readonly fight: GameState;
-    /** Only the page reads the speed. One step of the cabinet is one tick at each speed. */
-    readonly speed: SpeedId;
     /** True: the clock is at 0. The fight stands, and TIME UP shows. */
     readonly timeUp: boolean;
     /** The attack buttons that the player holds since before the game. They do nothing until their release. */
@@ -98,10 +107,12 @@ export interface CabinetEventDetails {
   selftest_row: { row: SelftestRow; text: string };
   coin_in: { coins: number; credits: number; halves: number };
   credit_used: { credits: number };
-  cursor_moved: { where: 'select' | 'service' | 'settings' | 'controls' | 'initials'; index: number };
+  cursor_moved: { where: 'select' | 'setup' | 'service' | 'settings' | 'controls' | 'initials'; index: number };
   fighter_taken: { fighterId: string };
   demo_started: { fighterId: string; seed: number };
-  game_started: { fighterId: string };
+  /** A new choice on the setup step. */
+  setup_changed: { row: SetupRow; value: InputMode | SpeedId };
+  game_started: { fighterId: string } & GameChoice;
   time_up: { score: number };
   game_finished: { score: number; rank: number };
   initial_taken: { index: number; letter: string };

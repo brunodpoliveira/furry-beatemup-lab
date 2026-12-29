@@ -100,7 +100,7 @@ const POWER_ON = logoTicks + selftestTicks + noticeTicks;
 
 const title = (page = new Page()): Page => page.wait(POWER_ON);
 const select = (page = new Page()): Page => title(page).tap(START);
-const playing = (ticks: number): Page => select(new Page(game(ticks))).tap(TAKE);
+const playing = (ticks: number): Page => select(new Page(game(ticks))).tap(TAKE, TAKE);
 
 describe('the keys of the cabinet', () => {
   it('has START on Enter and Digit1, COIN on Digit5 and SERVICE on F2', () => {
@@ -344,7 +344,7 @@ describe('the select screen and the game', () => {
 describe('the settings on the screens', () => {
   it('playing: the clock counts from the chosen time, and the last 10 seconds have their sounds', () => {
     const settings = { ...EMPTY_SETTINGS, game: { ...EMPTY_SETTINGS.game, ticks: 1800 } };
-    const page = select(new Page(undefined, null, settings)).hold(TAKE);
+    const page = select(new Page(undefined, null, settings)).tap(TAKE).hold(TAKE);
     expect(page.text('time')).toBe('30');
     page.wait(1200);
     expect(page.line('time')).toMatchObject({ text: '10', color: 'red' });
@@ -368,7 +368,7 @@ describe('the settings on the screens', () => {
 describe('the name entry', () => {
   /** The name entry. A free place in the table needs a score, so this table has a score of 0 only after a change. */
   function entry(): Page {
-    const page = select(new Page(lowTable)).tap(TAKE);
+    const page = select(new Page(lowTable)).tap(TAKE, TAKE);
     if (page.state.screen.phase !== 'playing') throw new Error('no game');
     page.state = { ...page.state, screen: { ...page.state.screen, score: 1234 } };
     page.wait(5 + data.game.timeUpTicks + data.game.gameoverTicks);
@@ -459,6 +459,8 @@ describe('the place of the texts', () => {
     page.tap({ service: true }, START, COIN, START);
     run(200);
     page.tap(TAKE);
+    run(200);
+    page.tap(TAKE);
     if (page.state.screen.phase !== 'playing') throw new Error('no game');
     page.state = { ...page.state, screen: { ...page.state.screen, score: 9_999_999 } };
     run(5 + data.game.timeUpTicks + data.game.gameoverTicks);
@@ -468,7 +470,7 @@ describe('the place of the texts', () => {
     }
     run(60);
     expect([...seen.keys()].toSorted()).toEqual([
-      'demo', 'gameover', 'howto', 'initials', 'logo', 'notice', 'playing', 'scores', 'select', 'selftest', 'service', 'timeup', 'title',
+      'demo', 'gameover', 'howto', 'initials', 'logo', 'notice', 'playing', 'scores', 'select', 'selftest', 'service', 'setup', 'timeup', 'title',
     ]);
   });
 
@@ -513,7 +515,7 @@ describe('the sounds of the cabinet', () => {
     const page = select().tap({ x: 1 });
     expect(page.heard('cursor')).toBe(1);
     page.wait(20 * 60);
-    expect(page.model.name).toBe('playing');
+    expect(page.model.name).toBe('setup');
     expect([page.heard('count'), page.heard('take')]).toEqual([5, 1]);
   });
 

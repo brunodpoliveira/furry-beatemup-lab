@@ -180,7 +180,7 @@ describe('the speed of the page loop', () => {
   /** A game of 10 ticks, so each phase after it comes soon. */
   const short: ArcadeContext = { ...ctx, data: { ...data, game: { ...data.game, ticks: 10 } } };
   const ticksOf = (state: CabinetState): number => loopTicks(state, effectiveContext(state, short).data);
-  const game = (choice: SettingsRecord): CabinetState => play(createCabinet(short, null, choice), [START, START, START], short);
+  const game = (choice: SettingsRecord): CabinetState => play(createCabinet(short, null, choice), [START, START, START, START], short);
 
   it.each([['normal', 60], ['turbo', 72], ['turbo2', 84]] as const)('is the one of %s in a game: %i ticks', (speed, ticks) => {
     const state = game({ ...EMPTY_SETTINGS, play: { ...EMPTY_SETTINGS.play, speed } });
@@ -204,8 +204,11 @@ describe('the speed of the page loop', () => {
     state = play(state, [START], short);
     note(state);
     state = play(state, [START], short);
+    note(state);
+    state = play(state, [START], short);
     // The score gives a place in the table, so the name entry comes too.
-    if (state.screen.phase === 'playing') state = { ...state, screen: { ...state.screen, score: 1_000_000 } };
+    if (state.screen.phase !== 'playing') throw new Error('no game');
+    state ={ ...state, screen: { ...state.screen, score: 1_000_000 } };
     while (state.screen.phase !== 'initials') {
       note(state);
       state = wait(state, 1, short);
@@ -214,7 +217,7 @@ describe('the speed of the page loop', () => {
     expect([...seen.get('playing') ?? []]).toEqual([96]);
     seen.delete('playing');
     expect([...seen.keys()].toSorted()).toEqual([
-      'demo', 'gameover', 'howto', 'initials', 'logo', 'notice', 'scores', 'select', 'selftest', 'service', 'timeup', 'title',
+      'demo', 'gameover', 'howto', 'initials', 'logo', 'notice', 'scores', 'select', 'selftest', 'service', 'setup', 'timeup', 'title',
     ]);
     for (const [name, ticks] of seen) expect([...ticks], name).toEqual([60]);
   });

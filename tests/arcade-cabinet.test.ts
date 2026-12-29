@@ -92,7 +92,7 @@ const atSelect = (on = ctx): Player => atTitle(on).press(START);
 const atService = (record?: unknown): Player => atTitle(ctx, record).press(SERVICE);
 /** On the name entry. The test puts the score in the state. `the whole loop` below gets there with real hits. */
 function atInitials(score = 25_000, record?: unknown): Player {
-  const p = new Player(shortGame(), record).press(START, START, START);
+  const p = new Player(shortGame(), record).press(START, START, START, START);
   p.state = { ...p.state, screen: { ...p.screen('playing'), score } };
   while (p.state.screen.phase === 'playing') p.wait(1);
   return p.press(START);
@@ -239,10 +239,10 @@ describe('the coins', () => {
     expect(atTitle().press(COIN).wait(480).page).toBe('demo');
   });
 
-  it('takes a coin during the power-on and during a game', () => {
-    const p = new Player(ctx, recordWith({ coinMode: 'one' })).press(COIN, START, START, COIN, TAKE, COIN);
+  it('takes a coin during the power-on, on the select screen, on the setup step and during a game', () => {
+    const p = new Player(ctx, recordWith({ coinMode: 'one' })).press(COIN, START, START, COIN, TAKE, COIN, TAKE, COIN);
     p.screen('playing');
-    expect(p.state.credits).toBe(2);
+    expect(p.state.credits).toBe(3);
   });
 
   it('writes the coin line of each mode, and blinks it', () => {
@@ -288,20 +288,21 @@ describe('the select screen', () => {
   it('takes the fighter under the cursor at 0', () => {
     const p = atTitle().hold(START).hold(RIGHT).wait(1198);
     p.screen('select');
-    expect(p.wait(1).screen('playing').fighterId).toBe('quad');
+    expect(p.wait(1).screen('setup').fighterId).toBe('quad');
   });
 
   it.each(['lp', 'mp', 'hp', 'lk', 'mk', 'hk'] as const)('takes the fighter with %s', (button) => {
     const p = atSelect().press(RIGHT, RIGHT, { buttons: buttonBit(button) });
-    expect(p.screen('playing').fighterId).toBe('slime');
+    expect(p.screen('setup').fighterId).toBe('slime');
     expect(p.named('fighter_taken')).toEqual([{ fighterId: 'slime' }]);
-    expect(p.named('game_started')).toEqual([{ fighterId: 'slime' }]);
+    expect(p.press(START).screen('playing').fighterId).toBe('slime');
+    expect(p.named('game_started')).toEqual([{ fighterId: 'slime', inputMode: 'easy', speed: 'normal' }]);
   });
 
   it('takes the fighter with START, and not with jump or guard', () => {
     const p = atSelect().press({ buttons: buttonBit('jump') }, { buttons: buttonBit('guard') });
     p.screen('select');
-    expect(p.press(START).screen('playing').fighterId).toBe('fox');
+    expect(p.press(START).screen('setup').fighterId).toBe('fox');
   });
 });
 
@@ -315,7 +316,7 @@ describe('the game', () => {
   const hitsOf = (p: Player): GameEvent[] => p.coreEvents.filter((e) => e.name === 'hit' && e.detail.attacker === PLAYER);
 
   it('gives real hits for real inputs, and the points of the design for each hit', () => {
-    const p = punch(atSelect().press(START), 5);
+    const p = punch(atSelect().press(START, START), 5);
     const hits = hitsOf(p);
     expect(hits.length).toBeGreaterThanOrEqual(3);
     const points = hits.map((e) => Number(e.detail.damage) * (9 + Math.min(Number(e.detail.comboHits), 30)));
@@ -333,15 +334,16 @@ describe('the game', () => {
     expect(hit({}, 'guarded')).toBe(0);
   });
 
-  it('does not attack with the button that took the fighter', () => {
-    const p = atSelect().hold(TAKE, 20);
+  it('does not attack with the button that started the game', () => {
+    const p = atSelect().press(TAKE).hold(TAKE, 20);
+    expect(p.screen('playing').ticks).toBe(19);
     expect(p.coreEvents.filter((e) => e.name === 'move_started')).toEqual([]);
     p.wait(1).hold(TAKE, 5);
     expect(p.coreEvents.filter((e) => e.name === 'move_started')).toHaveLength(1);
   });
 
   it('ends the game at tick 3600, and shows TIME UP for 120 ticks with a still fight', () => {
-    const p = atSelect().hold(START).wait(3599);
+    const p = atSelect().press(START).hold(START).wait(3599);
     expect(p.screen('playing').timeUp).toBe(false);
     expect(secondsLeft(p.screen('playing'), data)).toBe(1);
     p.wait(1);
@@ -355,29 +357,29 @@ describe('the game', () => {
   });
 
   it('shows the seconds left, rounded up', () => {
-    const p = atSelect().hold(START);
+    const p = atSelect().press(START).hold(START);
     expect(secondsLeft(p.screen('playing'), data)).toBe(60);
     expect(secondsLeft(p.wait(59).screen('playing'), data)).toBe(60);
     expect(secondsLeft(p.wait(1).screen('playing'), data)).toBe(59);
   });
 
   it('has no use for START and SERVICE', () => {
-    atSelect().press(START, START, SERVICE).screen('playing');
+    atSelect().press(START, START, START, SERVICE).screen('playing');
   });
 });
 
 describe('the end of the game', () => {
   it('goes back to the title page after GAME OVER for a score that is not in the table', () => {
-    const p = atSelect(shortGame()).press(START).wait(20);
+    const p = atSelect(shortGame()).press(START, START).wait(20);
     expect(p.screen('gameover')).toMatchObject({ score: 0, rank: 0 });
     expect(p.named('game_finished')).toEqual([{ score: 0, rank: 0 }]);
     p.press(START);
     expect(p.page).toBe('title');
-    expect(p.trail).toBe('logo title select playing gameover title');
+    expect(p.trail).toBe('logo title select setup playing gameover title');
   });
 
   it('shows GAME OVER for 240 ticks', () => {
-    const p = atSelect(shortGame()).hold(START).wait(7);
+    const p = atSelect(shortGame()).press(START).hold(START).wait(7);
     p.screen('gameover');
     p.wait(239).screen('gameover');
     expect(p.wait(1).page).toBe('title');
@@ -435,7 +437,7 @@ describe('the end of the game', () => {
 
   it('counts the games, the play time and the best score', () => {
     const p = atInitials(25_000).press(TAKE, TAKE, TAKE);
-    p.press(START, START).wait(20);
+    p.press(START, START, START).wait(20);
     expect(p.state.record.counts).toMatchObject({ gamesStarted: 2, gamesFinished: 2, playTicks: 10, bestScore: 25_000 });
   });
 });
@@ -446,7 +448,7 @@ describe('the stored record', () => {
     expect(p.named('data_changed')).toEqual([]);
     p.press(COIN);
     expect(p.named('data_changed')).toEqual([{ data: p.state.record }]);
-    p.press(START, START);
+    p.press(START, START, START);
     expect(p.named('data_changed').at(-1)?.data.counts).toMatchObject({ coinsIn: 1, gamesStarted: 1 });
     const count = p.named('data_changed').length;
     p.wait(100);
@@ -559,7 +561,7 @@ describe('the settings', () => {
   type CabinetFight = ScreenOf<'attract'>['fight'];
   /** The tick of the game at TIME UP, for this cabinet. */
   function timeUpTick(on: ArcadeContext, settings: SettingsRecord): number {
-    const p = new Player(on, undefined, settings).press(START, START).hold(START);
+    const p = new Player(on, undefined, settings).press(START, START, START).hold(START);
     while (!p.screen('playing').timeUp) p.wait(1);
     return p.screen('playing').ticks;
   }
@@ -580,7 +582,7 @@ describe('the settings', () => {
   });
 
   it('count the chosen time as the play time', () => {
-    const p = new Player(shortGame(300), undefined, withGame({ ticks: 20 })).press(START, START, START).wait(30);
+    const p = new Player(shortGame(300), undefined, withGame({ ticks: 20 })).press(START, START, START, START).wait(30);
     expect(p.state.record.counts).toMatchObject({ gamesFinished: 1, playTicks: 20 });
   });
 
@@ -591,13 +593,14 @@ describe('the settings', () => {
     p.press(START);
     expect(opponentOf(p.screen('select'))).toBe('dummy');
     expect(opponentOf(p.press(RIGHT).screen('select'))).toBe('dummy');
+    expect(opponentOf(p.press(TAKE).screen('setup'))).toBe('dummy');
     expect(opponentOf(p.press(TAKE).screen('playing'))).toBe('quad');
   });
 
   it('do not decide the opponent of the demo: `demo.opponent` of the data does', () => {
     const on: ArcadeContext = { ...ctx, data: { ...data, demo: { ...data.demo, opponent: 'slime' } } };
     expect(opponentOf(atTitle(on).wait(480).screen('attract'))).toBe('slime');
-    expect(opponentOf(atSelect(on).press(TAKE).screen('playing'))).toBe('dummy');
+    expect(opponentOf(atSelect(on).press(TAKE, TAKE).screen('playing'))).toBe('dummy');
   });
 
   it('stay after CLEAR DATA and after the power-on that follows', () => {
@@ -627,7 +630,7 @@ describe('the whole loop', () => {
     p.press(SERVICE, TAKE, DOWN, TAKE, RIGHT, SERVICE, SERVICE).wait(630);
     expect(p.state.settings.play.inputMode).toBe('manual');
     p.press(START); // No credit: nothing.
-    p.press(COIN, START, RIGHT, TAKE);
+    p.press(COIN, START, RIGHT, TAKE, TAKE);
     p.hold(RIGHT, 40);
     while (p.state.screen.phase === 'playing') p.hold(TAKE, 3).wait(12);
     p.press(START, UP, TAKE, TAKE, DOWN, TAKE);
@@ -636,7 +639,7 @@ describe('the whole loop', () => {
   const played = playLoop();
 
   it('plays from the power-on to the scores page with real inputs only', () => {
-    expect(played.trail).toBe('logo selftest notice title service logo selftest notice title select playing gameover initials scores');
+    expect(played.trail).toBe('logo selftest notice title service logo selftest notice title select setup playing gameover initials scores');
     const [game] = played.named('game_finished');
     expect(game?.score).toBeGreaterThan(5000);
     expect(played.state.record.table[(game?.rank ?? 0) - 1]).toEqual({ name: 'BBA', score: game?.score, fighterId: 'quad' });

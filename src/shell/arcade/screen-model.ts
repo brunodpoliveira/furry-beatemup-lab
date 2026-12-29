@@ -6,6 +6,7 @@ import {
   bestOfTable, cellOf, coinLine, coinLineShows, countLeft, effectiveContext, layoutOf, pageCount, rosterOf, secondsLeft,
   type ArcadeContext, type AttractPage, type CabinetState, type Phase, type ScreenOf, type StoredRecord,
 } from '../../arcade/index.ts';
+import { INPUT_MODES, setupCountLeft, SPEEDS, type SetupRow } from '../../arcade/data.ts';
 import { clamp } from '../../core/index.ts';
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
@@ -25,9 +26,9 @@ export interface ScreenModel {
   readonly view: 'none' | 'fight' | 'fighter';
   readonly lines: readonly Line[];
   readonly boxes: readonly Box[];
-  /** The index of the entry under the cursor. On the select screen it is an index of the roster. Null: the screen has no cursor. */
+  /** The index of the entry under the cursor. On the select screen it is an index of the roster, and on the setup step an index of the rows. Null: the screen has no cursor. */
   readonly cursor: number | null;
-  /** The count of the select screen, or the seconds left of the game. */
+  /** The count of the select screen or of the setup step, or the seconds left of the game. */
   readonly count: number | null;
   /** The values that change on each tick. The style sheet reads each one as `--m-<name>`. */
   readonly motion: Readonly<Record<string, number>>;
@@ -53,6 +54,7 @@ export function screenModel(state: CabinetState, context: ArcadeContext, info: P
     case 'notice': return make('notice', { lines: notice(ctx) });
     case 'attract': return make(screen.page, attract(state, screen, ctx, info));
     case 'select': return make('select', select(state, screen, ctx));
+    case 'setup': return make('setup', setup(screen, ctx));
     case 'playing': return make(screen.timeUp ? 'timeup' : 'playing', playing(state, screen, ctx));
     case 'gameover': return make('gameover', gameover(screen, ctx));
     case 'initials': return make('initials', initials(state, screen, ctx));
@@ -174,24 +176,29 @@ const CELL_MAX_STEP_X = 76;
 /** The name and the style of the fighter stay left of the count. */
 const NAME_WIDTH = 256;
 
-function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeContext): Parts {
-  const { data, core } = ctx;
-  const { words: { select: words }, select: { grid } } = data;
-  const roster = rosterOf(ctx);
-  const count = countLeft(screen, ctx);
+/** The top of the select screen and of the setup step: the title, the count, and the fighter with its style. */
+function fighterHead(words: { readonly title: string; readonly count: string }, count: number, fighterId: string, ctx: ArcadeContext): Line[] {
+  const { core } = ctx;
   const color: Color = count <= LOUD_COUNTS ? 'red' : 'white';
-  const fighterId = roster[screen.cursor] ?? '';
   const name = fighterName(fighterId, ctx);
   const style = core.styleById.get(core.fighterById.get(fighterId)?.styleId ?? '')?.name ?? '';
   const nameSize = cutText(name, NAME_WIDTH, 3) === name ? 3 : 2;
   const left: Look = { x: MARGIN, align: 'left' };
-  const lines = [
+  return [
     line('title', words.title, 12, { size: 2, color: 'gold' }),
     line('count-label', words.count, 38, { x: RIGHT, align: 'right', color }),
     line('count', String(count), 50, { x: RIGHT, align: 'right', size: 3, color }),
     line('name', cutText(name, NAME_WIDTH, nameSize), 38, { ...left, size: nameSize }),
     line('style', cutText(style.toUpperCase(), NAME_WIDTH), 64, { ...left, color: 'orange' }),
   ];
+}
+
+function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeContext): Parts {
+  const { data } = ctx;
+  const { words: { select: words }, select: { grid } } = data;
+  const roster = rosterOf(ctx);
+  const count = countLeft(screen, ctx);
+  const lines = fighterHead(words, count, roster[screen.cursor] ?? '', ctx);
 
   const pages = pageCount(roster.length, grid);
   const { page } = cellOf(screen.cursor, grid);
@@ -220,8 +227,41 @@ function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeCont
   return { view: 'fighter', lines, boxes, cursor: screen.cursor, count };
 }
 
+/** The place of the rows of the setup step. Each choice has the same width. */
+const SETUP = { plateTop: 172, top: 184, step: 19, choiceX: 84, choiceStep: 76 } as const;
+
+/** Each row shows all its choices, with a frame on the one of now. A black plate keeps the texts clear of the fighter. */
+function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext): Parts {
+  const { data } = ctx;
+  const { setup: words, service: { settings } } = data.words;
+  const count = setupCountLeft(screen.ticks, data);
+  const choices: Readonly<Record<SetupRow, readonly { text: string; now: boolean }[]>> = {
+    mode: INPUT_MODES.map((id) => ({ text: settings.inputMode[id], now: id === screen.inputMode })),
+    speed: SPEEDS.map((id) => ({ text: settings.speed[id], now: id === screen.speed })),
+  };
+  const lines = fighterHead(words, count, screen.fighterId, ctx);
+  const boxes = [box('plate', 0, SETUP.plateTop, FRAME_WIDTH, FRAME_HEIGHT - SETUP.plateTop, { color: 'bar-black' })];
+  words.rows.forEach(({ id, label }, i) => {
+    const y = SETUP.top + i * SETUP.step;
+    const here = i === screen.row;
+    const color: Color = here ? 'gold' : 'white';
+    if (here) lines.push(line('cursor', '>', y, { x: 12, align: 'left', color }));
+    lines.push(line(`row-${id}`, label, y, { x: 24, align: 'left', color }));
+    choices[id].forEach(({ text, now }, n) => {
+      const x = SETUP.choiceX + n * SETUP.choiceStep;
+      lines.push(line(`choice-${id}-${n}`, text, y, { x: x + SETUP.choiceStep / 2, color: now ? color : 'dim' }));
+      if (now) boxes.push(box(`choice-${id}`, x + 6, y - 5, SETUP.choiceStep - 12, 17, { color, full: false }));
+    });
+  });
+  lines.push(line('help', words.help, 225, { color: 'dim' }));
+  return { view: 'fighter', lines, boxes, cursor: screen.row, count };
+}
+
+/** The input mode and the speed of the game stand in this width, to the right of the name of the fighter. */
+const CHOICE_WIDTH = 50;
+
 function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeContext): Parts {
-  const words = ctx.data.words.playing;
+  const { playing: words, service: { settings } } = ctx.data.words;
   const count = secondsLeft(screen, ctx.data);
   const color: Color = count <= LOUD_SECONDS ? 'red' : 'white';
   const left: Look = { x: MARGIN, align: 'left' };
@@ -233,7 +273,9 @@ function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeCo
     line('time', String(count), 19, { size: 3, color }),
     line('best-label', words.best, 8, { ...right, color: 'orange' }),
     line('best', String(bestOfTable(state)), 19, { ...right, size: 2 }),
-    line('fighter', cutText(fighterName(screen.fighterId, ctx), TEXT_WIDTH, 2), 218, { ...left, size: 2, color: 'gold' }),
+    line('fighter', cutText(fighterName(screen.fighterId, ctx), TEXT_WIDTH - CHOICE_WIDTH, 2), 218, { ...left, size: 2, color: 'gold' }),
+    line('mode', settings.inputMode[screen.inputMode], 214, right),
+    line('speed', settings.speed[screen.speed], 225, right),
   ];
   // Over the heads of two fighters on the floor.
   if (screen.timeUp) lines.push(...bigBlock('time-up', words.timeUp, 52, { color: 'red' }));

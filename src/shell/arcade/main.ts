@@ -100,6 +100,8 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   const layout = (): KeyLayout => layoutOf(cabinet, ctx);
   /** The fight of the last tick and its feel. Null: the screen has no fight. */
   let fight: { state: GameState; feel: Feel } | null = null;
+  /** The ticks since the camera went near the fighter. The setup step goes on with the swing of the select screen. */
+  let nearTicks = 0;
   /** True for the ticks of the URL option `skip`. They play no sound. */
   let skipping = true;
   let paused = options.pause;
@@ -128,7 +130,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     fight.state = state;
     const cues = fight.feel.note(coreEvents, state);
     effects.note(coreEvents, state, cues);
-    // The demo and the select screen have no fight sound.
+    // The demo, the select screen and the setup step have no fight sound.
     if (screen.phase === 'playing' && !skipping) fightSound.note(soundCues(coreEvents, cues, state, core), beamPan(state, core));
   }
 
@@ -136,6 +138,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     const step = stepCabinet(cabinet, { ...input, demo: pilot.commands(cabinet), key }, ctx);
     cabinet = step.state;
     pilot.note(step.events);
+    nearTicks = cabinet.screen.phase === 'select' || cabinet.screen.phase === 'setup' ? nearTicks + 1 : 0;
     noteFight(step);
     for (const event of step.events) {
       if (event.name === 'data_changed') records.save(event.detail.data);
@@ -220,7 +223,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     if (!fight || model.view === 'none') return;
     const { state, feel } = fight;
     effects.draw(state.tick);
-    if (model.view === 'fighter') return view.draw(onlyPlayer(state), fighterFeel(state, cabinet.screen.ticks));
+    if (model.view === 'fighter') return view.draw(onlyPlayer(state), fighterFeel(state, nearTicks));
     // The clock of the fight stands at TIME UP. A flash of the last hit would stay for the whole time.
     view.draw(state, model.name === 'timeup' ? { camera: feel.camera, body: () => ({ flash: null, shakeX: 0 }) } : feel);
   }

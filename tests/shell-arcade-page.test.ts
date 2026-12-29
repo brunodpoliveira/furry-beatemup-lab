@@ -130,7 +130,7 @@ describe('the page of the cabinet', () => {
   it('plays with the stored game time after a new load, and `playticks` wins against it', async () => {
     await browser.load('?sound=0');
     browser.change({ game });
-    const time = async (search: string): Promise<string | undefined> => (await browser.load(search)).tap('Enter', 'Enter', 'Enter').text('time');
+    const time = async (search: string): Promise<string | undefined> => (await browser.load(search)).tap('Enter', 'Enter', 'Enter', 'Enter').text('time');
     expect(await time('?sound=0')).toBe('30');
     expect(await time('?sound=0&playticks=600')).toBe('10');
   });
@@ -142,8 +142,8 @@ describe('the page of the cabinet', () => {
     browser.tap('Enter', 'F2', 'KeyS', 'KeyU', ...Array<string>(5).fill('KeyS'), 'KeyA');
     expect(browser.text('value-game-time')).toBe('30 SECONDS');
     expect(browser.stored).toEqual({ ...EMPTY_SETTINGS, keys: classic, game });
-    expect(browser.tap('F2', 'F2', 'Enter', 'Enter', 'Enter').text('time')).toBe('30');
-    expect((await browser.load('?sound=0')).tap('Enter', 'Enter', 'Enter').text('time')).toBe('30');
+    expect(browser.tap('F2', 'F2', 'Enter', 'Enter', 'Enter', 'Enter').text('time')).toBe('30');
+    expect((await browser.load('?sound=0')).tap('Enter', 'Enter', 'Enter', 'Enter').text('time')).toBe('30');
   });
 
   it('steps the game at the chosen speed, and the menus at 60 ticks in one second', async () => {
@@ -158,15 +158,22 @@ describe('the page of the cabinet', () => {
     // One frame of this browser is 20 ms, so 50 frames are one second.
     expect(Math.abs(ticksOf(50) - 60)).toBeLessThanOrEqual(1);
     browser.tap('Enter', 'Enter', 'Enter');
+    expect(browser.model.name).toBe('setup');
+    expect(Math.abs(ticksOf(50) - 60)).toBeLessThanOrEqual(1);
+    browser.tap('Enter');
     expect(browser.model.name).toBe('playing');
     expect(Math.abs(ticksOf(50) - 84)).toBeLessThanOrEqual(1);
   });
 
   it('plays with the stored layout, and with `arrows` when the store has none', async () => {
-    const cursorAfter = async (code: string): Promise<number | null> => (await browser.load('?sound=0')).tap('Enter', 'Enter', code).model.cursor;
-    expect([await cursorAfter('ArrowRight'), await cursorAfter('KeyD')]).toEqual([1, null]);
+    const after = async (code: string): Promise<string> => {
+      const { name, cursor } = (await browser.load('?sound=0')).tap('Enter', 'Enter', code).model;
+      return `${name} ${cursor}`;
+    };
+    // KeyD is an attack button in `arrows`, so it takes the fighter there.
+    expect([await after('ArrowRight'), await after('KeyD')]).toEqual(['select 1', 'setup 0']);
     browser.put({ keys: classic });
-    expect([await cursorAfter('ArrowRight'), await cursorAfter('KeyD')]).toEqual([0, 1]);
+    expect([await after('ArrowRight'), await after('KeyD')]).toEqual(['select 0', 'select 1']);
   });
 
   it('shows the names of the stored layout on HOW TO PLAY', async () => {
@@ -200,9 +207,19 @@ describe('the page of the cabinet', () => {
     // The first F2 stops the wait. KeyQ takes the fighter, and KeyA does not.
     const { model } = browser.tap('F2', 'F2', 'F2', 'Enter', 'Enter', 'KeyA');
     expect(model.name).toBe('select');
-    expect(browser.tap('KeyQ').model.name).toBe('playing');
+    expect(browser.tap('KeyQ').model.name).toBe('setup');
     expect((await browser.load('?sound=0')).tap('Enter', 'Enter', 'KeyA').model.name).toBe('select');
+    expect(browser.tap('KeyQ').model.name).toBe('setup');
+    expect(browser.tap('KeyA').model.name).toBe('setup');
     expect(browser.tap('KeyQ').model.name).toBe('playing');
+  });
+
+  it('starts the game with the choices of the setup step, and does not save them', async () => {
+    await browser.load('?sound=0');
+    browser.tap('Enter', 'Enter', 'Enter', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'KeyA');
+    expect(browser.model.name).toBe('playing');
+    expect([browser.text('mode'), browser.text('speed')]).toEqual(['MANUAL', 'TURBO 2']);
+    expect(browser.stored).toBeNull();
   });
 
   it('refuses the key P while it waits and does not stop the clock, and P stops the clock in each other case', async () => {
@@ -248,7 +265,7 @@ describe('the page of the cabinet', () => {
     await browser.load('?sound=0&store=0');
     browser.change({ play }).tap('Enter', 'Digit5', 'Enter', 'ArrowRight');
     expect(browser.model).toMatchObject({ name: 'select', cursor: 1 });
-    expect(browser.tap('Enter').text('time')).toBe('60');
+    expect(browser.tap('Enter', 'Enter').text('time')).toBe('60');
     expect(browser.opened).toBe(0);
     expect(browser.texts).toEqual(before);
   });

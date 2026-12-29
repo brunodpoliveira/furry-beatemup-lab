@@ -32,7 +32,8 @@ The cabinet is a state machine. It runs at 60 ticks for each second, as the figh
 | `selftest` | SELF TEST: six rows, one at a time, each ends with OK. The rows: ROM, RAM, VIDEO, SOUND, INPUT, BACKUP DATA. BACKUP DATA says NEW when the cabinet has no stored data. | After 300 ticks. |
 | `notice` | The copyright notice. | After 180 ticks. |
 | `attract` | Four pages in a loop: `title` (480 ticks), `demo` (1200), `scores` (480), `howto` (480). The last line of each page is the coin line. | START with a credit, or in free play: `select`. The service button: `service`. |
-| `select` | The roster in a grid, with a cursor (section 19). The view shows the fighter under the cursor. A count goes down from 20, or from 30 for a large roster. | An attack button or START takes the fighter. At 0 the cabinet takes the fighter under the cursor. Then `playing`. |
+| `select` | The roster in a grid, with a cursor (section 19). The view shows the fighter under the cursor. A count goes down from 20, or from 30 for a large roster. | An attack button or START takes the fighter. At 0 the cabinet takes the fighter under the cursor. Then `setup`, or `playing` when MODE SELECT is off. |
+| `setup` | The rows MODE and SPEED, and the fighter (section 25). A count goes down from 10. | An attack button, START or the count of 0: `playing`. |
 | `playing` | The game of section 6. | The game ends: `gameover`. |
 | `gameover` | GAME OVER and the score. | After 240 ticks, or START: `initials` if the score is in the table, or else `attract`. |
 | `initials` | ENTER YOUR NAME: three letters. | After the third letter, or after 1800 ticks: `attract`, on the `scores` page. |
@@ -135,10 +136,11 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `selftest_row` | row, text |
 | `coin_in` | coins, credits, halves |
 | `credit_used` | credits (left) |
-| `cursor_moved` | where (select, service, settings, controls, initials), index. `settings` is the page GAME SETTINGS, and `controls` is the page CONTROLS. |
+| `cursor_moved` | where (select, setup, service, settings, controls, initials), index. `settings` is the page GAME SETTINGS, and `controls` is the page CONTROLS. |
 | `fighter_taken` | fighterId |
 | `demo_started` | fighterId, seed |
-| `game_started` | fighterId |
+| `setup_changed` | row (`mode` or `speed`), value (the new choice of the setup step) |
+| `game_started` | fighterId, inputMode, speed |
 | `time_up` | score |
 | `game_finished` | score, rank (1 to 5, or 0 when the score is not in the table) |
 | `initial_taken` | index, letter |
@@ -502,7 +504,7 @@ The data in `content/arcade.json`:
 | `settings.speedTicks` | 66, 72, 75, 78, 84, 90, 96 | The choices of the two turbo speeds. | |
 
 - The check of the data finds a value that is not one of its choices, and a choice that comes two times.
-- The cabinet does not use `play.setup`, `play.setupCountFrom` and `game.listTicks` yet. The setup step and the move list come with later tasks.
+- The setup step uses `play.setup` and `play.setupCountFrom` (section 25). The cabinet does not use `game.listTicks` yet. The move list comes with a later task.
 
 ## 22. The settings in the cabinet
 
@@ -560,7 +562,7 @@ The rows of the page:
 | FACTORY SETTINGS | none | | |
 
 - The words are data, in `words.service.settings` of `content/arcade.json`. `ROW_SETTINGS` in `src/arcade/settings.ts` gives each row its setting and its choices.
-- MODE SELECT changes only the record now. The setup step that reads it comes with a later task.
+- MODE SELECT turns the setup step on or off (section 25). INPUT MODE and GAME SPEED are the first values of that step.
 
 The controls of the page:
 
@@ -641,3 +643,45 @@ The events:
 - `cursor_moved` with `controls` has the index of the row. The row 0 is LAYOUT.
 - `service_row` has the row `layout` with the new layout, or the name of the input. For an input, the value is `wait`, `stopped`, `refused` or the code of the new key.
 - `settings_changed` with the part `keys` follows each change, and the page saves it at once.
+
+## 25. The setup step
+
+**Proposal, not confirmed by Bruno.** Task 0717 built it, 2026-12-29.
+
+The phase `setup` comes after the fighter pick and before the game. The player picks how the next game plays.
+
+| Row | Choices | First value |
+|---|---|---|
+| MODE | EASY, MANUAL | INPUT MODE of GAME SETTINGS |
+| SPEED | NORMAL, TURBO, TURBO 2 | GAME SPEED of GAME SETTINGS |
+
+The rules:
+
+- Stick up and down change the row. Stick left and right change the value. The ends go round.
+- When the stick goes two ways on one tick, only left or right counts.
+- An attack button or START starts the game with the values of now.
+- A count goes down from `play.setupCountFrom`. One count has `select.countTicks` ticks, as on the select screen. At 0 the game starts.
+- A choice counts for one game. The stored settings do not change.
+- An attack button that the player holds at the start of the game does nothing until its release.
+- With MODE SELECT off, the cabinet has no such step. The game starts with the two stored values.
+- The demo has no setup step. It plays in manual mode at normal speed.
+
+The state and the events:
+
+- The screens `setup` and `playing` hold `inputMode` and `speed`. The type is `GameChoice` in `src/arcade/types.ts`.
+- `cursor_moved` with `setup` has the index of the row. `setup_changed` has the row and the new value.
+- `game_started` has the two choices, so the summary of `pnpm fb arcade` shows them for each game.
+
+The picture and the sounds:
+
+- Each row shows all its choices, with a frame on the choice of now. The words of the choices are those of GAME SETTINGS.
+- The fighter of the select screen stays in the picture, and the camera goes on with its swing.
+- The game shows the two choices as two short words at the bottom right. A long fighter name shows cut before them.
+- A change has the sound of the cursor. The start of the game has the sound of a take. The last 5 counts have the sound of a count.
+- A refused key on the page CONTROLS has its own sound, `refused`. It is short and low.
+
+The headless run:
+
+- The bot player picks a mode and a speed for each game. The seed decides them.
+- The check of the order wants `setup` after `select`, only when the step is on.
+- The tick limit of a run and the check of the time have the time of the step.

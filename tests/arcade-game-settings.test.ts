@@ -60,7 +60,7 @@ class Player {
 
   /** From the page to the first state of a game with the first fighter of the select screen. */
   toGame(): this {
-    this.press(SERVICE, SERVICE, START, START).hold(START);
+    this.press(SERVICE, SERVICE, START, START, START).hold(START);
     expect(this.screen('playing').ticks).toBe(0);
     return this;
   }
