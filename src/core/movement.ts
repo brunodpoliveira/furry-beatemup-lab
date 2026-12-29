@@ -1,4 +1,4 @@
-// Movement in the belt: walk, depth, facing and lock, guard status, dash, back dash, jump, gravity, friction, walls (GDD, sections 5 and 6),
+// Movement in the belt: walk, facing and lock, guard status, dash, back dash, jump, gravity, friction, walls (GDD, sections 5 and 6),
 // and the plane change (docs/CONTRACT.md, "The plane change").
 // The signatures are part of the M2 contract.
 
@@ -146,7 +146,7 @@ function freeTick(state: GameState, f: FighterState, ctx: StepContext, events: G
   }
   const part = guard ? rules.lockWalkPermille : 1000;
   f.vel.x = mulPermille(buffedSpeed(f, held.x * rules.walkSpeedX, ctx), part) || 0; // Never -0.
-  f.vel.z = mulPermille(buffedSpeed(f, held.z * rules.walkSpeedZ, ctx), part) || 0;
+  f.vel.z = 0; // The stick does not move a fighter in depth. Only the plane change does.
 }
 
 /**
@@ -474,7 +474,7 @@ export function pushTick(state: GameState, ctx: StepContext, _events: GameEvent[
   });
 }
 
-/** The walls stop the push box of a fighter. */
+/** The walls stop the push box of a fighter. The clamp of z is only a guard: a fighter on a plane or between two planes is inside the room. */
 export function keepInRoom(f: FighterState, ctx: StepContext): void {
   const { lengthTmm, depthTmm } = ctx.content.rules.room;
   const box = pushBox(f, ctx);

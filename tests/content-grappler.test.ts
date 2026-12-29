@@ -125,7 +125,7 @@ describe('grappler: the tables of the design', () => {
     expect(bear).toMatchObject({ name: 'Burl', species: 'bear', bodyType: 'large', bodyPlan: 'biped', styleId: 'grappler', health: 1200 });
     expect(bear.boxes).toEqual(fox.boxes);
     expect(ctx.movementByFighter.get('bear')).toEqual({
-      ...rules.movement, walkSpeedX: 280, walkSpeedZ: 190, dashSpeed: 760, dashTicks: 18,
+      ...rules.movement, walkSpeedX: 280, dashSpeed: 760, dashTicks: 18,
       backdashSpeed: 600, backdashTicks: 14, backdashSafeTicks: 4, jumpSpeedY: 1120, jumpSpeedX: 360,
     });
     expect(Math.max(...fighters.map((f) => f.health))).toBe(bear.health);

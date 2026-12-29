@@ -135,7 +135,7 @@ describe('leech: the tables of the design', () => {
     expect(tithe).toMatchObject({ name: 'Tithe', species: 'wolf', bodyType: 'normal', bodyPlan: 'biped', styleId: 'leech', health: 950 });
     expect(tithe.boxes).toEqual(fox.boxes);
     expect(ctx.movementByFighter.get('wolf')).toEqual({
-      ...rules.movement, walkSpeedX: 420, walkSpeedZ: 280, dashSpeed: 917, dashTicks: 18,
+      ...rules.movement, walkSpeedX: 420, dashSpeed: 917, dashTicks: 18,
       backdashSpeed: 800, backdashTicks: 14, backdashSafeTicks: 6, jumpSpeedY: 1188, jumpSpeedX: 400,
     });
   });

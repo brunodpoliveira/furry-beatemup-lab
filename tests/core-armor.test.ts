@@ -213,14 +213,14 @@ describe('a large fighter goes on with what it does', () => {
 
   it('keeps its walk', () => {
     const sim = new Sim();
-    sim.dummy.input.held = { x: 0, z: 1, buttons: 0 };
-    const { z } = sim.dummy.pos;
+    sim.dummy.input.held = { x: 1, z: 0, buttons: 0 };
+    const { x } = sim.dummy.pos;
     sim.jab();
     expect(sim.one('hit').detail.armor).toBe(true);
     expect(sim.dummy.status).toBe('neutral');
     sim.tick(HIT_STOP.light + 3);
     // Five ticks before the hit and three after the hit stop.
-    expect(sim.dummy.pos.z - z).toBe(8 * 267);
+    expect(sim.dummy.pos.x - x).toBe(8 * testRules().movement.walkSpeedX);
   });
 
   it('keeps its dash and the ticks of it', () => {

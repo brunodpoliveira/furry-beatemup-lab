@@ -14,7 +14,7 @@ export function testRules(): Rules {
       change: { startupTicks: 3, travelTicks: 8, recoveryTicks: 6 },
     },
     movement: {
-      walkSpeedX: 400, walkSpeedZ: 267, lockWalkPermille: 600, dashTapTicks: 12, dashSpeed: 917, dashTicks: 18,
+      walkSpeedX: 400, lockWalkPermille: 600, dashTapTicks: 12, dashSpeed: 917, dashTicks: 18,
       backdashSpeed: 800, backdashTicks: 14, backdashSafeTicks: 6, jumpStartTicks: 0, jumpSpeedY: 1188,jumpSpeedX: 400, gravity: 54, friction: 60,
       airJumps: 1,
       followJump: { ticks: 10, gapTmm: 3500, belowTmm: 2000, minSpeedY: 1250, maxSpeedY: 1900, maxSpeedX: 1200 },

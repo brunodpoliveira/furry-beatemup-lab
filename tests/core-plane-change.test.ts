@@ -137,7 +137,7 @@ describe('the inputs in a plane change', () => {
     expect(sim.trace.every((f) => f.pos.x === start.pos.x && f.facing === start.facing)).toBe(true);
     expect(sim.player.pos.z).toBe(25000);
     sim.hold({ x: -1, z: -1 });
-    expect(sim.player).toMatchObject({ status: 'neutral', facing: -1, pos: { x: start.pos.x - 400, z: 25000 - 267 } });
+    expect(sim.player).toMatchObject({ status: 'neutral', facing: -1, pos: { x: start.pos.x - 400, z: 25000 } });
   });
 
   it('gives no guard for a held guard button before tick 18', () => {

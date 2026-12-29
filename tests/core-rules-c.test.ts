@@ -12,7 +12,7 @@ import { buffBundle, rosterMoves, testBundle, testFighter, testHit, testMove } f
 const AIR_DASH = { speed: 1100, backSpeed: 950, ticks: 9, max: 2 };
 const ctx = makeContext(buffBundle());
 const { rules } = ctx.content;
-const { gravity, walkSpeedX, walkSpeedZ, dashSpeed, dashTicks, backdashSpeed, backdashTicks, jumpSpeedX } = rules.movement;
+const { gravity, walkSpeedX, dashSpeed, dashTicks, backdashSpeed, backdashTicks, jumpSpeedX } = rules.movement;
 const ROOM = rules.room.lengthTmm;
 const HALF_BODY = 2250;
 const FAR = 45000;
@@ -280,8 +280,8 @@ describe('rule 8, the timed buff: the tests of the design', () => {
       sim.tick(39);
       return { x: sim.f.pos.x - from.x, z: sim.f.pos.z - from.z };
     };
-    expect(walked(false)).toEqual({ x: facing * 40 * walkSpeedX, z: 40 * walkSpeedZ });
-    expect(walked(true)).toEqual({ x: facing * 40 * 440, z: 40 * 293 });
+    expect(walked(false)).toEqual({ x: facing * 40 * walkSpeedX, z: 0 });
+    expect(walked(true)).toEqual({ x: facing * 40 * 440, z: 0 });
     const sim = new Sim({ facing });
     sim.give(sim.f, 'b-focus', 100);
     sim.hold(1, 0);

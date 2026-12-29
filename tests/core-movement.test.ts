@@ -57,12 +57,25 @@ function doubleTap(sim: Sim, x: Sign, gap: number, ...buttons: Button[]): void {
 }
 
 describe('walk and facing', () => {
-  it('walks in x and z at the speeds of the rules, and stops', () => {
+  it.each([
+    ['neutral', 0, 1, []], ['neutral', 0, -1, []], ['guard', 0, 1, ['guard']], ['guard', 0, -1, ['guard']],
+    ['neutral', 1, 1, []], ['neutral', -1, -1, []], ['guard', 1, 1, ['guard']], ['guard', -1, -1, ['guard']],
+  ] as [FighterStatus, Sign, Sign, Button[]][])('%s: the stick at x %i and z %i keeps the depth', (status, x, z, buttons) => {
+    const sim = setup();
+    const start = { ...sim.f.pos };
+    hold(sim, x, z, ...buttons);
+    for (let i = 1; i <= 20; i++) {
+      tick(sim);
+      expect(sim.f).toMatchObject({ status, pos: { x: start.x + x * i * (status === 'guard' ? 240 : 400), z: start.z }, vel: { z: 0 } });
+    }
+  });
+
+  it('walks in x at the speed of the rules, and stops', () => {
     const sim = setup();
     const start = { ...sim.f.pos };
     hold(sim, 1, -1);
     tick(sim, 10);
-    expect(sim.f.pos).toEqual({ x: start.x + 4000, y: 0, z: start.z - 2670 });
+    expect(sim.f.pos).toEqual({ x: start.x + 4000, y: 0, z: start.z });
     const at = { ...sim.f.pos };
     hold(sim, 0, 0);
     tick(sim, 5);
@@ -88,7 +101,7 @@ describe('walk and facing', () => {
     tick(sim, 10);
     expect(sim.f.facing).toBe(1);
     expect(sim.f.status).toBe('guard');
-    expect(sim.f.pos).toEqual({ x: start.x - 2400, y: 0, z: start.z + 1600 });
+    expect(sim.f.pos).toEqual({ x: start.x - 2400, y: 0, z: start.z });
     expect(details(sim, 'facing_changed')).toEqual([]);
     hold(sim, -1, 0);
     tick(sim);
@@ -340,13 +353,22 @@ describe('push and walls', () => {
 
   it('a fighter that walks into a wall stops', () => {
     const sim = setup();
-    sim.dummy.pos.z = depthTmm >> 1;
+    const { z } = sim.f.pos;
     hold(sim, -1, -1);
     tick(sim, 200);
-    expect(sim.f.pos).toEqual({ x: HALF_W, y: 0, z: DEPTH });
-    sim.dummy.pos.x = HALF_W; // Behind the fighter, out of the way.
+    expect(sim.f.pos).toEqual({ x: HALF_W, y: 0, z });
+    sim.dummy.pos.z = DEPTH; // Out of the way.
     hold(sim, 1, 1);
     tick(sim, 400);
-    expect(sim.f.pos).toEqual({ x: lengthTmm - HALF_W, y: 0, z: depthTmm - DEPTH });
+    expect(sim.f.pos).toEqual({ x: lengthTmm - HALF_W, y: 0, z });
+  });
+
+  it('the two edges of the depth stop a fighter that something else puts there', () => {
+    const sim = setup();
+    for (const [z, end] of [[0, DEPTH], [-900, DEPTH], [DEPTH, DEPTH], [depthTmm, depthTmm - DEPTH], [depthTmm - DEPTH + 1, depthTmm - DEPTH]] as const) {
+      sim.f.pos.z = z;
+      pushTick(sim.state, ctx, []);
+      expect(sim.f.pos.z).toBe(end);
+    }
   });
 });

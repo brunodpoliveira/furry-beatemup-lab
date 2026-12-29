@@ -40,7 +40,6 @@ export const HYPER_KINDS = ['beam', 'beatdown', 'grab', 'martial'] as const;
 
 export const MovementSchema = z.strictObject({
   walkSpeedX: pos,
-  walkSpeedZ: pos,
   /** The walk speed while guard is held, as a part of the walk speed. */
   lockWalkPermille: permille,
   dashTapTicks: pos,
@@ -78,7 +77,8 @@ export const RulesSchema = z.strictObject({
   tickHz: z.literal(60),
   room: z.strictObject({ lengthTmm: pos, depthTmm: pos }),
   /**
-   * The three planes: the fixed depths of the stage. `src/core/planes.ts` reads them. No rule of the game reads them yet.
+   * The three planes: the fixed depths of the stage. `src/core/planes.ts` reads `zTmm`. The plane change
+   * (`src/core/movement.ts`) reads `change`, and the start places of the fighters read `startPlane`. No rule reads the two bands yet.
    * Proposal, not confirmed by Bruno: each value.
    */
   planes: z.strictObject({
@@ -424,7 +424,7 @@ export const StyleSchema = z.strictObject({
 
 /** The values of `rules.movement` that a fighter can replace. The others are the same for every fighter. */
 export const FighterMovementSchema = MovementSchema.pick({
-  walkSpeedX: true, walkSpeedZ: true, lockWalkPermille: true,
+  walkSpeedX: true, lockWalkPermille: true,
   dashSpeed: true, dashTicks: true, backdashSpeed: true, backdashTicks: true, backdashSafeTicks: true,
   jumpSpeedY: true, jumpSpeedX: true,
 }).extend({

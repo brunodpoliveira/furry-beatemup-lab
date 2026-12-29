@@ -43,7 +43,7 @@ const MOTION_PLANS: Readonly<Record<Motion, MotionPlan>> = {
   qcf: { steps: [[0, 1], [1, 1], [1, 0]], gap: [2, 4] },
   qcb: { steps: [[0, 1], [-1, 1], [-1, 0]], gap: [2, 4], lock: true },
   rise: { steps: [[1, 0], [0, 1], [1, 1]], gap: [7, 8] },
-  // With the lock, no dash can start, and the slow walk does not go around the dummy in the depth.
+  // With the lock, no dash can start.
   'qcf-qcf': { steps: [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]], gap: [2, 4], lock: true },
   charge: { steps: [[-1, 0], [1, 0]], gap: [41, 44], lock: true },
   // Only the four main directions. The key driver does the turn through the diagonals.
