@@ -389,7 +389,7 @@ describe('the how to play page', () => {
 
   it('shows the names of the controller while one is connected', () => {
     const model = howto(true);
-    expect(names(model)).toEqual(['X', 'Y', 'RB', 'A', 'B', 'RT', 'LB', 'LT']);
+    expect(names(model)).toEqual(['X', 'Y', 'LT', 'A', 'B', 'RT', 'LS', 'LB+RB']);
     expect(model.lines.find((l) => l.id === 'stick')?.text).toBe('LEFT STICK');
     expect(model.lines.some((l) => l.id.startsWith('key-'))).toBe(false);
   });

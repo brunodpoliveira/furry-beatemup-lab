@@ -102,29 +102,42 @@ export interface GamepadRecord {
 export const STICK_DEAD_ZONE = 0.5;
 
 /**
- * The gamepad layout of GDD section 4, by the button index of the standard mapping. The names are the Xbox names.
- * The two plane buttons have no place here before the task `1115-shell-plane-pad`.
+ * The gamepad layout, by the button index of the standard mapping. The names are the Xbox names.
+ * LB and RB as the plane buttons are canon (`docs/RULINGS.md`, round 24). Each other row is a proposal, not confirmed by Bruno.
+ * The guard has no button of its own: see `PAD_GUARD`.
  */
 export const PADMAP: readonly { readonly index: number; readonly name: string; readonly target: StickKey | Button }[] = [
-  { index: 2, name: 'X', target: 'lp' }, { index: 3, name: 'Y', target: 'mp' }, { index: 5, name: 'RB', target: 'hp' },
+  { index: 2, name: 'X', target: 'lp' }, { index: 3, name: 'Y', target: 'mp' }, { index: 6, name: 'LT', target: 'hp' },
   { index: 0, name: 'A', target: 'lk' }, { index: 1, name: 'B', target: 'mk' }, { index: 7, name: 'RT', target: 'hk' },
-  { index: 4, name: 'LB', target: 'jump' }, { index: 6, name: 'LT', target: 'guard' },
+  { index: 4, name: 'LB', target: 'plane-back' }, { index: 5, name: 'RB', target: 'plane-front' }, { index: 10, name: 'LS', target: 'jump' },
   { index: 12, name: 'D-pad up', target: 'up' }, { index: 13, name: 'D-pad down', target: 'down' },
   { index: 14, name: 'D-pad left', target: 'left' }, { index: 15, name: 'D-pad right', target: 'right' },
 ];
+
+/** The guard is a chord: LB and RB together. Proposal, not confirmed by Bruno. */
+export const PAD_GUARD: { readonly indices: readonly number[]; readonly name: string } = { indices: [4, 5], name: 'LB+RB' };
+
+/** The name of the button of a controller, or of the chord, that gives an input. */
+export function padButtonName(target: StickKey | Button): string {
+  return target === 'guard' ? PAD_GUARD.name : PADMAP.find((p) => p.target === target)?.name ?? '?';
+}
 
 function axisSign(value = 0): Sign {
   if (value >= STICK_DEAD_ZONE) return 1;
   return value <= -STICK_DEAD_ZONE ? -1 : 0;
 }
 
-/** The held input for one controller. The D-pad wins over the left stick when it is not at 0. */
+/**
+ * The held input for one controller. The D-pad wins over the left stick when it is not at 0.
+ * The two buttons of the guard together give the guard bit and no plane bit.
+ */
 export function inputFromGamepad(pad: GamepadRecord): InputState {
+  const guards = PAD_GUARD.indices.every((i) => pad.pressed[i] === true);
   let x = 0;
   let z = 0;
-  let buttons = 0;
+  let buttons = guards ? buttonBit('guard') : 0;
   for (const { index, target } of PADMAP) {
-    if (pad.pressed[index] !== true) continue;
+    if (pad.pressed[index] !== true || (guards && PAD_GUARD.indices.includes(index))) continue;
     if (target === 'left') x -= 1;
     else if (target === 'right') x += 1;
     else if (target === 'up') z -= 1;
@@ -143,9 +156,9 @@ export function joinInputs(keyboard: InputState, gamepad: InputState): InputStat
 
 /** The controller layout as text for the page. */
 export function gamepadLayoutText(): string {
-  const names = (...targets: Button[]): string => targets.map((t) => PADMAP.find((p) => p.target === t)?.name ?? '?').join(' ');
+  const names = (...targets: Button[]): string => targets.map(padButtonName).join(' ');
   return `move left stick or D-pad   punch ${names('lp', 'mp', 'hp')}   kick ${names('lk', 'mk', 'hk')}`
-    + `\njump ${names('jump')}   guard + lock ${names('guard')}`;
+    + `\njump up or ${names('jump')}   crouch down   plane ${names('plane-back', 'plane-front')}   guard + lock ${names('guard')}`;
 }
 
 export function sameInput(a: InputState, b: InputState): boolean {

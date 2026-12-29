@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BODY_PLANS } from '../src/content/schema.ts';
-import { createGame, DUMMY, PLAYER, type GameState } from '../src/core/index.ts';
+import { createGame, DUMMY, PLAYER, step, type GameState } from '../src/core/index.ts';
 import { createFeel } from '../src/shell/feel.ts';
 import { MAX_MODELS, createModelStore } from '../src/shell/rig/model-store.ts';
 import { MODEL_BONES } from '../src/shell/rig/model.ts';
@@ -393,6 +393,24 @@ describe('the view', () => {
     const [dragon, wolf] = loader.looks.map(({ look }) => look.height);
     expect(wolf).toBeCloseTo(1.7, 3);
     expect(dragon).toBeGreaterThan((wolf ?? 0) * 1.05);
+  });
+
+  it.each(BODY_PLANS)('gives a fighter of the plan %s that crouches during the load the size of a standing one', async (bodyPlan) => {
+    const id = FIGHTERS.find((f) => f.bodyPlan === bodyPlan)?.id ?? '';
+    const sizesOf = async (state: GameState): Promise<Pick<FigureLook, 'width' | 'height'>[]> => {
+      const loader = testLoader();
+      const view = makeView(loader.load);
+      draw(view, state);
+      await loader.finishAll();
+      draw(view, state);
+      return loader.looks.map(({ look: { width, height } }) => ({ width, height }));
+    };
+    const standing = room(id);
+    const low = step(standing, [{ kind: 'input', fighter: PLAYER, x: 0, z: 1, buttons: 0 }], ctx).state;
+    expect(low.fighters[PLAYER]?.status).toBe('crouch');
+    const sizes = await sizesOf(low);
+    expect(sizes).toHaveLength(2);
+    expect(sizes).toEqual(await sizesOf(standing));
   });
 });
 

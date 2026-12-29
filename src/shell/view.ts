@@ -225,11 +225,11 @@ const TWIN_SET = 1;
 const DUMMY_HUE = new THREE.Color(COLORS.dummy).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
 
 /**
- * The model of a fighter, in the size of its standing hurt box. The dummy has one flat color.
+ * The model of a fighter, in the size of its standing hurt box, also when it crouches or is in the air now. The dummy has one flat color.
  * A twin of the player shows its texture in the second color set (the look rule L13). With no texture, it keeps the flat color.
  */
 function buildFigure(make: FigureMaker, f: FighterState, twin: boolean, ctx: StepContext): Figure {
-  const box = hurtBox({ ...f, grounded: true }, ctx);
+  const box = hurtBox({ ...f, grounded: true, status: 'neutral' }, ctx);
   const figure = make({
     body: BODIES[f.bodyType], width: (box.x1 - box.x0) * M, height: (box.y1 - box.y0) * M,
     ...(f.id === PLAYER ? {} : { color: COLORS.dummy }),

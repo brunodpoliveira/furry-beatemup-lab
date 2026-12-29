@@ -101,7 +101,7 @@ describe('the easy input of a row', () => {
     expect(text('Dash kicks', -1)).toBe('← S+D');
     expect(text('Rising fang', -1)).toBe('↑ S+D');
     expect(text('Fox fire', 1, CLASSIC)).toBe('I+O');
-    expect(text('Fox fire', 1, PAD_NAMES)).toBe('Y+RB');
+    expect(text('Fox fire', 1, PAD_NAMES)).toBe('Y+LT');
   });
 });
 
@@ -111,8 +111,14 @@ describe('inputText', () => {
   it('has the names of the device', () => {
     expect(inputText(foxFire, 1, ARROWS)).toEqual(['↓↘→', 'A/S/D']);
     expect(inputText(foxFire, 1, CLASSIC)).toEqual(['↓↘→', 'U/I/O']);
-    expect(inputText(foxFire, 1, PAD_NAMES)).toEqual(['↓↘→', 'X/Y/RB']);
+    expect(inputText(foxFire, 1, PAD_NAMES)).toEqual(['↓↘→', 'X/Y/LT']);
     expect(inputText(rowOf('brawler', 'Scruff toss'), 1, ARROWS)).toEqual(['A+Z']);
+  });
+
+  it('has a name of the controller for each button, and the two shoulder buttons for the guard', () => {
+    expect(PAD_NAMES).toEqual({
+      lp: 'X', mp: 'Y', hp: 'LT', lk: 'A', mk: 'B', hk: 'RT', jump: 'LS', guard: 'LB+RB', 'plane-back': 'LB', 'plane-front': 'RB',
+    });
   });
 
   it.each([

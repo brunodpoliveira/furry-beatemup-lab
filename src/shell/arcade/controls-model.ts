@@ -4,7 +4,7 @@
 import type { ArcadeData } from '../../arcade/index.ts';
 import { PLANE_BUTTONS, type Button } from '../../content/schema.ts';
 import { BUTTON_ORDER, type InputState } from '../../core/index.ts';
-import { buttonBit, KEYMAP, keyNames, PADMAP, type KeyLayout, type StickKey } from '../input.ts';
+import { buttonBit, KEYMAP, keyNames, padButtonName, type KeyLayout, type StickKey } from '../input.ts';
 import { block, box, line, type Box, type Line, type PageInfo } from './screen-parts.ts';
 
 export interface Shapes {
@@ -17,9 +17,9 @@ export function keyName(target: StickKey | Button, layout: KeyLayout = KEYMAP): 
   return keyNames(layout, target);
 }
 
-/** The name of a button of a controller. */
+/** The name on the screen of a button of a controller. The guard has the names of its two buttons. */
 export function padName(target: Button): string {
-  return (PADMAP.find((p) => p.target === target)?.name ?? '?').toUpperCase();
+  return padButtonName(target).toUpperCase();
 }
 
 const BUTTON_SIZE = 26;
