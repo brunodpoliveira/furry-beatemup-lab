@@ -25,6 +25,15 @@ export interface Tone {
   readonly greyHue: number;
   readonly greyTurn: number;
   readonly greyValue: number;
+  /** The part of the way to the light color of the stage, and then to its shade color (rule W3). With no stage, they do nothing. */
+  readonly toLight: number;
+  readonly toShade: number;
+}
+
+/** The light color and the shade color of a stage, as the screen shows them. */
+export interface StageTones {
+  readonly light: Rgb;
+  readonly shade: Rgb;
 }
 
 export interface ToneTable {
@@ -45,10 +54,10 @@ const VIOLET = 260;
 
 export const TONE_TABLE: ToneTable = {
   tones: [
-    { above: 0.74, toward: YELLOW, turn: 14, sat: 0.78, minSat: 0, value: 1.14, add: 0.08, greyHue: YELLOW, greyTurn: 14, greyValue: 1.14 },
-    { above: 0.22, toward: YELLOW, turn: 0, sat: 1, minSat: 0, value: 1, add: 0, greyHue: YELLOW, greyTurn: 0, greyValue: 1 },
-    { above: -0.36, toward: VIOLET, turn: 25, sat: 1.18, minSat: 0.3, value: 0.6, add: 0, greyHue: 238, greyTurn: 180, greyValue: 0.78 },
-    { above: -1, toward: VIOLET, turn: 43, sat: 1.28, minSat: 0.45, value: 0.36, add: 0, greyHue: 252, greyTurn: 180, greyValue: 0.52 },
+    { above: 0.74, toward: YELLOW, turn: 14, sat: 0.78, minSat: 0, value: 1.14, add: 0.08, greyHue: YELLOW, greyTurn: 14, greyValue: 1.14, toLight: 0.14, toShade: 0 },
+    { above: 0.22, toward: YELLOW, turn: 0, sat: 1, minSat: 0, value: 1, add: 0, greyHue: YELLOW, greyTurn: 0, greyValue: 1, toLight: 0.04, toShade: 0 },
+    { above: -0.36, toward: VIOLET, turn: 25, sat: 1.18, minSat: 0.3, value: 0.6, add: 0, greyHue: 238, greyTurn: 180, greyValue: 0.78, toLight: 0, toShade: 0.14 },
+    { above: -1, toward: VIOLET, turn: 43, sat: 1.28, minSat: 0.45, value: 0.36, add: 0, greyHue: 252, greyTurn: 180, greyValue: 0.52, toLight: 0, toShade: 0.18 },
   ],
   grey: { full: 0.08, none: 0.2 },
   texture: { sat: 1.55, cut: 0.06, value: 1.42 },
@@ -85,8 +94,8 @@ export function textureBase(color: Rgb, { texture }: ToneTable = TONE_TABLE): Rg
   return { r: channel(h, sat, value, 1), g: channel(h, sat, value, 2 / 3), b: channel(h, sat, value, 1 / 3) };
 }
 
-/** The flat tone of a base color where the light comes at this cosine (L1 to L5, L7). */
-export function toneColor(base: Rgb, cosine: number, table: ToneTable = TONE_TABLE): Rgb {
+/** The flat tone of a base color where the light comes at this cosine (L1 to L5, L7). A stage pulls it toward its two colors (W3). */
+export function toneColor(base: Rgb, cosine: number, table: ToneTable = TONE_TABLE, stage: StageTones | null = null): Rgb {
   const tone = table.tones[toneIndex(cosine, table)];
   const { h, s, v } = toHsv(base);
   const { full, none } = table.grey;
@@ -98,8 +107,12 @@ export function toneColor(base: Rgb, cosine: number, table: ToneTable = TONE_TAB
   const sat = clamp01(Math.max(s * tone.sat, tone.minSat));
   const value = clamp01(v * mix(tone.value, tone.greyValue, grey) + tone.add);
   const last = table.steps - 1;
-  const step = (offset: number): number => Math.floor(channel(hue, sat, value, offset) * last + 0.5) / last;
-  return { r: step(1), g: step(2 / 3), b: step(1 / 3) };
+  const step = (offset: number, c: keyof Rgb): number => {
+    const own = channel(hue, sat, value, offset);
+    const shown = stage ? mix(mix(own, stage.light[c], tone.toLight), stage.shade[c], tone.toShade) : own;
+    return Math.floor(shown * last + 0.5) / last;
+  };
+  return { r: step(1, 'r'), g: step(2 / 3, 'g'), b: step(1 / 3, 'b') };
 }
 
 /** A number as GLSL: it always has a point. */
@@ -110,6 +123,7 @@ export function glslNumber(n: number): string {
 
 /**
  * The same functions as GLSL: `toneBase( color )` is `textureBase`, and `toneOf( base, cosine )` is `toneColor`.
+ * `toneOnStage( base, cosine, light, shade, on )` is `toneColor` with a stage. With `on` at 0, there is no stage.
  * The text uses only numbers, `vec3( )`, `.r .g .b`, `?:` and the functions `min max clamp mix fract floor abs`.
  * So a test can run it, and it proves that the two give the same colors.
  */
@@ -140,7 +154,7 @@ vec3 toneBase( vec3 c ) {
   return vec3( toneChannel( h, s, v, 1.0 ), toneChannel( h, s, v, 2.0 / 3.0 ), toneChannel( h, s, v, 1.0 / 3.0 ) );
 }
 float toneStep( float x ) { return floor( x * ${n(steps - 1)} + 0.5 ) / ${n(steps - 1)}; }
-vec3 toneOf( vec3 base, float c ) {
+vec3 toneSmooth( vec3 base, float c ) {
   float h = toneHue( base );
   float s = toneSat( base );
   float grey = 1.0 - clamp( ( s - ${n(grey.full)} ) / ${n(grey.none - grey.full)}, 0.0, 1.0 );
@@ -149,7 +163,16 @@ vec3 toneOf( vec3 base, float c ) {
   float hue = fract( h + clamp( away, -most, most ) );
   float sat = clamp( max( s * ${pick((t) => t.sat)}, ${pick((t) => t.minSat)} ), 0.0, 1.0 );
   float value = clamp( toneMost( base ) * mix( ${pick((t) => t.value)}, ${pick((t) => t.greyValue)}, grey ) + ${pick((t) => t.add)}, 0.0, 1.0 );
-  return vec3( toneStep( toneChannel( hue, sat, value, 1.0 ) ), toneStep( toneChannel( hue, sat, value, 2.0 / 3.0 ) ), toneStep( toneChannel( hue, sat, value, 1.0 / 3.0 ) ) );
+  return vec3( toneChannel( hue, sat, value, 1.0 ), toneChannel( hue, sat, value, 2.0 / 3.0 ), toneChannel( hue, sat, value, 1.0 / 3.0 ) );
+}
+vec3 toneSteps( vec3 v ) { return vec3( toneStep( v.r ), toneStep( v.g ), toneStep( v.b ) ); }
+vec3 toneOf( vec3 base, float c ) { return toneSteps( toneSmooth( base, c ) ); }
+float tonePull( float own, float light, float shade, float warm, float cold ) { return mix( mix( own, light, warm ), shade, cold ); }
+vec3 toneOnStage( vec3 base, float c, vec3 light, vec3 shade, float on ) {
+  vec3 own = toneSmooth( base, c );
+  float warm = on * ${pick((t) => t.toLight)};
+  float cold = on * ${pick((t) => t.toShade)};
+  return toneSteps( vec3( tonePull( own.r, light.r, shade.r, warm, cold ), tonePull( own.g, light.g, shade.g, warm, cold ), tonePull( own.b, light.b, shade.b, warm, cold ) ) );
 }
 `;
 }

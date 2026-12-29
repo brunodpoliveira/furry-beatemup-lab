@@ -210,7 +210,7 @@ describe('the shader of a palette', () => {
     for (const make of [toonMaterial, outlineMaterial]) {
       const text = compiled(make({ map, palette: PALETTE })).fragmentShader;
       expect(text).toMatch(/toneShown = toneBase\( toneShown \);\s+#endif\s+toneShown = paletteBase\( toneShown \);/);
-      expect(text.indexOf('paletteBase( toneShown )')).toBeLessThan(text.indexOf('toneOf( toneShown'));
+      expect(text.indexOf('paletteBase( toneShown )')).toBeLessThan(text.search(/toneO(?:f|nStage)\( toneShown/));
       for (const paint of [{ color: 0x8a93a6 }, { map }, { map, palette: null }]) expect(compiled(make(paint)).fragmentShader).not.toContain('paletteBase');
       const keys = [{ map, palette: PALETTE }, { map }].map((paint) => make(paint).material.customProgramCacheKey());
       expect(keys[0]).not.toBe(keys[1]);
