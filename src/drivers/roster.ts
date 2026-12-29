@@ -112,7 +112,10 @@ class RosterBot extends TrainingBot {
   private *jumpPart(): Script {
     yield* this.reset();
     yield* this.hold(1, 0, ['jump'], 2);
-    yield* this.hold(1, 0, [], this.int(12, 20));
+    // The stick on the tick of the jump gives its direction.
+    yield* this.hold(1, 0, []);
+    yield* this.untilAir();
+    yield* this.wait(this.int(12, 20));
     yield* this.hold(0, 0, ['jump'], 2);
     yield* this.hold(0, 0, []);
   }
@@ -135,6 +138,9 @@ class RosterBot extends TrainingBot {
     yield* this.until(() => this.player.status === 'dash');
     yield* this.wait(dashTicks + this.int(2, 8));
     yield* this.hold(this.player.facing, 0, ['jump'], 2);
+    // Without the stick forward on the tick of the jump, it is no jump from a run.
+    yield* this.hold(this.player.facing, 0, []);
+    yield* this.untilAir();
     yield* this.hold(0, 0, []);
   }
 

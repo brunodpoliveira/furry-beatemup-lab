@@ -207,6 +207,16 @@ export class TrainingBot implements Driver {
     if (short) yield* this.groundCombo(short.normals, short.special, short.hypers);
   }
 
+  /**
+   * A projectile hits only after its startup, and the motion of the next move stays valid for a short time.
+   * So the motion starts when its quickest form ends on the first active frame, or later.
+   */
+  private *untilMotionFits(special: Move, next: Move): Script {
+    const steps = MOTION_PLANS[next.input.motion].steps.length;
+    const frame = special.startup + 1 - Math.max(steps - 1, 0) * COMBO_GAP[0];
+    yield* this.until(() => this.player.move?.moveId === special.id && this.player.move.frame >= frame);
+  }
+
   /** A chain, then a special, then one of the hypers. A part with no special or no hyper is shorter. */
   private *groundCombo(chain: readonly Move[], special: Move | null, hypers: readonly Move[]): Script {
     yield* this.reset();
@@ -220,6 +230,7 @@ export class TrainingBot implements Driver {
     if (special) {
       yield* this.input(special, { gap: COMBO_GAP, ready: () => this.untilCancel() });
       // A projectile gives no hit stop to its owner, so the motion of the hyper starts before the hit.
+      if (special.type === 'projectile' && hypers[0]) yield* this.untilMotionFits(special, hypers[0]);
       if (special.type !== 'projectile') yield* this.untilHit(special);
     }
     if (hypers.length > 0) yield* this.input(this.pick(hypers), { gap: COMBO_GAP, ready: () => (special ? this.untilHit(special) : this.untilCancel()) });
@@ -241,7 +252,7 @@ export class TrainingBot implements Driver {
     const early = this.int(0, 4);
     yield* this.until(() => (this.player.move?.frame ?? jumpFrom) >= jumpFrom - early && this.player.hitStop === 0);
     yield* this.press(['jump']);
-    yield* this.until(() => this.player.status === 'air');
+    yield* this.untilAir();
     for (const [i, m] of chain.entries()) {
       if (i > 0) yield* this.untilCancel();
       yield* this.press(m.input.buttons);
@@ -321,6 +332,11 @@ export class TrainingBot implements Driver {
 
   protected *until(done: () => boolean): Script {
     for (let i = 0; i < WAIT_CAP && !done(); i++) yield [];
+  }
+
+  /** Until the fighter is in the air after a jump press. The rules have the ticks of the jump startup, so no script counts them. */
+  protected *untilAir(): Script {
+    yield* this.until(() => this.player.status === 'air');
   }
 
   /** Until the move plays and has a hit. */

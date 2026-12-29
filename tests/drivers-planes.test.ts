@@ -1,4 +1,5 @@
-// The bots and the three planes: they change the plane with the two plane buttons, and they push Up only in a flight or with the guard button.
+// The bots and the three planes: they change the plane with the two plane buttons. They push Up in a flight, with the guard button,
+// or for a move that wins over the jump.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,9 +17,23 @@ const PLANE_BUTTONS = (1 << BUTTON_ORDER.indexOf('plane-back')) | (1 << BUTTON_O
 
 interface Watched {
   readonly result: SimResult;
-  /** Each tick on which a fighter outside a flight holds Up with no guard button. */
-  readonly bareUps: readonly string[];
+  /** Each push to Up with no guard button of a fighter outside a flight. `last` is the last tick of the hold. */
+  readonly bareUps: readonly BareUp[];
 }
+
+interface BareUp {
+  readonly fighter: number;
+  readonly from: number;
+  last: number;
+}
+
+/** The pushes to Up with no guard button that a script has on purpose: a move starts from each one, and no jump. Each other scenario has none. */
+const PLANNED_UPS: Readonly<Record<string, number>> = {
+  // The full turn with no guard button.
+  'training-keys-bear': 1,
+  // The slot `up` of the two chords of each style, on the tick of the stick and 3 ticks after it.
+  'easy-keys': ctx.content.styles.length * 2 * 2,
+};
 
 const memo = new Map<string, Watched>();
 
@@ -26,7 +41,7 @@ const memo = new Map<string, Watched>();
 function watch(scenario: Scenario): Watched {
   const known = memo.get(scenario.name);
   if (known) return known;
-  const bareUps: string[] = [];
+  const bareUps: BareUp[] = [];
   const makeDriver: Scenario['makeDriver'] = (seed) => {
     const driver = scenario.makeDriver?.(seed) ?? scenario.driver;
     return {
@@ -38,7 +53,10 @@ function watch(scenario: Scenario): Watched {
           let held: InputState = f.input.held;
           for (const c of commands) if (c.kind === 'input' && c.fighter === f.id) held = c;
           const flies = !f.grounded && flightOf(f, context) !== undefined;
-          if (held.z === -1 && (held.buttons & GUARD) === 0 && !flies) bareUps.push(`tick ${state.tick}, fighter ${f.id}, ${f.status}`);
+          if (held.z !== -1 || (held.buttons & GUARD) !== 0 || flies) continue;
+          const open = bareUps.findLast((up) => up.fighter === f.id);
+          if (open?.last === state.tick - 1) open.last = state.tick;
+          else bareUps.push({ fighter: f.id, from: state.tick, last: state.tick });
         }
         return commands;
       },
@@ -59,8 +77,15 @@ function changesNear(events: readonly GameEvent[], tick: number): string[] {
 }
 
 describe('the bots and the planes', () => {
-  it.each(SCENARIOS)('$name: no bot holds Up with no guard button outside a flight', (scenario) => {
-    expect(watch(scenario).bareUps).toEqual([]);
+  it.each(SCENARIOS)('$name: no bot holds Up with no guard button outside a flight, but for a move that wins over the jump', (scenario) => {
+    const { bareUps, result: { events } } = watch(scenario);
+    expect(bareUps).toHaveLength(PLANNED_UPS[scenario.name] ?? 0);
+    const { jumpStartTicks } = ctx.content.rules.movement;
+    for (const { fighter, from, last } of bareUps) {
+      const mine = events.filter((e) => e.detail.fighter === fighter && e.time >= from && e.time <= last + jumpStartTicks + 1);
+      expect(mine.some((e) => e.name === 'move_started' && e.time <= last), `tick ${from}`).toBe(true);
+      expect(mine.filter((e) => e.name === 'jumped'), `tick ${from}`).toEqual([]);
+    }
   });
 
   it('a bot pushes Up in a flight, so the test above sees that push', () => {

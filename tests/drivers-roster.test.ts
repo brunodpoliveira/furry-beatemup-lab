@@ -278,9 +278,10 @@ describe('a run with other fighters', () => {
     }
   });
 
-  // The key driver turns through the diagonals and does one more from the other side. The structural driver uses the four main directions.
-  it.each([1, 2, 3].flatMap((seed) => [['training-keys', 1, seed], ['training', 0, seed]] as const))(
-    '%s does each move with the circle motion, and it grabs, with %i more to the left, seed %i', (name, left, seed) => {
+  // The key driver turns through the diagonals and does one more from the other side, and one more with no guard button.
+  // The structural driver uses the four main directions.
+  it.each([1, 2, 3].flatMap((seed) => [['training-keys', 1, 1, seed], ['training', 0, 0, seed]] as const))(
+    '%s does each move with the circle motion, and it grabs, with %i more to the left and %i more with no guard button, seed %i', (name, left, free, seed) => {
       const circles = ctx.movesByStyle.get(ctx.fighterById.get(LARGE_GRAPPLER)!.styleId)!.filter((m) => m.input.motion === 'full').map((m) => m.id);
       expect(circles).toHaveLength(3);
       const result = runScenario({ ...findScenario(name), ticks: 9600 }, seed, { ctx, playerFighter: LARGE_GRAPPLER });
@@ -289,8 +290,10 @@ describe('a run with other fighters', () => {
       expect(of('grab_missed')).toEqual([]);
       const read = of('motion_read');
       expect(new Set(read.map((e) => e.detail.motion))).toEqual(new Set(['full']));
-      // Each one from the start points, and `left` from the other side.
-      expect(read).toHaveLength(circles.length + left);
+      // Each one from the start points, `left` from the other side, and `free` in the startup of a jump, where the turn with no guard ends.
+      expect(read).toHaveLength(circles.length + left + free);
+      const inStartup = result.events.filter((e) => e.name === 'status_changed' && e.detail.fighter === 0 && e.detail.from === 'jumpstart' && e.detail.to === 'move');
+      expect(inStartup.map((e) => read.some((r) => r.time === e.time))).toEqual(Array(free).fill(true));
       const facingAt = (tick: number): unknown => result.events.findLast((e) => e.time <= tick
         && ((e.name === 'facing_changed' && e.detail.fighter === 0) || (e.name === 'training_reset' && e.detail.cause === 'command')))?.detail.facing ?? 1;
       expect(read.filter((e) => facingAt(e.time) === -1)).toHaveLength(left);
