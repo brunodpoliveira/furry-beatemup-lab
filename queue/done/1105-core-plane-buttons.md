@@ -21,6 +21,11 @@ owns:
   - src/shell/training-settings.ts
   - tests/shell-training-settings.test.ts
   - tests/*.test.ts
+  - src/core/easy.ts
+  - src/core/moves.ts
+  - docs/CONTRACT.md
+  - docs/GDD.md
+  - docs/ARCADE.md
 depends:
   - 1101-core-plane-contract
 timeout_min: 120
@@ -42,16 +47,20 @@ The input has two new buttons, `plane-back` and `plane-front`, with the keys `Q`
 
 Start:
 
-- This is the second run of the task. The PC restarted during the first run, after its pictures and in the middle of its verify. The work was not committed, and no verify result is there.
-- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts e89b2ac`. It writes the 20 files of the commit `e89b2ac`, and it names each file that has a newer change in `main`.
-- Then read `git show e89b2ac` and compare it with each acceptance item. Finish what is missing. Do not design the finished parts again.
-- Then run each proof command again, and write the full report. The old pictures are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1105-core-plane-buttons/shots/`.
+- This is the third run of the task. The second run finished each item, and its verify is CLEAN. Only a fault in `src/core/easy.ts` was open, because the lead did not give that file. The list has it now.
+- Bring the work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 03968d0`. It names each file that has a newer change in `main`. Do not design that work again. The report of the second run is `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1105-core-plane-buttons/20261229-143624/builder-report.md`.
+- Then do these four open points:
+  1. `autoStep` in `src/core/easy.ts`: only a button of `ATTACK_BUTTONS` starts the next step of the auto list. A test in `tests/core-easy-auto.test.ts`: a press of each plane button in the easy mode starts no step.
+  2. `turnsFirst` in `src/core/moves.ts`: the same condition, with a test. A plane press with the stick to the other side starts no turn there.
+  3. The input test of the cabinet: the text `PLANE FRONT` has a clear space to the two edges of its button.
+  4. The docs: `docs/CONTRACT.md` (bit 8 is `plane-back`, bit 9 is `plane-front`), `docs/GDD.md` (ten buttons and 14 inputs) and `docs/ARCADE.md` (ten game buttons in INPUT TEST, 14 inputs in a custom layout).
+- Then run each proof command again and write the full report, with the points of the second run that are still true. The status is `done` when these points are complete: the gamepad (`1115`) and the how to play page (`1116`) are later tasks, and they are not open points of this one.
 - Start from `main`. The command above is the one way to bring the old work back.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as the two tasks `6` and `10`, and the sections before it give each rule and each table.
 - For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`.
 - The task `1101-core-plane-contract` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1101-core-plane-contract/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/input.ts`, `src/shell/input.ts`, `src/shell/hud.ts`, `src/shell/arcade/*.ts`, `src/arcade/*.ts`, `content/arcade.json`, `tests/core-input.test.ts`, `tests/content.test.ts`, `tests/shell-input.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `src/shell/main.ts`, `src/shell/training-settings.ts`, `tests/shell-training-settings.test.ts`, `tests/*.test.ts`.
+The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/input.ts`, `src/shell/input.ts`, `src/shell/hud.ts`, `src/shell/arcade/*.ts`, `src/arcade/*.ts`, `content/arcade.json`, `tests/core-input.test.ts`, `tests/content.test.ts`, `tests/shell-input.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `src/shell/main.ts`, `src/shell/training-settings.ts`, `tests/shell-training-settings.test.ts`, `tests/*.test.ts`, `src/core/easy.ts`, `src/core/moves.ts`, `docs/CONTRACT.md`, `docs/GDD.md`, `docs/ARCADE.md`.
 
 The acceptance items, from the design text. The lead joined two tasks to save time, so there are two lists. The report answers each item of the two lists.
 
@@ -119,10 +128,9 @@ Part 2 (task 10 of the design text):
 
 ## Open questions
 
-## Runner report (2026-12-29T17:52:47.324Z)
+## Runner report (2026-12-29T18:32:54.132Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: partial
-- Run folder: runs/task-1105-core-plane-buttons/20261229-143624
-- Time: 16.4 min. Tokens: 2.44 M.
-- The branch task/1105-core-plane-buttons stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-152659-verify-45473 (354.2 s, 387.4 CPU s))
+- Run folder: runs/task-1105-core-plane-buttons/20261229-145407
+- Time: 38.8 min. Tokens: 3.42 M.
