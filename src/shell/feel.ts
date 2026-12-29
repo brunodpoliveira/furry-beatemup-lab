@@ -306,15 +306,30 @@ export const CAMERA_STEP = 0.2;
 const FOLLOW_STEP = 0.14;
 
 const HALF = Math.tan((CAMERA_FOV * Math.PI) / 360);
-/** At rest: 9.5 m before the belt, 2.3 m high, and it looks at a point 1.05 m high in the middle of the belt. */
-const REST_BACK = 9.5;
-const REST_RISE = 1.25;
-const REST_AIM = 1.05;
-/** The parts of the half height of the picture that the display panels leave free, above and below the middle. */
-const FREE_TOP = 0.78;
-const FREE_LOW = 0.6;
-/** The camera goes back this much for an air combo, to keep the floor in the picture. Above that, it goes up. */
-const MOST_BACK = 4;
+/**
+ * The framing of a fight. Proposal, not confirmed by Bruno. He chose the dot of 2 pixels, and that option has fighters at 40 percent.
+ * Lengths are in metres. A part of the picture counts from its middle: 1 is the top edge.
+ */
+export const VIEW = {
+  /** At rest, a standing body of `bodyHeight` has this part of the picture height (rule L11). One line changes the size later. */
+  bodyHeight: 1.7,
+  bodyPart: 0.4,
+  /** At rest, the camera looks at a point of this height. */
+  aim: 0.85,
+  /** The camera is higher than its aim by this much for each metre that it is away along the floor. */
+  slope: 1.25 / 11,
+  /** The parts that stay free for the bodies. The top part ends under the life bars of the look study: they end at 0.76. */
+  freeTop: 0.74,
+  freeLow: 0.57,
+  /** For an air combo, the camera goes back to this distance at most, to keep the floor in the picture. Above that, it goes up. */
+  airDist: 15,
+  /** The width of the narrowest picture for a height of 1. The cabinet has 4 to 3, and the training room is wider. */
+  aspect: 4 / 3,
+  /** The space from the place of a fighter to the edge at its side. A tail and an arm need it. */
+  side: 0.8,
+} as const;
+/** The distance that gives a standing body its size. */
+const REST = VIEW.bodyHeight / VIEW.bodyPart / 2 / HALF;
 /** The head and the ears of the normal body are this high over its feet. */
 const HEAD = 2;
 /** The camera aims at the place of a fighter in this many ticks. This is the time that the smooth move is late. */
@@ -350,29 +365,32 @@ export function nearBy(cues: readonly FeelCue[], tick: number, percent = 100): n
   return (Math.max(0, ...wants) * percent) / 100;
 }
 
-function restDistance(ctx: StepContext): number {
-  return Math.hypot(REST_RISE, REST_BACK + (ctx.content.rules.room.depthTmm * M) / 2);
-}
-
 /** The aim that shows all fighters. */
 function cameraGoal(state: GameState, near: number, ctx: StepContext): Aim {
-  const rest = restDistance(ctx);
-  if (state.fighters.length === 0) return { x: 0, y: REST_AIM, dist: rest };
+  if (state.fighters.length === 0) return { x: 0, y: VIEW.aim, dist: REST };
+  const middle = (ctx.content.rules.room.depthTmm * M) / 2;
   const xs = state.fighters.map((f) => f.pos.x * M);
-  const spread = Math.max(...xs) - Math.min(...xs);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
   let top = 0;
   let low = Infinity;
+  let wide = 0;
   for (const f of state.fighters) {
     const y = f.pos.y * M;
     const next = f.grounded ? y : Math.max(0, y + f.vel.y * M * LEAD_TICKS);
     top = Math.max(top, Math.max(y, next) + (HEAD * bodyScale(f, ctx)) / 1000);
     low = Math.min(low, y, next);
+    // A body at the front of the belt is nearer to the camera, so it needs more distance.
+    const nextX = clamp(f.pos.x + f.vel.x * LEAD_TICKS, 0, ctx.content.rules.room.lengthTmm) * M;
+    const away = Math.max(Math.abs(f.pos.x * M - x), Math.abs(nextX - x));
+    wide = Math.max(wide, (away + VIEW.side) / (HALF * VIEW.aspect) + f.pos.z * M - middle);
   }
-  // Back, until the floor and the top both fit. Then up. The two fighters always fit.
-  const back = Math.min(top / (FREE_TOP + FREE_LOW) / HALF, rest + MOST_BACK);
-  const both = (top - low) / (FREE_TOP + 0.9) / HALF;
-  const dist = Math.max(both, Math.max(back, rest + Math.max(0, spread - 4) * 0.9) - near);
-  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.max(REST_AIM, top - FREE_TOP * dist * HALF), dist };
+  // Back, until the floor and the top both fit. Then up. The two fighters always fit, in height and in width.
+  const back = Math.min(top / (VIEW.freeTop + VIEW.freeLow) / HALF, VIEW.airDist);
+  const both = (top - low) / (VIEW.freeTop + 0.9) / HALF;
+  const full = Math.max(back, REST);
+  // The move toward a hit does not lift the aim: the feet stay in the free part.
+  const y = Math.max(VIEW.aim, top - VIEW.freeTop * Math.max(both, wide, full) * HALF);
+  return { x, y, dist: Math.max(both, wide, full - near) };
 }
 
 /** One tick of a smooth move: it speeds up and slows down, and it does not go past a goal that stands still. */
@@ -384,11 +402,14 @@ function stepRig(rig: Rig, goal: Aim, shake: Shake, tilt: { sin: number; cos: nu
   const x = ease(rig.x, rig.speed.x, goal.x);
   const y = ease(rig.y, rig.speed.y, goal.y);
   const dist = ease(rig.dist, rig.speed.dist, goal.dist);
-  const length = Math.hypot(x, y + dist * tilt.sin, dist * tilt.cos);
-  const k = length > FOLLOW_STEP ? FOLLOW_STEP / length : 1;
-  const speed = { x: x * k, y: y * k, dist: dist * k };
+  // The move along the stage comes first, so a move toward a hit never makes it late. The other two share the rest of the step.
+  const along = clamp(x, -FOLLOW_STEP, FOLLOW_STEP);
+  const rest = Math.sqrt(FOLLOW_STEP ** 2 - along ** 2);
+  const other = Math.hypot(y + dist * tilt.sin, dist * tilt.cos);
+  const k = other > rest ? rest / other : 1;
+  const speed = { x: along, y: y * k, dist: dist * k };
   // The shake gets what the follow move leaves.
-  const free = CAMERA_STEP - length * k;
+  const free = CAMERA_STEP - Math.hypot(along, other * k);
   const [sx, sy] = [shake.x - rig.shake.x, shake.y - rig.shake.y];
   const jump = Math.hypot(sx, sy);
   const s = jump > free ? free / jump : 1;
@@ -413,8 +434,8 @@ export interface Feel {
 /** `percent` is the URL option `shake`: the size of the shakes and of the move toward a hit. The camera always follows the fighters. */
 export function createFeel(ctx: StepContext, first: GameState, percent = 100): Feel {
   const middle = (ctx.content.rules.room.depthTmm * M) / 2;
-  const rest = restDistance(ctx);
-  const tilt = { sin: REST_RISE / rest, cos: (REST_BACK + middle) / rest };
+  const slant = Math.hypot(1, VIEW.slope);
+  const tilt = { sin: VIEW.slope / slant, cos: 1 / slant };
   const still = (state: GameState): Rig => ({ ...cameraGoal(state, 0, ctx), speed: STILL, shake: { x: 0, y: 0 } });
 
   let tick = first.tick;
