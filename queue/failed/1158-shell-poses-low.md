@@ -101,3 +101,11 @@ The acceptance items:
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 
 ## Open questions
+
+## Runner report (2026-12-29T21:27:02.682Z)
+
+- Result: FAILED
+- Reason: the critic failed it: item 15 is not met: no picture shows the middle tick of the tentacle plane change, and the report wrongly says that t1.png shows the middle of the roll, but it shows the landing pose after the travel
+- Run folder: runs/task-1158-shell-poses-low/20261229-174847
+- Time: 38.3 min. Tokens: 12.11 M.
+- The branch task/1158-shell-poses-low stays for review.
