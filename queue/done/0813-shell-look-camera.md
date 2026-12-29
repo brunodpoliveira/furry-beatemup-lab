@@ -4,12 +4,14 @@ title: Look - the camera shows a fighter at the height that Bruno chose
 owns:
   - src/shell/feel.ts
   - tests/shell-feel.test.ts
-depends: [0812-shell-look-pixels]
+  - src/shell/look/fx-shapes.ts
+  - tests/shell-effects.test.ts
+depends: [0812-shell-look-pixels, 0815-shell-fx-sparks]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-feel.test.ts
+  - pnpm exec vitest run tests/shell-feel.test.ts tests/shell-effects.test.ts
   - pnpm fb shots --shot idle 'p1=fox&p2=dummy&seed=1&skip=30&pause=1'
   - pnpm fb shots --shot walls 'p1=fox&p2=dummy&seed=1&bot=1&skip=600&pause=1'
 ---
@@ -25,8 +27,9 @@ Start:
 - Start from `main`. Apply no patch.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/LOOK.md`. Its part "Tasks" has this task as `4`, and the sections before it give each rule and each table.
 - The task `0812-shell-look-pixels` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0812-shell-look-pixels/` (the newest folder, `builder-report.md`).
+- The task `0815-shell-fx-sparks` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0815-shell-fx-sparks/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/feel.ts`, `tests/shell-feel.test.ts`.
+The files of this task: `src/shell/feel.ts`, `tests/shell-feel.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -51,7 +54,8 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -68,5 +72,13 @@ The acceptance items, from the design text:
 - The size is 40 percent, as rule L11 and acceptance item 1 say: a body of 1.7 m has 38 to 42 percent of the picture height at the start of a fight. Keep the number in one table. Bruno can ask for 50 percent later.
 - `src/shell/feel.ts` is a pure module of the shell: no `three`, no DOM, no clock.
 - If the camera cannot show both fighters at the two walls with this size, keep the size at the start of a fight, and let the camera go back when the fighters go apart. Say the rule and its numbers in the report.
+- The spark of a hit has its size in `SPARK_SIZES` of `src/shell/look/fx-shapes.ts`. With your camera, a heavy spark can be higher than the limit of 40 percent of the picture height, and the streak test of `tests/shell-effects.test.ts` reads the camera. If that test fails, change the sizes in `SPARK_SIZES`, not the limit of the test. Change nothing else in those two files.
 
 ## Open questions
+
+## Runner report (2026-12-29T08:47:23.011Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-054417-verify-940124 (184.9 s, 349.9 CPU s))
+- Run folder: runs/task-0813-shell-look-camera/20261229-052811
+- Time: 19.2 min. Tokens: 2.84 M.
