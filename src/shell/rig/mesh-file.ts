@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Quat, Triple, Vec } from './math.ts';
-import { outlineMaterial, toonMaterial, type Paint, type ToonLook } from './toon.ts';
+import { bodyMaterials, readSurface, type ToonLook } from './toon.ts';
 
 export interface MeshFile {
   /** The geometry in the frame of the scene of the file. */
@@ -21,6 +21,7 @@ export async function loadMeshFile(url: string): Promise<MeshFile> {
   if (!mesh) throw new Error('the model has no mesh');
   const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   const map = material instanceof THREE.MeshStandardMaterial ? material.map : null;
+  readSurface(mesh.geometry, map);
   return { geometry: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), map };
 }
 
@@ -64,8 +65,7 @@ export function makeBoneSkin({ geometry, boneNames, rest, map, tone }: SkinParts
     return bone;
   });
   const skeleton = new THREE.Skeleton(bones, rest.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
-  const paint: Paint = color === undefined && map ? { map, tone } : { color: color ?? 0xffffff };
-  const toon = toonMaterial(paint);
+  const { body, line, setTint } = bodyMaterials(root, { map, tone }, color);
   const addMesh = (material: THREE.Material): THREE.SkinnedMesh => {
     const mesh = new THREE.SkinnedMesh(geometry, material);
     // The bounds of the geometry are the bounds of the rest pose, so they cannot decide what the camera sees.
@@ -74,8 +74,8 @@ export function makeBoneSkin({ geometry, boneNames, rest, map, tone }: SkinParts
     mesh.bind(skeleton, new THREE.Matrix4());
     return mesh;
   };
-  const mesh = addMesh(toon.material);
-  addMesh(outlineMaterial(paint));
+  const mesh = addMesh(body);
+  addMesh(line);
   return {
     root,
     place(places) {
@@ -94,6 +94,6 @@ export function makeBoneSkin({ geometry, boneNames, rest, map, tone }: SkinParts
       for (let i = 0; i < count; i++) if (counts(i)) box.expandByPoint(mesh.getVertexPosition(i, v));
       return box;
     },
-    setTint: toon.setTint,
+    setTint,
   };
 }

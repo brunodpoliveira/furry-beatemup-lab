@@ -1,7 +1,9 @@
 // The outline of the fighters (task 0811, the look rule L9): its color for a color under it, and its width in dots.
+// Since task 0814, the width follows the size of a dot.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DOTS, dotGrid, LOOK } from '../src/shell/look/settings.ts';
 import { makeBoneSkin } from '../src/shell/rig/mesh-file.ts';
 import { BODIES } from '../src/shell/rig/skeleton.ts';
 import { slimeSource } from '../src/shell/rig/slime-model.ts';
@@ -9,16 +11,18 @@ import { SLIME_STAND } from '../src/shell/rig/slime-poses.ts';
 import { sampleSlime } from '../src/shell/rig/slime-sampler.ts';
 import { swell } from '../src/shell/rig/slime-swell.ts';
 import { TONE_TABLE, toHsv, toneColor, tonesGlsl, type Rgb } from '../src/shell/rig/tones.ts';
-import { LINE_TABLE, OUTLINE, OUTLINE_WAY, outlineMaterial } from '../src/shell/rig/toon.ts';
+import { LINE_TABLE, OUTLINE, OUTLINE_WAY, outlineMaterial, setOutlineLines } from '../src/shell/rig/toon.ts';
+import { createView } from '../src/shell/view.ts';
+import { testContext, testFighter } from './helpers/bundle.ts';
 
 const rgb = (hex: number): Rgb => ({ r: ((hex >> 16) & 255) / 255, g: ((hex >> 8) & 255) / 255, b: (hex & 255) / 255 });
 const hex = ({ r, g, b }: Rgb): string => `#${[r, g, b].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
 
 /** The shader that three compiles for the outline. */
-function compiled(material: THREE.Material): { vertexShader: string; fragmentShader: string } {
+function compiled({ material }: { material: THREE.Material }): { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string } {
   const { basic } = THREE.ShaderLib;
   if (!basic) throw new Error('three has no basic shader');
-  const shader = { uniforms: {}, vertexShader: basic.vertexShader, fragmentShader: basic.fragmentShader };
+  const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: basic.vertexShader, fragmentShader: basic.fragmentShader };
   material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
   return shader;
 }
@@ -96,11 +100,23 @@ const outlineWay = new Function(`"use strict";
 const ASPECT = 16 / 9;
 const DIRECTIONS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 8), y: Math.sin((i * Math.PI) / 8) }));
 
+/** The rows of dots of a page with 720 lines. */
+const linesOf = (dot: number): number => dotGrid(1280, 720, dot as (typeof DOTS)[number]).rows;
+
+/** How far the vertex shader moves the hull, in units of the picture. The picture is 2 units high. It reads the shader text and the uniform. */
+function shaderStep(): number {
+  const { uniforms, vertexShader } = compiled(outlineMaterial({ color: 0xffffff }));
+  const [, step] = /#include <project_vertex>\s+gl_Position\.xy \+= outlineWay\( mat3\( modelViewMatrix \) \* mat3\( skinMatrix \), normal \)\s+\* vec2\( projectionMatrix\[ 0 \]\[ 0 \] \/ projectionMatrix\[ 1 \]\[ 1 \], 1\.0 \) \* ([\d.]+) \/ outlineLines \* gl_Position\.w;/.exec(vertexShader) ?? [];
+  return Number(step) / Number(uniforms.outlineLines?.value);
+}
+
 /**
  * The width of the outline in dots, in 16 directions of the picture: how far the hull goes past the body there.
  * It does the same steps as the vertex shader. The camera looks at the middle of the body from this distance, from a little above.
+ * The picture has `lines` rows of dots.
  */
-function lineWidths(mesh: THREE.SkinnedMesh, distance: number): number[] {
+function lineWidths(mesh: THREE.SkinnedMesh, distance: number, lines = linesOf(LOOK.dot)): number[] {
+  const move = (shaderStep() * lines) / 2;
   let top: THREE.Object3D = mesh;
   while (top.parent) top = top.parent;
   top.updateMatrixWorld(true);
@@ -128,12 +144,12 @@ function lineWidths(mesh: THREE.SkinnedMesh, distance: number): number[] {
     p.fromBufferAttribute(position, i).applyMatrix4(all).applyMatrix4(camera.projectionMatrix);
     const columns = [0, 4, 8].map((c) => ({ x: all.elements[c] ?? 0, y: all.elements[c + 1] ?? 0, z: all.elements[c + 2] ?? 0 }));
     const way = outlineWay(columns, { x: normal.getX(i), y: normal.getY(i), z: normal.getZ(i) });
-    const [x, y] = [(p.x * ASPECT * OUTLINE.lines) / 2, (p.y * OUTLINE.lines) / 2];
+    const [x, y] = [(p.x * ASPECT * lines) / 2, (p.y * lines) / 2];
     DIRECTIONS.forEach((d, k) => {
       const far = most[k];
       if (!far) return;
       far.body = Math.max(far.body, x * d.x + y * d.y);
-      far.hull = Math.max(far.hull, (x + way.x * OUTLINE.dots) * d.x + (y + way.y * OUTLINE.dots) * d.y);
+      far.hull = Math.max(far.hull, (x + way.x * move) * d.x + (y + way.y * move) * d.y);
     });
   }
   return most.map(({ body, hull }) => hull - body);
@@ -177,6 +193,11 @@ function slimeGeometry(): THREE.BufferGeometry {
 }
 
 describe('the width of the outline', () => {
+  afterEach(() => {
+    setOutlineLines(linesOf(LOOK.dot));
+    vi.unstubAllGlobals();
+  });
+
   const expectOneDot = (widths: readonly number[], name: string, low = 0.98): void => {
     for (const w of widths) {
       expect(w, name).toBeGreaterThan(low);
@@ -219,10 +240,32 @@ describe('the width of the outline', () => {
   });
 
   it('is in the vertex shader in units of the picture, with the aspect and the distance taken out', () => {
-    const { vertexShader } = compiled(outlineMaterial({ color: 0xffffff }));
-    expect(vertexShader).toContain(OUTLINE_WAY);
-    const [, step] = /#include <project_vertex>\s+gl_Position\.xy \+= outlineWay\( mat3\( modelViewMatrix \) \* mat3\( skinMatrix \), normal \)\s+\* vec2\( projectionMatrix\[ 0 \]\[ 0 \] \/ projectionMatrix\[ 1 \]\[ 1 \], 1\.0 \) \* ([\d.]+) \* gl_Position\.w;/.exec(vertexShader) ?? [];
-    // 240 dots are the 2 units of the height of the picture.
-    expect(Number(step) * 120).toBeCloseTo(1, 3);
+    expect(compiled(outlineMaterial({ color: 0xffffff })).vertexShader).toContain(OUTLINE_WAY);
+    expect(OUTLINE.dots).toBe(1);
+    // Before a page sets the lines, the 360 dots of the default setting are the 2 units of the height of the picture.
+    expect(shaderStep() * 180).toBeCloseTo(1, 6);
+  });
+
+  it('is 1 dot with a dot of 1, 2, 3 and 4 pixels', () => {
+    expect([1, 2, 3, 4].map(linesOf)).toEqual([720, 360, 240, 180]);
+    for (const dot of [1, 2, 3, 4]) {
+      setOutlineLines(linesOf(dot));
+      expectOneDot(lineWidths(ball(one, one), 9.5, linesOf(dot)), `dot ${dot}`);
+    }
+  });
+
+  it('follows the picture of the view, for each dot of the settings and for a larger screen', () => {
+    const ctx = testContext({ fighters: [testFighter('fox'), testFighter('dummy')] });
+    for (const dot of DOTS) {
+      vi.stubGlobal('window', { location: { search: `?greybox=1&dot=${dot}` }, devicePixelRatio: 1 });
+      let rows = 0;
+      const renderer = { render: () => undefined, setSize: (_: number, height: number) => { rows = height; } };
+      const view = createView({ style: {} } as unknown as HTMLCanvasElement, ctx, { boxes: false, renderer });
+      for (const [width, height] of [[1280, 720], [1920, 1080], [1366, 700]] as const) {
+        view.resize(width, height);
+        expect(rows).toBe(dotGrid(width, height, dot).rows);
+        expect((shaderStep() * rows) / 2, `${dot} ${height}`).toBeCloseTo(1, 6);
+      }
+    }
   });
 });

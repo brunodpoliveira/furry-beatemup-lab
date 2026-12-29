@@ -10,7 +10,7 @@ import { add, scale as scaleVec, type Triple } from './math.ts';
 import { STAND } from './poses.ts';
 import { sample, type Sample } from './sampler.ts';
 import { bodyLength, SKELETON, type Body, type LengthGroup, type RotJoint } from './skeleton.ts';
-import { freeTexture, outlineMaterial, toonMaterial, type Paint, type Tint } from './toon.ts';
+import { bodyMaterials, freeTexture, readSurface, type Tint } from './toon.ts';
 
 /** Our joint, and the bone of the model that it drives. A bone comes after its parent. */
 const DRIVE: readonly (readonly [RotJoint, string])[] = [
@@ -194,10 +194,9 @@ function createFighter(template: Template, look: FighterLook): FighterModel {
   const skeleton = new THREE.Skeleton(mesh.skeleton.bones, mesh.skeleton.boneInverses.map((m) => m.clone()));
   const bones = bonesByName(mesh);
   mesh.bind(skeleton, mesh.bindMatrix);
-  const paint: Paint = look.color === undefined && template.map ? { map: template.map } : { color: look.color ?? 0xffffff };
-  const toon = toonMaterial(paint);
-  mesh.material = toon.material;
-  const hull = new THREE.SkinnedMesh(mesh.geometry, outlineMaterial(paint));
+  const { body, line, setTint } = bodyMaterials(root, { map: template.map }, look.color);
+  mesh.material = body;
+  const hull = new THREE.SkinnedMesh(mesh.geometry, line);
   hull.position.copy(mesh.position);
   hull.quaternion.copy(mesh.quaternion);
   hull.scale.copy(mesh.scale);
@@ -245,13 +244,14 @@ function createFighter(template: Template, look: FighterLook): FighterModel {
   fit.scale.setScalar(k);
   fit.position.set(-feet.x * k, -bounds.min.y * k, -feet.z * k);
   fit.add(root);
-  return { object: fit, pose, setTint: toon.setTint };
+  return { object: fit, pose, setTint };
 }
 
 /** Loads the model file one time. */
 export async function loadFighterModel(url: string): Promise<FighterModelSource> {
   const gltf = await new GLTFLoader().loadAsync(url);
   const template = makeTemplate(gltf.scene);
+  readSurface(skinnedMesh(template.root).geometry, template.map);
   return {
     create: (look) => createFighter(template, look),
     dispose() {
