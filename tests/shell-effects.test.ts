@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { STRENGTHS, type Strength } from '../src/content/schema.ts';
-import { createGame, DUMMY, PLAYER, type GameEvent, type GameState } from '../src/core/index.ts';
-import { shotLook, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
+import { bodyScale, createGame, DUMMY, placeBox, PLAYER, type GameEvent, type GameState } from '../src/core/index.ts';
+import { beamLook, CHURCH_MOVES, shotLook, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
 import { createEffects, createPainter, dustOf, EFFECT_TICKS, effectParts, effectsOf } from '../src/shell/effects.ts';
 import { CAMERA_FOV, createFeel, feelCues, type FeelCue } from '../src/shell/feel.ts';
 import {
@@ -124,7 +124,9 @@ const STYLES: readonly StyleFx[] = [
   { kind: 'projectile_ended', look: shotLook('fox-fire-l') },
   // The size of the hit box of the pillar.
   { kind: 'strike', look: pillar, w: 0.8, h: 2.6 },
-  { kind: 'launched' }, { kind: 'knocked_down' }, { kind: 'beam_started' }, { kind: 'freeze_started' },
+  { kind: 'launched' }, { kind: 'knocked_down' }, { kind: 'freeze_started' },
+  // The lowest and the highest hit box of a beam that a body does not draw.
+  ...[0.4, 1.2].map((h) => ({ kind: 'beam_started', dir: 1, tones: beamLook('nine-tail-flare-l').tones, h }) as const),
 ];
 const nameOf = (fx: StyleFx): string => JSON.stringify(fx);
 
@@ -249,6 +251,73 @@ describe('the size and the side of a spark', () => {
     }
     const land = bounds(fxParts('dust', cueOf('dust', { dir: 0 }), 8));
     expect(Math.abs(land.left + land.right)).toBeLessThan(0.2 * land.width);
+  });
+});
+
+describe('the start of a beam', () => {
+  const beams = ctx.content.moves.filter((m) => m.beam);
+  /** A room where the target is so near that it stands behind the near side of the beam. `near` is that side, in metres. */
+  function room(facing: 1 | -1, moveId: string): { state: GameState; near: number } {
+    const state = game();
+    const [player, dummy] = state.fighters;
+    const beam = ctx.moveById.get(moveId)?.beam;
+    if (!player || !dummy || !beam) throw new Error('no fighters or no beam');
+    player.pos = { x: 60000, y: 0, z: 15000 };
+    player.facing = facing;
+    dummy.pos = { x: 60000 + facing * 5000, y: 0, z: 15000 };
+    const box = placeBox(beam.box, player.pos, facing, bodyScale(player, ctx));
+    return { state, near: (facing === 1 ? box.x0 : box.x1) / 10000 };
+  }
+  const started = (moveId: string): GameEvent => event('beam_started', { id: 1, owner: PLAYER, moveId });
+
+  it.each([1, -1] as const)('keeps each part of the burst in front of the near side of the hit box at each age, for the facing %i', (facing) => {
+    expect(beams.length).toBeGreaterThan(0);
+    const church = CHURCH_MOVES as Set<string>;
+    const check = (id: string): void => {
+      const { state, near } = room(facing, id);
+      const [burst] = effectsOf([started(id)], state, new Map(), ctx);
+      if (!burst) throw new Error(`no burst for ${id}`);
+      for (let age = 0; age < EFFECT_TICKS.beam_started; age++) {
+        const parts = effectParts(burst, age);
+        expect(parts.length).toBeGreaterThan(0);
+        for (const part of parts) {
+          expect((burst.at.x / 10000 + part.x - near) * facing, `${id} ${age}`).toBeGreaterThan(0);
+          for (const [x] of corners(part)) expect((burst.at.x / 10000 + x - near) * facing, `${id} ${age}`).toBeGreaterThanOrEqual(-1e-9);
+        }
+        const { core = FX_WHITE, light, strong, rim } = beamLook(id).tones;
+        expect(new Set(parts.map((p) => p.color)), id).toEqual(new Set([core, light, strong, ...(rim === undefined ? [] : [rim])]));
+      }
+    };
+    for (const { id } of beams) check(id);
+    // The rim of a beam of the church is wider than its strong band.
+    const [first] = beams;
+    try {
+      church.add(first?.id ?? '');
+      check(first?.id ?? '');
+    } finally {
+      church.clear();
+    }
+  });
+
+  it('is louder than the beam: the burst is taller than the hit box of each beam', () => {
+    for (const { id, beam } of beams) {
+      const [burst] = effectsOf([started(id)], room(1, id).state, new Map(), ctx);
+      if (!burst || !beam) throw new Error(`no burst for ${id}`);
+      expect(bounds(effectParts(burst, 0)).height, id).toBeGreaterThan(1.32 * (beam.box.h / 10000));
+    }
+  });
+
+  it.each([1, -1] as const)('keeps the star of a beam hit on a near target before the attacker, for the facing %i', (facing) => {
+    const id = 'nine-tail-flare-l';
+    const { state, near } = room(facing, id);
+    const at = (moveId: string, s = state): number => (effectsOf([blow('hit', moveId)], s, new Map(), ctx)[0]?.at.x ?? 0) / 10000;
+    expect((at(id) - near) * facing).toBeCloseTo(SPARK_SIZES.hyper.radius);
+    // A strike keeps its place, and so does a beam on a far target.
+    expect((at('jab') - near) * facing).toBeLessThan(0);
+    const [, dummy] = state.fighters;
+    if (!dummy) throw new Error('no dummy');
+    dummy.pos.x = 60000 + facing * 30000;
+    expect(at(id)).toBeCloseTo(6 + facing * 2.75);
   });
 });
 

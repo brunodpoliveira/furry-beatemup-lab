@@ -8,10 +8,14 @@ import {
   bodyScale, createGame, DUMMY, hashState, PLAYER, placeBox, type Facing, type FighterState, type GameEvent, type GameState,
 } from '../src/core/index.ts';
 import { motionFrame, moveFrame, poseOf } from '../src/shell/anim/animate.ts';
-import { CHURCH_MOVES, CHURCH_TONES, DEFAULT_SHOT, shotAngle, shotLook, SHOT_LOOKS, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
+import {
+  BEAM_LOOKS, beamLook, CHURCH_MOVES, CHURCH_TONES, DEFAULT_BEAM, DEFAULT_SHOT, shotAngle, shotLook, SHOT_LOOKS, STRIKE_LOOKS,
+} from '../src/shell/anim/shot-looks.ts';
 import { createEffects, effectAge, effectParts, effectsOf, type Effect, type EffectKind } from '../src/shell/effects.ts';
 import { createFeel, feelCues } from '../src/shell/feel.ts';
+import { BEAM_BANDS, beamParts } from '../src/shell/look/beam.ts';
 import { FX_WHITE, shotParts, type FxPart } from '../src/shell/look/fx-shapes.ts';
+import type { LoadedModel } from '../src/shell/rig/registry.ts';
 import { createView, type View } from '../src/shell/view.ts';
 import { loadContext } from '../tools/content.ts';
 
@@ -152,6 +156,88 @@ describe('the looks of the shots', () => {
   it('names only strikes with a hit box in the table of the strikes', () => {
     expect(Object.keys(STRIKE_LOOKS)).toEqual(['beacon-pillar-l', 'beacon-pillar-m', 'beacon-pillar-h']);
     for (const id of Object.keys(STRIKE_LOOKS)) expect(moveOf(id).hits.length, id).toBeGreaterThan(0);
+  });
+});
+
+/** The box round some parts, in the metres of their group. */
+function extent(parts: readonly FxPart[]): { x0: number; x1: number; y0: number; y1: number } {
+  const points = parts.flatMap((p) => p.outline.map(([x, y]) => {
+    const [sx, sy] = [x * p.scaleX, y * p.scaleY];
+    return [p.x + sx * Math.cos(p.turn) - sy * Math.sin(p.turn), p.y + sx * Math.sin(p.turn) + sy * Math.cos(p.turn)] as const;
+  }));
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+
+describe('the looks of the beams', () => {
+  const beams = moves.filter((m) => m.beam);
+  const size = { length: 6, height: 0.5 };
+  /** The parts that go along the whole beam. */
+  const bandsOf = (parts: readonly FxPart[]): FxPart[] => parts.filter((p) => p.scaleX > size.length / 2);
+
+  it('gives each move with a beam its row or the default row, and has no other row', () => {
+    expect(beams.length).toBeGreaterThan(0);
+    for (const { id } of beams) expect(beamLook(id), id).toBe(BEAM_LOOKS[id] ?? DEFAULT_BEAM);
+    for (const id of Object.keys(BEAM_LOOKS)) expect(moveOf(id).beam, id).not.toBeNull();
+    expect(beamLook('a-beam-with-no-row')).toBe(DEFAULT_BEAM);
+  });
+
+  it('has the lightest tone at the core of each row', () => {
+    for (const { tones: { core = FX_WHITE, light, strong } } of [DEFAULT_BEAM, ...Object.values(BEAM_LOOKS).flatMap((l) => l ?? [])]) {
+      expect(luminance(core)).toBeGreaterThan(luminance(light));
+      expect(luminance(light)).toBeGreaterThan(luminance(strong));
+    }
+  });
+
+  it('draws three bands with teeth, at most 1.32 times as tall as the hit box', () => {
+    const look = beamLook('nine-tail-flare-l');
+    const bands = bandsOf(beamParts(look, size, 30));
+    expect(bands.map((p) => p.color)).toEqual([look.tones.strong, look.tones.light, FX_WHITE]);
+    expect(BEAM_BANDS.map((b) => b.tall)).toEqual([1.32, 0.98, 0.56]);
+    bands.forEach((band, i) => {
+      const { y0, y1 } = extent([band]);
+      expect(y1 - y0).toBeCloseTo((BEAM_BANDS[i]?.tall ?? 0) * size.height);
+      // The top edge goes up and down.
+      expect(new Set(band.outline.filter(([, y]) => y > 0).map(([, y]) => y.toFixed(3))).size).toBeGreaterThan(3);
+      if (i > 0) expect(band.layer).toBeGreaterThan(bands[i - 1]?.layer ?? Infinity);
+    });
+  });
+
+  it('starts at the hit box and never behind it, and it has a burst at its far end', () => {
+    for (const height of [0.4, 0.5, 1.2]) {
+      for (const length of [0.1, 0.8, 6]) {
+        for (let left = 0; left <= 40; left++) {
+          expect(extent(beamParts(DEFAULT_BEAM, { length, height }, left)).x0, `${height} ${length} ${left}`).toBeGreaterThanOrEqual(-1e-9);
+        }
+      }
+    }
+    const parts = beamParts(DEFAULT_BEAM, size, 30);
+    // The three stars of the burst. They end with the beam, so no part goes past the hit box.
+    const ends = parts.filter((p) => p.x > size.length / 2);
+    expect(ends).toHaveLength(3);
+    expect(extent(ends).y1 - extent(ends).y0).toBeGreaterThan(1.32 * size.height);
+    expect(extent(parts).x1).toBeCloseTo(size.length);
+    expect(ends[0]).toMatchObject({ x: size.length - (ends[0]?.scaleX ?? 0) });
+    expect(beamParts(DEFAULT_BEAM, { ...size, length: 0 }, 30)).toEqual([]);
+  });
+
+  it('changes on each second tick, and gets thin at its end', () => {
+    for (let left = 2; left <= 40; left += 2) {
+      const parts = beamParts(DEFAULT_BEAM, size, left);
+      expect(beamParts(DEFAULT_BEAM, size, left - 1)).toEqual(parts);
+      expect(beamParts(DEFAULT_BEAM, size, left + 2)).not.toEqual(parts);
+    }
+    const tall = (left: number): number => bandsOf(beamParts(DEFAULT_BEAM, size, left))[0]?.scaleY ?? 0;
+    expect(tall(1)).toBeLessThan(tall(3));
+    expect(tall(3)).toBeLessThan(tall(5));
+    expect(tall(5)).toBe(tall(40));
+  });
+
+  it('keeps the limit of the height for a beam of the church, with the rim round the strong band (rule W5)', () => {
+    const parts = bandsOf(beamParts({ tones: CHURCH_TONES }, size, 30));
+    const { rim, strong, light, core } = CHURCH_TONES;
+    expect(parts.map((p) => p.color)).toEqual([rim, strong, light, core]);
+    expect(extent(parts).y1 - extent(parts).y0).toBeLessThanOrEqual(1.32 * size.height + 1e-9);
   });
 });
 
@@ -329,6 +415,65 @@ describe('the view of a shot and of a flight', () => {
       expect(meshes, id).toHaveLength(shotParts(shotLook(id), 20).length);
       for (const mesh of meshes) expect(isFlat(mesh as THREE.Mesh), id).toBe(true);
     }
+  });
+
+  const fireBeam = (state: GameState): void => {
+    state.beams = [{ id: 1, owner: PLAYER, moveId: 'nine-tail-flare-l', ticksLeft: 30, nextHitIn: 3 }];
+  };
+
+  it.each([1, -1] as const)('draws a beam from its hit box away from the attacker, and stops it at the wall, for the facing %i', (facing) => {
+    const state = game(facing);
+    const player = fighterOf(state, PLAYER);
+    const wall = facing === 1 ? ctx.content.rules.room.lengthTmm : 0;
+    const { box } = moveOf('nine-tail-flare-l').beam ?? {};
+    if (!box) throw new Error('no beam');
+    // In the first picture, the beam is 1 m before the wall at its end. In the second one, the wall cuts it.
+    player.pos.x = wall - facing * (box.x + box.w + 10000);
+    const { view, objects } = added(state, () => fireBeam(state));
+    expect(objects).toHaveLength(1);
+    const [beam] = objects;
+    const lastX = (): number => {
+      beam?.updateMatrixWorld(true);
+      // The first mesh is the edge band. Its outline goes from x 0 to 1.
+      return new THREE.Vector3(1, 0, 0).applyMatrix4(beam?.children[0]?.matrixWorld ?? new THREE.Matrix4()).x;
+    };
+    expect(beam?.position.x).toBeCloseTo((player.pos.x + facing * box.x) * M);
+    expect(beam?.position.y).toBeCloseTo((box.y + box.h / 2) * M);
+    expect(lastX()).toBeCloseTo((wall - facing * 10000) * M);
+    for (const mesh of beam?.children ?? []) expect(isFlat(mesh as THREE.Mesh)).toBe(true);
+    player.pos.x = wall - facing * 20000;
+    draw(view, state);
+    expect(lastX()).toBeCloseTo(wall * M);
+    state.beams = [];
+    draw(view, state);
+    expect(view.scene.children).not.toContain(beam);
+  });
+
+  it.each([true, false])('hides the beam only when the body is its own beam: %s', async (drawsBeam) => {
+    vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, __fb: { errors: [] } });
+    const model: LoadedModel = {
+      make: () => ({ object: new THREE.Group(), show: () => undefined, setTint: () => undefined, drawsBeam }), dispose: () => undefined,
+    };
+    const view = createView({} as HTMLCanvasElement, ctx, { boxes: false, renderer, load: () => Promise.resolve(model) });
+    const state = game();
+    await vi.waitFor(() => {
+      draw(view, state);
+      expect(view.loading()).toBe(false);
+    });
+    const old = new Set(view.scene.children);
+    fireBeam(state);
+    draw(view, state);
+    const [beam] = view.scene.children.filter((o) => !old.has(o));
+    expect(beam?.visible).toBe(!drawsBeam);
+    // The burst at its start obeys the same rule.
+    const effects = createEffects(view.scene, ctx);
+    const before = new Set(view.scene.children);
+    effects.note([event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare-l' })], state, []);
+    effects.draw(state.tick);
+    const bursts = view.scene.children.filter((o) => !before.has(o));
+    expect(bursts).toHaveLength(1);
+    draw(view, state);
+    expect(bursts[0]?.visible).toBe(!drawsBeam);
   });
 
   it('takes a shot out of the scene at its end, and makes a new one when its id has another move', () => {

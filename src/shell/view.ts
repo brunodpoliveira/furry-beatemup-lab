@@ -10,10 +10,11 @@ import {
   type FighterState, type GameState, type ProjectileState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
-import { shotAngle, shotLook } from './anim/shot-looks.ts';
-import { createPainter, type FxPainter } from './effects.ts';
+import { beamLook, shotAngle, shotLook } from './anim/shot-looks.ts';
+import { beamBurstName, createPainter, type FxPainter } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
+import { beamParts } from './look/beam.ts';
 import { flameParts, shotParts } from './look/fx-shapes.ts';
 import { dotGrid } from './look/settings.ts';
 import { createModelStore } from './rig/model-store.ts';
@@ -30,7 +31,7 @@ const errorText = (e: unknown): string => (e instanceof Error ? e.message : Stri
 const COLORS = {
   floor: 0x2a2f3a, floorLine: 0x4a5264, depthLine: 0x39404e, wall: 0x1f232c,
   player: 0xe8842c, dummy: 0x8a93a6, nose: 0xf4f1e8,
-  hurt: 0x39d98a, hit: 0xff4d4d, push: 0x4d9bff, beam: 0xfff0a8,
+  hurt: 0x39d98a, hit: 0xff4d4d, push: 0x4d9bff,
 };
 
 /** The color of a plain body, by the body plan. The dummy has a darker one, so two equal fighters are not the same. */
@@ -266,14 +267,13 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   for (const layer of Object.values(layers)) scene.add(layer.object);
 
   const shotObjects = new Map<string, THREE.Object3D>();
-  const beamMeshes = new Map<number, THREE.Mesh>();
+  const beamObjects = new Map<number, THREE.Object3D>();
   const fires = new Map<number, THREE.Object3D>();
   const paint = createPainter();
   /** Child 0 turns with the path of the shot. Its meshes are the parts of the look, and they go to +x. */
   const makeShot = (): THREE.Object3D => new THREE.Group().add(new THREE.Group());
   /** One group for each foot. */
   const makeFire = (): THREE.Object3D => new THREE.Group().add(new THREE.Group(), new THREE.Group());
-  const beamMaterial = new THREE.MeshBasicMaterial({ color: COLORS.beam, transparent: true, opacity: 0.85 });
 
   /** Makes an object for each new id and removes the object of each id that is gone. */
   function sync<K, O extends THREE.Object3D>(meshes: Map<K, O>, ids: readonly K[], make: (id: K) => O): void {
@@ -391,17 +391,27 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       if (view && fire) placeFire(fire, view, state.tick, paint);
     }
 
-    sync(beamMeshes, state.beams.map((b) => b.id), () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), beamMaterial));
+    sync(beamObjects, state.beams.map((b) => b.id), () => new THREE.Group());
     for (const b of state.beams) {
       const owner = state.fighters[b.owner];
       const move = ctx.moveById.get(b.moveId);
-      const mesh = beamMeshes.get(b.id);
-      if (!owner || !move?.beam || !mesh) continue;
+      const beam = beamObjects.get(b.id);
+      if (!owner || !move?.beam || !beam) continue;
       const box = placeBox(move.beam.box, owner.pos, owner.facing, bodyScale(owner, ctx));
-      mesh.visible = fighters[owner.id]?.figure?.drawsBeam !== true;
-      mesh.scale.set((box.x1 - box.x0) * M, (box.y1 - box.y0) * M * 0.6, 0.3);
-      mesh.position.set(((box.x0 + box.x1) / 2) * M, ((box.y0 + box.y1) / 2) * M, owner.pos.z * M);
+      beam.visible = fighters[owner.id]?.figure?.drawsBeam !== true;
+      const start = owner.facing === 1 ? box.x0 : box.x1;
+      // No body is outside the room, so the picture of the beam stops at the wall. The hit box does not change.
+      const end = owner.facing === 1 ? Math.min(box.x1, ctx.content.rules.room.lengthTmm) : Math.max(box.x0, 0);
+      beam.position.set(start * M, ((box.y0 + box.y1) / 2) * M, owner.pos.z * M);
+      beam.scale.x = owner.facing;
+      paint(beam, beamParts(beamLook(b.moveId), { length: (end - start) * owner.facing * M, height: (box.y1 - box.y0) * M }, b.ticksLeft));
       hit.push(hitBox(move.beam.box, move.beam.hit, owner.pos, owner.facing, bodyScale(owner, ctx)));
+    }
+
+    // The burst at the start of a beam is in the scene before this draw. It can live longer than its beam.
+    for (const f of state.fighters) {
+      const drawsBeam = fighters[f.id]?.figure?.drawsBeam === true;
+      for (const o of scene.children) if (o.name === beamBurstName(f.id)) o.visible = !drawsBeam;
     }
 
     for (const layer of Object.values(layers)) layer.object.visible = boxesOn;

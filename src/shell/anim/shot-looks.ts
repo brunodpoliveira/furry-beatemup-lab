@@ -83,6 +83,47 @@ export function shotLook(moveId: string): ShotLook {
   return CHURCH_MOVES.has(moveId) ? { ...look, tones: CHURCH_TONES } : look;
 }
 
+// Proposal, not confirmed by Bruno: the tones of each beam (rule L18 of the look study).
+/** The look of a beam. `look/beam.ts` gives its flat shapes. */
+export interface BeamLook {
+  /** The tones of the three bands, of the round start and of the burst at the far end. The core is the lightest one. */
+  readonly tones: Tones;
+}
+
+/** The beam of each move with no row. */
+export const DEFAULT_BEAM: BeamLook = { tones: { light: 0xff8af0, strong: 0xc81aff } };
+
+const NINE_TAIL_FLARE: BeamLook = { tones: { light: 0xffc21a, strong: 0xff3d1a } };
+const LUMEN_LANCE: BeamLook = { tones: { light: 0x4ae3ff, strong: 0x1a7cff } };
+const PRISM_FLOOD: BeamLook = { tones: { light: 0x4ae3ff, strong: 0x1a4cff } };
+// The bodies of these two moves are the beam (`Figure.drawsBeam`). Their rows show only on a plain body.
+const HIGH_TIDE: BeamLook = { tones: { light: 0xa8ff6a, strong: 0x1a9a4a } };
+const SIX_LINE_SQUALL: BeamLook = { tones: { light: 0xd8a8ff, strong: 0x7a2ae0 } };
+
+/** The looks by move id. A new beam hyper gets one row here. */
+export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
+  'nine-tail-flare-l': NINE_TAIL_FLARE,
+  'nine-tail-flare-m': NINE_TAIL_FLARE,
+  'nine-tail-flare-h': NINE_TAIL_FLARE,
+  'lumen-lance-l': LUMEN_LANCE,
+  'lumen-lance-m': LUMEN_LANCE,
+  'lumen-lance-h': LUMEN_LANCE,
+  'prism-flood-l': PRISM_FLOOD,
+  'prism-flood-m': PRISM_FLOOD,
+  'prism-flood-h': PRISM_FLOOD,
+  'high-tide-l': HIGH_TIDE,
+  'high-tide-m': HIGH_TIDE,
+  'high-tide-h': HIGH_TIDE,
+  'six-line-squall-l': SIX_LINE_SQUALL,
+  'six-line-squall-m': SIX_LINE_SQUALL,
+  'six-line-squall-h': SIX_LINE_SQUALL,
+};
+
+export function beamLook(moveId: string): BeamLook {
+  const look = BEAM_LOOKS[moveId] ?? DEFAULT_BEAM;
+  return CHURCH_MOVES.has(moveId) ? { ...look, tones: CHURCH_TONES } : look;
+}
+
 /** The angle of the path over the floor in radians, for a shot that goes to the right. Below 0: down. The view mirrors it for the left. */
 export function shotAngle({ projectile }: Pick<Move, 'projectile'>): number {
   return projectile ? Math.atan2(projectile.speedY ?? 0, projectile.speed) : 0;
