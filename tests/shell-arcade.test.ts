@@ -12,7 +12,9 @@ import { fighterFeel, onlyPlayer } from '../src/shell/arcade/fighter-view.ts';
 import { CABINET_KEYMAP, cabinetInput, createKeyFeed, isCabinetKey } from '../src/shell/arcade/keys.ts';
 import { parseArcadeOptions, withOptions } from '../src/shell/arcade/options.ts';
 import { createCabinetPad } from '../src/shell/arcade/pad.ts';
-import { hasGlyph, textPath, textWidth, wrapText } from '../src/shell/arcade/pixel-font.ts';
+import {
+  BOLD_HEIGHT, BOLD_OUTLINE, BOLD_SHADE, BOLD_WIDTH, boldText, boldTextWidth, hasBoldGlyph, hasGlyph, textPath, textWidth, wrapText,
+} from '../src/shell/arcade/pixel-font.ts';
 import { screenModel, tileWay, type ScreenModel, type ScreenName } from '../src/shell/arcade/screen-model.ts';
 import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN } from '../src/shell/arcade/screen-parts.ts';
 import { createRecords, STORE_KEY, type TextStore } from '../src/shell/arcade/storage.ts';
@@ -512,6 +514,88 @@ describe('the place of the texts', () => {
     expect(textPath('-')).toBe('M1 3h3v1h-3z');
     expect([textWidth(''), textWidth('A'), textWidth('AB')]).toEqual([0, 5, 11]);
     expect(wrapText('ONE TWO THREE', 7)).toEqual(['ONE TWO', 'THREE']);
+  });
+});
+
+describe('the bold font', () => {
+  const CHARS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.-\'&'];
+  type Dot = readonly [x: number, y: number];
+
+  /** The dots of a path, each one as "x,y". */
+  function dotsOf(path: string): Set<string> {
+    const dots = new Set<string>();
+    for (const [, x, y, width] of path.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) {
+      for (let i = 0; i < Number(width); i++) dots.add(`${Number(x) + i},${y}`);
+    }
+    return dots;
+  }
+  const places = (dots: Set<string>): Dot[] => [...dots].map((dot) => {
+    const [x, y] = dot.split(',').map(Number);
+    return [x ?? NaN, y ?? NaN];
+  });
+  /** Each dot of a shape at each of the moves. */
+  const spread = (dots: Set<string>, moves: readonly Dot[]): Set<string> =>
+    new Set(places(dots).flatMap(([x, y]) => moves.map(([dx, dy]) => `${x + dx},${y + dy}`)));
+  const glyphs = CHARS.map((char) => ({ char, dots: dotsOf(boldText(char).letters) }));
+
+  it('has a glyph for each letter, digit and mark, in 9 x 11 dots', () => {
+    expect([BOLD_WIDTH, BOLD_HEIGHT]).toEqual([9, 11]);
+    for (const { char, dots } of glyphs) {
+      expect(hasBoldGlyph(char), char).toBe(true);
+      expect(dots.size, char).toBeGreaterThan(0);
+      const out = places(dots).filter(([x, y]) => x < BOLD_OUTLINE || x >= BOLD_OUTLINE + BOLD_WIDTH || y < BOLD_OUTLINE || y >= BOLD_OUTLINE + BOLD_HEIGHT);
+      expect(out, char).toEqual([]);
+      if (!/[A-Z0-9&]/.test(char)) continue;
+      const rows = places(dots).map(([, y]) => y - BOLD_OUTLINE);
+      expect([Math.min(...rows), Math.max(...rows)], char).toEqual([0, BOLD_HEIGHT - 1]);
+    }
+  });
+
+  it('has 8 or more different dots between each two glyphs', () => {
+    const close = glyphs.flatMap((a, i) => glyphs.slice(i + 1).flatMap((b) => {
+      const count = [...a.dots].filter((dot) => !b.dots.has(dot)).length + [...b.dots].filter((dot) => !a.dots.has(dot)).length;
+      return count < 8 ? [`${a.char} ${b.char}: ${count}`] : [];
+    }));
+    expect(close).toEqual([]);
+  });
+
+  it('has strokes of 2 dots or wider: each dot is a part of a full square of 2 x 2 dots', () => {
+    const SQUARE: readonly Dot[] = [[0, 0], [1, 0], [0, 1], [1, 1]];
+    const thin = glyphs.flatMap(({ char, dots }) => {
+      const corners = places(dots).filter(([x, y]) => SQUARE.every(([dx, dy]) => dots.has(`${x + dx},${y + dy}`)));
+      const thick = spread(new Set(corners.map(([x, y]) => `${x},${y}`)), SQUARE);
+      return [...dots].filter((dot) => !thick.has(dot)).map((dot) => `${char} ${dot}`);
+    });
+    expect(thin).toEqual([]);
+  });
+
+  it('leans: the top of a straight stroke is 2 dots to the right of its foot', () => {
+    const dots = places(dotsOf(boldText('H').letters));
+    const left = (row: number): number => Math.min(...dots.filter(([, y]) => y === BOLD_OUTLINE + row).map(([x]) => x));
+    expect(left(0) - left(BOLD_HEIGHT - 1)).toBe(2);
+  });
+
+  it('gives the letters, an outline of 1 dot around them and a block shade of 2 dots', () => {
+    const { width, height, ...paths } = boldText('FUR & IRON');
+    const [letters, outline, shade] = [dotsOf(paths.letters), dotsOf(paths.outline), dotsOf(paths.shade)];
+    expect([BOLD_OUTLINE, BOLD_SHADE]).toEqual([1, 2]);
+    expect(outline).toEqual(spread(letters, [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy] as const))));
+    expect(shade).toEqual(spread(outline, [[0, 0], [1, 1], [2, 2]]));
+    expect([width, height]).toEqual([boldTextWidth('FUR & IRON'), 15]);
+    expect(places(shade).filter(([x, y]) => x < 0 || x >= width || y < 0 || y >= height)).toEqual([]);
+  });
+
+  it('puts a title line of 9 letters at size 3, and one of 14 letters at size 2, in 280 dots', () => {
+    expect(boldTextWidth('M'.repeat(9)) * 3).toBeLessThanOrEqual(280);
+    expect(boldTextWidth('M'.repeat(14)) * 2).toBeLessThanOrEqual(280);
+  });
+
+  it('shows a character with no glyph as a question mark, a space as no dots, and no text as no shape', () => {
+    expect(hasBoldGlyph('~')).toBe(false);
+    expect(boldText('~')).toEqual(boldText('?'));
+    expect(hasBoldGlyph(' ')).toBe(true);
+    expect(boldText(' ').letters).toBe('');
+    expect(boldText('')).toEqual({ width: 0, height: 0, letters: '', outline: '', shade: '' });
   });
 });
 
