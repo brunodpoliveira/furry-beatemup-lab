@@ -31,7 +31,7 @@ function watch(ticks: number, fighters: ArcadeData['demo']['fighters'] = data.de
   const played = { events: [] as CabinetEvent[], coreEvents: [] as GameEvent[], commands: [] as Command[] };
   for (let i = 0; i <= ticks; i++) {
     const demo = pilot.commands(state);
-    const input: CabinetInput = { x: 0, z: 0, buttons: 0, start: i === 0, coin: false, service: false, demo };
+    const input: CabinetInput = { x: 0, z: 0, buttons: 0, start: i === 0, coin: false, service: false, demo, key: null };
     const result = stepCabinet(state, input, ctx);
     pilot.note(result.events);
     state = result.state;

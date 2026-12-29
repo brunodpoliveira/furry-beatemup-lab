@@ -2,11 +2,12 @@
 // COIN MODE, SOUND TEST and CLEAR DATA act on their row, so their screen stands next to the list. The other rows open a page.
 
 import {
-  cellOf, pageCount, playTime, type ArcadeContext, type ArcadeData, type CabinetState, type ScreenOf, type ServicePage, type ServiceRow,
+  cellOf, LAYOUT_INPUTS, layoutOf, pageCount, playTime,
+  type ArcadeContext, type ArcadeData, type CabinetState, type LayoutInput, type ScreenOf, type ServicePage, type ServiceRow,
 } from '../../arcade/index.ts';
 import { ROW_SETTINGS } from '../../arcade/settings.ts';
 import { TICK_HZ } from '../../core/index.ts';
-import { controlsPage, inputTest, type Shapes } from './controls-model.ts';
+import { inputTest, keyName, type Shapes } from './controls-model.ts';
 import { textWidth } from './pixel-font.ts';
 import {
   BAR_COLORS, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, lineArea, MARGIN, type Box, type Color, type Line, type PageInfo,
@@ -22,6 +23,7 @@ export function serviceScreen(state: CabinetState, screen: ServiceScreen, ctx: A
   const { data } = ctx;
   const { rows, title, help, back } = data.words.service;
   if (screen.open === 'game-settings') return { boxes: [], lines: gameSettings(screen, ctx), cursor: screen.row };
+  if (screen.open === 'controls') return { boxes: [], lines: remapPage(state, screen, ctx), cursor: screen.row };
   if (screen.open) {
     const label = rows.find((row) => row.id === screen.open)?.label ?? title;
     return { ...openPage(screen.open, label, line('back', back, LAST_LINE_Y, { color: 'dim' }), state, data, info), cursor: null };
@@ -120,14 +122,9 @@ function clearData({ clear }: ServiceScreen, { words: { service } }: ArcadeData)
 
 // --- the pages --------------------------------------------------------------------------------------------------
 
-function openPage(page: Exclude<ServicePage, 'game-settings'>, label: string, back: Line, state: CabinetState, data: ArcadeData, info: PageInfo): Shapes {
+function openPage(page: Exclude<ServicePage, 'game-settings' | 'controls'>, label: string, back: Line, state: CabinetState, data: ArcadeData, info: PageInfo): Shapes {
   const title = line('title', label, 18, { size: 2, color: 'gold' });
   switch (page) {
-    case 'controls': {
-      // The keys of now, as on HOW TO PLAY but with no tips. No press changes a key yet.
-      const { lines, boxes } = controlsPage(info, data);
-      return { boxes, lines: [title, ...lines.filter((l) => !l.id.startsWith('tip-')), back] };
-    }
     case 'bookkeeping': return { boxes: [], lines: [title, ...bookkeeping(state, data), back] };
     case 'input-test': {
       const { lines, boxes } = inputTest(state.held, data);
@@ -176,6 +173,34 @@ function settingText(row: SettingRow, { clear }: ServiceScreen, { data: { play, 
     case 'meter-mode': return settings.meterMode[game.meterMode];
     case 'factory-settings': return clear === 'idle' ? '' : clear === 'confirm' ? settings.again : cleared;
   }
+}
+
+/** The place of the rows of CONTROLS. With more inputs, two rows are nearer to each other. */
+const REMAP = { top: 44, bottom: 212, maxStep: 14, promptX: 200 } as const;
+
+/** The layout and the key of each input. The row that waits for a key says so. The keys are those of the keyboard, also while a controller plays. */
+function remapPage(state: CabinetState, screen: ServiceScreen, ctx: ArcadeContext): Line[] {
+  const { words } = ctx.data;
+  const { rows: menu, remap: text } = words.service;
+  const names: Readonly<Record<LayoutInput, string>> = { ...text.stick, ...words.controls.buttons };
+  const layout = layoutOf(state, ctx);
+  const rows = [
+    { id: 'layout', label: text.layout, value: text.layouts[state.settings.keys.layout ?? ctx.keys.defaultLayout] },
+    ...LAYOUT_INPUTS.map((input) => ({ id: input, label: names[input], value: keyName(input, layout) })),
+  ];
+  const lines = [line('title', menu.find((row) => row.id === 'controls')?.label ?? '', 18, { size: 2, color: 'gold' })];
+  const step = Math.min(REMAP.maxStep, Math.floor((REMAP.bottom - REMAP.top) / rows.length));
+  rows.forEach(({ id, label, value }, i) => {
+    const y = REMAP.top + i * step;
+    const here = i === screen.row;
+    const look = { align: 'left', color: here ? 'gold' : 'white' } as const;
+    if (here) lines.push(line('cursor', '>', y, { ...look, x: 12 }));
+    lines.push(line(`row-${id}`, label, y, { ...look, x: 24 }), line(`value-${id}`, value, y, { ...look, x: VALUE_X }));
+    if (!here || screen.remap === 'idle') return;
+    const refused = screen.remap === 'refused';
+    lines.push(line('prompt', refused ? text.refused : text.wait, y, { x: REMAP.promptX, align: 'left', color: refused ? 'red' : 'green' }));
+  });
+  return [...lines, line('back', screen.remap === 'idle' ? text.help : text.stop, LAST_LINE_Y, { color: 'dim' })];
 }
 
 function bookkeeping({ record: { counts } }: CabinetState, { words }: ArcadeData): Line[] {

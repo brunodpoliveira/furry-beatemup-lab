@@ -1,6 +1,6 @@
 // One headless run of the whole arcade loop, and its replay (docs/ARCADE.md, section 18). Pure: a tool writes the files.
 
-import { hashState, type Command } from '../core/index.ts';
+import { hashState } from '../core/index.ts';
 import { createCabinet, stepCabinet } from './cabinet.ts';
 import { firstRecord, type CoinMode } from './data.ts';
 import { makeDemoPilot } from './pilot.ts';
@@ -26,10 +26,9 @@ export interface ArcadeRunOptions {
   readonly maxTicks?: number;
 }
 
-/** The input of the cabinet from one tick on. The held part stays until the next record. The demo commands count on this tick only. */
-export interface InputRecord extends Readonly<HeldInput> {
+/** The input of the cabinet from one tick on. The held part stays until the next record. The demo commands and the key count on this tick only. */
+export interface InputRecord extends CabinetInput {
   readonly tick: number;
-  readonly demo: readonly Command[];
 }
 
 export interface ArcadeRun {
@@ -85,7 +84,7 @@ export function runArcade(options: ArcadeRunOptions, ctx: ArcadeContext): Arcade
   let gamesDone = 0;
   let finished = false;
   while (!finished && state.tick < maxTicks) {
-    const input: CabinetInput = { ...player.next(state), demo: pilot.commands(state) };
+    const input: CabinetInput = { ...player.next(state), demo: pilot.commands(state), key: null };
     if (input.demo.length > 0 || !sameHeld(input, state.held)) inputs.push({ tick: state.tick, ...input });
     const result = stepCabinet(state, input, ctx);
     pilot.note(result.events);
@@ -113,7 +112,7 @@ export function replayArcade({ coinMode, settings = EMPTY_SETTINGS, ticks, input
   let next = 0;
   while (state.tick < ticks) {
     const record = inputs[next];
-    let input: CabinetInput = { ...state.held, demo: [] };
+    let input: CabinetInput = { ...state.held, demo: [], key: null };
     if (record?.tick === state.tick) {
       const { tick: _tick, ...now } = record;
       input = now;

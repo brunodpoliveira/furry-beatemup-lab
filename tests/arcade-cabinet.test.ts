@@ -23,7 +23,7 @@ const ctx = makeArcadeContext(data, core);
 const shortGame = (ticks = 5): ArcadeContext => ({ ...ctx, data: { ...data, game: { ...data.game, ticks, timeUpTicks: 2 } } });
 
 const LP = buttonBit('lp');
-const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
 type Input = Partial<CabinetInput>;
 const START: Input = { start: true };
 const COIN: Input = { coin: true };
@@ -498,8 +498,8 @@ describe('the service menu', () => {
     expect(p.named('data_changed').map((d) => d.data.coinMode)).toEqual(modes);
   });
 
-  // tests/arcade-game-settings.test.ts has the page GAME SETTINGS.
-  it.each(['controls', 'bookkeeping', 'input-test', 'screen-test'])('opens the page of %s, and the service button goes back', (id) => {
+  // tests/arcade-game-settings.test.ts has the page GAME SETTINGS, and tests/arcade-controls.test.ts has the page CONTROLS.
+  it.each(['bookkeeping', 'input-test', 'screen-test'])('opens the page of %s, and the service button goes back', (id) => {
     const p = row(atService(), id).press(TAKE);
     expect(p.screen('service').open).toBe(id);
     const { cursor } = p.screen('service');

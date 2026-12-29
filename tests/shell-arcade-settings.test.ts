@@ -1,7 +1,7 @@
-// The page GAME SETTINGS on the screen, and the speed of the page loop, with no browser (docs/ARCADE.md, section 23).
+// The pages GAME SETTINGS and CONTROLS on the screen, and the speed of the page loop, with no browser (docs/ARCADE.md, sections 23 and 24).
 import { describe, expect, it } from 'vitest';
 import {
-  createCabinet, effectiveContext, EMPTY_SETTINGS, stepCabinet,
+  createCabinet, effectiveContext, EMPTY_SETTINGS, LAYOUT_INPUTS, stepCabinet,
   type ArcadeContext, type CabinetInput, type CabinetState, type SettingsRecord,
 } from '../src/arcade/index.ts';
 import { ROW_SETTINGS, withChoice } from '../src/arcade/settings.ts';
@@ -20,7 +20,7 @@ const { rows } = data.words.service.settings;
 const FIGHTERS = core.content.fighters.map((f) => f.id);
 
 type Input = Partial<CabinetInput>;
-const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
 const START: Input = { start: true };
 const TAKE: Input = { buttons: buttonBit('lp') };
 
@@ -127,12 +127,51 @@ describe('the page GAME SETTINGS', () => {
 });
 
 describe('the page CONTROLS', () => {
-  it('shows the keys of now and no tip, and its texts are in the right places', () => {
-    const state = play(createCabinet(ctx), [START, { service: true }, { z: 1 }, { z: 1 }, TAKE]);
-    const model = screenModel(state, ctx);
-    expect([text(model, 'title'), text(model, 'button-lp'), text(model, 'back')]).toEqual(['CONTROLS', 'A', 'SERVICE - BACK']);
-    expect(model.lines.some((l) => l.id.startsWith('tip-'))).toBe(false);
-    expect(problems(model)).toEqual([]);
+  /** The page CONTROLS with this layout and the cursor on this row. */
+  const openControls = (keys: SettingsRecord['keys'], row = 0): CabinetState => {
+    const state = play(createCabinet(ctx, null, { ...EMPTY_SETTINGS, keys }), [START, { service: true }, { z: 1 }, { z: 1 }, TAKE, ...Array<Input>(row).fill({ z: 1 })]);
+    expect(state.screen).toMatchObject({ phase: 'service', open: 'controls', row, remap: 'idle' });
+    return state;
+  };
+  const ids = ['layout', ...LAYOUT_INPUTS];
+  const values = (model: ScreenModel): (string | undefined)[] => ids.map((id) => text(model, `value-${id}`));
+
+  it('shows the layout and each input with the name of its key', () => {
+    const model = screenModel(openControls(EMPTY_SETTINGS.keys), ctx);
+    expect(ids.map((id) => text(model, `row-${id}`)))
+      .toEqual(['LAYOUT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'JUMP', 'GUARD']);
+    expect(values(model)).toEqual(['ARROWS', '↑', '↓', '←', '→', 'A', 'S', 'D', 'Z', 'X', 'C', 'SPACE', 'SHIFT']);
+    expect([text(model, 'title'), text(model, 'back')]).toEqual(['CONTROLS', 'STICK - MOVE   ATTACK - CHANGE   SERVICE - BACK']);
+    expect(values(screenModel(openControls({ layout: 'classic', custom: null }), ctx)).slice(0, 6)).toEqual(['CLASSIC', 'W', 'S', 'A', 'D', 'U']);
+  });
+
+  it('marks the row under the cursor, and says there that it waits or that the key is refused', () => {
+    const page = openControls(EMPTY_SETTINGS.keys, 5);
+    const wait = play(page, [TAKE]);
+    const refused = play(wait, [{ key: 'Enter' }]);
+    const seen = [page, wait, refused].map((state) => {
+      const model = screenModel(state, ctx);
+      const at = (id: string) => model.lines.find((l) => l.id === id);
+      expect(model.cursor).toBe(5);
+      expect([at('cursor')?.y, at('prompt')?.y ?? at('row-lp')?.y]).toEqual([at('row-lp')?.y, at('row-lp')?.y]);
+      return [text(model, 'prompt'), text(model, 'back')];
+    });
+    expect(seen).toEqual([
+      [undefined, 'STICK - MOVE   ATTACK - CHANGE   SERVICE - BACK'], ['PRESS A KEY', 'SERVICE - STOP'], ['USE ANOTHER KEY', 'SERVICE - STOP'],
+    ]);
+  });
+
+  it('has its texts in the right places on each row, with the names R SHIFT and NUM 4 and with the longest names', () => {
+    const long = ['ShiftRight', 'Numpad4', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'NumpadMultiply'];
+    const codes = [...long, ...Array.from({ length: LAYOUT_INPUTS.length }, (_, i) => `Numpad${i}`).filter((code) => !long.includes(code))];
+    const custom = Object.fromEntries(LAYOUT_INPUTS.map((input, i) => [codes[i] ?? '', input]));
+    const keys: SettingsRecord['keys'] = { layout: 'custom', custom };
+    expect(values(screenModel(openControls(keys), ctx)).slice(0, 3)).toEqual(['CUSTOM', 'R SHIFT', 'NUM 4']);
+    ids.forEach((id, row) => {
+      const page = openControls(keys, row);
+      const states = row === 0 ? [page] : [page, play(page, [TAKE]), play(page, [TAKE, { key: 'KeyP' }])];
+      for (const state of states) expect(problems(screenModel(state, ctx)), id).toEqual([]);
+    });
   });
 });
 

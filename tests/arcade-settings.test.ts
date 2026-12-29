@@ -136,7 +136,7 @@ describe('withKey', () => {
   });
 
   it('gives null for a reserved key and for a key with no code', () => {
-    for (const code of [...RESERVED_KEYS, '']) expect(withKey(LAYOUTS.arrows, 'lp', code, RESERVED_KEYS)).toBeNull();
+    for (const code of [...RESERVED_KEYS, '', 'Unidentified']) expect(withKey(LAYOUTS.arrows, 'lp', code, RESERVED_KEYS)).toBeNull();
   });
 
   it('gives a layout with 12 different keys after each change', () => {

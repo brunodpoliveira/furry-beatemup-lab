@@ -108,7 +108,7 @@ describe('the bot player', () => {
     for (let i = 0; i < 2000; i++) {
       const input = player.next(state);
       seen.push(input);
-      state = deepFreeze(stepCabinet(state, { ...input, demo: [] }, ctx).state);
+      state = deepFreeze(stepCabinet(state, { ...input, demo: [], key: null }, ctx).state);
     }
     expect(state.trail).toContain('playing');
     expect(seen.some((input) => input.service)).toBe(false);

@@ -17,6 +17,10 @@ export const SETTING_ROWS = [
   'input-mode', 'game-speed', 'mode-select', 'turbo-ticks', 'turbo2-ticks', 'game-time', 'opponent', 'opponent-action', 'meter-at-start',
   'meter-mode', 'factory-settings',
 ] as const;
+export const LAYOUT_IDS = ['arrows', 'classic', 'custom'] as const;
+export const STICK_INPUTS = ['up', 'down', 'left', 'right'] as const;
+/** The inputs of a key layout, in their order on a page. */
+export const LAYOUT_INPUTS = [...STICK_INPUTS, ...BUTTONS] as const;
 export const INPUT_MODES = ['easy', 'manual'] as const;
 export const SPEEDS = ['normal', 'turbo', 'turbo2'] as const;
 export const OPPONENT_MODES = ['stand', 'jump', 'guard-all', 'guard-after-first'] as const satisfies readonly DummyMode[];
@@ -94,6 +98,13 @@ const WordsSchema =z.strictObject({
       meterMode: z.strictObject(each(METER_MODES, word)),
       /** `{seconds}` is the game time. `{bars}` is the meter at the start, and `{most}` is the full meter. */
       time: word, meter: word,
+    }),
+    /** CONTROLS: the label and the choices of the layout row, and the stick directions. The buttons have the names of the input test. */
+    remap: z.strictObject({
+      layout: word, layouts: z.strictObject(each(LAYOUT_IDS, word)), stick: z.strictObject(each(STICK_INPUTS, word)),
+      help: word,
+      /** While the page waits for a key: what to do, what to do after a refused key, and how to stop. */
+      wait: word, refused: word, stop: word,
     }),
     counts: z.strictObject({ coinsIn: word, creditsUsed: word, gamesStarted: word, gamesFinished: word, playTicks: word, bestScore: word }),
   }),

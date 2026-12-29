@@ -20,7 +20,7 @@ import { createView } from '../view.ts';
 import { createCabinetSound } from './cabinet-sound.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from './cabinet-sounds.ts';
 import { fighterFeel, onlyPlayer } from './fighter-view.ts';
-import { cabinetInput, isCabinetKey } from './keys.ts';
+import { cabinetInput, createKeyFeed, isCabinetKey } from './keys.ts';
 import { loopTicks } from './loop-speed.ts';
 import { parseArcadeOptions, withOptions } from './options.ts';
 import { createCabinetPad, padPressed } from './pad.ts';
@@ -106,6 +106,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   let accMs = 0;
   let lastTime: number | null = null;
   const keys = new Set<string>();
+  const newKeys = createKeyFeed();
   let pad = readPad();
 
   /** Gives the fight of this tick to the feel, the effects and the sound. */
@@ -131,8 +132,8 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     if (screen.phase === 'playing' && !skipping) fightSound.note(soundCues(coreEvents, cues, state, core), beamPan(state, core));
   }
 
-  function tick(input: HeldInput): void {
-    const step = stepCabinet(cabinet, { ...input, demo: pilot.commands(cabinet) }, ctx);
+  function tick(input: HeldInput, key: string | null): void {
+    const step = stepCabinet(cabinet, { ...input, demo: pilot.commands(cabinet), key }, ctx);
     cabinet = step.state;
     pilot.note(step.events);
     noteFight(step);
@@ -151,10 +152,10 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   }
 
   const noKeys = cabinetInput(new Set());
-  for (let i = 0; i < options.skip; i++) tick(noKeys);
+  for (let i = 0; i < options.skip; i++) tick(noKeys, null);
   skipping = false;
 
-  const oneTick = (): void => tick(cabinetInput(keys, pad, layout()));
+  const oneTick = (): void => tick(cabinetInput(keys, pad, layout()), newKeys.take());
 
   /** The keys of the page that are not on the cabinet. They are the same as in the training room. */
   function pageKey(code: string): boolean {
@@ -169,19 +170,31 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     }
   }
 
+  /** True: the page CONTROLS waits for a key. */
+  const waits = (): boolean => cabinet.screen.phase === 'service' && cabinet.screen.remap !== 'idle';
+
   window.addEventListener('keydown', (e) => {
-    const isInput = isCabinetKey(e.code, layout());
+    // The key that the page waits for is not a command of the browser. A reserved key keeps its use there.
+    const isInput = isCabinetKey(e.code, layout()) || (waits() && !ctx.keys.reserved.has(e.code));
     if (isInput) e.preventDefault();
     if (e.repeat) return;
     wake();
+    // While the page waits, a key such as P is only a refused key. When the clock stands, P and N must work, or nothing starts it again.
+    if (!isInput && (paused || !waits()) && pageKey(e.code)) {
+      e.preventDefault();
+      return;
+    }
     if (isInput) keys.add(e.code);
-    else if (pageKey(e.code)) e.preventDefault();
+    newKeys.down(e);
   });
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
   });
   // A key that is still down when the page loses the focus never sends keyup.
-  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('blur', () => {
+    keys.clear();
+    newKeys.clear();
+  });
 
   function fit(): void {
     view.resize(canvas.clientWidth, canvas.clientHeight);

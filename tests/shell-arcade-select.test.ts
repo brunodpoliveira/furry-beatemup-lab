@@ -26,7 +26,7 @@ function contextOf(count: number, nameOf = shortName, grid = GRID, styleName = '
 
 /** A cabinet on its select screen. */
 function selectState(ctx: ArcadeContext): CabinetState {
-  const nothing: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+  const nothing: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
   let state = createCabinet(ctx);
   for (const start of [true, false, true, false]) state = stepCabinet(state, { ...nothing, start }, ctx).state;
   if (state.screen.phase !== 'select') throw new Error('no select screen');

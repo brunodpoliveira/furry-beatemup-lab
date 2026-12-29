@@ -3,13 +3,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Arcade from '../src/arcade/index.ts';
 import type { ScreenModel } from '../src/shell/arcade/screen-model.ts';
+import { LAYOUTS } from '../src/shell/input.ts';
 
 const { EMPTY_SETTINGS } = await vi.importActual<typeof Arcade>('../src/arcade/index.ts');
 type Settings = Arcade.SettingsRecord;
 
 const shared = vi.hoisted(() => ({
   drawn: null as unknown,
-  /** The parts that the next step of the cabinet changes. No row of the service menu changes the keys yet. */
+  /** The parts that the next step of the cabinet changes, for a test that does not go through the service menu. */
   change: null as object | null,
 }));
 
@@ -63,12 +64,18 @@ class Browser {
     return this;
   }
 
+  /** One event of a key, with no picture. True: the page stopped the default action of the browser. */
+  send(name: 'keydown' | 'keyup', code: string, repeat = false): boolean {
+    let stopped = false;
+    this.listeners.get(name)?.({ code, repeat, preventDefault: () => { stopped = true; } });
+    return stopped;
+  }
+
   tap(...codes: string[]): this {
-    const event = (code: string): object => ({ code, repeat: false, preventDefault: () => undefined });
     for (const code of codes) {
-      this.listeners.get('keydown')?.(event(code));
+      this.send('keydown', code);
       this.frame();
-      this.listeners.get('keyup')?.(event(code));
+      this.send('keyup', code);
       this.frame();
     }
     return this;
@@ -167,6 +174,72 @@ describe('the page of the cabinet', () => {
     await browser.load('?sound=0&skip=2800');
     expect(browser.model.name).toBe('howto');
     expect([browser.text('key-up'), browser.text('button-lp')]).toEqual(['W', 'U']);
+  });
+
+  /** From the power-on to the page CONTROLS, with the cursor on LP, in the layout `arrows`. */
+  const TO_LP = ['Enter', 'F2', 'ArrowDown', 'ArrowDown', 'KeyA', ...Array<string>(5).fill('ArrowDown')];
+
+  it('gives a new key to an input on the page CONTROLS, plays with it, and keeps it after a new load', async () => {
+    await browser.load('?sound=0');
+    browser.tap(...TO_LP, 'KeyA');
+    expect([browser.text('value-lp'), browser.text('prompt')]).toEqual(['A', 'PRESS A KEY']);
+    // The repeats of the held key and the other keys of the same tick do not count.
+    browser.send('keydown', 'KeyQ');
+    browser.send('keydown', 'KeyW');
+    for (let i = 0; i < 5; i++) {
+      browser.frame();
+      browser.send('keydown', 'KeyQ', true);
+    }
+    browser.send('keyup', 'KeyQ');
+    browser.send('keyup', 'KeyW');
+    browser.frame();
+    expect([browser.text('value-layout'), browser.text('value-lp'), browser.text('value-mp'), browser.model.cursor]).toEqual(['CUSTOM', 'Q', 'S', 6]);
+    const { KeyA: _, ...others } = LAYOUTS.arrows;
+    const keys = { layout: 'custom', custom: { ...others, KeyQ: 'lp' } };
+    expect(browser.stored).toEqual({ ...EMPTY_SETTINGS, keys });
+    // The first F2 stops the wait. KeyQ takes the fighter, and KeyA does not.
+    const { model } = browser.tap('F2', 'F2', 'F2', 'Enter', 'Enter', 'KeyA');
+    expect(model.name).toBe('select');
+    expect(browser.tap('KeyQ').model.name).toBe('playing');
+    expect((await browser.load('?sound=0')).tap('Enter', 'Enter', 'KeyA').model.name).toBe('select');
+    expect(browser.tap('KeyQ').model.name).toBe('playing');
+  });
+
+  it('refuses the key P while it waits and does not stop the clock, and P stops the clock in each other case', async () => {
+    await browser.load('?sound=0');
+    const hook = (globalThis as unknown as { window: { __fb: { tick: number } } }).window.__fb;
+    const runs = (): boolean => {
+      const before = hook.tick;
+      browser.frame().frame();
+      return hook.tick > before;
+    };
+    browser.tap(...TO_LP, 'KeyA', 'KeyP');
+    expect([browser.text('prompt'), runs()]).toEqual(['USE ANOTHER KEY', true]);
+    // The browser does nothing with a key that the page can take, and it keeps the reserved keys.
+    expect([browser.send('keydown', 'Slash'), browser.send('keydown', 'F5')]).toEqual([true, false]);
+    browser.frame();
+    browser.tap('F2');
+    browser.send('keydown', 'KeyP');
+    expect(runs()).toBe(false);
+    browser.send('keydown', 'KeyP');
+    expect(runs()).toBe(true);
+  });
+
+  it('takes a key with the clock stopped: N steps, and P starts the clock again', async () => {
+    await browser.load('?sound=0');
+    browser.tap(...TO_LP, 'KeyP');
+    const stepWith = (code: string): void => {
+      browser.send('keydown', code);
+      browser.tap('KeyN');
+      browser.send('keyup', code);
+      browser.tap('KeyN');
+    };
+    stepWith('KeyA');
+    expect(browser.text('prompt')).toBe('PRESS A KEY');
+    stepWith('KeyQ');
+    expect([browser.text('value-lp'), browser.text('prompt')]).toEqual(['Q', 'PRESS A KEY']);
+    browser.tap('KeyP', 'KeyE');
+    expect(browser.text('value-mp')).toBe('E');
   });
 
   it('reads and writes no storage with `store=0`', async () => {
