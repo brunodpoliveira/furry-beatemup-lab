@@ -45,7 +45,11 @@ export interface Vec3 {
 
 export type Sign = -1 | 0 | 1;
 export type Facing = -1 | 1;
-/** How the core reads the inputs of a fighter. `easy` is for the easy inputs. No rule of the core reads the mode yet. */
+/**
+ * How the core reads the inputs of a fighter. `easy` adds the easy inputs, and each manual input still works.
+ * Three rules of `src/core/easy.ts` read the mode: the chords, the wait of a chord button in a move, and the auto step.
+ * `moveSelect` uses them. For a style with no easy table, the two modes are the same.
+ */
 export type InputMode = 'manual' | 'easy';
 
 /** What a player holds at one moment. */

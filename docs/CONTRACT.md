@@ -6,7 +6,7 @@ The lead owns this file. Agents read it before every task and ask for changes in
 
 | Module | Paths | Owner | Notes |
 |---|---|---|---|
-| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
+| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `easy.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
 | core: skeleton | `src/core/game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` | lead only | The step order, the lookup tables, the box rules, the status change, the hash and the generator |
 | core: contracts | `src/core/contracts/` | lead only | State types, event names, command types |
 | content: data | `content/*.json` | furry-beatemup-content | `rules.json`, `moves.json`, `styles.json`, `fighters.json` |
@@ -38,8 +38,12 @@ The shell, the drivers and the arcade layer import the core only through `src/co
 
 The pure shell modules use no DOM, no clock, no random source and no `three` (lint). They are:
 
-- `input.ts`, `hook.ts`, `loop.ts`, `feel.ts` and `sound-cues.ts` in `src/shell/`.
+- `input.ts`, `hook.ts`, `loop.ts`, `feel.ts`, `sound-cues.ts` and `move-list.ts` in `src/shell/`.
 - Each file of `src/shell/rig/` and `src/shell/anim/`. A new file there is pure from its start.
+
+The drivers import these modules, so these modules do not import the arcade layer (lint).
+
+`settings-store.ts`, `training-settings.ts` and `speed.ts` in `src/shell/` have the same pure rules, but they import `src/arcade/index.ts`. So the drivers cannot import them (lint). The list is `PURE_WITH_ARCADE` in `eslint.config.js`.
 
 The exceptions are the files that import `three` or use the DOM: `mesh-file.ts`, `model.ts`, `quad-model.ts`, `registry.ts`, `slime-model.ts`, `tentacle-model.ts` and `toon.ts` in `src/shell/rig/`. The list is `NOT_PURE` in `eslint.config.js`.
 
@@ -54,13 +58,13 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `run_finished` | hash, ticks | core |
 | `command_rejected` | kind, reason (a short snake_case code) | core |
 | `motion_read` | fighter, motion, moveId. For a borrowed move, `motion` is the motion that the player gave, and `moveId` is the lent move. | core: moves |
-| `facing_changed` | fighter, facing (1 or -1) | core: movement, moves (a warp with a turn) |
+| `facing_changed` | fighter, facing (1 or -1). A fighter that is free on the ground also turns to the side of the stick before a new move. Then this event comes before `move_started`, on the same tick. | core: movement, moves (before a new move, and a warp with a turn) |
 | `status_changed` | fighter, from, to | core: `setStatus` |
 | `jumped` | fighter, vx, kind (`ground`, `run`: from a run, `follow`: the jump cancel after a launch, `air`: a jump in the air) | core: movement |
 | `landed` | fighter. It also comes when a hold, a release or a pin puts a target from the air on the floor. | core: movement, hits |
 | `dash_started` | fighter, back (true or false), run (true, only for a run), air (true, only for a dash in the air). A run ends with `status_changed`. A dash in the air ends with `air_dash_ended`. | core: movement |
 | `air_dash_ended` | fighter, reason (`time`, `move`, `jump`, `hit`, `land`). `hit` is also for a grab. | core: movement, moves, hits |
-| `move_started` | fighter, moveId, cancelOf (a move id or null) | core: moves |
+| `move_started` | fighter, moveId, cancelOf (a move id or null), easy (only for a start by an easy input: `special` or `hyper` for a chord, `auto` for a step of the auto list). A manual start has no key `easy`. An easy start emits no `motion_read`. | core: moves |
 | `move_active` | fighter, moveId, frame (the first active frame) | core: moves |
 | `move_recovery` | fighter, moveId, frame (the first recovery frame). A landing in the air recovery of a move starts the landing recovery. Then this event comes a second time for that move. | core: moves |
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
@@ -132,7 +136,12 @@ PROPOSED (task 0624): Bruno did not confirm this rule.
 
 Proposal, not confirmed by Bruno (task 0706).
 
-- `FighterState.inputMode` is `manual` or `easy`. No rule of the core reads it yet.
+- `FighterState.inputMode` is `manual` or `easy`. The easy mode adds inputs, and each manual input still works.
+- Three rules read the mode, all in `src/core/easy.ts`. `moveSelect` in `src/core/moves.ts` uses them. `docs/styles/EASY.md`, sections 5 and 6, has their text.
+  - The chords (`easyWays`): two attack buttons and a stick direction start a special or a hyper.
+  - The wait (`waitingButtons`): while a move plays, a new press of one chord button waits for the other button.
+  - The auto step (`autoStep`): repeated presses of an attack button go through the auto list.
+- These rules also need the block `easy` of the style. For a style with no such block, the two modes are the same.
 - `GameConfig.playerInputMode` sets the mode of the player at the start. The default is `manual`.
 - The command `{ kind: 'set-input-mode', fighter, mode }` changes the mode in a game.
 - The command emits `training_setting_changed` with the setting `input-mode`, the fighter, and the new mode as `value`.
@@ -210,6 +219,10 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cab
 | `hook.ts` | lead only | The URL options and the test hook. Pure. |
 | `loop.ts` | lead only | The fixed 60 Hz clock: `ticksDue`. Pure. |
 | `input.ts` | a task | The key layout, and the held input from a set of keys. Pure. |
+| `move-list.ts` | a task | The move list of a style: one row for each family of moves, and each input as text. The two pages use it. Pure. |
+| `settings-store.ts` | a task | Reads and writes the settings record `fb.settings.v1` in the browser. The two pages use it. Pure: the page gives the store. |
+| `training-settings.ts` | a task | What the training room starts with, and what its keys save. Pure. |
+| `speed.ts` | a task | The game speeds, and the ticks of a frame at a speed (`frameTicks`). The two pages use it. Pure. |
 | `content.ts` | lead only | Imports the JSON files of `content/` and runs the content check. |
 | `main.ts` | a task | The frame loop, the key events and the training keys. |
 | `feel.ts` | a task | The feel cues: what happened, where, how strong and for how many ticks. It gives the shake, the flash and the camera for each tick. Pure: a test checks it. |
@@ -241,6 +254,26 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cab
 - `Figure.drawsBeam` in `src/shell/rig/registry.ts` is true when the body itself is the beam of its moves. Then the view draws no beam for that fighter.
 - The view hides a fighter that has no body (`hasBody` of the core is false), with its shadow, its hurt box and its push box. The body of the attacker shows the hold.
 
+#### The settings and the speed of the training room
+
+Proposal, not confirmed by Bruno.
+
+| Key | What it does | What the page saves in `fb.settings.v1` |
+|---|---|---|
+| `0` | The next key layout: `arrows`, `classic`, then `custom` if the record has one | `keys.layout` |
+| `7` | The other input mode, with the command `set-input-mode` | `play.inputMode` |
+| `8` | The next speed: normal, turbo, turbo 2 | `play.speed` |
+| `9` | The next view of the move list panel | nothing |
+
+- At its start, the page reads the record one time. A value that the record does not have comes from `content/arcade.json`. The default layout is `DEFAULT_LAYOUT` in `src/shell/input.ts`.
+- With no stored choice, the page starts with the layout `arrows`, in the easy mode and at normal speed.
+- The page always starts with the meter mode `refill` and a full meter. The M key changes the meter mode, and the page does not save it.
+- With `bot=1`, the page reads no choice. It starts with the layout `classic`, the manual mode, normal speed, the meter mode `normal` and an empty meter. Then the keys `0`, `7` and `8` do nothing.
+- The speed changes only the frame time. `frameTicks` multiplies the real time of a frame by the ticks in one second of the speed and divides it by 60. Then `ticksDue` gives the ticks to step.
+- The ticks in one second are `play.speeds` of `content/arcade.json`: 60, 72 and 84. A stored value replaces the value for turbo or turbo 2.
+- The core does not know the speed. One call of `step` is one tick at each speed, and the limit of 10 ticks in one frame stays.
+- The cabinet page uses `frameTicks` too. `loopTicks` in `src/shell/arcade/loop-speed.ts` gives its ticks in one second (`docs/ARCADE.md`, section 23).
+
 ### URL options
 
 | Option | Effect |
@@ -268,7 +301,7 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cab
 
 - `pnpm fb shots` writes PNG files of the standard shots to a run folder. `--shot name 'query'` adds a shot.
 - `--page arcade.html` of `pnpm fb shots` takes the pictures of that page. The default is `index.html`. Another page has no standard shots, so name each one with `--shot`.
-- `--play 'steps'` after a `--shot` plays real key events before the picture: `down:KeyD`, `up:KeyD`, `tap:KeyU`, `wait:30` (ticks).
+- `--play 'steps'` after a `--shot` plays real key events before the picture. The codes are those of the layout `arrows`, and `wait` counts ticks. Example: `--play 'down:ArrowRight wait:40 up:ArrowRight tap:KeyA wait:10'`.
 - `pnpm fb perf` runs the page in real time and judges the frame time.
 - Both tools take the machine lock `browser`. They use headless Chrome at `/usr/bin/google-chrome` (`FB_CHROME` overrides).
 - Usual times: `fb shots` with 2 shots takes about 10 s. `fb perf` takes its seconds plus about 10 s.

@@ -1,4 +1,4 @@
-# Furry beat-em-up (working title)
+# FUR & IRON: REPRISAL
 
 The intake answers. Every later document reads its values from here. The source of each answer is in `docs/RULINGS.md`.
 
@@ -83,7 +83,7 @@ The agent files are in `.claude/agents/`. A session that starts in this repo loa
 ## Decided by agent
 - The stack: Bruno said "we can use whatever will help". The agent recommended TypeScript with Three.js on 2026-12-26, and the lab used it.
 - The game stays in this repo. `lab/`, `art/` and `out/` stay as the reference. The lab scripts moved from `tools/` to `lab/tools/`, because `tools/` now holds the harness.
-- CLI name `fb`, package name `furry-beatemup`. The game has no title yet.
+- CLI name `fb`, package name `furry-beatemup`. Bruno chose the title of the game: it is FUR & IRON, the subtitle is REPRISAL, and there is no tagline (`docs/RULINGS.md`, rounds 19 and 20).
 - The "done" list for the first slice: the blueprint asks for things that a test, a number or a screenshot can show.
 - Budgets (60 fps, 0.5 ms step, 2 min verify): the blueprint defaults for a browser game.
 - 6 GB RAM kept free, night hours 23:00-07:00, the slot counts, the report channel and no token limit: the values that Bruno accepted for bottoms-up. Bruno can change them.

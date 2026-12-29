@@ -2,10 +2,9 @@
 // The recipes are our own. No sample, and no sound of a real machine or of another game.
 
 import {
-  countLeft, effectiveContext, secondsLeft,
+  countLeft, effectiveContext, secondsLeft, setupCountLeft,
   type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetState, type KeyRules, type SettingKey,
 } from '../../arcade/index.ts';
-import { setupCountLeft } from '../../arcade/data.ts';
 import { TICK_HZ, type StepContext } from '../../core/index.ts';
 import { DEFAULT_LAYOUT, LAYOUTS, RESERVED_KEYS } from '../input.ts';
 import { SOUND_NAMES, type Layer } from '../sound-cues.ts';
@@ -35,6 +34,8 @@ function eventSound(event: CabinetEvent): CabinetSoundName | null {
     case 'coin_in': return 'coin';
     case 'cursor_moved':
     case 'setup_changed': return 'cursor';
+    // The page MOVE LIST opens or closes. A page of the service menu has the same sound.
+    case 'list_changed': return 'take';
     // With no setup step, the two events come on one tick and give one sound.
     case 'fighter_taken':
     case 'game_started': return 'take';

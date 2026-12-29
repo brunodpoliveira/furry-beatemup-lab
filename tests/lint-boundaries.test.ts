@@ -108,8 +108,35 @@ describe('import directions', () => {
     expect(await ruleIds('src/shell/hook.ts', 'export const t = Date.now();\n')).toContain('no-restricted-globals');
   });
 
+  it('the move list and the modules of the settings and the speeds are pure', async () => {
+    for (const file of ['move-list', 'settings-store', 'training-settings', 'speed']) {
+      for (const [code, rule] of [
+        ["import { Vector3 } from 'three';\nexport const v = new Vector3();\n", 'no-restricted-imports'],
+        ["import { readFileSync } from 'node:fs';\nexport const y = readFileSync;\n", 'no-restricted-imports'],
+        ["export const s = localStorage.getItem('x');\n", 'no-restricted-globals'],
+        ['export const t = performance.now();\n', 'no-restricted-globals'],
+        ['export const r = Math.random();\n', 'no-restricted-properties'],
+      ] as const) {
+        expect(await ruleIds(`src/shell/${file}.ts`, code), `${file}: ${code}`).toEqual([rule]);
+      }
+    }
+  });
+
+  it('a pure module that uses the arcade layer is not for the drivers', async () => {
+    const arcade = "import { SPEEDS } from '../arcade/index.ts';\nexport const y = SPEEDS;\n";
+    const driver = (file: string): string => `import { x } from '../shell/${file}.ts';\nexport const y = x;\n`;
+    for (const file of ['settings-store', 'training-settings', 'speed']) {
+      expect(await ruleIds(`src/shell/${file}.ts`, arcade), file).toEqual([]);
+      expect(await ruleIds('src/drivers/bad.ts', driver(file)), file).toEqual(['no-restricted-imports']);
+    }
+    // The drivers can import the other pure modules. So those modules do not import the arcade layer.
+    expect(await ruleIds('src/drivers/ok.ts', driver('move-list'))).toEqual([]);
+    for (const file of ['move-list', 'input']) expect(await ruleIds(`src/shell/${file}.ts`, arcade), file).toEqual(['no-restricted-imports']);
+  });
+
   it('a pure module of the cabinet page cannot use the DOM, the clock or a store', async () => {
-    for (const file of ['cabinet-sounds', 'controls-model', 'fighter-view', 'keys', 'options', 'pixel-font', 'screen-model', 'screen-parts', 'service-model', 'storage']) {
+    for (const file of ['cabinet-sounds', 'controls-model', 'fighter-view', 'keys', 'loop-speed', 'moves-model', 'options', 'pixel-font', 'screen-model', 'screen-parts',
+      'service-model', 'storage']) {
       expect(await ruleIds(`src/shell/arcade/${file}.ts`, "export const s = localStorage.getItem('x');\n"), file).toContain('no-restricted-globals');
     }
     expect(await ruleIds('src/shell/arcade/screen-model.ts', 'export const t = Date.now();\n')).toContain('no-restricted-globals');

@@ -22,15 +22,17 @@ const NO_ARCADE = group(['**/arcade', '**/arcade/**'], 'Only the shell and the t
 const CORE_BY_INDEX = group(['**/core/**', '!**/core/index.ts'], 'Import the core only through src/core/index.ts (docs/CONTRACT.md, section 2).');
 
 /** Shell modules with no DOM, no clock, no random source and no three. The real-input driver (M4) plays through them. */
-const PURE_SHELL = ['input.ts', 'hook.ts', 'loop.ts', 'feel.ts', 'sound-cues.ts'];
+const PURE_SHELL = ['input.ts', 'hook.ts', 'loop.ts', 'feel.ts', 'sound-cues.ts', 'move-list.ts'];
+/** Pure shell modules that import the arcade layer. The drivers do not import that layer, so they do not import these modules. */
+const PURE_WITH_ARCADE = ['settings-store.ts', 'speed.ts', 'training-settings.ts'];
 /** Each file of these folders of the shell is pure too, except for the files of NOT_PURE. */
 const PURE_FOLDERS = ['rig', 'anim'];
 /** The files that import three or use the DOM: the model loaders, the toon material and the table of the rigs. */
 const NOT_PURE = ['rig/mesh-file.ts', 'rig/model.ts', 'rig/quad-model.ts', 'rig/registry.ts', 'rig/slime-model.ts', 'rig/tentacle-model.ts',
   'rig/toon.ts'];
 /** The pure modules of the cabinet page (docs/ARCADE.md, section 16). The drivers do not import them. */
-const PURE_ARCADE_SHELL = ['cabinet-sounds.ts', 'controls-model.ts', 'fighter-view.ts', 'keys.ts', 'options.ts', 'pixel-font.ts', 'screen-model.ts',
-  'screen-parts.ts', 'service-model.ts', 'storage.ts'];
+const PURE_ARCADE_SHELL = ['cabinet-sounds.ts', 'controls-model.ts', 'fighter-view.ts', 'keys.ts', 'loop-speed.ts', 'moves-model.ts',
+  'options.ts', 'pixel-font.ts', 'screen-model.ts', 'screen-parts.ts', 'service-model.ts', 'storage.ts'];
 const PURE_GLOBALS = ['window', 'document', 'navigator', 'performance', 'localStorage', 'sessionStorage', 'fetch',
   'requestAnimationFrame', 'setTimeout', 'setInterval', 'Date',
 ].map((name) => ({ name, message: 'A pure shell module has no DOM and no clock. The drivers run it headless.' }));
@@ -44,6 +46,8 @@ const SHELL_IMPORTS = [
   CORE_BY_INDEX,
   group(NODE_BUILTINS, 'The shell runs in the browser.'),
 ];
+// The import list of a pure module replaces the list of the shell for its files, so it holds the patterns of the shell too.
+const PURE_IMPORTS = [...SHELL_IMPORTS, group(['three', 'three/**'], 'A pure shell module does not use three. The drivers run it headless.')];
 
 export default tseslint.config(
   // lab/ and server.mjs are the art method test of 2026-12-26. They are reference code, not game code.
@@ -108,11 +112,14 @@ export default tseslint.config(
     ignores: NOT_PURE.map((f) => `src/shell/${f}`),
     rules: {
       ...PURE_RULES,
-      // This list replaces the list of the shell for these files, so it holds the patterns of the shell too.
       'no-restricted-imports': ['error', {
-        patterns: [...SHELL_IMPORTS, group(['three', 'three/**'], 'A pure shell module does not use three. The drivers run it headless.')],
+        patterns: [...PURE_IMPORTS, group(['**/arcade', '**/arcade/**'], 'The drivers import this module, and they do not import the arcade layer.')],
       }],
     },
+  },
+  {
+    files: PURE_WITH_ARCADE.map((f) => `src/shell/${f}`),
+    rules: { ...PURE_RULES, 'no-restricted-imports': ['error', { patterns: PURE_IMPORTS }] },
   },
   {
     files: ['src/drivers/**/*.ts'],
@@ -121,6 +128,7 @@ export default tseslint.config(
         patterns: [
           // No bare '**/shell' here: gitignore rules cannot re-include a file under an excluded folder.
           // So a pure folder comes back first, then its files come back, and then the files of NOT_PURE go out again.
+          // The files of PURE_WITH_ARCADE never come back.
           group([
             '**/shell/**', ...PURE_SHELL.map((f) => `!**/shell/${f}`),
             ...PURE_FOLDERS.flatMap((f) => [`!**/shell/${f}`, `!**/shell/${f}/**`]), ...NOT_PURE.map((f) => `**/shell/${f}`),

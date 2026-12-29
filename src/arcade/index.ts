@@ -2,13 +2,13 @@
 export { changedParts, createCabinet, hitPoints, rankOf, stepCabinet } from './cabinet.ts';
 export {
   ArcadeSchema, ATTRACT_PAGES, checkArcade, checkStored, COIN_MODES, firstRecord, INPUT_MODES, METER_MODES, OPPONENT_MODES, SELFTEST_ROWS,
-  SERVICE_ROWS, SPEEDS, storedSchema,
+  SERVICE_ROWS, SETTING_ROWS, SETUP_ROWS, setupCountLeft, setupTicks, SPEEDS, storedSchema,
   type ArcadeData, type AttractPage, type Checked, type CoinMode, type Counts, type InputMode, type ScoreRow, type SelftestRow, type ServiceRow,
-  type SpeedId, type StoredRecord,
+  type SettingRow, type SetupRow, type SpeedId, type StoredRecord,
 } from './data.ts';
 export {
-  checkSettings, effectiveData, EMPTY_SETTINGS, LAYOUT_IDS, LAYOUT_INPUTS, withKey,
-  type CustomLayout, type LayoutId, type LayoutInput, type SettingKey, type SettingsPart, type SettingsRecord, type SettingsRules,
+  checkSettings, effectiveData, EMPTY_SETTINGS, LAYOUT_IDS, LAYOUT_INPUTS, ROW_SETTINGS, withChoice, withKey,
+  type ChoiceRow, type CustomLayout, type LayoutId, type LayoutInput, type SettingKey, type SettingsPart, type SettingsRecord, type SettingsRules,
 } from './settings.ts';
 export {
   checkArcadeRun, checkCounts, checkCredits, checkGames, checkOrder, checkPhaseTimes, checkReplay, checkScores, checkTable, gamesOf, type PlayedGame,
@@ -21,6 +21,6 @@ export {
 } from './readout.ts';
 export { cellOf, moveCursor, pageCount, rosterOf, selectCount, stepToward, type Grid, type GridStep, type RosterSource } from './roster.ts';
 export type {
-  ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, HeldInput, KeyRules, Phase, Screen,
-  ScreenOf, ServicePage, TrailEntry,
+  ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, GameChoice, HeldInput, KeyRules, Phase,
+  Screen, ScreenOf, ServicePage, TrailEntry,
 } from './types.ts';

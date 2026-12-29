@@ -129,7 +129,7 @@ export async function cmdShots(args: string[]): Promise<number> {
     if (!name || !query || !/^[a-z0-9-]+$/.test(name)) throw new Error("--shot wants a kebab-case name and a query, for example --shot far 'seed=1&skip=120&pause=1'");
     const steps = args[i + 3] === '--play' ? args[i + 4] : undefined;
     if (steps !== undefined && !steps.split(/\s+/).filter(Boolean).every((x) => PLAY_STEP.test(x))) {
-      throw new Error("--play wants steps such as 'down:KeyD wait:40 tap:KeyU wait:10'");
+      throw new Error("--play wants steps such as 'down:ArrowRight wait:40 up:ArrowRight tap:KeyA wait:10'");
     }
     shots.push({ name, query: query.replace(/^\?/, ''), ...(steps !== undefined ? { play: steps } : {}) });
   }

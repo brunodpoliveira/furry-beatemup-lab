@@ -1,11 +1,10 @@
 // The setup step after the fighter pick: MODE and SPEED for one game (docs/ARCADE.md, section 25).
 import { describe, expect, it } from 'vitest';
 import {
-  checkArcade, checkArcadeRun, checkOrder, checkPhaseTimes, createCabinet, effectiveContext, EMPTY_SETTINGS, gamesOf, INPUT_MODES, runArcade, SPEEDS,
-  stepCabinet, tickLimit,
+  checkArcade, checkArcadeRun, checkOrder, checkPhaseTimes, createCabinet, effectiveContext, EMPTY_SETTINGS, gamesOf, INPUT_MODES, runArcade,
+  setupCountLeft, setupTicks, SPEEDS, stepCabinet, tickLimit,
   type ArcadeContext, type CabinetEvent, type CabinetInput, type CabinetState, type Phase, type ScreenOf, type SettingsRecord,
 } from '../src/arcade/index.ts';
-import { setupCountLeft, setupTicks } from '../src/arcade/data.ts';
 import { PLAYER, type GameEvent } from '../src/core/index.ts';
 import { loopTicks } from '../src/shell/arcade/loop-speed.ts';
 import { buttonBit } from '../src/shell/input.ts';

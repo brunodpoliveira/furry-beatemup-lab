@@ -51,7 +51,9 @@ export const MovementSchema = z.strictObject({
   airJumps: nat,
   /**
    * The jump cancel of a move that launched its target. The core sets its speed one time, at its start: after `ticks`
-   * ticks, the fighter is `gapTmm` from the target along the stage and `belowTmm` under it. Nothing steers it after that.
+   * ticks, the fighter is `gapTmm` from the target along the stage and `belowTmm` under it. The stick does not steer it.
+   * From the tick on which the fighter is `gapTmm` or less from the target along the stage, it has the x speed of the target.
+   * It stops along the stage where the target stops: at a wall, or where the target lands (GDD, section 5).
    * `ticks` 0: this jump is off, and the cancel gives a normal jump.
    */
   followJump: z.strictObject({ ticks: nat, gapTmm: nat, belowTmm: int, minSpeedY: nat, maxSpeedY: nat, maxSpeedX: nat }),
