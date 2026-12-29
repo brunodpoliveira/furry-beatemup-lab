@@ -8,7 +8,14 @@ owns:
   - src/shell/arcade/keys.ts
   - tests/shell-input.test.ts
   - tests/shell-gamepad.test.ts
-depends: [1117-content-crouch-box]
+  - src/shell/move-list.ts
+  - src/shell/arcade/*.ts
+  - src/shell/main.ts
+  - tests/shell-move-list.test.ts
+  - tests/shell-arcade*.test.ts
+  - tests/arcade*.test.ts
+  - tests/*.test.ts
+depends: [1158-shell-poses-low]
 merge: authorized
 timeout_min: 120
 proof:
@@ -29,7 +36,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `16`, and the sections before it give each rule and each table.
 - The task `1117-content-crouch-box` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1117-content-crouch-box/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/input.ts`, `src/shell/gamepad.ts`, `src/shell/arcade/pad.ts`, `src/shell/arcade/keys.ts`, `tests/shell-input.test.ts`, `tests/shell-gamepad.test.ts` (new).
+The files of this task: `src/shell/input.ts`, `src/shell/gamepad.ts`, `src/shell/arcade/pad.ts`, `src/shell/arcade/keys.ts`, `tests/shell-input.test.ts`, `tests/shell-gamepad.test.ts` (new), `src/shell/move-list.ts`, `src/shell/arcade/*.ts`, `src/shell/main.ts`, `tests/shell-move-list.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -75,8 +82,11 @@ The acceptance items, from the design text:
 - Nobody tested a real controller. The tests of this task use a fake controller record. Say in the report that a test with a real controller is still open.
 - The standard gamepad of a browser has the two shoulder buttons at the places 4 and 5, the two triggers at 6 and 7, and the click of the left stick at 10. Read the numbers of your `main` before you change the table.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 - The jump startup comes later, in the tasks `1113` and `1114`.
+- The lead tried the new table on 2026-12-29. The names of the pad buttons come from `PADMAP` in two more places: `PAD_NAMES` in `src/shell/move-list.ts` and `src/shell/arcade/controls-model.ts`. The guard has no single button now, so both places give the text `?` for it. Give the chord one name for each place: `LB+RB`. The jump button has the name `LS` (the click of the left stick).
+- Old tests that name the old table and need a repair: `tests/shell-input.test.ts`, `tests/shell-move-list.test.ts` (2 tests), `tests/shell-arcade-moves.test.ts` (1), `tests/shell-arcade-service.test.ts` (the how to play page and the input test). The task `1116-arcade-plane-inputs` comes next and changes the words and the pictures of the cabinet pages. So change here only what the new table breaks.
+- The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions

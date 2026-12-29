@@ -6,7 +6,8 @@ owns:
   - src/core/moves.ts
   - src/core/training.ts
   - tests/core-jump-startup.test.ts
-depends: [1116-arcade-plane-inputs]
+  - tests/*.test.ts
+depends: [1128-shell-plane-fx]
 merge: authorized
 timeout_min: 120
 proof:
@@ -28,7 +29,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `14`, and the sections before it give each rule and each table.
 - The task `1116-arcade-plane-inputs` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1116-arcade-plane-inputs/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/movement.ts`, `src/core/moves.ts`, `src/core/training.ts`, `tests/core-jump-startup.test.ts` (new).
+The files of this task: `src/core/movement.ts`, `src/core/moves.ts`, `src/core/training.ts`, `tests/core-jump-startup.test.ts` (new), `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -75,7 +76,8 @@ The acceptance items, from the design text:
 - The select order of a move stays: the core selects a move before it moves a fighter. So a button on the tick of the jump press still starts its ground move.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
 - The easy mode has three chords on that day: MP + HP, MK + HK and MP + MK (round 25 of the rulings, the task `0737-core-easy-special2`). Each rule of the design text about an easy chord covers the three. A press of MP + MK in the startup of a jump starts its move, and then no jump comes.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
+- The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions

@@ -7,6 +7,7 @@ owns:
   - tests/core-plane-change.test.ts
   - src/core/moves.ts
   - tests/core-plane-limits.test.ts
+  - tests/*.test.ts
 depends: [1105-core-plane-buttons]
 merge: authorized
 timeout_min: 120
@@ -31,7 +32,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as the two tasks `7` and `8`, and the sections before it give each rule and each table.
 - The task `1105-core-plane-buttons` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1105-core-plane-buttons/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/movement.ts`, `src/core/training.ts`, `tests/core-plane-change.test.ts` (new), `src/core/moves.ts`, `tests/core-plane-limits.test.ts` (new).
+The files of this task: `src/core/movement.ts`, `src/core/training.ts`, `tests/core-plane-change.test.ts` (new), `src/core/moves.ts`, `tests/core-plane-limits.test.ts` (new), `tests/*.test.ts`.
 
 The acceptance items, from the design text. The lead joined two tasks to save time, so there are three lists. The report answers each item of each list.
 
@@ -106,8 +107,9 @@ Part 3 (the page proof, from task 10 of the design text):
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
 - A press of a plane button is a press record as each other one: the buffer, the hit stop and the freeze work for it with no new rule.
 - The guard press of rule P15 serves the gamepad, where the guard is two buttons together. Do not make the window longer than the startup.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 - This task gives Bruno the first thing that he can feel: the three planes on the keys `Q` and `E`. He asked for it two times. Look at the plane change on the page with the real keys, and say in the report how it looks: the fox must go in front of the dummy and behind it, with no jump of the camera.
+- The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions

@@ -14,6 +14,10 @@ owns:
   - tests/core-planes.test.ts
   - tests/golden/hashes.json
   - docs/CONTRACT.md
+  - tests/shell-anim*.test.ts
+  - src/core/training.ts
+  - src/core/hits.ts
+  - tests/*.test.ts
 depends: [1100-core-plane-table]
 merge: authorized
 timeout_min: 120
@@ -38,7 +42,7 @@ Start:
 - For this task only, the lead gives you these lead-only paths: `src/core/contracts/types.ts`, `src/core/contracts/events.ts`, `src/core/game.ts`, `src/core/status.ts`, `src/content/schema.ts`, `tests/helpers/bundle.ts`, `docs/CONTRACT.md`.
 - The task `1100-core-plane-table` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1100-core-plane-table/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/contracts/types.ts`, `src/core/contracts/events.ts`, `src/core/game.ts`, `src/core/status.ts`, `src/content/schema.ts`, `content/rules.json`, `tests/helpers/bundle.ts`, `src/shell/anim/*.ts`, `tests/core-snapshot.test.ts`, `tests/core-planes.test.ts`, `tests/golden/hashes.json`, `docs/CONTRACT.md`.
+The files of this task: `src/core/contracts/types.ts`, `src/core/contracts/events.ts`, `src/core/game.ts`, `src/core/status.ts`, `src/content/schema.ts`, `content/rules.json`, `tests/helpers/bundle.ts`, `src/shell/anim/*.ts`, `tests/core-snapshot.test.ts`, `tests/core-planes.test.ts`, `tests/golden/hashes.json`, `docs/CONTRACT.md`, `tests/shell-anim*.test.ts`, `src/core/training.ts`, `src/core/hits.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -86,7 +90,10 @@ The acceptance items, from the design text:
 - No rule sets a new status or emits a new event in this task. The state version is the only cause of the new hashes.
 - Two names are for late tasks: `guard_failed` is for task 1121, and `shoved` with the field `shoveTicks` and the count `shoves` is for task 1148.
 - This task changes golden hashes on purpose. Write them with `pnpm fb hashes --write` as the last step before the commit, and give the reason in the commit message (CLAUDE.md, rule 6). The report names each scenario whose hash changed.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
+- Four test files have a table with one row for each status, so the type check breaks there too: `tests/shell-anim.test.ts`, `tests/shell-anim-quad.test.ts`, `tests/shell-anim-slime.test.ts` and `tests/shell-anim-tentacle.test.ts`. They are in your list.
+- The combo state is written by hand in three places of the core: `src/core/game.ts`, `src/core/training.ts` (the reset) and `src/core/hits.ts` (the end of a combo). Tests also write it: `tests/core-armor.test.ts`, `tests/core-grab.test.ts`, `tests/core-hits.test.ts` and `tests/core-hyper-series.test.ts`. Each one needs the count `shoves` with 0. All these files are in your list.
+- The list `owns` has `tests/*.test.ts`, because an old test can build a state or a table by hand. Change an old test only where the new fields break it, and keep the rule that it tests. Name each such file in the report.
 
 ## Open questions

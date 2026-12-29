@@ -18,6 +18,9 @@ owns:
   - tests/core-crouch.test.ts
   - tests/drivers-*.test.ts
   - tests/golden/hashes.json
+  - src/core/moves.ts
+  - src/shell/anim/animate.ts
+  - tests/*.test.ts
 depends: [1112-core-up-jump]
 merge: authorized
 timeout_min: 120
@@ -45,7 +48,7 @@ Start:
 - For this task only, the lead gives you these lead-only paths: `tools/planes-data.ts`, `src/content/schema.ts`, `src/content/check.ts`, `tests/helpers/bundle.ts`, `src/core/geometry.ts`, `src/core/index.ts`.
 - The task `1112-core-up-jump` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1112-core-up-jump/` (the newest folder, `builder-report.md`).
 
-The files of this task: `tools/planes-data.ts`, `src/content/schema.ts`, `src/content/check.ts`, `content/fighters.json`, `content/rules.json`, `tests/helpers/bundle.ts`, `tests/content.test.ts`, `src/core/movement.ts`, `src/core/geometry.ts`, `src/core/posture.ts` (new), `src/core/index.ts`, `src/core/input.ts`, `src/drivers/*.ts`, `tests/core-crouch.test.ts` (new), `tests/drivers-*.test.ts`, `tests/golden/hashes.json`.
+The files of this task: `tools/planes-data.ts`, `src/content/schema.ts`, `src/content/check.ts`, `content/fighters.json`, `content/rules.json`, `tests/helpers/bundle.ts`, `tests/content.test.ts`, `src/core/movement.ts`, `src/core/geometry.ts`, `src/core/posture.ts` (new), `src/core/index.ts`, `src/core/input.ts`, `src/drivers/*.ts`, `tests/core-crouch.test.ts` (new), `tests/drivers-*.test.ts`, `tests/golden/hashes.json`, `src/core/moves.ts`, `src/shell/anim/animate.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text. The lead joined two tasks to save time, so there are two lists. The report answers each item of the two lists.
 
@@ -109,8 +112,11 @@ Part 2 (task 19 of the design text):
 - The function `isLow` of the new module is the one place that says which body is low. In this task it knows the status `crouch` only. Task 1121 adds the crouch guard, and task 1135 adds a move with the mark `crouch`.
 - The theme pack of the queue adds charge moves. The hold of a charge counts back and down-back as one hold: a change between the two does not break it.
 - This task changes golden hashes on purpose. Write them with `pnpm fb hashes --write` as the last step before the commit, and give the reason in the commit message (CLAUDE.md, rule 6). The report names each scenario whose hash changed.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 - The file `tools/planes-data.ts` is in your `main` since the task `1111-core-no-depth-walk`, with the mode `walk`. Add the mode `crouch` to it. The jump has no startup yet: the tasks `1113` and `1114` come later.
+- The function `turnsFirst` in `src/core/moves.ts` names the statuses `neutral` and `guard`. A crouching fighter also turns before a new move, so add the status `crouch` there. A test: the stick goes from down-forward to down-back with an attack press on the same tick, and the move starts to the new side.
+- The poses of the crouch come in the next task, `1158-shell-poses-low`. Until then the crouch uses the clip of the stand. The function `statusClip` in `src/shell/anim/animate.ts` gives the walk clip to a fighter that moves with the status `neutral`: a crouching fighter has no speed, so it needs no change there. The file is in your list only for the case that a test shows a fault.
+- The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions

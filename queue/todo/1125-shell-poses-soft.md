@@ -8,7 +8,7 @@ owns:
   - src/shell/anim/tentacle-animate.ts
   - tests/shell-anim-slime.test.ts
   - tests/shell-anim-tentacle.test.ts
-depends: [1114-driver-jump-startup, 1121-core-guard-levels, 0694-shell-anim-stances]
+depends: [1114-driver-jump-startup, 1121-core-guard-levels, 0694-shell-anim-stances, 1158-shell-poses-low]
 merge: authorized
 timeout_min: 120
 proof:
@@ -41,13 +41,13 @@ The files of this task: `src/shell/anim/slime-statuses.ts`, `src/shell/anim/tent
 
 The acceptance items, from the design text:
 
-1. Slime, `crouch`: it goes flat and wide. Its height is 55 to 65 percent of its standing height, and its width is 15 percent or more larger.
+1. Slime, `crouch`: the pose is in `main` since the task `1158-shell-poses-low`. Repair it only where a new stance breaks it.
 2. Slime, `jumpstart`: it presses down over the 4 ticks, by 20 to 30 percent of its height.
-3. Slime, `plane`: it stretches toward the new plane and then pulls its mass after it.
+3. Slime, `plane`: the clip is in `main` since the task `1158-shell-poses-low`. Repair it only where a new stance breaks it.
 4. Slime, crouch guard: the flat body, with a thick rim that stands up on the side of the facing.
-5. Tentacle body, `crouch`: the core sinks between the limbs, and the limbs spread on the floor.
+5. Tentacle body, `crouch`: the pose is in `main` since the task `1158-shell-poses-low`. Repair it only where a new stance breaks it.
 6. Tentacle body, `jumpstart`: the limbs coil under the core.
-7. Tentacle body, `plane`: it rolls to the side on its limbs.
+7. Tentacle body, `plane`: the clip is in `main` since the task `1158-shell-poses-low`. Repair it only where a new stance breaks it.
 8. Tentacle body, crouch guard: the core is low, and two limbs cross before it near the floor.
 9. The picture of a crouching slime can be lower than its box. The box decides each hit.
 10. No part is more than 0.02 m under the floor in a pose.
@@ -88,7 +88,7 @@ The acceptance items, from the design text:
 - The jump startup lasts 4 ticks. If no picture of the page shows it, test the pose of each of its ticks in a unit test, and say it in the report.
 - The growth of the slime of the queue changes the size of the slime. Each pose of this task must work at each size of your `main`.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 
 ## Open questions

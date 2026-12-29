@@ -18,6 +18,9 @@ owns:
   - tests/shell-arcade*.test.ts
   - tests/arcade*.test.ts
   - src/shell/main.ts
+  - src/shell/training-settings.ts
+  - tests/shell-training-settings.test.ts
+  - tests/*.test.ts
 depends: [1101-core-plane-contract]
 merge: authorized
 timeout_min: 120
@@ -42,7 +45,7 @@ Start:
 - For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`.
 - The task `1101-core-plane-contract` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1101-core-plane-contract/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/input.ts`, `src/shell/input.ts`, `src/shell/hud.ts`, `src/shell/arcade/*.ts`, `src/arcade/*.ts`, `content/arcade.json`, `tests/core-input.test.ts`, `tests/content.test.ts`, `tests/shell-input.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `src/shell/main.ts`.
+The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/input.ts`, `src/shell/input.ts`, `src/shell/hud.ts`, `src/shell/arcade/*.ts`, `src/arcade/*.ts`, `content/arcade.json`, `tests/core-input.test.ts`, `tests/content.test.ts`, `tests/shell-input.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `src/shell/main.ts`, `src/shell/training-settings.ts`, `tests/shell-training-settings.test.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text. The lead joined two tasks to save time, so there are two lists. The report answers each item of the two lists.
 
@@ -58,7 +61,7 @@ Part 1 (task 6 of the design text):
 8. The HUD names of the two buttons are `PLB` and `PLF`.
 9. The words of the cabinet name the two buttons `PLANE BACK` and `PLANE FRONT`. The input test of the service menu shows ten buttons and passes its frame test.
 10. A custom key layout needs 14 inputs. A stored layout with the 12 old inputs gets the two preset keys when they are free.
-11. When one of the two keys is not free, the stored layout goes back to its preset. A test covers the two cases.
+11. When one of the two keys is not free, the plane input gets the first free key of the short list in the notes. The 12 keys of the player do not change. A test covers the two cases.
 12. Another table or page with one row for each button can break the build or a test. Give it the smallest repair, and name it in the report.
 13. No golden hash changes. The state version stays.
 
@@ -99,11 +102,13 @@ Part 2 (task 10 of the design text):
 - The two buttons are not attack buttons, and the easy inputs do not read them. No move of the content reads them in this task. The shove of task 1148 is the first move with one.
 - This task owns many files of the cabinet only for the small repairs of its list. Task 1116 makes the pages of the cabinet complete.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
-- The page CONTROLS is in `main` since the task `0716-arcade-controls`. So a player can have `KeyQ` or `KeyE` on another input. Then the plane input gets the first free key of a short list (PROPOSED: `KeyR`, `KeyF`, `KeyT`, `KeyG`), and the page CONTROLS shows it. A stored custom layout with the 12 old inputs never becomes invalid, and none of its 12 keys changes. A test has the case with the two keys in use.
-- This task changes only the shell. The core, the content and the drivers stay the same.
+- The page CONTROLS is in `main` since the task `0716-arcade-controls`. So a player can have `KeyQ` or `KeyE` on another input. Then the plane input gets the first free key of a short list (PROPOSED: `KeyF`, `KeyT`, `KeyG`, `KeyH`, `KeyY`), and the page CONTROLS shows it. `KeyR` is a reserved key, so it is not in the list. A stored custom layout with the 12 old inputs never becomes invalid, and none of its 12 keys changes. A test has the case with the two keys in use.
 - Take each picture with `pnpm fb shots`. A wait of a play step is not exact, so look at the picture and change the wait until the picture shows the moment that the item names.
 - The proof commands use the keys of the layout `arrows`: the arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `KeyQ` and `KeyE` for the planes, and the two bracket keys for the dummy. If the keys of your `main` are different, use its keys and say it in the report.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
+- The lead tried this change on 2026-12-29 with only the lists, the two presets and the words. The type check stops only in `BUTTON_NAMES` of `src/shell/hud.ts`. Then 18 tests fail, and each one has a hand-written list of 12 inputs or uses `KeyQ` as a free key: `tests/arcade-controls.test.ts` (3), `tests/arcade-settings.test.ts` (1), `tests/shell-input.test.ts` (5), `tests/shell-training-settings.test.ts` (3), `tests/shell-arcade-page.test.ts` (1), `tests/shell-arcade-service.test.ts` (4) and `tests/shell-arcade-settings.test.ts` (1). A test that needs a free key can use `KeyT`. The input test of the service menu needs a place for ten buttons.
+- The gamepad gets no plane button in this task: the task `1115-shell-plane-pad` changes the pad. The test "has one button for each stick direction and each game button" can leave out the two plane buttons until then, with a comment that names the task.
+- The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions

@@ -8,7 +8,7 @@ owns:
   - src/shell/anim/quad-animate.ts
   - tests/shell-anim.test.ts
   - tests/shell-anim-quad.test.ts
-depends: [1114-driver-jump-startup, 1121-core-guard-levels, 0694-shell-anim-stances]
+depends: [1114-driver-jump-startup, 1121-core-guard-levels, 0694-shell-anim-stances, 1158-shell-poses-low]
 merge: authorized
 timeout_min: 120
 proof:
@@ -41,13 +41,13 @@ The files of this task: `src/shell/anim/statuses.ts`, `src/shell/anim/quad-statu
 
 The acceptance items, from the design text:
 
-1. Biped, `crouch`: a deep squat with one hand near the floor. The top of the head is at 57 to 67 percent of the standing height.
+1. Biped, `crouch`: the pose is in `main` since the task `1158-shell-poses-low`. Join it to the new stance of each style, and keep its height: the top of the head is at 57 to 67 percent of the standing height.
 2. Biped, `jumpstart`: the legs bend over the 4 ticks. The hips go down by 15 to 25 percent of the leg length.
-3. Biped, `plane`: a side step with a turn of the body. 3 ticks to wind, 8 ticks to stretch toward the new plane, 6 ticks to settle.
+3. Biped, `plane`: the clip is in `main` since the task `1158-shell-poses-low`. Join its start and its end to the new stance of each style.
 4. Biped, crouch guard: the squat, with the two forearms before the face and the shins. It shows when `isLow` is true for a fighter that guards.
-5. Quadruped, `crouch`: the chest is at the floor, and the hind legs stay bent.
+5. Quadruped, `crouch`: the pose is in `main` since the task `1158-shell-poses-low`. Repair it only where the new stances break it.
 6. Quadruped, `jumpstart`: the hind legs fold, and the head goes down.
-7. Quadruped, `plane`: one bound to the side, with the body long in the travel.
+7. Quadruped, `plane`: the clip is in `main` since the task `1158-shell-poses-low`. Repair it only where the new stances break it.
 8. Quadruped, crouch guard: the chest is at the floor, and the head is behind the two front paws.
 9. The pose of a crouch and of a crouch guard is not higher than its box by more than 10 percent of the box height.
 10. No foot is more than 0.02 m under the floor in a pose.
@@ -89,7 +89,7 @@ The acceptance items, from the design text:
 - The crouch pose is the start and the end of each crouch normal of the later packs. Give it a clear outline.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
 - If `src/shell/anim/stances.ts` is in your `main` (task `0694-shell-anim-stances`), the crouch and the change of the plane start from the stance of the style.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 
 ## Open questions

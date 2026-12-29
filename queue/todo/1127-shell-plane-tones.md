@@ -7,7 +7,7 @@ owns:
   - src/shell/rig/toon.ts
   - tests/shell-look-planes.test.ts
   - src/shell/rig/tones.ts
-depends: [1123-shell-training-planes, 1126-shell-plane-floor]
+depends: [1116-arcade-plane-inputs, 1126-shell-plane-floor]
 merge: authorized
 timeout_min: 120
 proof:
@@ -29,7 +29,6 @@ Start:
 
 - Start from `main`. Apply no patch.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `28`, and the sections before it give each rule and each table.
-- The task `1123-shell-training-planes` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1123-shell-training-planes/` (the newest folder, `builder-report.md`).
 - The task `1126-shell-plane-floor` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1126-shell-plane-floor/` (the newest folder, `builder-report.md`).
 
 The files of this task: `src/shell/view.ts`, `src/shell/look/planes.ts`, `src/shell/rig/toon.ts`, `tests/shell-look-planes.test.ts`, `src/shell/rig/tones.ts`.
@@ -43,7 +42,7 @@ The acceptance items, from the design text:
 5. The outline of a body stays 1 dot wide on each plane.
 6. The view adds no scale for a plane. The size of a body comes from the camera only.
 7. A pure function gives the tone step of a fighter from the two z values. Tests: a distance of 0, 1 and 2 planes, and the 4 steps of a change.
-8. Pictures: 6 in all, the player on each plane with the dummy on the middle plane and on the back plane.
+8. Pictures: 3 in all, the player on each plane with the dummy on the middle plane. The dummy settings come later, in the task `1123-shell-training-planes`.
 9. For each picture, the report says which fighter shares the plane of the player. The builder reads it from the picture alone.
 10. `pnpm fb perf` is CLEAN.
 
@@ -80,7 +79,7 @@ The acceptance items, from the design text:
 - The three proof commands give the pictures with the dummy on the middle plane. Take the three others with the dummy on the back plane: use the key for the plane of the dummy in the play steps.
 - The tone of a fighter comes from the tone code of the look pack. Change the input of that code, and add no second material.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 
 ## Open questions

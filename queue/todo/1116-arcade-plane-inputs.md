@@ -8,6 +8,7 @@ owns:
   - tests/arcade*.test.ts
   - tests/shell-arcade*.test.ts
   - docs/ARCADE.md
+  - tests/*.test.ts
 depends: [1115-shell-plane-pad]
 merge: authorized
 timeout_min: 120
@@ -29,7 +30,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `17`, and the sections before it give each rule and each table.
 - The task `1115-shell-plane-pad` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1115-shell-plane-pad/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/arcade/*.ts`, `src/shell/arcade/*.ts`, `content/arcade.json`, `tests/arcade*.test.ts`, `tests/shell-arcade*.test.ts`, `docs/ARCADE.md`.
+The files of this task: `src/arcade/*.ts`, `src/shell/arcade/*.ts`, `content/arcade.json`, `tests/arcade*.test.ts`, `tests/shell-arcade*.test.ts`, `docs/ARCADE.md`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -73,8 +74,9 @@ The acceptance items, from the design text:
 - Take the pictures with `pnpm fb shots --page arcade.html` and the play steps that open each page in your `main`. Name the run folder of each picture in the report.
 - A word on a cabinet page is our own. The words BACK and FRONT name the two planes at the edges. Task 1154 adds the lines for the crouch guard, the crouch attacks and the shove.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
-- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1110`, `1111`, `1112`, `1117` (with 1118), `1115`, `1116`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 - The jump startup comes later, in the tasks `1113` and `1114`. The list of this task needs nothing from them.
+- The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions
