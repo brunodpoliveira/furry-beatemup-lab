@@ -68,3 +68,16 @@ The acceptance items:
 - Bruno chose "Stick turns, button locks" for the facing. This task keeps that rule: only the stick turns the fighter, and no rule turns it to an enemy.
 
 ## Open questions
+
+## Runner report (2026-12-29T03:45:32.647Z)
+
+- Result: REVIEW (not merged)
+- Reason: reviewed. The trial merge with main 2993bf8 is CLEAN (CLEAN runs/20261229-004036-verify-786281 (295.2 s, 354.0 CPU s)). Not merged: the branch task/0691-core-turn-first waits for Bruno (pnpm runner merge 0691-core-turn-first).
+- Run folder: runs/task-0691-core-turn-first/20261229-002222
+- Time: 23.2 min. Tokens: 2.00 M.
+
+## Runner report (2026-12-29T03:54:18.697Z)
+
+- Result: DONE (merged by Bruno)
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-004756-verify-790966 (381.9 s, 360.1 CPU s))
+- Run folder: runs/task-0691-core-turn-first/20261229-004733-merge
