@@ -1,6 +1,9 @@
 // The toon material with four flat tones (`tones.ts` has the numbers), and the outline in the deep tone of the color under it.
+// A texture shows only the base colors of its palette (`palette.ts`). A second color set shows the same palette with other hues.
 
 import * as THREE from 'three';
+import { dotGrid, LOOK } from '../look/settings.ts';
+import { findPalette, inColorSet, PALETTE_GLSL, PALETTE_RULE, paletteKey, surfaceColors, type Palette, type SurfaceColor } from './palette.ts';
 import { glslNumber, TONE_TABLE, tonesGlsl, type ToneTable } from './tones.ts';
 
 /** Frees a texture of a model file on the graphics card, and its decoded picture. */
@@ -17,17 +20,24 @@ export interface Tint {
   readonly amount: number;
 }
 
-export interface ToonLook {
-  readonly material: THREE.MeshToonMaterial;
+/**
+ * The color of a mesh: the texture of a model, or one flat color. `tone` multiplies the texture.
+ * With a `palette`, each color of the texture shows as the nearest base color. The palette fits the texture times the tone.
+ */
+export type Paint =
+  | { readonly map: THREE.Texture; readonly tone?: THREE.Color | undefined; readonly palette?: Palette | null }
+  | { readonly color: number };
+
+/** A material that can get another paint later. */
+export interface Painted<M extends THREE.Material> {
+  readonly material: M;
+  setPaint(paint: Paint): void;
+}
+
+export interface ToonLook extends Painted<THREE.MeshToonMaterial> {
   /** Null: no tint. It changes a uniform only, so it costs no new shader. */
   setTint(tint: Tint | null): void;
 }
-
-/** The color of a mesh: the texture of a model, or one flat color. `tone` multiplies the texture. */
-export type Paint = { readonly map: THREE.Texture; readonly tone?: THREE.Color | undefined } | { readonly color: number };
-
-const paintOf = (paint: Paint): { map: THREE.Texture; color: THREE.Color } | { color: number } =>
-  'map' in paint ? { map: paint.map, color: paint.tone ?? new THREE.Color(0xffffff) } : { color: paint.color };
 
 /** The way to the light in the frame of the camera. It is the same for each fighter: the lights of the scene do not change the tones. */
 const TO_LIGHT = new THREE.Vector3(...TONE_TABLE.light).normalize();
@@ -39,26 +49,67 @@ const READ_BASE = `
   toneShown = toneBase( toneShown );
  #endif`;
 
+/** Moves the base color to the nearest one of the palette. */
+const READ_PALETTE = `
+ toneShown = paletteBase( toneShown );`;
+
 /** Shows the flat tone in place of the light of three. */
-const SHOW_TONE = `${READ_BASE}
+const SHOW_TONE = `
  toneShown = toneOf( toneShown, dot( normal, vec3( ${TO_LIGHT.toArray().map(glslNumber).join(', ')} ) ) );
  gl_FragColor.rgb = sRGBTransferEOTF( vec4( toneShown, 1.0 ) ).rgb;`;
 
+interface Painter {
+  setPaint(paint: Paint): void;
+  /** The shader text of the palette: its functions, and the lines that read the base color. */
+  text(): { readonly functions: string; readonly read: string };
+  readonly uniforms: Record<string, THREE.IUniform>;
+}
+
+/** Gives a material its paint, now and later. */
+function painter(material: THREE.MeshToonMaterial | THREE.MeshBasicMaterial): Painter {
+  const vectors = (): THREE.Vector3[] => Array.from({ length: PALETTE_RULE.most }, () => new THREE.Vector3());
+  const [keys, shown] = [vectors(), vectors()];
+  let hasPalette = false;
+  material.customProgramCacheKey = () => `${material.type} tones${hasPalette ? ' palette' : ''}`;
+  return {
+    uniforms: { paletteKeys: { value: keys }, paletteShown: { value: shown } },
+    text: () => (hasPalette ? { functions: PALETTE_GLSL, read: READ_BASE + READ_PALETTE } : { functions: '', read: READ_BASE }),
+    setPaint(paint) {
+      const palette = ('map' in paint && paint.palette) || [];
+      hasPalette = palette.length > 0;
+      for (let i = 0; i < PALETTE_RULE.most; i++) {
+        const base = palette[Math.min(i, palette.length - 1)];
+        if (!base) break;
+        keys[i]?.set(...paletteKey(base.found));
+        shown[i]?.set(base.shown.r, base.shown.g, base.shown.b);
+      }
+      material.map = 'map' in paint ? paint.map : null;
+      if ('map' in paint) material.color.copy(paint.tone ?? new THREE.Color(0xffffff));
+      else material.color.set(paint.color);
+      // A flat color, a texture and a texture with a palette each have another shader.
+      material.needsUpdate = true;
+    },
+  };
+}
+
 /** A material with the texture of a model, or with one flat color. The tint comes after the tones, so white is white in the shade too. */
 export function toonMaterial(paint: Paint): ToonLook {
-  const material = new THREE.MeshToonMaterial(paintOf(paint));
+  const material = new THREE.MeshToonMaterial();
+  const { setPaint, text, uniforms } = painter(material);
+  setPaint(paint);
   const tintColor = { value: new THREE.Color(0xffffff) };
   const tintAmount = { value: 0 };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { tintColor, tintAmount });
-    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\n${tonesGlsl()}${shader.fragmentShader.replace(
+    Object.assign(shader.uniforms, uniforms, { tintColor, tintAmount });
+    const { functions, read } = text();
+    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\n${tonesGlsl()}${functions}${shader.fragmentShader.replace(
       '#include <opaque_fragment>',
-      `#include <opaque_fragment>${SHOW_TONE}\n gl_FragColor.rgb = mix( gl_FragColor.rgb, tintColor, tintAmount );`,
+      `#include <opaque_fragment>${read}${SHOW_TONE}\n gl_FragColor.rgb = mix( gl_FragColor.rgb, tintColor, tintAmount );`,
     )}`;
   };
-  material.customProgramCacheKey = () => 'toon-tones';
   return {
     material,
+    setPaint,
     setTint(tint) {
       tintAmount.value = tint?.amount ?? 0;
       if (tint) tintColor.value.set(tint.color);
@@ -67,11 +118,19 @@ export function toonMaterial(paint: Paint): ToonLook {
 }
 
 /**
- * The outline (the look rule L9). Its width is `dots`, and the height of the picture has `lines` dots.
+ * The outline (the look rule L9). Its width is `dots`, in dots of the picture.
  * Its value goes from `low` for a black base color to `high` for the lightest one.
  * Proposal, not confirmed by Bruno: each number.
  */
-export const OUTLINE = { dots: 1, lines: 240, low: 0.1, high: 0.23 } as const;
+export const OUTLINE = { dots: 1, low: 0.1, high: 0.23 } as const;
+
+/** The height of the picture in dots. All outlines share this uniform. Before the first `setOutlineLines`, it is the grid of the settings. */
+const outlineLines: THREE.IUniform<number> = { value: dotGrid(LOOK.lines, LOOK.lines, LOOK.dot).rows };
+
+/** Gives the outlines the height of the picture in dots, so they are `OUTLINE.dots` wide with each size of a dot. */
+export function setOutlineLines(rows: number): void {
+  outlineLines.value = rows;
+}
 
 /** The table of the tones with the value of the outline in the deep tone. The hue and the saturation stay those of the deep tone. */
 export const LINE_TABLE: ToneTable = (() => {
@@ -103,18 +162,109 @@ vec2 outlineWay( mat3 m, vec3 n ) {
 /** The picture is 2 units high in the shader. The factor `w` takes the distance to the camera out of the width. */
 const MOVE_OUT = `
  gl_Position.xy += outlineWay( mat3( modelViewMatrix ) * mat3( skinMatrix ), normal )
-  * vec2( projectionMatrix[ 0 ][ 0 ] / projectionMatrix[ 1 ][ 1 ], 1.0 ) * ${glslNumber((2 * OUTLINE.dots) / OUTLINE.lines)} * gl_Position.w;`;
+  * vec2( projectionMatrix[ 0 ][ 0 ] / projectionMatrix[ 1 ][ 1 ], 1.0 ) * ${glslNumber(2 * OUTLINE.dots)} / outlineLines * gl_Position.w;`;
 
 /** The outline of a skinned mesh: its back faces, moved out in the picture. The tint of a hit does not change it. */
-export function outlineMaterial(paint: Paint): THREE.MeshBasicMaterial {
-  const material = new THREE.MeshBasicMaterial({ ...paintOf(paint), side: THREE.BackSide });
+export function outlineMaterial(paint: Paint): Painted<THREE.MeshBasicMaterial> {
+  const material = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
+  const { setPaint, text, uniforms } = painter(material);
+  setPaint(paint);
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `${OUTLINE_WAY}${shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>${MOVE_OUT}`)}`;
-    shader.fragmentShader = `${tonesGlsl(LINE_TABLE)}${shader.fragmentShader.replace(
+    Object.assign(shader.uniforms, uniforms, { outlineLines });
+    const { functions, read } = text();
+    shader.vertexShader = `uniform float outlineLines;\n${OUTLINE_WAY}${shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>${MOVE_OUT}`)}`;
+    shader.fragmentShader = `${tonesGlsl(LINE_TABLE)}${functions}${shader.fragmentShader.replace(
       '#include <opaque_fragment>',
-      `#include <opaque_fragment>${READ_BASE}\n gl_FragColor.rgb = sRGBTransferEOTF( vec4( toneOf( toneShown, -1.0 ), 1.0 ) ).rgb;`,
+      `#include <opaque_fragment>${read}\n gl_FragColor.rgb = sRGBTransferEOTF( vec4( toneOf( toneShown, -1.0 ), 1.0 ) ).rgb;`,
     )}`;
   };
-  material.customProgramCacheKey = () => 'outline-tones';
-  return material;
+  return { material, setPaint };
+}
+
+// --- the palette of a texture, and the color sets ---------------------------------------------------------------------
+
+/** What a model file gives for the paint of a body. */
+export interface BodyTexture {
+  readonly map: THREE.Texture | null;
+  readonly tone?: THREE.Color | undefined;
+}
+
+/** For each texture, the colors that its mesh shows, and the palette after the first use. */
+const surfaces = new WeakMap<THREE.Texture, { readonly colors: readonly SurfaceColor[]; palette: Palette | null }>();
+
+/** The search for the base colors reads a copy of the picture with this size at most. */
+const READ_SIZE = 256;
+
+/** Reads the colors of a texture where the mesh shows them. A loader calls it one time for each model, before the first body. */
+export function readSurface(geometry: THREE.BufferGeometry, map: THREE.Texture | null): void {
+  const [position, uv] = [geometry.getAttribute('position'), geometry.getAttribute('uv')];
+  if (!map || !position || !uv) return;
+  const image = map.image as ImageBitmap | HTMLImageElement;
+  const small = Math.min(1, READ_SIZE / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * small));
+  canvas.height = Math.max(1, Math.round(image.height * small));
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  if (!pen) throw new Error('the browser gives no 2D canvas for the colors of a model');
+  pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const { data: pixels, width, height } = pen.getImageData(0, 0, canvas.width, canvas.height);
+  const points = new Float32Array(position.count * 3);
+  const places = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    points[i * 3] = position.getX(i);
+    points[i * 3 + 1] = position.getY(i);
+    points[i * 3 + 2] = position.getZ(i);
+    places[i * 2] = uv.getX(i);
+    places[i * 2 + 1] = uv.getY(i);
+  }
+  const triangles = geometry.index?.array ?? Uint32Array.from({ length: position.count }, (_, i) => i);
+  surfaces.set(map, { colors: surfaceColors({ points, uv: places, triangles, pixels, width, height }), palette: null });
+}
+
+/** The color of the screen after a factor on the linear color, as the material does it. */
+function toned({ color: { r, g, b }, weight }: SurfaceColor, tone: THREE.Color): SurfaceColor {
+  const c = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace).multiply(tone);
+  c.setRGB(Math.min(1, c.r), Math.min(1, c.g), Math.min(1, c.b)).convertLinearToSRGB();
+  return { color: { r: c.r, g: c.g, b: c.b }, weight };
+}
+
+/** The palette of a texture. Null: no loader read its colors. All parts of a model that share a texture share its palette. */
+function paletteOf({ map, tone }: BodyTexture): Palette | null {
+  const surface = map && surfaces.get(map);
+  if (!surface) return null;
+  surface.palette ??= findPalette(tone ? surface.colors.map((c) => toned(c, tone)) : surface.colors);
+  return surface.palette;
+}
+
+/** The materials of one body. */
+export interface BodyMaterials {
+  readonly body: THREE.MeshToonMaterial;
+  readonly line: THREE.MeshBasicMaterial;
+  readonly setTint: ToonLook['setTint'];
+}
+
+const wearers = new WeakMap<THREE.Object3D, (set: number) => void>();
+
+/** Makes the materials of a body: the texture of the model, or one flat color in its place. `wearColorSet` finds them by `owner`. */
+export function bodyMaterials(owner: THREE.Object3D, texture: BodyTexture, color?: number): BodyMaterials {
+  const { map, tone } = texture;
+  const textured = (set: number): Paint | null => {
+    if (!map) return null;
+    const palette = paletteOf(texture);
+    return { map, tone, palette: palette && inColorSet(palette, set) };
+  };
+  const paint = (color === undefined ? textured(0) : null) ?? { color: color ?? 0xffffff };
+  const [body, line] = [toonMaterial(paint), outlineMaterial(paint)];
+  wearers.set(owner, (set) => {
+    const other = textured(set);
+    if (!other) return;
+    body.setPaint(other);
+    line.setPaint(other);
+  });
+  return { body: body.material, line: line.material, setTint: body.setTint };
+}
+
+/** Shows a figure in a color set of `COLOR_SETS`, also a figure that has one flat color. A body with no texture keeps its flat color. */
+export function wearColorSet(figure: THREE.Object3D, set: number): void {
+  figure.traverse((o) => wearers.get(o)?.(set));
 }

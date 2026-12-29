@@ -19,7 +19,7 @@ import { createModelStore } from './rig/model-store.ts';
 import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/registry.ts';
 import { BODIES } from './rig/skeleton.ts';
 import { skinOf, type Skin } from './rig/skins.ts';
-import type { Tint } from './rig/toon.ts';
+import { setOutlineLines, wearColorSet, type Tint } from './rig/toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
@@ -46,6 +46,8 @@ interface FighterView {
   readonly fighterId: string;
   /** The loaded model at the time of the build. Null: it was not there. */
   readonly model: LoadedModel | null;
+  /** True: it is the same fighter as the player, so it shows the second color set. */
+  readonly twin: boolean;
   readonly group: THREE.Group;
   /** The name over a plain body. Null for a fighter with a model. */
   readonly label: THREE.Sprite | null;
@@ -119,13 +121,21 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   scene.add(lines(lanes, COLORS.depthLine));
 }
 
-/** The model of a fighter, in the size of its standing hurt box. The dummy has one flat color. */
-function buildFigure(make: FigureMaker, f: FighterState, ctx: StepContext): Figure {
+/** The color set of a twin of the player: an index of `COLOR_SETS` in `rig/palette.ts`. */
+const TWIN_SET = 1;
+
+/**
+ * The model of a fighter, in the size of its standing hurt box. The dummy has one flat color.
+ * A twin of the player shows its texture in the second color set (the look rule L13). With no texture, it keeps the flat color.
+ */
+function buildFigure(make: FigureMaker, f: FighterState, twin: boolean, ctx: StepContext): Figure {
   const box = hurtBox({ ...f, grounded: true }, ctx);
-  return make({
+  const figure = make({
     body: BODIES[f.bodyType], width: (box.x1 - box.x0) * M, height: (box.y1 - box.y0) * M,
     ...(f.id === PLAYER ? {} : { color: COLORS.dummy }),
   });
+  if (twin) wearColorSet(figure.object, TWIN_SET);
+  return figure;
 }
 
 /** The shadow circle fits a body box of this width and depth, in metres. A larger body gets a larger shadow. */
@@ -170,7 +180,7 @@ function removeFighter(scene: THREE.Scene, view: FighterView): void {
   });
 }
 
-function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | null, figure: Figure | null, ctx: StepContext): FighterView {
+function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | null, twin: boolean, figure: Figure | null, ctx: StepContext): FighterView {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
   // The greybox view of the biped keeps its two colors.
@@ -187,7 +197,7 @@ function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | 
   else group.add(body, nose);
   if (label) group.add(label);
   scene.add(group, shadow);
-  return { fighterId: f.fighterId, model, group, label, body, nose, shadow, holder, figure };
+  return { fighterId: f.fighterId, model, twin, group, label, body, nose, shadow, holder, figure };
 }
 
 /** The stones of a wave: [along the path, height, width, lean]. The highest one is near the front. */
@@ -372,10 +382,10 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     return def && !greybox ? skinOf(def) : undefined;
   }
 
-  function figureOf(f: FighterState, model: LoadedModel | null): Figure | null {
+  function figureOf(f: FighterState, model: LoadedModel | null, twin: boolean): Figure | null {
     if (!model) return null;
     try {
-      return buildFigure(model.make, f, ctx);
+      return buildFigure(model.make, f, twin, ctx);
     } catch (e) {
       reportError(`the model of "${f.fighterId}" did not start: ${errorText(e)}`);
       return null;
@@ -387,10 +397,11 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     for (const f of state.fighters) {
       const skin = skinOfFighter(f);
       const model = skin ? models.get(skin) : null;
+      const twin = f.id !== PLAYER && state.fighters[PLAYER]?.fighterId === f.fighterId;
       const old = fighters[f.id];
-      if (old?.fighterId === f.fighterId && old.model === model) continue;
+      if (old?.fighterId === f.fighterId && old.model === model && old.twin === twin) continue;
       if (old) removeFighter(scene, old);
-      fighters[f.id] = buildFighter(scene, f, model, figureOf(f, model), ctx);
+      fighters[f.id] = buildFighter(scene, f, model, twin, figureOf(f, model, twin), ctx);
     }
     const hurt: WorldBox[] = [];
     const hit: WorldBox[] = [];
@@ -490,6 +501,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const ratio = window.devicePixelRatio;
       const { columns, rows, pixels } = dotGrid(width * ratio, height * ratio, dot);
       renderer.setSize(columns, rows, false);
+      setOutlineLines(rows);
       // The minimum closes the gap at the edge of a page whose size is not a whole number.
       Object.assign(canvas.style, {
         width: `${(columns * pixels) / ratio}px`, height: `${(rows * pixels) / ratio}px`,
