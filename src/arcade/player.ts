@@ -2,8 +2,9 @@
 // It looks at the state of now, as a person looks at the picture, and it gives only held inputs. It never writes the state.
 // In the game it plays with the fingers of the real-input bot (`src/drivers/keys.ts`).
 
+import type { Button } from '../content/schema.ts';
 import {
-  ATTACK_BUTTONS, BUTTON_ORDER, chance, createRng, DUMMY, nextInt, PLAYER,
+  ATTACK_BUTTONS, BUTTON_ORDER, chance, createRng, DUMMY, isFree, nextInt, planeOf, PLAYER,
   type GameState, type RngState, type Sign,
 } from '../core/index.ts';
 import { keyFrameCommands, makeKeyPlayer, MIN_HOLD_TICKS } from '../drivers/index.ts';
@@ -37,11 +38,12 @@ const LIST_LOOK: Range = [30, 200];
 const GAMEOVER_LOOK: Range = [20, 300];
 /** The stick is held this long and the fighter goes nowhere useful: the fingers are lost. They walk past the dummy for about 55 ticks at most. */
 const LOST_TICKS = 80;
-/** The place where the fingers start again: this far from the dummy, and at most this far beside its line. */
+/** The place where the fingers start again: this far from the dummy, on its plane. */
 const RESTART_GAP = 15000;
-const RESTART_LINE = 600;
 /** The longest hold of the stick on the way there. */
 const RESTART_CAP = 90;
+/** The longest wait for the end of a plane change. */
+const PLANE_CAP = 90;
 /** The bot presses START sooner than this many ticks after a credit. The check of the run uses it. */
 export const CREDIT_USE_TICKS = 60;
 
@@ -59,6 +61,10 @@ type Script = Generator<HeldInput, void, void>;
 
 function placeOf(fight: GameState, fighter: number): { readonly x: number; readonly z: number } {
   return fight.fighters[fighter]?.pos ?? { x: 0, z: 0 };
+}
+
+function buttonInput(button: Button): Partial<HeldInput> {
+  return { buttons: 1 << BUTTON_ORDER.indexOf(button) };
 }
 
 class CabinetFingers implements CabinetPlayer {
@@ -192,20 +198,39 @@ class CabinetFingers implements CabinetPlayer {
     if (shows()) yield* this.press(chance(this.rng, 500) ? { start: true } : this.attack());
   }
 
-  /** Walks to a place with room, on the line of the dummy, and turns to it. */
+  /** Walks to a place with room, goes to the plane of the dummy, and turns to it. */
   private *backToDummy(): Script {
-    const gap = (axis: 'x' | 'z'): number => {
+    const gap = (): number => {
       const fight = this.fightOfNow();
-      return fight ? placeOf(fight, PLAYER)[axis] - placeOf(fight, DUMMY)[axis] : 0;
+      return fight ? placeOf(fight, PLAYER).x - placeOf(fight, DUMMY).x : 0;
     };
     const fight = this.fightOfNow();
     if (!fight) return;
     // The side with more room, or the side of now when the fighter is far from the dummy already.
     const middle = this.ctx.core.content.rules.room.lengthTmm / 2;
-    const side: Sign = Math.abs(gap('x')) >= RESTART_GAP ? (gap('x') > 0 ? 1 : -1) : placeOf(fight, DUMMY).x < middle ? 1 : -1;
-    yield* this.walk({ x: side }, () => gap('x') * side < RESTART_GAP);
-    yield* this.walk({ z: gap('z') > 0 ? -1 : 1 }, () => Math.abs(gap('z')) > RESTART_LINE);
+    const side: Sign = Math.abs(gap()) >= RESTART_GAP ? (gap() > 0 ? 1 : -1) : placeOf(fight, DUMMY).x < middle ? 1 : -1;
+    yield* this.walk({ x: side }, () => gap() * side < RESTART_GAP);
+    yield* this.toDummyPlane();
     yield* this.press({ x: -side as Sign });
+  }
+
+  /** Goes to the plane of the dummy with the plane buttons: one press for each plane on the way. The player waits for the end of each change. */
+  private *toDummyPlane(): Script {
+    const { zTmm } = this.ctx.core.content.rules.planes;
+    for (let i = 0; i < zTmm.length; i++) {
+      const fight = this.fightOfNow();
+      if (!fight) return;
+      const way = planeOf(placeOf(fight, DUMMY).z, this.ctx.core) - planeOf(placeOf(fight, PLAYER).z, this.ctx.core);
+      if (way === 0) return;
+      yield* this.press(buttonInput(way < 0 ? 'plane-back' : 'plane-front'));
+      for (let left = PLANE_CAP; left > 0 && !this.isPlayerFree(); left--) yield NOTHING;
+    }
+  }
+
+  /** True: the fighter of the player can act, or there is no fight. */
+  private isPlayerFree(): boolean {
+    const player = this.fightOfNow()?.fighters[PLAYER];
+    return player === undefined || isFree(player);
   }
 
   /** Holds the stick while the way is not at its end. */
@@ -255,8 +280,7 @@ class CabinetFingers implements CabinetPlayer {
   }
 
   private attack(): Partial<HeldInput> {
-    const button = ATTACK_BUTTONS[this.int(0, ATTACK_BUTTONS.length - 1)] ?? 'lp';
-    return { buttons: 1 << BUTTON_ORDER.indexOf(button) };
+    return buttonInput(ATTACK_BUTTONS[this.int(0, ATTACK_BUTTONS.length - 1)] ?? 'lp');
   }
 
   private screen<P extends Phase>(phase: P): ScreenOf<P> | null {

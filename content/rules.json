@@ -10,7 +10,6 @@
   },
   "movement": {
     "walkSpeedX": 400,
-    "walkSpeedZ": 267,
     "lockWalkPermille": 600,
     "dashTapTicks": 12,
     "dashSpeed": 917,

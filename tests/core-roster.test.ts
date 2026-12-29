@@ -91,22 +91,23 @@ describe('the movement values of each fighter', () => {
 
   it('make the slime slower than the fox and the quad faster', () => {
     const of = (id: string): Movement => movementOf({ fighterId: id }, ctx);
-    for (const key of ['walkSpeedX', 'walkSpeedZ', 'dashSpeed', 'backdashSpeed', 'jumpSpeedX'] as const) {
+    for (const key of ['walkSpeedX','dashSpeed', 'backdashSpeed', 'jumpSpeedX'] as const) {
       expect(of('slime')[key], key).toBeLessThan(of('fox')[key]);
       expect(of('quad')[key], key).toBeGreaterThan(of('fox')[key]);
     }
   });
 
   it.each(IDS)('set the walk of %s', (id) => {
-    const { walkSpeedX, walkSpeedZ } = movementOf({ fighterId: id }, ctx);
+    const { walkSpeedX } = movementOf({ fighterId: id }, ctx);
     const room = new Room(id, 'dummy');
     const from = room.player.pos;
     room.hold(-1, 0, [], 10);
     expect(room.player.pos.x - from.x).toBe(-10 * walkSpeedX);
     room.hold(0, 0);
-    const z = room.player.pos.z;
+    // The stick does not move a fighter in depth.
+    const { pos } = room.player;
     room.hold(0, 1, [], 10);
-    expect(room.player.pos.z - z).toBe(10 * walkSpeedZ);
+    expect(room.player.pos).toEqual(pos);
   });
 
   it.each(IDS)('set the speed and the time of the dash and the back dash of %s', (id) => {

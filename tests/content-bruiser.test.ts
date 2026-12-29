@@ -116,7 +116,7 @@ describe('bruiser: the tables of the design', () => {
     expect(dragon).toMatchObject({ name: 'Scoria', species: 'dragon', bodyType: 'large', bodyPlan: 'biped', styleId: 'bruiser', health: 1100 });
     expect(dragon.boxes).toEqual(fox.boxes);
     expect(ctx.movementByFighter.get('dragon')).toEqual({
-      ...rules.movement, walkSpeedX: 300, walkSpeedZ: 200, dashSpeed: 780, dashTicks: 18,
+      ...rules.movement, walkSpeedX: 300, dashSpeed: 780, dashTicks: 18,
       backdashSpeed: 650, backdashTicks: 14, backdashSafeTicks: 4, jumpSpeedY: 1100, jumpSpeedX: 340,
     });
   });

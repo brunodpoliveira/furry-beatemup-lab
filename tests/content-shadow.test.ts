@@ -121,7 +121,7 @@ describe('shadow: the tables of the design', () => {
     expect(sergal).toMatchObject({ name: 'Gloam', species: 'sergal', bodyType: 'normal', bodyPlan: 'biped', styleId: 'shadow', health: 850 });
     expect(sergal.boxes).toEqual(fox.boxes);
     expect(ctx.movementByFighter.get('sergal')).toEqual({
-      ...rules.movement, walkSpeedX: 460, walkSpeedZ: 300, dashSpeed: 1050, dashTicks: 16,
+      ...rules.movement, walkSpeedX: 460, dashSpeed: 1050, dashTicks: 16,
       backdashSpeed: 900, backdashTicks: 12, backdashSafeTicks: 6, jumpSpeedY: 1240, jumpSpeedX: 460,
       airDash: { speed: 1100, backSpeed: 950, ticks: 9, max: 2 },
     });

@@ -131,7 +131,7 @@ describe('frame data', () => {
 });
 
 describe('self motion', () => {
-  it('stops the walk in x and z on the tick that starts a move', () => {
+  it('stops the walk on the tick that starts a move', () => {
     const sim = new Sim();
     sim.hold(1, 1);
     const at = { ...sim.f.pos };

@@ -120,7 +120,7 @@ describe('beamtech: the tables of the design', () => {
     expect(diode).toMatchObject({ name: 'Diode', species: 'protogen', bodyType: 'normal', bodyPlan: 'biped', styleId: 'beamtech', health: 900 });
     expect(diode.boxes).toEqual(fox.boxes);
     expect(ctx.movementByFighter.get('protogen')).toEqual({
-      ...rules.movement, walkSpeedX: 360, walkSpeedZ: 240, dashSpeed: 850, dashTicks: 16,
+      ...rules.movement, walkSpeedX: 360, dashSpeed: 850, dashTicks: 16,
       backdashSpeed: 850, backdashTicks: 14, jumpSpeedY: 1150, jumpSpeedX: 360,
       airDash: { speed: 950, backSpeed: 850, ticks: 10, max: 2 },
     });

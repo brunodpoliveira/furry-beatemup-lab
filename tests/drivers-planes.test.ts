@@ -1,9 +1,13 @@
 // The bots and the three planes: they change the plane with the two plane buttons, and they push Up only in a flight or with the guard button.
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUTTON_ORDER, DUMMY, flightOf, PLAYER, type GameEvent, type InputState } from '../src/core/index.ts';
+import {
+  BUTTON_ORDER, DUMMY, flightOf, PLAYER, pushBox, type GameEvent, type GameState, type InputState, type StepContext,
+} from '../src/core/index.ts';
 import { findScenario, runScenario, SCENARIOS, type Scenario, type SimResult } from '../src/drivers/index.ts';
 import { loadContext } from '../tools/content.ts';
+import { DEPTH_WALK_KEY } from '../tools/planes-data.ts';
 
 const ctx = loadContext();
 const { startPlane } = ctx.content.rules.planes;
@@ -92,10 +96,52 @@ describe('the bots and the planes', () => {
     expect(watch(findScenario('training')).result.events.some((e) => e.name === 'plane_changed' && e.detail.fighter === DUMMY)).toBe(false);
   });
 
-  it('no bot reads the walk speed in depth', () => {
-    const folder = new URL('../src/drivers/', import.meta.url);
-    const files = readdirSync(folder).filter((file) => file.endsWith('.ts'));
-    expect(files).toContain('keys.ts');
-    expect(files.filter((file) => readFileSync(new URL(file, folder), 'utf8').includes('walkSpeedZ'))).toEqual([]);
+  it('no bot, and no other file of the source, the content and the tests, has the walk speed in depth', () => {
+    const files = ['src', 'content', 'tests'].flatMap((folder) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((file) => join(folder, file)))
+      .filter((file) => /\.(ts|json)$/.test(file));
+    expect(files).toEqual(expect.arrayContaining(['src/drivers/keys.ts', 'content/rules.json', 'tests/helpers/bundle.ts']));
+    expect(files.filter((file) => readFileSync(file, 'utf8').includes(DEPTH_WALK_KEY))).toEqual([]);
+  });
+});
+
+describe('the depth of a fighter', () => {
+  it('is the z of a plane on each tick outside a plane change, and the room clamps it on no tick', () => {
+    const { zTmm } = ctx.content.rules.planes;
+    expect(zTmm).toEqual([5000, 15000, 25000]);
+    const { depthTmm } = ctx.content.rules.room;
+    const scenario = findScenario('training-keys');
+    const wrong: string[] = [];
+    const seen = new Set<number>();
+    let stickInDepth = 0;
+    const look = (state: GameState, context: StepContext): void => {
+      for (const f of state.fighters) {
+        const at = `tick ${state.tick}, fighter ${f.id}, ${f.status}, z ${f.pos.z}`;
+        if (f.status !== 'plane') {
+          seen.add(f.pos.z);
+          if (!zTmm.includes(f.pos.z)) wrong.push(at);
+        }
+        // The clamp puts the push box exactly on an edge of the room. So a box inside the two edges was not clamped.
+        const box = pushBox(f, context);
+        if (box.z0 <= 0 || box.z1 >= depthTmm) wrong.push(`${at}: at the edge of the room`);
+        if (f.grounded && f.input.held.z !== 0 && (f.status === 'neutral' || f.status === 'guard')) stickInDepth += 1;
+      }
+    };
+    const makeDriver: Scenario['makeDriver'] = (seed) => {
+      const driver = scenario.makeDriver?.(seed) ?? scenario.driver;
+      return {
+        name: driver.name,
+        structural: driver.structural,
+        commands(state, context, events) {
+          look(state, context);
+          return driver.commands(state, context, events);
+        },
+      };
+    };
+    const { finalState } = runScenario({ ...scenario, makeDriver }, 1, { ctx });
+    look(finalState, ctx);
+    expect(wrong).toEqual([]);
+    // The bot used more than one plane, and it held Up or Down while a fighter was free. So the test can fail.
+    expect(seen.size).toBeGreaterThan(1);
+    expect(stickInDepth).toBeGreaterThan(0);
   });
 });

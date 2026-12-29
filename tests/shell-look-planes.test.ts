@@ -43,7 +43,7 @@ describe('the bands', () => {
 describe('the lit band', () => {
   it.each([
     [15000, 'plane-front', 1, 2], [15000, 'plane-back', 1, 0], [5000, 'plane-front', 0, 1], [25000, 'plane-back', 2, 1],
-    // From a place between two planes: the walk in depth still gives such a start.
+    // From a place between two planes: a hit in a plane change leaves a fighter there.
     [14000, 'plane-front', 1, 2], [19000, 'plane-front', 1, 2], [10500, 'plane-back', 1, 0], [16001, 'plane-back', 1, 0],
   ] as const)('changes on tick 7 of a change from the z %i with %s, on the tick of plane_changed', (z, button, from, to) => {
     const { lit, changed } = play(z, button);
