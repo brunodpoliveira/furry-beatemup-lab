@@ -87,6 +87,8 @@ function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events
     f.grounded = true;
     setStatus(state, f, 'neutral', 0, events);
     f.statusTicks = 0;
+    f.statusBefore = 'neutral';
+    f.ticksBefore = 0;
     f.hitStop = 0;
     f.recoilX = 0;
     f.meter = 0;

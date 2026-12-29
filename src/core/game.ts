@@ -35,6 +35,8 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     grounded: true,
     status: 'neutral',
     statusTicks: 0,
+    statusBefore: 'neutral',
+    ticksBefore: 0,
     ticksLeft: 0,
     hitStop: 0,
     health: def.health,
@@ -71,7 +73,7 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
   player.inputMode = config.playerInputMode ?? 'manual';
   player.meter = clamp(config.playerMeter ?? 0, 0, bars * barPoints);
   return {
-    version: 14,
+    version: 15,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),

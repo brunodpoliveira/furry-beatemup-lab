@@ -229,9 +229,9 @@ Proposal, not confirmed by Bruno (task 1101). The seven events from `plane_chang
 - `FighterState.shoveTicks` is the ticks left of the slide after a shove, or 0.
 - `ComboState.shoves` counts the shoves of a combo. It is 0 at the start of a combo.
 - A `training-reset` sets the two fields and the count to their start values.
-- `rules.movement.jumpStartTicks` is the ticks on the ground before a jump. The schema permits 0 to 10, and the value is 0.
+- `rules.movement.jumpStartTicks` is the ticks on the ground before a jump. The schema permits 0 to 10, and the value is 4 (see "The jump startup").
 - `src/core/planes.ts` gives the plane of a z value. It reads `rules.planes`.
-- In the pose tables of the shell, `crouch` and `jumpstart` show the clip of `neutral`, and `plane` shows the clip of `dash`.
+- In the pose tables of the shell, `crouch` and `plane` have clips of their own for each body plan. A plane change has one clip for each side. `jumpstart` shows the clip of `neutral`.
 - The state version is 14 since this change.
 
 ### The plane change
@@ -258,6 +258,36 @@ The code is in `src/core/movement.ts`. The start of a move in the recovery is in
 - A move that starts in the recovery keeps the facing and ends the change.
 - `pushTick` sets `planeTo` to -1 for a fighter with another status. So it is -1 on the next tick after a hit or a grab, also in a hit stop. The fighter stays at its z then, and no `plane_change_ended` comes. A later task adds the two.
 - `startPoint` in `src/core/training.ts` reads `rules.planes.startPlane`. So a `training-reset` puts each fighter on the start plane.
+
+### The jump startup
+
+Proposal, not confirmed by Bruno (tasks 1113 and 1114). The code is in `src/core/movement.ts`. `canMoveFromJumpStart` in `src/core/moves.ts` decides which press wins over the jump.
+
+- J9. A jump from the ground starts with the status `jumpstart` for 4 ticks. The value is `movement.jumpStartTicks`. With 0, there is no startup.
+- J10. In those ticks the fighter is on the ground. It keeps its speed along the stage. It does not turn, guard or crouch.
+- J11. The fighter leaves the ground on tick 5, and `jumped` comes on that tick. The direction is the stick x of that tick.
+- J12. In the startup, a move with a motion can start: a special, a hyper or a grab. An easy chord also starts its move. Then no jump comes.
+- J13. A normal waits in the startup. It starts as an air normal after tick 5, if its press is still in the buffer. The first tick for it is tick 6, because the core selects a move before it moves a fighter.
+- J14. The follow jump and the air jump have no startup.
+- J15. A hit takes a fighter in the startup as a standing body.
+
+The design text left four points open. The code reads them in this way:
+
+- A jump from a run keeps its longer reach only while the stick is forward on tick 5. With another stick, it is a normal jump to the side of the stick. `moveFromRun` is 1 in the startup of a jump from a run.
+- No jump cancel has a startup, also when it gives no follow jump.
+- A throw (LP + LK) and a command move start nothing in the startup, because J12 asks for a motion.
+- A special on tick 5 comes too late, and the fighter leaves the ground.
+
+### The status before this one
+
+Proposal, not confirmed by Bruno (task 1159).
+
+- `FighterState.statusBefore` is the status before the status of now. `FighterState.ticksBefore` is the `statusTicks` that it had at its end.
+- `setStatus` writes the two when the status changes. A new game and a `training-reset` by command set them to `neutral` and 0. No other code writes them.
+- `setStatus` passes over a status that ended with 0 ticks. With the stick from Down to Up, one step sets `neutral` and then `jumpstart`. Then `statusBefore` is `crouch`.
+- No rule of the core reads the two fields. Only the poses do: `lowPart` in `src/shell/anim/animate.ts` starts the way out of the crouch from them.
+- The state keeps one status before this one. After a short status between the crouch and the status of now, the pose starts from the stand.
+- The state version is 15 since this change.
 
 ## 4. Budgets
 
