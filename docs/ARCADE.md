@@ -74,6 +74,7 @@ The game has no stage fight yet. Until it has one, the loop plays a score attack
 
 - The player fights the training dummy for 3600 ticks (60 seconds) with the fighter of the select screen.
 - The rules of the fight are the rules of the training room: the dummy stands, and its health comes back after a combo.
+- The page GAME SETTINGS can change the opponent, its action, the time, the input mode, the speed and the meter (section 23).
 - Each hit of the player on the dummy gives points: the damage of the hit times (9 + the combo count of that hit). The combo count stops at 30 for this sum.
 - The screen shows the score, the seconds left and the best score of the table.
 - At 0 the fight stops, the screen shows TIME UP for 120 ticks, and the phase ends.
@@ -93,6 +94,8 @@ The service button opens it from the attract mode. Stick up and down move the cu
 | Row | What it does |
 |---|---|
 | COIN MODE | Changes the coin mode: FREE PLAY, 1 COIN 1 CREDIT, 2 COINS 1 CREDIT. |
+| GAME SETTINGS | Opens the page of the game settings (section 23). |
+| CONTROLS | Shows the keys of now (section 23). |
 | BOOKKEEPING | Shows the counts: coins in, credits used, games started, games finished, play time, best score. |
 | INPUT TEST | Shows the stick, each button, START and COIN, live. |
 | SOUND TEST | An attack button plays the next sound of the game or of the cabinet, and shows its name (section 20). |
@@ -132,7 +135,7 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `selftest_row` | row, text |
 | `coin_in` | coins, credits, halves |
 | `credit_used` | credits (left) |
-| `cursor_moved` | where (select, service, initials), index |
+| `cursor_moved` | where (select, service, settings, initials), index. `settings` is the page GAME SETTINGS. |
 | `fighter_taken` | fighterId |
 | `demo_started` | fighterId, seed |
 | `game_started` | fighterId |
@@ -140,7 +143,7 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `game_finished` | score, rank (1 to 5, or 0 when the score is not in the table) |
 | `initial_taken` | index, letter |
 | `table_changed` | rank, name, score |
-| `service_row` | row, value |
+| `service_row` | row, value. The row is one of the menu or one of the page GAME SETTINGS. |
 | `sound_test` | name |
 | `settings_changed` | part (`keys`, `play` or `game`), settings (the full settings record). Section 22 has its rules. |
 | `data_changed` | data (the full stored record) |
@@ -213,7 +216,7 @@ Service menu and stored data:
 - PROPOSED: the cursor goes round the ends, as on the select screen.
 - PROPOSED: COIN MODE, SOUND TEST and CLEAR DATA act on their row. BOOKKEEPING, INPUT TEST and SCREEN TEST open a page, and only the service button closes it.
 - PROPOSED: the first press on CLEAR DATA asks for the second one. A move of the cursor takes the question away. The coin mode stays.
-- PROPOSED: `value` of `service_row` is the coin mode, the sound name, `open`, `closed`, `confirm`, `cleared` or `power-on`.
+- PROPOSED: `value` of `service_row` is the coin mode, the sound name, `open`, `closed`, `confirm`, `cleared` or `power-on`. For a game setting, it is the new choice as a text.
 - PROPOSED: the best score of the bookkeeping is the best score of a finished game. The play screen shows the best score of the table.
 - PROPOSED: the play time counts the ticks of the finished games.
 - PROPOSED: `data_changed` comes at most one time on a tick, as the last event.
@@ -233,7 +236,8 @@ The files in `src/shell/arcade/`:
 | `screen-parts.ts` | The texts and the shapes of a screen record, and their places. Pure. |
 | `screen-model.ts` | The record of what each screen shows. Pure. |
 | `service-model.ts` | The records of the service menu. Pure. |
-| `controls-model.ts` | The stick and the buttons as shapes, for the input test and the how to play page. Pure. |
+| `controls-model.ts` | The stick and the buttons as shapes, for the input test, CONTROLS and the how to play page. Pure. |
+| `loop-speed.ts` | The ticks of the cabinet in one real second. Pure. |
 | `pixel-font.ts` | Our own letters of 5 x 7 dots. Pure. |
 | `screens.ts` | Draws the record with DOM elements. The style sheet is in `arcade.html`. |
 | `fighter-view.ts` | The camera of the select screen, and the copy of the fight with no dummy. Pure. |
@@ -295,9 +299,9 @@ Task 0503 built them, 2026-12-28. Each decision here is PROPOSED. The rules of t
 
 The top level:
 
-- PROPOSED: the seven rows stand on the left, with a cursor. The last line says which button does what.
+- PROPOSED: the nine rows stand on the left, with a cursor. The last line says which button does what. Section 23 has the two rows of task 0715.
 - PROPOSED: COIN MODE, SOUND TEST and CLEAR DATA act on their row, so they open no page. Their screen is a panel to the right of the list. It shows while the cursor is on the row.
-- PROPOSED: BOOKKEEPING, INPUT TEST and SCREEN TEST fill the picture. Their last line is `SERVICE - BACK`.
+- PROPOSED: BOOKKEEPING, INPUT TEST, SCREEN TEST and CONTROLS fill the picture. Their last line is `SERVICE - BACK`.
 
 | Row | What its screen shows |
 |---|---|
@@ -438,7 +442,10 @@ The pages:
 
 **Proposal, not confirmed by Bruno.** Task 0704 built it, 2026-12-28.
 
-The record holds the values that the player changed. So a change of a setting needs no rebuild. The two pages read the record. Section 22 has the rules of the cabinet.
+The record holds the values that the player changed. So a change of a setting needs no rebuild.
+
+- The training room reads the record since task 0713, and its keys save a part of it.
+- The cabinet reads the record since task 0714 (section 22). Its page GAME SETTINGS changes the parts `play` and `game` since task 0715 (section 23).
 
 The files:
 
@@ -495,7 +502,7 @@ The data in `content/arcade.json`:
 | `settings.speedTicks` | 66, 72, 75, 78, 84, 90, 96 | The choices of the two turbo speeds. | |
 
 - The check of the data finds a value that is not one of its choices, and a choice that comes two times.
-- The cabinet reads only `game.ticks`, `game.opponent` and `demo.opponent` of this table now. The later tasks read the other values.
+- The cabinet does not use `play.setup`, `play.setupCountFrom` and `game.listTicks` yet. The setup step and the move list come with later tasks.
 
 ## 22. The settings in the cabinet
 
@@ -514,7 +521,7 @@ The state and the context:
 The rules:
 
 - When a step changes a part of the settings, the cabinet emits one `settings_changed` for that part. It comes before `data_changed`.
-- No input changes a setting yet. The pages GAME SETTINGS and CONTROLS of the service menu come with later tasks.
+- The page GAME SETTINGS changes the parts `play` and `game` (section 23). No input of the cabinet changes the part `keys` yet.
 - The game uses `game.opponent`. The demo and the select screen use `demo.opponent`, so a setting never changes them.
 - CLEAR DATA and a power-on keep the settings.
 
@@ -529,3 +536,53 @@ The headless run:
 
 - `runArcade` takes `settings` as an option, and the run keeps them. `replayArcade` starts with the same settings.
 - `pnpm fb arcade` has no option for the settings. Its runs have the empty record.
+
+## 23. The page GAME SETTINGS
+
+**Proposal, not confirmed by Bruno.** Task 0715 built it, 2026-12-28.
+
+The top level of the service menu has nine rows: COIN MODE, GAME SETTINGS, CONTROLS, BOOKKEEPING, INPUT TEST, SOUND TEST, SCREEN TEST, CLEAR DATA and EXIT.
+
+The rows of the page:
+
+| Row | Choices | Value of the data file | Its setting |
+|---|---|---|---|
+| INPUT MODE | EASY, MANUAL | EASY | `play.inputMode` |
+| GAME SPEED | NORMAL, TURBO, TURBO 2 | NORMAL | `play.speed` |
+| MODE SELECT | ON, OFF | ON | `play.setup` |
+| TURBO TICKS | 66, 72, 75, 78, 84, 90, 96 | 72 | `play.turboTicks` |
+| TURBO 2 TICKS | the same seven values | 84 | `play.turbo2Ticks` |
+| GAME TIME | 30, 60, 90, 120, 180 seconds | 60 | `game.ticks` |
+| OPPONENT | each fighter of the content | the training dummy | `game.opponent` |
+| OPPONENT ACTION | STAND, JUMP, GUARD ALL, GUARD AFTER HIT | STAND | `game.opponentMode` |
+| METER AT START | 0, 1, 2, 3 bars | 0 | `game.meterBars` |
+| METER MODE | NORMAL, REFILL | NORMAL | `game.meterMode` |
+| FACTORY SETTINGS | none | | |
+
+- The words are data, in `words.service.settings` of `content/arcade.json`. `ROW_SETTINGS` in `src/arcade/settings.ts` gives each row its setting and its choices.
+- MODE SELECT changes only the record now. The setup step that reads it comes with a later task.
+
+The controls of the page:
+
+- Stick up and down move the cursor, and it goes round the ends. The event is `cursor_moved` with `settings`.
+- Stick right or an attack button gives the next choice. Stick left gives the choice before. The ends go round.
+- When the stick goes two ways on one tick, only left or right counts.
+- Each change emits `service_row` and then `settings_changed`. The page saves it at once, and the next game uses it.
+- An attack button on FACTORY SETTINGS asks for a second press. The second press empties `play` and `game`. The keys stay.
+- A move of the cursor or SERVICE takes the question away. Stick left and right do nothing on this row.
+- SERVICE closes the page.
+- A setting that a URL option gives does not change, and its value is dim. For example, `playticks` holds GAME TIME.
+
+The game:
+
+- Its first state has the opponent, the input mode and the meter of the settings.
+- Its first tick gets `set-dummy-mode` and `set-meter-mode`, when the values are not those of the core.
+- `speed` of the screen `playing` holds the name of the speed. `stepCabinet` does one tick for each call at each speed.
+- The demo and the select screen read no game setting. The demo plays with the manual inputs.
+
+The speed of the page:
+
+- `loopTicks` in `src/shell/arcade/loop-speed.ts` gives the ticks of the game speed while the clock of a game counts. In each other case, it gives 60.
+- The clock of the game counts ticks. So a game of 60 seconds takes 50 real seconds at 72 ticks.
+
+The page CONTROLS shows the keys of now, as HOW TO PLAY does. The change of a key comes with a later task.

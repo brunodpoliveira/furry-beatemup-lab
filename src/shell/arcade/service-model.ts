@@ -4,10 +4,12 @@
 import {
   cellOf, pageCount, playTime, type ArcadeContext, type ArcadeData, type CabinetState, type ScreenOf, type ServicePage, type ServiceRow,
 } from '../../arcade/index.ts';
-import { inputTest, type Shapes } from './controls-model.ts';
+import { ROW_SETTINGS } from '../../arcade/settings.ts';
+import { TICK_HZ } from '../../core/index.ts';
+import { controlsPage, inputTest, type Shapes } from './controls-model.ts';
 import { textWidth } from './pixel-font.ts';
 import {
-  BAR_COLORS, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, lineArea, type Box, type Color, type Line, type PageInfo,
+  BAR_COLORS, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, lineArea, MARGIN, type Box, type Color, type Line, type PageInfo,
 } from './screen-parts.ts';
 
 type ServiceScreen = ScreenOf<'service'>;
@@ -19,6 +21,7 @@ const PANEL_MIDDLE = PANEL.x + PANEL.width / 2;
 export function serviceScreen(state: CabinetState, screen: ServiceScreen, ctx: ArcadeContext, info: PageInfo): Shapes & { readonly cursor: number | null } {
   const { data } = ctx;
   const { rows, title, help, back } = data.words.service;
+  if (screen.open === 'game-settings') return { boxes: [], lines: gameSettings(screen, ctx), cursor: screen.row };
   if (screen.open) {
     const label = rows.find((row) => row.id === screen.open)?.label ?? title;
     return { ...openPage(screen.open, label, line('back', back, LAST_LINE_Y, { color: 'dim' }), state, data, info), cursor: null };
@@ -26,7 +29,7 @@ export function serviceScreen(state: CabinetState, screen: ServiceScreen, ctx: A
   const lines = [line('title', title, 18, { size: 2, color: 'gold' })];
   rows.forEach((row, i) => {
     const here = i === screen.cursor;
-    const y = 60 + i * 20;
+    const y = 52 + i * 19;
     if (here) lines.push(line('cursor', '>', y, { x: 12, align: 'left', color: 'gold' }));
     lines.push(line(`row-${row.id}`, row.label, y, { x: 24, align: 'left', color: here ? 'gold' : 'white' }));
   });
@@ -117,15 +120,61 @@ function clearData({ clear }: ServiceScreen, { words: { service } }: ArcadeData)
 
 // --- the pages --------------------------------------------------------------------------------------------------
 
-function openPage(page: ServicePage, label: string, back: Line, state: CabinetState, data: ArcadeData, info: PageInfo): Shapes {
+function openPage(page: Exclude<ServicePage, 'game-settings'>, label: string, back: Line, state: CabinetState, data: ArcadeData, info: PageInfo): Shapes {
   const title = line('title', label, 18, { size: 2, color: 'gold' });
   switch (page) {
+    case 'controls': {
+      // The keys of now, as on HOW TO PLAY but with no tips. No press changes a key yet.
+      const { lines, boxes } = controlsPage(info, data);
+      return { boxes, lines: [title, ...lines.filter((l) => !l.id.startsWith('tip-')), back] };
+    }
     case 'bookkeeping': return { boxes: [], lines: [title, ...bookkeeping(state, data), back] };
     case 'input-test': {
       const { lines, boxes } = inputTest(state.held, data);
       return { boxes, lines: [title, ...lines, back] };
     }
     case 'screen-test': return screenTest([title, back], data, info);
+  }
+}
+
+type SettingRow = ArcadeData['words']['service']['settings']['rows'][number]['id'];
+
+/** The left end of the values of GAME SETTINGS. */
+const VALUE_X = 144;
+
+/** Each row with its value of now. The value is dim when a URL option gave it, because no press changes it. */
+function gameSettings(screen: ServiceScreen, ctx: ArcadeContext): Line[] {
+  const { rows, settings } = ctx.data.words.service;
+  const title = rows.find((row) => row.id === 'game-settings')?.label ?? '';
+  const lines = [line('title', title, 18, { size: 2, color: 'gold' })];
+  settings.rows.forEach(({ id, label }, i) => {
+    const y = 48 + i * 15;
+    const here = i === screen.row;
+    const color: Color = here ? 'gold' : 'white';
+    const locked = id !== 'factory-settings' && ctx.locked.includes(ROW_SETTINGS[id].key);
+    if (here) lines.push(line('cursor', '>', y, { x: 12, align: 'left', color }));
+    lines.push(line(`row-${id}`, label, y, { x: 24, align: 'left', color }));
+    const value = cutText(settingText(id, screen, ctx), FRAME_WIDTH - MARGIN - VALUE_X);
+    if (value !== '') lines.push(line(`value-${id}`, value, y, { x: VALUE_X, align: 'left', color: locked ? 'dim' : color }));
+  });
+  return [...lines, line('back', settings.help, LAST_LINE_Y, { color: 'dim' })];
+}
+
+/** The value of a row as a text. The data of the context has the settings of the player. */
+function settingText(row: SettingRow, { clear }: ServiceScreen, { data: { play, game, words }, core }: ArcadeContext): string {
+  const { settings, cleared } = words.service;
+  switch (row) {
+    case 'input-mode': return settings.inputMode[play.inputMode];
+    case 'game-speed': return settings.speed[play.speed];
+    case 'mode-select': return play.setup ? settings.setup.on : settings.setup.off;
+    case 'turbo-ticks': return String(play.speeds.turbo);
+    case 'turbo2-ticks': return String(play.speeds.turbo2);
+    case 'game-time': return settings.time.replace('{seconds}', String(Math.ceil(game.ticks / TICK_HZ)));
+    case 'opponent': return (core.fighterById.get(game.opponent)?.name ?? game.opponent).toUpperCase();
+    case 'opponent-action': return settings.opponentMode[game.opponentMode];
+    case 'meter-at-start': return settings.meter.replace('{bars}', String(game.meterBars)).replace('{most}', String(core.content.rules.meter.bars));
+    case 'meter-mode': return settings.meterMode[game.meterMode];
+    case 'factory-settings': return clear === 'idle' ? '' : clear === 'confirm' ? settings.again : cleared;
   }
 }
 

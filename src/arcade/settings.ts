@@ -4,7 +4,9 @@
 import { z } from 'zod';
 import { BUTTONS } from '../content/schema.ts';
 import type { DummyMode, MeterMode } from '../core/index.ts';
-import { INPUT_MODES, METER_MODES, OPPONENT_MODES, SPEEDS, type ArcadeData, type InputMode, type SpeedId } from './data.ts';
+import {
+  INPUT_MODES, METER_MODES, OPPONENT_MODES, SPEEDS, type ArcadeData, type InputMode, type SettingRow, type SpeedId,
+} from './data.ts';
 
 export const LAYOUT_IDS = ['arrows', 'classic', 'custom'] as const;
 /** The 12 inputs of a key layout, in their order on a page. */
@@ -119,6 +121,43 @@ export function effectiveData(data: ArcadeData, { play, game }: SettingsRecord, 
       meterMode: pick('game.meterMode', game.meterMode, data.game.meterMode),
     },
   };
+}
+
+type Choice = string | number | boolean;
+/** The rows of the page GAME SETTINGS that have a choice. */
+export type ChoiceRow = Exclude<SettingRow, 'factory-settings'>;
+
+interface RowSetting {
+  readonly key: SettingKey;
+  /** The value of now. The data has the settings of the player. */
+  readonly now: (data: ArcadeData) => Choice;
+  readonly choices: (data: ArcadeData, fighterIds: readonly string[]) => readonly Choice[];
+}
+
+/** The setting of each row of the page GAME SETTINGS, with its choices in their order. */
+export const ROW_SETTINGS: Readonly<Record<ChoiceRow, RowSetting>> = {
+  'input-mode': { key: 'play.inputMode', now: (d) => d.play.inputMode, choices: () => INPUT_MODES },
+  'game-speed': { key: 'play.speed', now: (d) => d.play.speed, choices: () => SPEEDS },
+  'mode-select': { key: 'play.setup', now: (d) => d.play.setup, choices: () => [true, false] },
+  'turbo-ticks': { key: 'play.turboTicks', now: (d) => d.play.speeds.turbo, choices: (d) => d.settings.speedTicks },
+  'turbo2-ticks': { key: 'play.turbo2Ticks', now: (d) => d.play.speeds.turbo2, choices: (d) => d.settings.speedTicks },
+  'game-time': { key: 'game.ticks', now: (d) => d.game.ticks, choices: (d) => d.settings.gameTicks },
+  opponent: { key: 'game.opponent', now: (d) => d.game.opponent, choices: (_, fighterIds) => fighterIds },
+  'opponent-action': { key: 'game.opponentMode', now: (d) => d.game.opponentMode, choices: () => OPPONENT_MODES },
+  'meter-at-start': { key: 'game.meterBars', now: (d) => d.game.meterBars, choices: (d) => d.settings.meterBars },
+  'meter-mode': { key: 'game.meterMode', now: (d) => d.game.meterMode, choices: () => METER_MODES },
+};
+
+/** The settings with this choice for the row. The choice comes from the list of the row, so it has the right type. */
+export function withChoice(settings: SettingsRecord, row: ChoiceRow, choice: Choice): SettingsRecord {
+  const [part, name] = ROW_SETTINGS[row].key.split('.') as ['play' | 'game', string];
+  return { ...settings, [part]: { ...settings[part], [name]: choice } };
+}
+
+/** The settings with no choice for the game. The keys of the player stay. */
+export function factorySettings({ keys }: SettingsRecord): SettingsRecord {
+  // Two new objects, so the page saves the two parts also when they were empty here: the training room can have put a choice in the store.
+  return { version: 1, keys, play: { ...EMPTY_SETTINGS.play }, game: { ...EMPTY_SETTINGS.game } };
 }
 
 /**

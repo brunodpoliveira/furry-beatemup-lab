@@ -9,7 +9,7 @@ type Settings = Arcade.SettingsRecord;
 
 const shared = vi.hoisted(() => ({
   drawn: null as unknown,
-  /** The parts that the next step of the cabinet changes. No row of the service menu changes a setting yet. */
+  /** The parts that the next step of the cabinet changes. No row of the service menu changes the keys yet. */
   change: null as object | null,
 }));
 
@@ -126,6 +126,33 @@ describe('the page of the cabinet', () => {
     const time = async (search: string): Promise<string | undefined> => (await browser.load(search)).tap('Enter', 'Enter', 'Enter').text('time');
     expect(await time('?sound=0')).toBe('30');
     expect(await time('?sound=0&playticks=600')).toBe('10');
+  });
+
+  it('saves a change of GAME SETTINGS at once, and the next game uses it with no new load and after one', async () => {
+    browser.put({ keys: classic });
+    await browser.load('?sound=0');
+    // START, the page, five rows down to GAME TIME, and one choice to the left with the keys of `classic`.
+    browser.tap('Enter', 'F2', 'KeyS', 'KeyU', ...Array<string>(5).fill('KeyS'), 'KeyA');
+    expect(browser.text('value-game-time')).toBe('30 SECONDS');
+    expect(browser.stored).toEqual({ ...EMPTY_SETTINGS, keys: classic, game });
+    expect(browser.tap('F2', 'F2', 'Enter', 'Enter', 'Enter').text('time')).toBe('30');
+    expect((await browser.load('?sound=0')).tap('Enter', 'Enter', 'Enter').text('time')).toBe('30');
+  });
+
+  it('steps the game at the chosen speed, and the menus at 60 ticks in one second', async () => {
+    browser.put({ play: { ...play, speed: 'turbo2' } });
+    await browser.load('?sound=0');
+    const hook = (globalThis as unknown as { window: { __fb: { tick: number } } }).window.__fb;
+    const ticksOf = (frames: number): number => {
+      const before = hook.tick;
+      for (let i = 0; i < frames; i++) browser.frame();
+      return hook.tick - before;
+    };
+    // One frame of this browser is 20 ms, so 50 frames are one second.
+    expect(Math.abs(ticksOf(50) - 60)).toBeLessThanOrEqual(1);
+    browser.tap('Enter', 'Enter', 'Enter');
+    expect(browser.model.name).toBe('playing');
+    expect(Math.abs(ticksOf(50) - 84)).toBeLessThanOrEqual(1);
   });
 
   it('plays with the stored layout, and with `arrows` when the store has none', async () => {
