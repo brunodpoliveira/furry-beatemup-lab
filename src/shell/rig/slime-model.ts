@@ -10,10 +10,7 @@ import { placePod, POD_BONES, podMesh } from './slime-pod.ts';
 import { SLIME_STAND } from './slime-poses.ts';
 import { sampleSlime, type SlimeSample } from './slime-sampler.ts';
 import { SLIME_BONES } from './slime-skeleton.ts';
-import { freeTexture, outlineMaterial, type ToonLook } from './toon.ts';
-
-/** The width of the outline in units of the mesh geometry. The lab value, 0.004, is half a pixel at the camera distance of the game. */
-const OUTLINE = 0.009;
+import { freeTexture, type ToonLook } from './toon.ts';
 
 export interface SlimeLook {
   readonly body: Body;
@@ -83,7 +80,7 @@ function podSkin(body: THREE.BufferGeometry, { points: bodyPoints }: SlimeBind, 
     const at = Float32Array.from({ length: (points.length / 3) * 2 }, (_, i) => (i % 2 === 0 ? uv.getX(top) : uv.getY(top)));
     geometry.setAttribute('uv', new THREE.BufferAttribute(at, 2));
   }
-  return { geometry, boneNames: POD_BONES, rest, map, outline: outlineMaterial(OUTLINE) };
+  return { geometry, boneNames: POD_BONES, rest, map };
 }
 
 /** Binds a mesh that faces +x, as the 3D service gives it. */
@@ -94,7 +91,7 @@ export function slimeSource(source: THREE.BufferGeometry, map: THREE.Texture | n
   geometry.setAttribute('position', new THREE.BufferAttribute(bind.points, 3));
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(bind.index, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(bind.weight, 4));
-  const parts: SkinParts = { geometry, boneNames: SLIME_BONES, rest: bind.rest, map, outline: outlineMaterial(OUTLINE) };
+  const parts: SkinParts = { geometry, boneNames: SLIME_BONES, rest: bind.rest, map };
   const podParts = podSkin(geometry, bind, map);
   return {
     create: (look) => createSlime(parts, podParts, bind, look),

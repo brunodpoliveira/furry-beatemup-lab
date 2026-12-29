@@ -10,7 +10,7 @@ import { add, scale as scaleVec, type Triple } from './math.ts';
 import { STAND } from './poses.ts';
 import { sample, type Sample } from './sampler.ts';
 import { bodyLength, SKELETON, type Body, type LengthGroup, type RotJoint } from './skeleton.ts';
-import { freeTexture, outlineMaterial, toonMaterial, type Tint } from './toon.ts';
+import { freeTexture, outlineMaterial, toonMaterial, type Paint, type Tint } from './toon.ts';
 
 /** Our joint, and the bone of the model that it drives. A bone comes after its parent. */
 const DRIVE: readonly (readonly [RotJoint, string])[] = [
@@ -39,8 +39,6 @@ export const MODEL_BONES: readonly string[] = [...new Set([...DRIVE.map(([, bone
 
 /** The leg length of our skeleton, from the thigh to the foot. */
 const LEG_M = -(SKELETON.shinL.offset[1] + SKELETON.footL.offset[1]);
-/** The width of the outline in units of the mesh geometry (the lab value). */
-const OUTLINE = 0.0032;
 
 const boneName = (b: THREE.Object3D): string => b.name.replace(/^mixamorig:?/, '');
 
@@ -189,16 +187,17 @@ function skinnedBounds(top: THREE.Object3D, mesh: THREE.SkinnedMesh): THREE.Box3
   return box;
 }
 
-function createFighter(template: Template, outline: THREE.Material, look: FighterLook): FighterModel {
+function createFighter(template: Template, look: FighterLook): FighterModel {
   const root = cloneRig(template.root);
   const mesh = skinnedMesh(root);
   // A clone shares the inverse matrices with its source. Each fighter needs its own, because the body type changes them.
   const skeleton = new THREE.Skeleton(mesh.skeleton.bones, mesh.skeleton.boneInverses.map((m) => m.clone()));
   const bones = bonesByName(mesh);
   mesh.bind(skeleton, mesh.bindMatrix);
-  const toon = toonMaterial(look.color === undefined && template.map ? { map: template.map } : { color: look.color ?? 0xffffff });
+  const paint: Paint = look.color === undefined && template.map ? { map: template.map } : { color: look.color ?? 0xffffff };
+  const toon = toonMaterial(paint);
   mesh.material = toon.material;
-  const hull = new THREE.SkinnedMesh(mesh.geometry, outline);
+  const hull = new THREE.SkinnedMesh(mesh.geometry, outlineMaterial(paint));
   hull.position.copy(mesh.position);
   hull.quaternion.copy(mesh.quaternion);
   hull.scale.copy(mesh.scale);
@@ -253,9 +252,8 @@ function createFighter(template: Template, outline: THREE.Material, look: Fighte
 export async function loadFighterModel(url: string): Promise<FighterModelSource> {
   const gltf = await new GLTFLoader().loadAsync(url);
   const template = makeTemplate(gltf.scene);
-  const outline = outlineMaterial(OUTLINE);
   return {
-    create: (look) => createFighter(template, outline, look),
+    create: (look) => createFighter(template, look),
     dispose() {
       skinnedMesh(template.root).geometry.dispose();
       freeTexture(template.map);
