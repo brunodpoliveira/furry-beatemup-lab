@@ -1,13 +1,13 @@
 // The structural driver of the roster (task 0401) and the check of its scenario.
-// For each pair of a player kind and a dummy kind (`kindsOf`), the player walks, dashes, jumps and guards.
+// For each pair of a player kind and a dummy kind (`kindsOf`), the player walks, changes its plane, dashes, jumps and guards.
 // A player with moves also does its chain and its launcher on the dummy, and hits the guard of the dummy.
 
 import type { Button, FighterDef, Move, Rules, Style } from '../content/schema.ts';
-import { DUMMY, movementOf, mulPermille, PLAYER, stableStringify, type GameEvent, type Sign } from '../core/index.ts';
+import { DUMMY, movementOf, mulPermille, planeOf, PLAYER, stableStringify, type GameEvent, type Sign } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import { checkStuck } from './keys.ts';
 import type { SimResult } from './sim.ts';
-import { bothFree, contactOf, hasLaunch, TrainingBot, type Script } from './training.ts';
+import { bothFree, contactOf, hasLaunch, planesBeside, TrainingBot, type Script } from './training.ts';
 
 /** The fighters that stand for all fighters of a content. */
 export interface FighterKinds {
@@ -73,12 +73,14 @@ class RosterBot extends TrainingBot {
     }
   }
 
-  /** Away from the dummy, around in the depth, then into the push box of the dummy. */
+  /** Away from the dummy, one plane change to each side and back, then into the push box of the dummy. */
   private *walkPart(): Script {
-    const away = this.pick<Sign>([-1, 1]);
+    const home = planeOf(this.player.pos.z, this.ctx);
     yield* this.hold(-1, 0, [], this.int(10, 20));
-    yield* this.hold(0, away, [], this.int(8, 15));
-    yield* this.hold(0, -away as Sign, [], this.int(8, 15));
+    for (const plane of this.shuffle(planesBeside(this.player, this.ctx))) {
+      yield* this.changePlane(plane);
+      yield* this.changePlane(home);
+    }
     yield* this.hold(1, 0, []);
     yield* this.until(() => this.dummy.pos.x - this.player.pos.x <= contactOf(this.state, this.ctx).x);
     // The bodies touch here, so this part of the walk pushes the dummy.
@@ -224,7 +226,9 @@ export function checkRoster(result: SimResult, content: RosterContent): string[]
       const chain = chainOf(moves, player, dummy, content.rules);
       const mine = plays.filter((p) => p.player === player.id && p.dummy === dummy.id);
       if (mine.length !== 1) failures.push(`${player.id} against ${dummy.id}: ${mine.length} plays, and not 1`);
-      for (const p of mine) failures.push(...[...checkPair(p, chain, moves.find(hasLaunch), armored), ...(player.movement?.run ? checkRun(p) : [])].map((f) => `${player.id} against ${dummy.id}: ${f}`));
+      for (const p of mine) failures.push(...[
+        ...checkPair(p, chain, moves.find(hasLaunch), armored), ...checkPlanes(p, content.rules), ...(player.movement?.run ? checkRun(p) : []),
+      ].map((f) => `${player.id} against ${dummy.id}: ${f}`));
     }
   }
   const rejected = result.events.filter((e) => e.name === 'command_rejected');
@@ -240,6 +244,17 @@ function checkRun({ events }: PairPlay): string[] {
     ...(mine.some((e) => e.name === 'dash_started' && e.detail.run === true) ? [] : ['no run']),
     ...(mine.some((e) => e.name === 'jumped' && e.detail.kind === 'run') ? [] : ['no jump from a run']),
   ];
+}
+
+/** One whole plane change from the start plane to each side, and one back. */
+function checkPlanes({ events }: PairPlay, { planes: { startPlane, zTmm } }: Rules): string[] {
+  const mine = events.filter((e) => e.detail.fighter === PLAYER);
+  const done = mine.filter((e) => e.name === 'plane_change_started')
+    .filter((start) => mine.find((e) => e.name === 'plane_change_ended' && e.time > start.time)?.detail.reason === 'done')
+    .map((e) => `${e.detail.from} to ${e.detail.to}`);
+  return [startPlane - 1, startPlane + 1].filter((n) => zTmm[n] !== undefined)
+    .flatMap((n) => [`${startPlane} to ${n}`, `${n} to ${startPlane}`])
+    .filter((way) => !done.includes(way)).map((way) => `no plane change from ${way}`);
 }
 
 function checkPair({ events }: PairPlay, chain: readonly Move[], launcher: Move | undefined, armored: (m: Move) => boolean): string[] {

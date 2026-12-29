@@ -1,0 +1,101 @@
+// The bots and the three planes: they change the plane with the two plane buttons, and they push Up only in a flight or with the guard button.
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { BUTTON_ORDER, DUMMY, flightOf, PLAYER, type GameEvent, type InputState } from '../src/core/index.ts';
+import { findScenario, runScenario, SCENARIOS, type Scenario, type SimResult } from '../src/drivers/index.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const { startPlane } = ctx.content.rules.planes;
+const GUARD = 1 << BUTTON_ORDER.indexOf('guard');
+const PLANE_BUTTONS = (1 << BUTTON_ORDER.indexOf('plane-back')) | (1 << BUTTON_ORDER.indexOf('plane-front'));
+
+interface Watched {
+  readonly result: SimResult;
+  /** Each tick on which a fighter outside a flight holds Up with no guard button. */
+  readonly bareUps: readonly string[];
+}
+
+const memo = new Map<string, Watched>();
+
+/** One run with seed 1. It looks at the held input of each fighter on each tick, with the state that the bot saw. */
+function watch(scenario: Scenario): Watched {
+  const known = memo.get(scenario.name);
+  if (known) return known;
+  const bareUps: string[] = [];
+  const makeDriver: Scenario['makeDriver'] = (seed) => {
+    const driver = scenario.makeDriver?.(seed) ?? scenario.driver;
+    return {
+      name: driver.name,
+      structural: driver.structural,
+      commands(state, context, events) {
+        const commands = driver.commands(state, context, events);
+        for (const f of state.fighters) {
+          let held: InputState = f.input.held;
+          for (const c of commands) if (c.kind === 'input' && c.fighter === f.id) held = c;
+          const flies = !f.grounded && flightOf(f, context) !== undefined;
+          if (held.z === -1 && (held.buttons & GUARD) === 0 && !flies) bareUps.push(`tick ${state.tick}, fighter ${f.id}, ${f.status}`);
+        }
+        return commands;
+      },
+    };
+  };
+  const watched = { result: runScenario({ ...scenario, makeDriver }, 1, { ctx }), bareUps };
+  memo.set(scenario.name, watched);
+  return watched;
+}
+
+/** The plane changes of the player in the part of the script that has this tick: from the reset before it to the reset after it. */
+function changesNear(events: readonly GameEvent[], tick: number): string[] {
+  const resets = events.filter((e) => e.name === 'training_reset' && e.detail.cause === 'command').map((e) => e.time);
+  const from = resets.findLast((t) => t <= tick) ?? 0;
+  const to = resets.find((t) => t > tick) ?? Infinity;
+  return events.filter((e) => e.name === 'plane_changed' && e.detail.fighter === PLAYER && e.time >= from && e.time < to)
+    .map((e) => `${e.detail.from} to ${e.detail.to}`);
+}
+
+describe('the bots and the planes', () => {
+  it.each(SCENARIOS)('$name: no bot holds Up with no guard button outside a flight', (scenario) => {
+    expect(watch(scenario).bareUps).toEqual([]);
+  });
+
+  it('a bot pushes Up in a flight, so the test above sees that push', () => {
+    const ups = watch(findScenario('training-keys-protogen')).result.inputs
+      .filter(({ command: c }) => c.kind === 'input' && c.fighter === PLAYER && c.z === -1 && (c.buttons & GUARD) === 0);
+    expect(ups.length).toBeGreaterThan(0);
+  });
+
+  it.each(SCENARIOS.filter((s) => s.name.startsWith('training')))('$name: the player passes the dummy with one plane change away and one back', (scenario) => {
+    const { events } = watch(scenario).result;
+    const turns = events.filter((e) => e.name === 'facing_changed' && e.detail.fighter === PLAYER && e.detail.facing === -1);
+    const passes = turns.map((e) => changesNear(events, e.time)).filter((ways) => ways.length > 0);
+    expect(passes.length).toBeGreaterThan(0);
+    for (const ways of passes) {
+      expect([[`${startPlane} to 0`, `0 to ${startPlane}`], [`${startPlane} to 2`, `2 to ${startPlane}`]]).toContainEqual(ways);
+    }
+    const count = (name: GameEvent['name']): number => events.filter((e) => e.name === name).length;
+    expect(count('plane_changed')).toBe(2 * passes.length);
+    expect(count('plane_change_started')).toBe(count('plane_changed'));
+    expect(count('plane_change_refused')).toBe(0);
+    expect(events.filter((e) => e.name === 'plane_change_ended').every((e) => e.detail.reason === 'done')).toBe(true);
+  });
+
+  it('a press of a plane button comes with the stick in the middle and no other button', () => {
+    for (const name of ['training', 'training-keys', 'roster']) {
+      const presses = watch(findScenario(name)).result.inputs.flatMap(({ command: c }) => (c.kind === 'input' && (c.buttons & PLANE_BUTTONS) !== 0 ? [c] : []));
+      expect(presses.length, name).toBeGreaterThan(0);
+      for (const { fighter, x, z, buttons } of presses) {
+        expect({ fighter, x, z }).toEqual({ fighter: PLAYER, x: 0, z: 0 });
+        expect([1 << BUTTON_ORDER.indexOf('plane-back'), 1 << BUTTON_ORDER.indexOf('plane-front')]).toContain(buttons);
+      }
+    }
+    expect(watch(findScenario('training')).result.events.some((e) => e.name === 'plane_changed' && e.detail.fighter === DUMMY)).toBe(false);
+  });
+
+  it('no bot reads the walk speed in depth', () => {
+    const folder = new URL('../src/drivers/', import.meta.url);
+    const files = readdirSync(folder).filter((file) => file.endsWith('.ts'));
+    expect(files).toContain('keys.ts');
+    expect(files.filter((file) => readFileSync(new URL(file, folder), 'utf8').includes('walkSpeedZ'))).toEqual([]);
+  });
+});

@@ -4,8 +4,8 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, createRng, DUMMY, movementOf, nextInt, PLAYER, pushBox,
-  type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext, type WorldBox,
+  BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, nextInt, planeOf, PLAYER, pushBox,
+  type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import {
@@ -61,11 +61,15 @@ export function hasLaunch(m: Move): boolean {
   return m.stance === 'ground' && m.cancels.some((c) => c.into === 'jump');
 }
 
-/** The distance between the two fighters when their push boxes touch, along the stage and in the depth. */
-export function contactOf(state: GameState, ctx: StepContext): { x: number; z: number } {
-  const boxes = state.fighters.map((f) => pushBox(f, ctx));
-  const half = (size: (b: WorldBox) => number): number => boxes.reduce((sum, b) => sum + size(b), 0) >> 1;
-  return { x: half((b) => b.x1 - b.x0), z: half((b) => b.z1 - b.z0) };
+/** The distance along the stage between the two fighters when their push boxes touch. */
+export function contactOf(state: GameState, ctx: StepContext): { x: number } {
+  return { x: state.fighters.map((f) => pushBox(f, ctx)).reduce((sum, b) => sum + b.x1 - b.x0, 0) >> 1 };
+}
+
+/** The numbers of the planes next to the plane of this fighter: two for the middle plane, and one for each other plane. */
+export function planesBeside(f: FighterState, ctx: StepContext): number[] {
+  const plane = planeOf(f.pos.z, ctx);
+  return [plane - 1, plane + 1].filter((n) => ctx.content.rules.planes.zTmm[n] !== undefined);
 }
 
 function must<T>(value: T | undefined, what: string): T {
@@ -142,15 +146,12 @@ export class TrainingBot implements Driver {
     yield* this.reset();
     if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'refill' }];
     const distance = this.startDistance(m);
-    // The push boxes stop a walk through the dummy, so the bot goes around it in the depth.
-    const { walkSpeedZ, dashTapTicks } = movementOf(this.player, this.ctx);
-    const away = this.pick<Sign>([-1, 1]);
-    yield* this.hold(0, away, []);
-    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) > contactOf(this.state, this.ctx).z + 500);
+    // The push boxes stop a walk through the dummy, so the bot passes it on another plane.
+    const { dashTapTicks } = movementOf(this.player, this.ctx);
+    yield* this.changePlane(this.pick(planesBeside(this.dummy, this.ctx)));
     yield* this.hold(1, 0, []);
     yield* this.until(() => this.player.pos.x - this.dummy.pos.x >= distance);
-    yield* this.hold(0, -away as Sign, []);
-    yield* this.until(() => Math.abs(this.player.pos.z - this.dummy.pos.z) < walkSpeedZ);
+    yield* this.changePlane(planeOf(this.dummy.pos.z, this.ctx));
     yield* this.hold(-1, 0, [], 2);
     // The turn is a tap. The motion must not make a double tap with it.
     yield* this.hold(0, 0, [], dashTapTicks + this.int(1, 4));
@@ -261,6 +262,15 @@ export class TrainingBot implements Driver {
     yield* this.hold(this.player.facing, 0, []);
     yield* this.until(() => Math.abs(this.dummy.pos.x - this.player.pos.x) <= distance);
     yield* this.hold(0, 0, [], this.int(3, 8));
+  }
+
+  /** Goes to this plane with the plane buttons: one press for each plane on the way. The bot waits for the end of each change. */
+  protected *changePlane(to: number): Script {
+    const now = (): number => planeOf(this.player.pos.z, this.ctx);
+    for (let i = 0; i < this.ctx.content.rules.planes.zTmm.length && now() !== to; i++) {
+      yield* this.press([to < now() ? 'plane-back' : 'plane-front']);
+      yield* this.until(() => isFree(this.player));
+    }
   }
 
   /** One move with no combo. An air move gets its jump first. The part ends when the result of the move ends. */

@@ -72,6 +72,17 @@ describe('the check of the roster scenario', () => {
     expect(missing).toContain('tentacle against tentacle: 0 plays, and not 1');
   });
 
+  it.each([['1 to 0', 1, 0], ['0 to 1', 0, 1], ['1 to 2', 1, 2], ['2 to 1', 2, 1]] as const)('finds a plane change from %s that did not come', (way, from, to) => {
+    const without = edited((e) => (e.name === 'plane_change_started' && e.detail.from === from && e.detail.to === to ? null : e));
+    const { players, dummies } = kindsOf(ctx.content.fighters);
+    expect(check(without).sort()).toEqual(players.flatMap((p) => dummies.map((d) => `${p.id} against ${d.id}: no plane change from ${way}`)).sort());
+  });
+
+  it('finds a plane change that did not reach its end', () => {
+    expect(check(edited((e) => (e.name === 'plane_change_ended' ? { ...e, detail: { ...e.detail, reason: 'guard' } } : e))))
+      .toContain('fox against quad: no plane change from 1 to 0');
+  });
+
   it('finds an armor that did not work, and one that nobody has', () => {
     const none = check(edited((e) => (e.name === 'hit' ? { ...e, detail: { ...e.detail, armor: undefined } } : e)));
     expect(none).toContain(`fox against ${LARGE}: the armor did not take jab`);
