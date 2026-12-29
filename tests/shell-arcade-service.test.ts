@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  checkArcade, createCabinet, effectiveData, EMPTY_SETTINGS, firstRecord, playTime, ROW_SETTINGS, stepCabinet, withChoice,
+  checkArcade, createCabinet, effectiveData, EMPTY_SETTINGS, firstRecord, LAYOUT_INPUTS, playTime, ROW_SETTINGS, stepCabinet, withChoice,
   type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState, type ServiceRow, type SettingsRules, type StoredRecord,
 } from '../src/arcade/index.ts';
 import { BUTTONS } from '../src/content/schema.ts';
@@ -376,27 +376,73 @@ describe('the how to play page', () => {
     return screenModel(page, ctx, { width: 960, height: 720, pad, layout });
   };
   const names = (model: ScreenModel): string[] => model.lines.filter((l) => l.id.startsWith('button-')).map((l) => l.text);
-  /** The page shows the two plane buttons with the task `1116-arcade-plane-inputs`. Then each button is here. */
-  const SHOWN = BUTTONS.filter((b) => b !== 'plane-back' && b !== 'plane-front');
+  const areaOf = (model: ScreenModel, id: string): ReturnType<typeof lineArea> => {
+    const found = model.lines.find((l) => l.id === id);
+    if (!found) throw new Error(`no line "${id}"`);
+    return lineArea(found);
+  };
+  /** A layout with the longest key names. */
+  const LONG_CODES = [
+    'BracketLeft', 'BracketRight', 'ShiftRight', 'Backslash', 'Semicolon', 'NumpadMultiply', 'NumpadSubtract', 'NumpadDivide', 'NumpadDecimal',
+    'IntlBackslash', 'PageDown', 'ArrowLeftLong', 'Backquote', 'Backspace',
+  ];
+  const LONG: KeyLayout = Object.fromEntries(LAYOUT_INPUTS.map((input, i) => [LONG_CODES[i] ?? '', input]));
 
-  it('shows the stick and the eight buttons as shapes with the names of their keys', () => {
+  it('shows the stick and the ten buttons as shapes with the names of their keys', () => {
     const model = howto(false);
-    expect(model.boxes.filter((b) => b.id.startsWith('button-')).map((b) => b.id)).toEqual(SHOWN.map((b) => `button-${b}`));
+    expect(model.boxes.filter((b) => b.id.startsWith('button-')).map((b) => b.id)).toEqual(BUTTONS.map((b) => `button-${b}`));
     expect(model.boxes.filter((b) => b.id.startsWith('stick-'))).toHaveLength(6);
-    expect(names(model)).toEqual(['U', 'I', 'O', 'J', 'K', 'L', 'SPACE', 'SHIFT']);
+    expect(names(model)).toEqual(['U', 'I', 'O', 'J', 'K', 'L', 'SPACE', 'SHIFT', 'Q', 'E']);
     expect(['up', 'left', 'down', 'right'].map((d) => model.lines.find((l) => l.id === `key-${d}`)?.text)).toEqual(['W', 'A', 'S', 'D']);
   });
 
   it('shows the names of the controller while one is connected', () => {
     const model = howto(true);
-    expect(names(model)).toEqual(['X', 'Y', 'LT', 'A', 'B', 'RT', 'LS', 'LB+RB']);
+    expect(names(model)).toEqual(['X', 'Y', 'LT', 'A', 'B', 'RT', 'LS', 'LB+RB', 'LB', 'RB']);
     expect(model.lines.find((l) => l.id === 'stick')?.text).toBe('LEFT STICK');
     expect(model.lines.some((l) => l.id.startsWith('key-'))).toBe(false);
   });
 
   it('takes each name from the layout of the game', () => {
-    expect(SHOWN.map((button) => keyName(button))).toEqual(names(howto(false)));
-    expect(SHOWN.map(padName)).toEqual(names(howto(true)));
+    expect(BUTTONS.map((button) => keyName(button))).toEqual(names(howto(false)));
+    expect(BUTTONS.map(padName)).toEqual(names(howto(true)));
+  });
+
+  it.each([['keys', false], ['a controller', true]] as const)('shows JUMP at Up, CROUCH at Down and MOVE at the two sides, with %s', (_, pad) => {
+    const model = howto(pad);
+    expect(['jump-up', 'crouch', 'move-left', 'move-right'].map((id) => model.lines.find((l) => l.id === id)?.text)).toEqual(['JUMP', 'CROUCH', 'MOVE', 'MOVE']);
+    const [up, down, left, right] = (['up', 'down', 'left', 'right'] as const).map((d) => boxOf(model, `stick-${d}`)) as [Box, Box, Box, Box];
+    const [jump, crouch] = [areaOf(model, 'jump-up'), areaOf(model, 'crouch')];
+    expect(jump.y1).toBeLessThan(up.y);
+    expect(crouch.y0).toBeGreaterThan(down.y + down.height);
+    for (const area of [jump, crouch]) expect(Math.abs((area.x0 + area.x1) / 2 - (up.x + up.width / 2))).toBeLessThanOrEqual(1);
+    expect(areaOf(model, 'move-left').x1).toBeLessThan(left.x);
+    expect(areaOf(model, 'move-right').x0).toBeGreaterThan(right.x + right.width);
+  });
+
+  it.each([['keys', false], ['a controller', true]] as const)('shows BACK over the button to the back plane and FRONT over the other one, with %s', (_, pad) => {
+    const model = howto(pad);
+    expect(model.lines.find((l) => l.id === 'plane')?.text).toBe('PLANE');
+    for (const [i, button, text] of [[0, 'plane-back', 'BACK'], [1, 'plane-front', 'FRONT']] as const) {
+      expect(model.lines.find((l) => l.id === `plane-${i}`)?.text).toBe(text);
+      const [area, shape] = [areaOf(model, `plane-${i}`), boxOf(model, `button-${button}`)];
+      expect(area.y1).toBeLessThan(shape.y);
+      expect(Math.abs((area.x0 + area.x1) / 2 - (shape.x + shape.width / 2))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('says in one line why a player changes the plane', () => {
+    for (const pad of [false, true]) expect(howto(pad).lines.map((l) => l.text)).toContain('CHANGE THE PLANE TO DODGE OR TO FLANK');
+  });
+
+  it.each([['keys', false, KEYMAP], ['a controller', true, KEYMAP], ['the longest key names', false, LONG]] as const)('puts no word over a shape, and no text out of its place, with %s', (_, pad, layout) => {
+    const model = howto(pad, layout);
+    expect(problems(model)).toEqual([]);
+    for (const text of model.lines.filter((l) => !l.id.startsWith('button-'))) {
+      const a = lineArea(text);
+      const hit = model.boxes.filter((b) => a.x0 < b.x + b.width && b.x < a.x1 && a.y0 < b.y + b.height && b.y < a.y1);
+      expect(hit.map((b) => b.id), text.id).toEqual([]);
+    }
   });
 
   it('has its texts in the right places, with keys and with a controller', () => {
@@ -407,7 +453,7 @@ describe('the how to play page', () => {
 
   it('shows the names of the layout of the page', () => {
     const model = withLayout('arrows');
-    expect(names(model)).toEqual(['A', 'S', 'D', 'Z', 'X', 'C', 'SPACE', 'SHIFT']);
+    expect(names(model)).toEqual(['A', 'S', 'D', 'Z', 'X', 'C', 'SPACE', 'SHIFT', 'Q', 'E']);
     expect(['up', 'left', 'down', 'right'].map((d) => model.lines.find((l) => l.id === `key-${d}`)?.text)).toEqual(['↑', '←', '↓', '→']);
     expect([keyName('up', LAYOUTS.arrows), keyName('lp', LAYOUTS.arrows), keyName('guard', LAYOUTS.arrows)]).toEqual(['↑', 'A', 'SHIFT']);
     expect(withLayout('classic')).toEqual(howto(false));

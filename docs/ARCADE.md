@@ -53,13 +53,37 @@ A cabinet has the game controls and three more buttons.
 
 | Input | Keyboard | Controller (standard mapping) |
 |---|---|---|
-| Stick, six attack buttons, jump, guard | As in the training room (GDD, section 4) | As in the training room |
+| Stick, six attack buttons, jump, guard, two plane buttons | As in the training room. See "The controls of a fight" below. | As in the training room |
 | START | Enter, and Digit1 | Start (button 9) |
 | COIN | Digit5 | Back or Select (button 8) |
 | SERVICE | F2 | none |
 
 - A menu reads a button one time for each press, not while it is held.
 - In a menu, any of the six attack buttons is the "take" button.
+
+### The controls of a fight
+
+**Proposal, not confirmed by Bruno.** Task 1116 wrote this part, 2026-12-29. These points are canon (`docs/RULINGS.md`, rounds 18 and 24):
+
+- Up is the jump, and Down is the crouch.
+- `Q` and `E` change the plane, and `Space` stays a jump key.
+- LB and RB change the plane on the controller.
+
+A fight has 14 inputs: the four directions of the stick and ten buttons. The keys and the controller buttons come from `src/shell/input.ts`.
+
+| Input | Layout `arrows` | Layout `classic` | Controller |
+|---|---|---|---|
+| Move along the stage | Left and right arrow | A, D | Left stick or D-pad |
+| Jump | Up arrow, or Space | W, or Space | Up, or the click of the left stick (LS) |
+| Crouch | Down arrow | S | Down |
+| Punches: light, medium, heavy | A, S, D | U, I, O | X, Y, LT |
+| Kicks: light, medium, heavy | Z, X, C | J, K, L | A, B, RT |
+| Guard and lock | Left Shift | Left Shift | LB and RB together |
+| To the back plane | Q | Q | LB |
+| To the front plane | E | E | RB |
+
+- A menu reads Up and Down as the stick. The two plane buttons do nothing in a menu.
+- The page CONTROLS changes each key (section 24). A controller has no remap.
 
 ## 5. Coins and credits
 
@@ -133,7 +157,7 @@ All words are data in `content/arcade.json`. All are capitals.
 | The title | `FUR & IRON`, and under it `REPRISAL`. Not a placeholder: Bruno chose it (`docs/RULINGS.md`, rounds 19 and 20). |
 | The notice | (C) 2026 RFAB GAMES. ALL RIGHTS RESERVED. / ALL CHARACTERS IN THIS GAME ARE ORIGINAL. |
 | The hit counter | HITS, in `words.playing.hits`. A word has 1 to 6 characters of the bold font. |
-| The how to play page | The stick, the six buttons, jump and guard, and three lines: chain light to heavy, launch and follow, a quarter circle for a special move. |
+| The how to play page | The stick, the ten buttons, and four lines: chain light to heavy, launch and follow, change the plane, a quarter circle for a special move. Section 17 has the page. |
 
 ### The bold texts of the title, the select screen and the end screen
 
@@ -400,8 +424,20 @@ The controller:
 
 The how to play page:
 
-- PROPOSED: the stick and the eight buttons are shapes, with the key name on or near each one. The words LIGHT, MEDIUM, HEAVY, PUNCH, KICK, JUMP and GUARD say what they do. The three lines of the design stand below.
+- PROPOSED: the stick and the ten buttons are shapes, with the key name on or near each one. The words LIGHT, MEDIUM, HEAVY, PUNCH, KICK, JUMP and GUARD say what they do. The four lines of section 10 stand below.
 - PROPOSED: while a controller with the standard mapping is connected, the page shows the controller names. The names come from the layout in `src/shell/input.ts`.
+
+### The stick and the planes on the how to play page
+
+**Proposal, not confirmed by Bruno.** Task 1116 built it, 2026-12-29.
+
+- The stick has JUMP at Up, CROUCH at Down, and MOVE at its left and at its right.
+- JUMP is also over the jump button, because the two inputs jump.
+- The two plane buttons are under the kicks, in a row with the name PLANE. BACK is over the button to the back plane, and FRONT is over the button to the front plane.
+- One line says why a player uses them: `CHANGE THE PLANE TO DODGE OR TO FLANK`.
+- The words are data, in `words.howto` of `content/arcade.json`. The places are in `HOWTO` of `controls-model.ts`.
+- A key name that is too long for its place shows cut. A left key has 5 letters, and an attack key or a plane key has 6. A preset has no such name, but a custom layout can have one.
+- A test checks the page with the two presets, with a controller and with the longest key names. No word is out of the picture, over another word or over a shape.
 
 ## 18. The headless run
 
