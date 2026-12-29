@@ -145,8 +145,8 @@ describe('the key driver', () => {
       expect(inputs.length).toBeGreaterThan(200);
       for (const { command, keys } of inputs) expect(command).toEqual({ kind: 'input', fighter: PLAYER, ...inputFromKeys(keys ?? new Set()) });
       expect(frames.flatMap((f) => [...f.keys]).every((code) => KEYMAP[code] !== undefined)).toBe(true);
-      // The bot uses each key but the two plane keys: no rule reads them before the task `1106`.
-      const used = Object.keys(KEYMAP).filter((code) => KEYMAP[code] !== 'plane-back' && KEYMAP[code] !== 'plane-front');
+      // Up is in the full turn and in a flight only, and the fox has neither.
+      const used = Object.keys(KEYMAP).filter((code) => KEYMAP[code] !== 'up');
       expect(new Set(frames.flatMap((f) => [...f.keys]))).toEqual(new Set(used));
 
       for (const code of Object.keys(KEYMAP)) {

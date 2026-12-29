@@ -68,7 +68,10 @@ class EasyBot extends TrainingBot {
     }
   }
 
-  /** The two buttons and the stick go down on the same tick, so the stick alone starts nothing. */
+  /**
+   * The two buttons and the stick go down on the same tick, so the stick alone starts nothing.
+   * With the slot `up`, the guard button goes down too. No bot pushes Up without it outside a flight, and the slot does not read it.
+   */
   private *chordPart(stance: Stance, chord: Chord, slot: EasySlot): Script {
     if (stance === 'air') {
       yield* this.press(['jump']);
@@ -77,7 +80,8 @@ class EasyBot extends TrainingBot {
     }
     const x = slot === 'side' ? this.pick<Sign>([-1, 1]) : 0;
     const z = slot === 'up' ? -1 : slot === 'down' ? 1 : 0;
-    yield* this.hold(x, z, this.ctx.content.rules.easy[chord], this.int(1, 2));
+    const buttons = this.ctx.content.rules.easy[chord];
+    yield* this.hold(x, z, slot === 'up' ? [...buttons, 'guard'] : buttons, this.int(1, 2));
     yield* this.hold(0, 0, []);
   }
 

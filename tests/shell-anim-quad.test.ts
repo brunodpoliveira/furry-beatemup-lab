@@ -127,8 +127,8 @@ describe('the pose for a core state', () => {
     let state: GameState = createGame({ seed: 1, dummyFighter: 'quad' }, ctx);
     const seen = new Set<FighterStatus>();
     let holds = 0;
-    // The key script throws the dummy for the first time at tick 1688.
-    for (let i = 0; i < 1700; i++) {
+    // The first throw of the key script comes late, and its tick changes with the script. So the fight goes on until the throw.
+    for (let i = 0; i < 1700 || (!seen.has('thrown') && i < 4000); i++) {
       const before = state.fighters[DUMMY];
       const next = keyFrameCommands(player.next(state, ctx), held, state);
       held = next.held;

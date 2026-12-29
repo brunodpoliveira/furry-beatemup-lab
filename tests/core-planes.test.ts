@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RulesSchema } from '../src/content/schema.ts';
 import {
-  createGame, isFree, makeContext, planeGap, planeOf, planeZ, reachHalf, samePlane, startPoint, type FighterStatus, type GameState,
+  createGame, isFree, makeContext, planeGap, planeOf, planeZ, PLAYER, reachHalf, samePlane, startPoint, type FighterStatus, type GameState,
 } from '../src/core/index.ts';
 import { runScenario, SCENARIOS, type Driver } from '../src/drivers/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
@@ -84,15 +84,19 @@ describe('the names of the plane change', () => {
     expect([-1, 0, 4, 10, 11, 1.5].filter(accepts)).toEqual([0, 4, 10]);
   });
 
-  it('has no new value in 600 ticks of the scenario training: no rule sets one yet', () => {
+  it('has a new value in 700 ticks of the scenario training only in a plane change of the player: no rule sets another one yet', () => {
     const scenario = SCENARIOS.find((s) => s.name === 'training');
     if (!scenario) throw new Error('no scenario training');
     const faults: string[] = [];
     let states = 0;
+    let changing = 0;
     const check = (state: GameState): void => {
       states += 1;
       for (const f of state.fighters) {
-        if (NEW_STATUSES.includes(f.status) || f.planeTo !== -1 || f.shoveTicks !== 0 || f.combo.shoves !== 0) {
+        // The bot changes its plane to pass the dummy. The target plane is there in that status only.
+        const changes = f.id === PLAYER && f.status === 'plane';
+        if (changes) changing += 1;
+        if ((NEW_STATUSES.includes(f.status) && !changes) || (f.planeTo !== -1) !== changes || f.shoveTicks !== 0 || f.combo.shoves !== 0) {
           faults.push(`tick ${state.tick}: fighter ${f.id} has ${f.status}, ${f.planeTo}, ${f.shoveTicks}, ${f.combo.shoves}`);
         }
       }
@@ -107,13 +111,14 @@ describe('the names of the plane change', () => {
     });
     const make = scenario.makeDriver;
     const watched = {
-      ...scenario, ticks: 600, driver: watch(scenario.driver), ...(make ? { makeDriver: (seed: number) => watch(make(seed)) } : {}),
+      ...scenario, ticks: 700, driver: watch(scenario.driver), ...(make ? { makeDriver: (seed: number) => watch(make(seed)) } : {}),
     };
     const result = runScenario(watched, 1, { ctx: real });
     check(result.finalState);
     expect(faults).toEqual([]);
-    expect(states).toBe(601);
-    // The run has a fight, so the check is not empty.
+    expect(states).toBe(701);
+    // The run has a whole plane change and a fight, so the check is not empty.
+    expect(changing).toBeGreaterThanOrEqual(17);
     expect(result.events.some((e) => e.name === 'hit')).toBe(true);
   });
 });

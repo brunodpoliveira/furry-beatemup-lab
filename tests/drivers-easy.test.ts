@@ -39,11 +39,14 @@ describe('the easy driver', () => {
     expect(first.inputs.at(-1)?.tick ?? 0).toBeLessThan(scenario.ticks - 300);
   });
 
-  it('presses only the two chords together, and only `lp` and the jump alone', () => {
+  it('presses only the two chords together, and only `lp` and the jump alone, and it adds the guard to a chord with Up', () => {
     const bits = (buttons: readonly string[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.findIndex((o) => o === b)), 0);
     const { special, hyper } = content.rules.easy;
-    const held = first.inputs.flatMap(({ command: c }) => (c.kind === 'input' && c.fighter === PLAYER && c.buttons !== 0 ? [c.buttons] : []));
-    expect(new Set(held)).toEqual(new Set([bits(special), bits(hyper), bits(['lp']), bits(['jump'])]));
+    const held = (up: boolean): Set<number> => new Set(first.inputs.flatMap(({ command: c }) =>
+      (c.kind === 'input' && c.fighter === PLAYER && c.buttons !== 0 && (c.z === -1) === up ? [c.buttons] : [])));
+    expect(held(false)).toEqual(new Set([bits(special), bits(hyper), bits(['lp']), bits(['jump'])]));
+    const withUp = tables.flatMap(({ easy }) => STANCES.flatMap((stance) => CHORDS.filter((chord) => easy[stance][chord].neutral ?? easy[stance][chord].up)));
+    expect(held(true)).toEqual(new Set(withUp.map((chord) => bits([...content.rules.easy[chord], 'guard']))));
   });
 
   it('gives an auto combo with enough hits in each style', () => {

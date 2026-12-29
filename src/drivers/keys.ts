@@ -8,7 +8,7 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, PLAYER,
+  BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, planeOf, PLAYER,
   type Command, type DummyMode, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
   type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
@@ -24,7 +24,7 @@ import {
   airShots, armoredMoves, borrowMoves, flightMoves, healingMoves, hitsForArmor, lentMove, warpsThrough,
 } from './signature.ts';
 import type { SimResult } from './sim.ts';
-import { bothFree, checkTraining, contactOf, partsFor } from './training.ts';
+import { bothFree, checkTraining, contactOf, partsFor, planesBeside } from './training.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
 const SEED_SALT = 0x4b45_0205;
@@ -298,12 +298,11 @@ class TrainingFingers implements KeyPlayer {
   private *leftPart(m: Move): Script {
     yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
     const distance = this.startDistance(m);
-    // The push boxes stop a walk through the dummy, so the player goes around it in the depth.
-    const { walkSpeedZ, dashTapTicks } = movementOf(this.player, this.ctx);
-    const away = this.pick<Sign>([-1, 1]);
-    yield* this.holdUntil(0, away, () => Math.abs(this.player.pos.z - this.dummy.pos.z) > contactOf(this.state, this.ctx).z + 500);
+    // The push boxes stop a walk through the dummy, so the player passes it on another plane.
+    const { dashTapTicks } = movementOf(this.player, this.ctx);
+    yield* this.changePlane(this.pick(planesBeside(this.dummy, this.ctx)));
     yield* this.holdUntil(1, 0, () => this.player.pos.x - this.dummy.pos.x >= distance);
-    yield* this.holdUntil(0, -away as Sign, () => Math.abs(this.player.pos.z - this.dummy.pos.z) < walkSpeedZ);
+    yield* this.changePlane(planeOf(this.dummy.pos.z, this.ctx));
     yield* this.hold(-1, 0, [], this.int(...QUICK_TAP));
     // The turn is a tap. The motion must not make a double tap with it.
     yield* this.rest(dashTapTicks + this.int(1, 4));
@@ -611,6 +610,15 @@ class TrainingFingers implements KeyPlayer {
   private *walkTo(distance: number): Script {
     yield* this.holdUntil(this.player.facing, 0, () => Math.abs(this.dummy.pos.x - this.player.pos.x) <= distance);
     yield* this.rest(this.int(3, 8));
+  }
+
+  /** Goes to this plane with the plane keys: one tap for each plane on the way. The player waits for the end of each change. */
+  private *changePlane(to: number): Script {
+    const now = (): number => planeOf(this.player.pos.z, this.ctx);
+    for (let i = 0; i < this.ctx.content.rules.planes.zTmm.length && now() !== to; i++) {
+      yield* this.tap([to < now() ? 'plane-back' : 'plane-front']);
+      for (let t = 0; t < WAIT_CAP && !isFree(this.player); t++) yield RELEASED;
+    }
   }
 
   /** One move with no combo. An air move gets its jump first. */
