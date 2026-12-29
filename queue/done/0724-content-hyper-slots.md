@@ -94,3 +94,10 @@ The acceptance items, from the design text:
 - The task `0721-core-hyper-contact` changed the damage of the hypers: all hits of one hyper use the combo scale at its first hit. Its builder asks for a correction of the old numbers in `docs/styles/leech.md` (288, 405), `docs/styles/grappler.md` (411), `docs/styles/bruiser.md` (374), `docs/styles/shadow.md` (313, 404) and `docs/styles/beamtech.md` (301, 386, 397). Read the new numbers from the content tests of your `main`.
 
 ## Open questions
+
+## Runner report (2026-12-29T17:06:56.745Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-140343-verify-1291691 (192.5 s, 368.3 CPU s))
+- Run folder: runs/task-0724-content-hyper-slots/20261229-135026
+- Time: 16.5 min. Tokens: 2.93 M.
