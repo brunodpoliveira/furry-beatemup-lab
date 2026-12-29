@@ -125,6 +125,8 @@ describe('the bits of a button mask', () => {
   it.each([[8, 'plane-back'], [9, 'plane-front']] as const)('gives one press for bit %i, and drops it after the buffer ticks', (bit, button) => {
     let state = createGame({ seed: 1 }, ctx);
     const presses = () => state.fighters[PLAYER]?.input.presses;
+    // No plane change starts in a hit stun, so nothing uses the press.
+    Object.assign(state.fighters[PLAYER]!, { status: 'hitstun', ticksLeft: 10 * rules.bufferTicks });
     state = step(state, [{ kind: 'input', fighter: PLAYER, x: 0, z: 0, buttons: 1 << bit }], ctx).state;
     const press = { button, tick: 0, used: false, stopTicks: 0 };
     for (let i = 0; i < rules.bufferTicks; i++) {

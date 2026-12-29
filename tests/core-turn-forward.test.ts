@@ -324,16 +324,22 @@ describe('an attack press with the stick on the other side', () => {
   it.each(PLANE_BUTTONS)('a press of %s is no attack press: the fighter turns in its movement, as with no press', (button) => {
     for (const look of LOOKS) {
       // The guard button goes up on the tick of the turn. The movement ends the guard first, and a turn before a move comes before that.
+      // The fighter stands on the last plane of that side, so the press starts no plane change and the fighter stays free.
       const eventsWith = (buttons: readonly Button[]): string[] => {
-        const sim = new Sim('brawler', look).hold(REST, ['guard']);
+        const sim = new Sim('brawler', look);
+        sim.f.pos.z = rules.planes.zTmm.at(button === 'plane-back' ? 0 : -1)!;
+        sim.hold(REST, ['guard']);
         const before = sim.events.length;
         sim.hold(BEHIND, buttons, 1);
         expect([sim.turns, sim.f.facing]).toEqual([[-1], -look]);
         return sim.events.slice(before).map((e) => e.name);
       };
       expect(eventsWith([])).toEqual(['status_changed', 'facing_changed']);
-      expect(eventsWith([button])).toEqual(eventsWith([]));
+      expect(eventsWith([button])).toEqual(['plane_change_refused', ...eventsWith([])]);
       expect(eventsWith([NORMAL_BUTTON])[0]).toBe('facing_changed');
+      // A press that starts a plane change makes no turn at all.
+      const change = new Sim('brawler', look).hold(BEHIND, [button], 1);
+      expect([change.f.status, change.turns, change.f.facing]).toEqual(['plane', [], look]);
     }
   });
 

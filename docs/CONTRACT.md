@@ -89,10 +89,10 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `grab_connected` | attacker, target, moveId, hide (true: the target has no body for the hold), holdTicks. After "on hit, grab", the `hit` comes before it on the same tick. | core: hits |
 | `grab_missed` | attacker, moveId. It comes on the last active frame, when the move took no target. For a grab with more than one active frame, it comes one time: in a hit stop on that frame, it waits for the end of the stop. A landing before that frame gives no event. Two fighters that grab each other on their last active frame both emit it. A strike or a rush with grab data does not emit it. | core: hits |
 | `grab_ended` | attacker, target, moveId, hide, end (`throw`, `slam`, `release`, `pin`, or `broken`: a hit took the move of the attacker) | core: hits |
-| `plane_change_started` | fighter, from, to (plane numbers: 0 back, 1 middle, 2 front). Tick 1 of a plane change. | core, not yet: see "The names of the plane change" below |
-| `plane_changed` | fighter, from, to. Tick 7 of a plane change. It also comes on the tick when a shove or the pull of a hold moves a target to another plane. | core, not yet |
-| `plane_change_ended` | fighter, plane (where it is), reason (`done`: tick 17, or a move that starts from tick 12, `hit`, `grab`, `guard`: a press of the guard button in the startup, `move`: the start of a shove in the startup) | core, not yet |
-| `plane_change_refused` | fighter, side (`back` or `front`). The tick of a press toward a plane that is not there. | core, not yet |
+| `plane_change_started` | fighter, from, to (plane numbers: 0 back, 1 middle, 2 front). Tick 1 of a plane change. | core: movement. See "The plane change" below. |
+| `plane_changed` | fighter, from, to. Tick 7 of a plane change. It also comes on the tick when a shove or the pull of a hold moves a target to another plane. | core: movement. Not yet for a shove and a hold. |
+| `plane_change_ended` | fighter, plane (where it is), reason (`done`: tick 17, or a move that starts from tick 12, `hit`, `grab`, `guard`: a press of the guard button in the startup, `move`: the start of a shove in the startup) | core: movement (`done`, `guard`), moves (`done` for a move that starts). Not yet: `hit`, `grab` and `move`. |
+| `plane_change_refused` | fighter, side (`back` or `front`). A press toward a plane that is not there. It comes on the first tick on which a change can start. | core: movement |
 | `plane_miss` | attacker, target, moveId. The box of a strike crosses the body in x and y, but not in z. It comes on the first active frame of the hit window. It changes no state. | core, not yet |
 | `guard_failed` | attacker, target, moveId, level (`low`: it beats the stand guard, `over`: it beats the crouch guard). It comes before the `hit` event of that hit. | core, not yet |
 | `shoved` | attacker, target, moveId, from, to (plane numbers), slide (`moved`, `edge`: the target is on the last plane of that side, `combo`: a second shove in one combo). It comes on the tick of the hit. With `edge` and `combo`, the target gets a knockdown and no slide. With `edge`, `to` is equal to `from`. A guarded hit, a hit that armor takes and a hit on a target in the air give no `shoved`. | core, not yet |
@@ -222,7 +222,7 @@ Proposal, not confirmed by Bruno (task 0722). `docs/GDD.md`, section 7, has the 
 
 ### The names of the plane change
 
-Proposal, not confirmed by Bruno (task 1101). The seven events from `plane_change_started` to `shoved` are part of this proposal. No rule sets these names or emits these events yet. Later tasks add the rules.
+Proposal, not confirmed by Bruno (task 1101). The seven events from `plane_change_started` to `shoved` are part of this proposal. The rules of "The plane change" below set `plane` and `planeTo`, and they emit the first four events. Later tasks add the rules for the other names.
 
 - `FighterStatus` has three new values: `plane` (a plane change), `jumpstart` (the startup of a jump) and `crouch`. Of these three, only `crouch` is free (`isFree`).
 - `FighterState.planeTo` is the number of the plane to which the fighter goes, or -1.
@@ -233,6 +233,31 @@ Proposal, not confirmed by Bruno (task 1101). The seven events from `plane_chang
 - `src/core/planes.ts` gives the plane of a z value. It reads `rules.planes`.
 - In the pose tables of the shell, `crouch` and `jumpstart` show the clip of `neutral`, and `plane` shows the clip of `dash`.
 - The state version is 14 since this change.
+
+### The plane change
+
+Proposal, not confirmed by Bruno (task 1106). Only two numbers have his word: 17 ticks with no guard, and an attack from tick 12 (`docs/RULINGS.md`, round 24). No rule adds state, so the state version stays 14.
+
+The code is in `src/core/movement.ts`. The start of a move in the recovery is in `src/core/moves.ts`. The times are `rules.planes.change`.
+
+| Tick | Phase | What the fighter does |
+|---|---|---|
+| 1 to 3 | startup | It stays at its z. |
+| 4 to 11 | travel | It goes to the z of the target plane, and it arrives on tick 11. |
+| 12 to 17 | recovery | A move can start. |
+| 18 | after the change | It is free. |
+
+- A press of `plane-back` starts a change to the plane with the next lower number. `plane-front` goes to the next higher number.
+- The change starts from the statuses `neutral`, `guard`, `crouch` and `dash` on the ground. A run is a `dash`. In each other status, the press waits in the buffer.
+- The status is `plane` for 17 ticks, and `planeTo` is the target. `ticksLeft` goes down from 17, and it is 0 after tick 17. As with a stun, `movementTick` gives the status `neutral` on the next tick.
+- One step of the travel is the distance that is left, divided by the travel ticks that are left. So the fighter arrives exactly from each z.
+- In the change, the stick does not move or turn the fighter, and there is no jump and no guard. A new change, a jump and the guard start on tick 18.
+- A press toward a plane that is not there starts nothing, and so do the two buttons on one tick. These presses leave the buffer. A dash goes on.
+- With presses of the two buttons on two ticks, the older press counts first.
+- A new press of the guard button in the startup ends the change. The press must come with the plane press or after it. A press in a freeze or a hit stop counts on the first tick after it.
+- A move that starts in the recovery keeps the facing and ends the change.
+- `pushTick` sets `planeTo` to -1 for a fighter with another status. So it is -1 on the next tick after a hit or a grab, also in a hit stop. The fighter stays at its z then, and no `plane_change_ended` comes. A later task adds the two.
+- `startPoint` in `src/core/training.ts` reads `rules.planes.startPlane`. So a `training-reset` puts each fighter on the start plane.
 
 ## 4. Budgets
 

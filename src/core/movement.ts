@@ -1,15 +1,20 @@
-// Movement in the belt: walk, depth, facing and lock, guard status, dash, back dash, jump, gravity, friction, walls (GDD, sections 5 and 6).
+// Movement in the belt: walk, depth, facing and lock, guard status, dash, back dash, jump, gravity, friction, walls (GDD, sections 5 and 6),
+// and the plane change (docs/CONTRACT.md, "The plane change").
 // The signatures are part of the M2 contract.
 
 import type { Flight, Move } from '../content/schema.ts';
 import { buffedSpeed, endFlight, flightOf } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
-import type { FighterState, GameState, InputSample, Sign, StepContext } from './contracts/types.ts';
+import type { ButtonPress, FighterState, FighterStatus, GameState, InputSample, Sign, StepContext } from './contracts/types.ts';
 import { isRunning, movementOf } from './context.ts';
 import { emit } from './emit.ts';
 import { clamp, mulPermille, overlap, pushBox } from './geometry.ts';
 import { freshPresses, isHeld, usePresses } from './input.ts';
+import { planeOf, planeZ } from './planes.ts';
 import { setStatus } from './status.ts';
+
+/** The statuses on the ground from which a plane change can start. */
+const PLANE_CHANGE_FROM: readonly FighterStatus[] = ['neutral', 'guard', 'crouch', 'dash'];
 
 /**
  * One tick of movement for one fighter that is not in hit stop.
@@ -18,9 +23,11 @@ import { setStatus } from './status.ts';
  */
 export function movementTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   if (f.status === 'thrown') return;
+  if (isPlaneChangeOver(f)) leavePlaneChange(state, f, 'neutral', events);
   const flight = f.grounded ? undefined : flightOf(f, ctx);
   if (isRunning(f, ctx) && f.input.held.x !== f.facing) stopRun(state, f, events);
-  if (f.grounded && (f.status === 'neutral' || f.status === 'guard')) freeTick(state, f, ctx, events);
+  if (f.status === 'plane' || startPlaneChange(state, f, ctx, events)) planeTick(state, f, ctx, events);
+  else if (f.grounded && (f.status === 'neutral' || f.status === 'guard')) freeTick(state, f, ctx, events);
   else if (f.grounded && f.status === 'dash') tryJump(state, f, ctx, events);
   else if (f.status === 'air' && canAirJump(f, ctx) && freshPresses(f.input).includes('jump')) startAirJump(state, f, ctx, events);
   else if (f.status === 'air') {
@@ -35,6 +42,94 @@ export function movementTick(state: GameState, f: FighterState, ctx: StepContext
   // The slide has the speed and the friction of a push on a target, so an armored hit opens the same distance as a normal one.
   f.pos.x += f.recoilX;
   f.recoilX = slowDown(f.recoilX, movementOf(f, ctx).friction);
+}
+
+/**
+ * Starts a plane change from the oldest fresh press of a plane button, when the status of the fighter permits it.
+ * A press toward a plane that is not there starts nothing, and so do the two buttons on one tick. These presses are used too.
+ */
+function startPlaneChange(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): boolean {
+  if (!f.grounded || !PLANE_CHANGE_FROM.includes(f.status)) return false;
+  const fresh = f.input.presses.filter((p) => !p.used && (p.button === 'plane-back' || p.button === 'plane-front'));
+  const [first] = fresh;
+  if (!first) return false;
+  const together = fresh.filter((p) => p.tick === first.tick);
+  for (const press of together) press.used = true;
+  if (together.some((p) => p.button !== first.button)) return false;
+
+  const back = first.button === 'plane-back';
+  const { zTmm, change } = ctx.content.rules.planes;
+  const from = planeOf(f.pos.z, ctx);
+  const to = from + (back ? -1 : 1);
+  if (to < 0 || to >= zTmm.length) {
+    emit(state, events, 'plane_change_refused', { fighter: f.id, side: back ? 'back' : 'front' });
+    return false;
+  }
+  // Only a guard press that comes with the plane press or after it can end the change (`planeTick`).
+  for (const press of f.input.presses) if (press.button === 'guard' && press.tick < first.tick) press.used = true;
+  f.vel = { x: 0, y: 0, z: 0 };
+  f.planeTo = to;
+  setStatus(state, f, 'plane', change.startupTicks + change.travelTicks + change.recoveryTicks, events);
+  emit(state, events, 'plane_change_started', { fighter: f.id, from, to });
+  return true;
+}
+
+/**
+ * One tick of a plane change: the startup, the travel and the recovery (`rules.planes.change`). `groundTick` adds the speed.
+ * The tick that starts the change is the first of its ticks. As with a stun, the fighter is free on the tick after the last one.
+ * In the travel, each step is an equal part of the way that is left, so the fighter comes exactly to its plane from each z.
+ */
+function planeTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const { travelTicks, recoveryTicks } = ctx.content.rules.planes.change;
+  // 1 is the first tick of the travel. The startup comes before it.
+  const travelTick = travelTicks + recoveryTicks - f.ticksLeft + 1;
+  if (travelTick < 1 && f.input.presses.some((p) => p.button === 'guard' && isNewPress(p, f, state.tick))) {
+    leavePlaneChange(state, f, 'guard', events);
+    emit(state, events, 'plane_change_ended', { fighter: f.id, plane: planeOf(f.pos.z, ctx), reason: 'guard' });
+    return;
+  }
+  const way = planeZ(f.planeTo, ctx) - f.pos.z;
+  const travels = travelTick >= 1 && travelTick <= travelTicks;
+  f.vel.z = travels ? Math.trunc(way / (travelTicks - travelTick + 1)) || 0 : 0; // Never -0.
+  // The first tick with half of the way or more behind the fighter.
+  if (travelTick === (travelTicks + 1) >> 1) {
+    emit(state, events, 'plane_changed', { fighter: f.id, from: f.planeTo - Math.sign(way), to: f.planeTo });
+  }
+  f.ticksLeft -= 1;
+  if (f.ticksLeft === 0) tellPlaneChangeDone(state, f, events);
+}
+
+/** True: the press is not used, and it came on this tick or in the stop ticks right before it. */
+function isNewPress(press: ButtonPress, f: FighterState, tick: number): boolean {
+  return !press.used && tick - press.tick === f.input.stopTicks - press.stopTicks;
+}
+
+/** True: the last tick of a plane change is over, so the fighter is free on this tick. */
+export function isPlaneChangeOver(f: FighterState): boolean {
+  return f.status === 'plane' && f.ticksLeft === 0;
+}
+
+/** True: the fighter is in the recovery of a plane change or after it, so a move can start. */
+export function canMoveFromPlaneChange(f: FighterState, ctx: StepContext): boolean {
+  return f.status === 'plane' && f.ticksLeft <= ctx.content.rules.planes.change.recoveryTicks;
+}
+
+/** A move starts and ends the plane change, if there is one. The caller sets the status. */
+export function endPlaneChange(state: GameState, f: FighterState, events: GameEvent[]): void {
+  if (f.status !== 'plane') return;
+  // The last tick of the change gave the event already.
+  if (!isPlaneChangeOver(f)) tellPlaneChangeDone(state, f, events);
+  f.planeTo = -1;
+}
+
+function leavePlaneChange(state: GameState, f: FighterState, to: 'neutral' | 'guard', events: GameEvent[]): void {
+  f.planeTo = -1;
+  setStatus(state, f, to, 0, events);
+}
+
+/** The travel is over, so the fighter is on its target plane. */
+function tellPlaneChangeDone(state: GameState, f: FighterState, events: GameEvent[]): void {
+  emit(state, events, 'plane_change_ended', { fighter: f.id, plane: f.planeTo, reason: 'done' });
 }
 
 /** The held input of a free fighter on the ground: guard, turn, jump, dash, then the walk speed. */
@@ -361,8 +456,12 @@ function takeOff(
   emit(state, events, 'jumped', { fighter: f.id, vx: f.vel.x, kind });
 }
 
-/** After all fighters moved: push boxes of fighters on the ground do not overlap, and every fighter stays inside the room. */
+/**
+ * After all fighters moved: push boxes of fighters on the ground do not overlap, and every fighter stays inside the room.
+ * It also clears the target plane of a fighter that a hit or a grab took out of its plane change: it runs in a hit stop too.
+ */
 export function pushTick(state: GameState, ctx: StepContext, _events: GameEvent[]): void {
+  for (const f of state.fighters) if (f.status !== 'plane') f.planeTo = -1;
   const fighters = state.fighters.filter((f) => f.status !== 'thrown');
   // The walls come first, so a fighter that walked into a wall counts from the wall. `separate` keeps both in the room.
   for (const f of fighters) keepInRoom(f, ctx);
