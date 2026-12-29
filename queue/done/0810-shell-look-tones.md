@@ -23,7 +23,7 @@ The toon material shows each color as four flat tones with a hue shift (L1 to L8
 
 Start:
 
-- This is the second run of the task. The first run made the complete work, and its verify is CLEAN. It ended as `partial` only because its shell refused `python3`. The lead measured item 5 on its picture `fox.png`: a mean saturation of 63 percent, and 100 percent for the light dots. So item 5 passes.
+- This is the third run of the task. The first run made the complete work, and its verify is CLEAN. It ended as `partial` only because its shell refused `python3`. The second run passed each item, and then a proof picture of the runner failed: the graphics card had no free memory. The lead repaired that: the page now draws on the processor when the card is in use. The lead measured item 5 on its picture `fox.png`: a mean saturation of 63 percent, and 100 percent for the light dots. So item 5 passes.
 - Start from `main`, and bring back the three files of the first run. They are in the commit `0e06720` of this repo: `git show 0e06720:src/shell/rig/tones.ts`, `git show 0e06720:src/shell/rig/toon.ts` and `git show 0e06720:tests/shell-rig-tones.test.ts`. Write each file with the same text. Do not design the work again.
 - Its report is `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0810-shell-look-tones/20261229-020437/builder-report.md`. Check that `git diff 0e06720 -- src/shell/rig tests/shell-rig-tones.test.ts` is empty, and then run the proofs again: verify, the pictures and `fb perf`.
 - The pictures of all 17 fighters of the first run are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0810-shell-look-tones/shots/`, in the folders `20261229-021829-shots-833449` and `20261229-021712-shots-832473`. They show the same code. So name them in the report for item 4, and take only the pictures of the fox and of the flash again.
@@ -55,7 +55,8 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Read `nvidia-smi`, wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -75,10 +76,9 @@ The acceptance items, from the design text:
 
 ## Open questions
 
-## Runner report (2026-12-29T06:22:09.616Z)
+## Runner report (2026-12-29T06:43:15.759Z)
 
-- Result: FAILED
-- Reason: proof failed: "pnpm fb shots --shot fox 'p1=fox&p2=dummy&seed=1&skip=30&pause=1'" (exit 1), see proof-3.log
-- Run folder: runs/task-0810-shell-look-tones/20261229-030201
-- Time: 20.1 min. Tokens: 1.76 M.
-- The branch task/0810-shell-look-tones stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-033928-verify-868812 (226.5 s, 350.9 CPU s))
+- Run folder: runs/task-0810-shell-look-tones/20261229-032527
+- Time: 17.8 min. Tokens: 1.77 M.
