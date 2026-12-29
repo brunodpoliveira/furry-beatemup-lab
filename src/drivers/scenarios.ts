@@ -7,6 +7,7 @@ import stylesJson from '../../content/styles.json';
 import { CONTENT_FILES, type ContentBundle, type Move } from '../content/schema.ts';
 import { makeContext, PLAYER, TICK_HZ, type StepContext } from '../core/index.ts';
 import type { Driver } from './driver.ts';
+import { checkEasy, makeEasyDriver } from './easy.ts';
 import { checkRange, GROUND_COMBO, type CannotDo, type StartData } from './holds.ts';
 import type { FighterChoice, SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
@@ -158,6 +159,15 @@ export const SCENARIOS: readonly Scenario[] = [
     driver: makeSpeciesDriver(1),
     makeDriver: makeSpeciesDriver,
     check: (result) => checkSpecies(result, rosterContent(), SPECIES_PARTNERS),
+  },
+  {
+    name: 'easy-keys',
+    description: 'Task 0711: the easy mode of each style. Each chord with each stick slot, and repeated presses of lp for the auto lists.',
+    // The script takes about 12,800 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+    ticks: 225 * TICK_HZ,
+    driver: makeEasyDriver(1),
+    makeDriver: makeEasyDriver,
+    check: (result) => checkEasy(result, rosterContent()),
   },
 ];
 
