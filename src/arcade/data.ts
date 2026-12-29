@@ -10,7 +10,12 @@ export const ATTRACT_PAGES = ['title', 'demo', 'scores', 'howto'] as const;
 export const COIN_MODES = ['free', 'one', 'two'] as const;
 export const SELFTEST_ROWS = ['rom', 'ram', 'video', 'sound', 'input', 'backup-data'] as const;
 export const SERVICE_ROWS = [
-  'coin-mode', 'bookkeeping', 'input-test', 'sound-test', 'screen-test', 'clear-data', 'exit',
+  'coin-mode', 'game-settings', 'controls', 'bookkeeping', 'input-test', 'sound-test', 'screen-test', 'clear-data', 'exit',
+] as const;
+/** The rows of the page GAME SETTINGS. */
+export const SETTING_ROWS = [
+  'input-mode', 'game-speed', 'mode-select', 'turbo-ticks', 'turbo2-ticks', 'game-time', 'opponent', 'opponent-action', 'meter-at-start',
+  'meter-mode', 'factory-settings',
 ] as const;
 export const INPUT_MODES = ['easy', 'manual'] as const;
 export const SPEEDS = ['normal', 'turbo', 'turbo2'] as const;
@@ -44,9 +49,9 @@ const CountsSchema = z.strictObject({
   bestScore: nat,
 });
 
-/** The same schema for each of the eight game buttons. */
-function eachButton<T extends z.ZodType>(schema: T): Record<(typeof BUTTONS)[number], T> {
-  return Object.fromEntries(BUTTONS.map((button) => [button, schema])) as Record<(typeof BUTTONS)[number], T>;
+/** The same schema for each name of a list, for example for each of the eight game buttons. */
+function each<const K extends string, T extends z.ZodType>(names: readonly K[], schema: T): Record<K, T> {
+  return Object.fromEntries(names.map((name) => [name, schema])) as Record<K, T>;
 }
 
 const WordsSchema =z.strictObject({
@@ -57,7 +62,7 @@ const WordsSchema =z.strictObject({
   demo: word,
   scores: z.strictObject({ title: word, rank: word, name: word, score: word, fighter: word }),
   /** The names of the controls on the input test. */
-  controls: z.strictObject({ stick: word, start: word, coin: word, buttons: z.strictObject(eachButton(word)) }),
+  controls: z.strictObject({ stick: word, start: word, coin: word, buttons: z.strictObject(each(BUTTONS, word)) }),
   howto: z.strictObject({
     title: word,
     /** What the stick and each group of buttons do. `padStick` is the name of the stick of a controller. */
@@ -79,6 +84,17 @@ const WordsSchema =z.strictObject({
     noSound: word, page: word,
     /** SCREEN TEST. `{width}` and `{height}` are the size of the frame in pixels. */
     frame: word,
+    /** GAME SETTINGS: its rows, and the words of their choices. `again` asks for the second press on FACTORY SETTINGS. */
+    settings: z.strictObject({
+      help: word, again: word, rows: rowsOf(SETTING_ROWS),
+      inputMode: z.strictObject(each(INPUT_MODES, word)),
+      speed: z.strictObject(each(SPEEDS, word)),
+      setup: z.strictObject({ on: word, off: word }),
+      opponentMode: z.strictObject(each(OPPONENT_MODES, word)),
+      meterMode: z.strictObject(each(METER_MODES, word)),
+      /** `{seconds}` is the game time. `{bars}` is the meter at the start, and `{most}` is the full meter. */
+      time: word, meter: word,
+    }),
     counts: z.strictObject({ coinsIn: word, creditsUsed: word, gamesStarted: word, gamesFinished: word, playTicks: word, bestScore: word }),
   }),
 });
@@ -164,6 +180,7 @@ export type InputMode = (typeof INPUT_MODES)[number];
 export type SpeedId = (typeof SPEEDS)[number];
 export type SelftestRow = (typeof SELFTEST_ROWS)[number];
 export type ServiceRow = (typeof SERVICE_ROWS)[number];
+export type SettingRow = (typeof SETTING_ROWS)[number];
 export type ScoreRow = Readonly<z.infer<typeof ScoreRowSchema>>;
 export type Counts = Readonly<z.infer<typeof CountsSchema>>;
 

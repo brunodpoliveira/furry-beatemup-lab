@@ -137,6 +137,8 @@
       "frame": "{width} X {height} PIXELS",
       "rows": [
         { "id": "coin-mode", "label": "COIN MODE" },
+        { "id": "game-settings", "label": "GAME SETTINGS" },
+        { "id": "controls", "label": "CONTROLS" },
         { "id": "bookkeeping", "label": "BOOKKEEPING" },
         { "id": "input-test", "label": "INPUT TEST" },
         { "id": "sound-test", "label": "SOUND TEST" },
@@ -144,6 +146,30 @@
         { "id": "clear-data", "label": "CLEAR DATA" },
         { "id": "exit", "label": "EXIT" }
       ],
+      "settings": {
+        "help": "STICK, ATTACK - CHANGE   SERVICE - BACK",
+        "again": "PRESS AGAIN TO RESET",
+        "rows": [
+          { "id": "input-mode", "label": "INPUT MODE" },
+          { "id": "game-speed", "label": "GAME SPEED" },
+          { "id": "mode-select", "label": "MODE SELECT" },
+          { "id": "turbo-ticks", "label": "TURBO TICKS" },
+          { "id": "turbo2-ticks", "label": "TURBO 2 TICKS" },
+          { "id": "game-time", "label": "GAME TIME" },
+          { "id": "opponent", "label": "OPPONENT" },
+          { "id": "opponent-action", "label": "OPPONENT ACTION" },
+          { "id": "meter-at-start", "label": "METER AT START" },
+          { "id": "meter-mode", "label": "METER MODE" },
+          { "id": "factory-settings", "label": "FACTORY SETTINGS" }
+        ],
+        "inputMode": { "easy": "EASY", "manual": "MANUAL" },
+        "speed": { "normal": "NORMAL", "turbo": "TURBO", "turbo2": "TURBO 2" },
+        "setup": { "on": "ON", "off": "OFF" },
+        "opponentMode": { "stand": "STAND", "jump": "JUMP", "guard-all": "GUARD ALL", "guard-after-first": "GUARD AFTER HIT" },
+        "meterMode": { "normal": "NORMAL", "refill": "REFILL" },
+        "time": "{seconds} SECONDS",
+        "meter": "{bars} OF {most} BARS"
+      },
       "counts": {
         "coinsIn": "COINS IN",
         "creditsUsed": "CREDITS USED",

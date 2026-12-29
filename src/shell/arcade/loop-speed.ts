@@ -1,0 +1,12 @@
+// How fast the page steps the cabinet (docs/ARCADE.md, section 23). Pure.
+
+import type { ArcadeData, CabinetState } from '../../arcade/index.ts';
+import { TICK_HZ } from '../../core/index.ts';
+
+/**
+ * The ticks of the cabinet in one real second: the speed of the game while its clock counts, and 60 in each other case.
+ * `data` has the settings of the player (`effectiveContext`).
+ */
+export function loopTicks({ screen }: Pick<CabinetState, 'screen'>, { play }: Pick<ArcadeData, 'play'>): number {
+  return screen.phase === 'playing' && !screen.timeUp ? play.speeds[screen.speed] : TICK_HZ;
+}

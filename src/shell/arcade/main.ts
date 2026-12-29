@@ -3,7 +3,7 @@
 
 import arcadeJson from '../../../content/arcade.json';
 import {
-  checkArcade, createCabinet, layoutOf, makeDemoPilot, rosterOf, stepCabinet,
+  checkArcade, createCabinet, effectiveContext, layoutOf, makeDemoPilot, rosterOf, stepCabinet,
   type ArcadeData, type CabinetState, type CabinetStep, type HeldInput,
 } from '../../arcade/index.ts';
 import { createGame, makeContext, type GameState, type StepContext } from '../../core/index.ts';
@@ -12,15 +12,16 @@ import { createEffects } from '../effects.ts';
 import { createFeel, type Feel } from '../feel.ts';
 import { recordFrame, type ShellHook } from '../hook.ts';
 import type { KeyLayout } from '../input.ts';
-import { ticksDue } from '../loop.ts';
 import { createSettingsStore } from '../settings-store.ts';
 import { beamPan, SOUND_NAMES, soundCues } from '../sound-cues.ts';
 import { createSound } from '../sound.ts';
+import { frameTicks } from '../speed.ts';
 import { createView } from '../view.ts';
 import { createCabinetSound } from './cabinet-sound.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from './cabinet-sounds.ts';
 import { fighterFeel, onlyPlayer } from './fighter-view.ts';
 import { cabinetInput, isCabinetKey } from './keys.ts';
+import { loopTicks } from './loop-speed.ts';
 import { parseArcadeOptions, withOptions } from './options.ts';
 import { createCabinetPad, padPressed } from './pad.ts';
 import { screenModel, type ScreenModel } from './screen-model.ts';
@@ -218,13 +219,9 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     const before = pad;
     pad = readPad();
     if (padPressed(before, pad)) wake();
-    if (paused) {
-      accMs = 0;
-    } else {
-      const due = ticksDue(accMs, dt);
-      accMs = due.accMs;
-      for (let i = 0; i < due.ticks; i++) oneTick();
-    }
+    const due = frameTicks(accMs, dt, loopTicks(cabinet, effectiveContext(cabinet, ctx).data), paused);
+    accMs = due.accMs;
+    for (let i = 0; i < due.ticks; i++) oneTick();
     const model = screenModel(cabinet, ctx, pageInfo());
     drawFight(model);
     screens.draw(model);

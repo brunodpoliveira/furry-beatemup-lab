@@ -9,7 +9,9 @@ import {
 import { checkStored, firstRecord, type AttractPage, type Counts, type ServiceRow, type StoredRecord } from './data.ts';
 import { effectiveContext, holdsTitle, isPaid } from './readout.ts';
 import { moveCursor, rosterOf, selectCount } from './roster.ts';
-import { EMPTY_SETTINGS, type SettingsPart, type SettingsRecord } from './settings.ts';
+import {
+  EMPTY_SETTINGS, factorySettings, ROW_SETTINGS, withChoice, type ChoiceRow, type SettingsPart, type SettingsRecord,
+} from './settings.ts';
 import type {
   ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, Screen, ScreenOf, TrailEntry,
 } from './types.ts';
@@ -150,6 +152,7 @@ function at<T>(list: readonly T[], index: number): T {
   return item;
 }
 
+/** A fight with no setting of the player: the demo, and the model of the select screen. */
 function newFight(playerFighter: string, dummyFighter: string, seed: number, ctx: ArcadeContext): GameState {
   return createGame({ seed, playerFighter, dummyFighter }, ctx.core);
 }
@@ -249,7 +252,7 @@ function showPage(t: Tick, page: AttractPage): void {
 
 function attractStep(t: Tick, screen: ScreenOf<'attract'>): void {
   const { press, ctx, next } = t;
-  if (press.service) return enter(t, { phase: 'service', ticks: 0, cursor: 0, open: null, clear: 'idle', sound: null });
+  if (press.service) return enter(t, { phase: 'service', ticks: 0, cursor: 0, open: null, row: 0, clear: 'idle', sound: null });
   if (press.start && payGame(t)) {
     const first = modelFight(at(rosterOf(ctx), 0), ctx);
     return enter(t, { phase: 'select', ticks: 0, cursor: 0, fight: first });
@@ -286,9 +289,14 @@ function selectStep(t: Tick, screen: ScreenOf<'select'>): void {
 
 function startGame(t: Tick, fighterId: string): void {
   emit(t, 'fighter_taken', { fighterId });
-  const { opponent, seed } = t.ctx.data.game;
-  const fight = newFight(fighterId, opponent, seed, t.ctx);
-  enter(t, { phase: 'playing', ticks: 0, fighterId, score: 0, fight, timeUp: false, staleButtons: t.input.buttons & ATTACK_MASK });
+  const { core, data: { game, play } } = t.ctx;
+  const fight = createGame({
+    seed: game.seed, playerFighter: fighterId, dummyFighter: game.opponent,
+    playerInputMode: play.inputMode, playerMeter: game.meterBars * core.content.rules.meter.barPoints,
+  }, core);
+  enter(t, {
+    phase: 'playing', ticks: 0, fighterId, score: 0, fight, speed: play.speed, timeUp: false, staleButtons: t.input.buttons & ATTACK_MASK,
+  });
   count(t, { gamesStarted: 1 });
   emit(t, 'game_started', { fighterId });
 }
@@ -302,11 +310,20 @@ function playingStep(t: Tick, screen: ScreenOf<'playing'>): void {
     return;
   }
   const staleButtons = screen.staleButtons & t.input.buttons;
-  const fight = stepFight(t, screen.fight, playerCommands(t.input, staleButtons, screen.fight));
+  const modes = screen.ticks === 0 ? modeCommands(screen.fight, game) : [];
+  const fight = stepFight(t, screen.fight, [...modes, ...playerCommands(t.input, staleButtons, screen.fight)]);
   const score = screen.score + t.coreEvents.reduce((sum, e) => sum + hitPoints(e, t.ctx), 0);
   const timeUp = ticks >= game.ticks;
   t.next.screen = { ...screen, ticks, fight, score, staleButtons, timeUp };
   if (timeUp) emit(t, 'time_up', { score });
+}
+
+/** The commands of the first tick. The game config has no dummy mode and no meter mode. */
+function modeCommands({ training }: GameState, { opponentMode, meterMode }: ArcadeContext['data']['game']): Command[] {
+  const commands: Command[] = [];
+  if (opponentMode !== training.dummyMode) commands.push({ kind: 'set-dummy-mode', mode: opponentMode });
+  if (meterMode !== training.meterMode) commands.push({ kind: 'set-meter-mode', mode: meterMode });
+  return commands;
 }
 
 /** The core `input` command of the player, when the held input is not the one that the core knows. */
@@ -390,7 +407,9 @@ function serviceStep(t: Tick, before: ScreenOf<'service'>): void {
   if (press.service) {
     if (!screen.open) return powerOn(t);
     emit(t, 'service_row', { row: screen.open, value: 'closed' });
-    screen = { ...screen, open: null };
+    screen = { ...screen, open: null, clear: 'idle' };
+  } else if (screen.open === 'game-settings') {
+    return settingsStep(t, screen);
   } else if (!screen.open) {
     const { rows } = t.ctx.data.words.service;
     if (press.z !== 0) {
@@ -414,10 +433,12 @@ function takeRow(t: Tick, screen: ScreenOf<'service'>, row: ServiceRow): void {
       emit(t, 'service_row', { row, value: coinMode });
       return;
     }
+    case 'game-settings':
+    case 'controls':
     case 'bookkeeping':
     case 'input-test':
     case 'screen-test':
-      next.screen = { ...screen, open: row };
+      next.screen = { ...screen, open: row, row: 0 };
       emit(t, 'service_row', { row, value: 'open' });
       return;
     case 'sound-test': {
@@ -440,4 +461,41 @@ function takeRow(t: Tick, screen: ScreenOf<'service'>, row: ServiceRow): void {
       emit(t, 'service_row', { row, value: 'power-on' });
       return powerOn(t);
   }
+}
+
+/** The page GAME SETTINGS. When the stick goes two ways on one tick, only left or right counts, as on the select screen. */
+function settingsStep(t: Tick, before: ScreenOf<'service'>): void {
+  const { press } = t;
+  const { rows } = t.ctx.data.words.service.settings;
+  let screen = before;
+  if (press.z !== 0 && press.x === 0) {
+    screen = { ...screen, row: around(screen.row, press.z, rows.length), clear: 'idle' };
+    emit(t, 'cursor_moved', { where: 'settings', index: screen.row });
+  }
+  t.next.screen = screen;
+  const row = at(rows, screen.row).id;
+  if (row === 'factory-settings') {
+    if (press.attack) takeFactory(t, screen);
+  } else if (press.x !== 0 || press.attack) {
+    changeSetting(t, row, press.x || 1);
+  }
+}
+
+/** Gives the setting its next choice, or the one before. A setting that a URL option gave does not change. */
+function changeSetting(t: Tick, row: ChoiceRow, move: -1 | 1): void {
+  const { next, ctx: { data, core, locked } } = t;
+  const { key, now, choices } = ROW_SETTINGS[row];
+  if (locked.includes(key)) return;
+  const list = choices(data, core.content.fighters.map((f) => f.id));
+  const choice = at(list, around(list.indexOf(now(data)), move, list.length));
+  next.settings = withChoice(next.settings, row, choice);
+  emit(t, 'service_row', { row, value: String(choice) });
+}
+
+/** The second press takes away each choice for the game. */
+function takeFactory(t: Tick, screen: ScreenOf<'service'>): void {
+  const clear = screen.clear === 'confirm' ? 'cleared' : 'confirm';
+  if (clear === 'cleared') t.next.settings = factorySettings(t.next.settings);
+  t.next.screen = { ...screen, clear };
+  emit(t, 'service_row', { row: 'factory-settings', value: clear });
 }

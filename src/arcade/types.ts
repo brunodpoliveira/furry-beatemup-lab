@@ -2,7 +2,7 @@
 // The state is plain data: integers, strings, booleans, arrays, plain objects and null.
 
 import type { Command, GameEvent, GameState, InputState, StepContext } from '../core/index.ts';
-import type { ArcadeData, AttractPage, CoinMode, SelftestRow, ServiceRow, StoredRecord } from './data.ts';
+import type { ArcadeData, AttractPage, CoinMode, SelftestRow, ServiceRow, SettingRow, SpeedId, StoredRecord } from './data.ts';
 import type { CustomLayout, LayoutId, SettingKey, SettingsPart, SettingsRecord } from './settings.ts';
 
 /** What the player holds on one tick. The cabinet finds a new press itself. */
@@ -18,7 +18,7 @@ export interface CabinetInput extends Readonly<HeldInput> {
 }
 
 /** The service rows that open a page. */
-export type ServicePage = Extract<ServiceRow, 'bookkeeping' | 'input-test' | 'screen-test'>;
+export type ServicePage = Extract<ServiceRow, 'game-settings' | 'controls' | 'bookkeeping' | 'input-test' | 'screen-test'>;
 
 /** What the cabinet shows now. `ticks` counts the ticks in this phase, or on this attract page. */
 export type Screen =
@@ -32,6 +32,8 @@ export type Screen =
   | { readonly phase: 'select'; readonly ticks: number; readonly cursor: number; readonly fight: GameState }
   | {
     readonly phase: 'playing'; readonly ticks: number; readonly fighterId: string; readonly score: number; readonly fight: GameState;
+    /** Only the page reads the speed. One step of the cabinet is one tick at each speed. */
+    readonly speed: SpeedId;
     /** True: the clock is at 0. The fight stands, and TIME UP shows. */
     readonly timeUp: boolean;
     /** The attack buttons that the player holds since before the game. They do nothing until their release. */
@@ -50,7 +52,9 @@ export type Screen =
     readonly phase: 'service'; readonly ticks: number; readonly cursor: number;
     /** The open page, or null at the top level. */
     readonly open: ServicePage | null;
-    /** CLEAR DATA: `confirm` waits for the second press. */
+    /** The index of the row under the cursor of the page GAME SETTINGS. */
+    readonly row: number;
+    /** CLEAR DATA and FACTORY SETTINGS: `confirm` waits for the second press. */
     readonly clear: 'idle' | 'confirm' | 'cleared';
     /** The last sound of the sound test, or null. */
     readonly sound: string | null;
@@ -88,7 +92,7 @@ export interface CabinetEventDetails {
   selftest_row: { row: SelftestRow; text: string };
   coin_in: { coins: number; credits: number; halves: number };
   credit_used: { credits: number };
-  cursor_moved: { where: 'select' | 'service' | 'initials'; index: number };
+  cursor_moved: { where: 'select' | 'service' | 'settings' | 'initials'; index: number };
   fighter_taken: { fighterId: string };
   demo_started: { fighterId: string; seed: number };
   game_started: { fighterId: string };
@@ -96,7 +100,8 @@ export interface CabinetEventDetails {
   game_finished: { score: number; rank: number };
   initial_taken: { index: number; letter: string };
   table_changed: { rank: number; name: string; score: number };
-  service_row: { row: ServiceRow; value: CoinMode | 'open' | 'closed' | 'confirm' | 'cleared' | 'power-on' | (string & {}) };
+  /** A row of the menu or of the page GAME SETTINGS. For a setting, `value` is the new choice as a text. */
+  service_row: { row: ServiceRow | SettingRow; value: CoinMode | 'open' | 'closed' | 'confirm' | 'cleared' | 'power-on' | (string & {}) };
   sound_test: { name: string };
   /** One event for each part that changed. `settings` is the full record. */
   settings_changed: { part: SettingsPart; settings: SettingsRecord };

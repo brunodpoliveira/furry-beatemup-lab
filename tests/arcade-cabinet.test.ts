@@ -483,11 +483,11 @@ describe('the service menu', () => {
     atTitle().wait(600).press(SERVICE).screen('service');
   });
 
-  it('moves the cursor over its seven rows, and goes round', () => {
+  it('moves the cursor over its nine rows, and goes round', () => {
     const p = atService().press(UP);
-    expect(p.screen('service').cursor).toBe(6);
+    expect(p.screen('service').cursor).toBe(8);
     expect(p.press(DOWN, DOWN).screen('service').cursor).toBe(1);
-    expect(p.named('cursor_moved').map((d) => `${d.where} ${d.index}`)).toEqual(['service 6', 'service 0', 'service 1']);
+    expect(p.named('cursor_moved').map((d) => `${d.where} ${d.index}`)).toEqual(['service 8', 'service 0', 'service 1']);
   });
 
   it('changes the coin mode, and stores it', () => {
@@ -498,7 +498,8 @@ describe('the service menu', () => {
     expect(p.named('data_changed').map((d) => d.data.coinMode)).toEqual(modes);
   });
 
-  it.each(['bookkeeping', 'input-test', 'screen-test'])('opens the page of %s, and the service button goes back', (id) => {
+  // tests/arcade-game-settings.test.ts has the page GAME SETTINGS.
+  it.each(['controls', 'bookkeeping', 'input-test', 'screen-test'])('opens the page of %s, and the service button goes back', (id) => {
     const p = row(atService(), id).press(TAKE);
     expect(p.screen('service').open).toBe(id);
     const { cursor } = p.screen('service');
@@ -620,8 +621,11 @@ describe('the whole loop', () => {
   /** The whole loop with real inputs only. */
   function playLoop(): Player {
     const p = new Player().wait(630);
-    // The service menu puts the cabinet in the mode `one`. Then a full power-on comes.
-    p.press(SERVICE, TAKE, SERVICE).wait(630);
+    // The service menu puts the cabinet in the mode `one`, and GAME SETTINGS puts the game in the manual input mode.
+    // In the easy mode, repeated presses end with a jump over the dummy, and this player never turns round.
+    // Then a full power-on comes.
+    p.press(SERVICE, TAKE, DOWN, TAKE, RIGHT, SERVICE, SERVICE).wait(630);
+    expect(p.state.settings.play.inputMode).toBe('manual');
     p.press(START); // No credit: nothing.
     p.press(COIN, START, RIGHT, TAKE);
     p.hold(RIGHT, 40);

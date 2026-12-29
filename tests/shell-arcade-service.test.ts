@@ -89,10 +89,10 @@ const used: StoredRecord = {
 };
 
 describe('the top level', () => {
-  it('shows the seven rows in the order of the design, with the cursor on the first one', () => {
+  it('shows the nine rows in the order of the design, with the cursor on the first one', () => {
     const { model } = new Menu();
     expect(model.lines.filter((l) => l.id.startsWith('row-')).map((l) => l.text))
-      .toEqual(['COIN MODE', 'BOOKKEEPING', 'INPUT TEST', 'SOUND TEST', 'SCREEN TEST', 'CLEAR DATA', 'EXIT']);
+      .toEqual(['COIN MODE', 'GAME SETTINGS', 'CONTROLS', 'BOOKKEEPING', 'INPUT TEST', 'SOUND TEST', 'SCREEN TEST', 'CLEAR DATA', 'EXIT']);
     expect(goldOf(model, 'row-')).toEqual(['COIN MODE']);
     expect(model.cursor).toBe(0);
   });
