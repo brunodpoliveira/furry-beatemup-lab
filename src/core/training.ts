@@ -7,7 +7,7 @@ import {
   type Command, type DummyPlace, type FighterState, type GameState, type StepContext, type Vec3,
 } from './contracts/types.ts';
 import { emit, reject } from './emit.ts';
-import { endFollow, startJump } from './movement.ts';
+import { endFollow, startGroundJump } from './movement.ts';
 import { planeZ } from './planes.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -167,7 +167,7 @@ function dummyAct(state: GameState, dummy: FighterState, ctx: StepContext, event
     case 'jump':
       // Nothing moves in a freeze, so no jump starts in it.
       if (state.freeze === 0 && dummy.grounded && dummy.status === 'neutral' && dummy.statusTicks >= dummyJumpGapTicks) {
-        startJump(state, dummy, 0, ctx, events);
+        startGroundJump(state, dummy, ctx, events);
       }
       return;
     case 'guard-all':

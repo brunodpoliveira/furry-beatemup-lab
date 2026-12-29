@@ -34,6 +34,8 @@ export function movementTick(state: GameState, f: FighterState, ctx: StepContext
     if (flight && f.airDashTicks === 0) turn(state, f, events);
     tryAirDash(state, f, ctx, events);
   }
+  // Also on the tick that starts the startup: it is the first of its ticks.
+  if (f.status === 'jumpstart') jumpStartTick(state, f, ctx, events);
 
   // A jump that starts on this tick moves on this tick too.
   if (f.grounded) groundTick(state, f, ctx, events);
@@ -173,14 +175,52 @@ function stopRun(state: GameState, f: FighterState, events: GameEvent[]): void {
   setStatus(state, f, 'neutral', 0, events);
 }
 
-/** Starts a jump from a fresh press of the jump button. A jump from a run is longer. */
+/** Starts the jump of a free fighter on the ground from a fresh press of the jump button. */
 function tryJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): boolean {
   if (!freshPresses(f.input).includes('jump')) return false;
   usePresses(f.input, ['jump']);
-  const { run, jumpSpeedY } = movementOf(f, ctx);
-  if (run && isRunning(f, ctx)) takeOff(state, f, f.facing * run.jumpSpeedX, jumpSpeedY, 'run', events);
-  else startJump(state, f, f.input.held.x, ctx, events);
+  startGroundJump(state, f, ctx, events);
   return true;
+}
+
+/**
+ * Starts the jump of a free fighter on the ground: the startup (`movement.jumpStartTicks`), or the jump itself with 0 ticks.
+ * The fighter keeps its speed along the stage in the startup. training.ts uses it for the dummy.
+ */
+export function startGroundJump(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  const { jumpStartTicks } = movementOf(f, ctx);
+  const fromRun = isRunning(f, ctx);
+  if (jumpStartTicks === 0) {
+    leaveGround(state, f, fromRun, ctx, events);
+    return;
+  }
+  // The status `dash` ends here, so this field keeps the run for the end of the startup. The start of a move sets it again.
+  f.moveFromRun = fromRun ? 1 : 0;
+  setStatus(state, f, 'jumpstart', jumpStartTicks, events);
+}
+
+/** One tick of the jump startup. The stick and the guard button do nothing. On the tick after the last one, the fighter jumps. */
+function jumpStartTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+  if (isInJumpStart(f)) {
+    f.ticksLeft -= 1;
+    return;
+  }
+  const fromRun = f.moveFromRun === 1;
+  f.moveFromRun = 0;
+  leaveGround(state, f, fromRun, ctx, events);
+}
+
+/** True: the jump startup has a tick left. If not, the fighter leaves the ground on this tick. */
+export function isInJumpStart(f: FighterState): boolean {
+  return f.status === 'jumpstart' && f.ticksLeft > 0;
+}
+
+/** The held stick gives the direction. A jump from a run is longer while the stick stays forward, because the run ends without it. */
+function leaveGround(state: GameState, f: FighterState, fromRun: boolean, ctx: StepContext, events: GameEvent[]): void {
+  const { run, jumpSpeedY } = movementOf(f, ctx);
+  const { x } = f.input.held;
+  if (run && fromRun && x === f.facing) takeOff(state, f, x * run.jumpSpeedX, jumpSpeedY, 'run', events);
+  else startJump(state, f, x, ctx, events);
 }
 
 /**
@@ -374,8 +414,8 @@ function bounce(state: GameState, f: FighterState, events: GameEvent[]): void {
 }
 
 /**
- * Puts a fighter on the ground into a jump: the y speed of the rules, and `dirX` times the jump x speed.
- * movementTick uses it for the jump button. moves.ts uses it for a jump cancel. training.ts uses it for the dummy.
+ * Puts a fighter on the ground into a jump at once: the y speed of the rules, and `dirX` times the jump x speed.
+ * `leaveGround` uses it after the startup. moves.ts uses it for a jump cancel, which has no startup.
  */
 export function startJump(state: GameState, f: FighterState, dirX: Sign, ctx: StepContext, events: GameEvent[]): void {
   const rules = movementOf(f, ctx);

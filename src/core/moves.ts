@@ -10,8 +10,8 @@ import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
 import {
-  canAirJump, canMoveFromPlaneChange, endAirDash, endFollow, endPlaneChange, isPlaneChangeOver, keepInRoom, motionOn,
-  startAirJump, startFollowJump, startJump, turn,
+  canAirJump, canMoveFromPlaneChange, endAirDash, endFollow, endPlaneChange, isInJumpStart, isPlaneChangeOver, keepInRoom,
+  motionOn, startAirJump, startFollowJump, startJump, turn,
 } from './movement.ts';
 import { firesOn, spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
@@ -29,7 +29,8 @@ interface Choice {
 
 /**
  * Starts a move from the fresh presses of a fighter, when a rule permits it:
- * the fighter is free, or it is in the recovery of a plane change, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
+ * the fighter is free, or it is in the recovery of a plane change, or the input wins over the startup of a jump (`canMoveFromJumpStart`),
+ * or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
  * or the move replaces a move that just started from one of its buttons (`canReplace`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
  * When only the meter is too low for a hyper, `meter_short` tells it, and a move with a lower priority can start.
@@ -128,8 +129,18 @@ function canStart(state: GameState, f: FighterState, m: Move, way: InputWay, fre
   return fitsStance(f, starts)
     && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && startedFree(f) && canReplace(f, m, way, ctx)))
     && hasObjectLeft(state, f, starts)
-    && (isFree(f) || canMoveFromPlaneChange(f, ctx) || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
+    && (isFree(f) || canMoveFromPlaneChange(f, ctx) || canMoveFromJumpStart(f, m, way)
+      || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
     && motionDone(f.input, way.input.motion, state.tick, ctx);
+}
+
+/**
+ * True: the fighter is in the startup of a jump, and this input wins over the jump: a special, a hyper or a grab with a motion, or an
+ * easy chord. Each other press waits in the buffer, so a normal starts in the air. The jump used its press, so no jump comes later.
+ */
+function canMoveFromJumpStart(f: FighterState, m: Move, { input, easy }: InputWay): boolean {
+  if (!isInJumpStart(f)) return false;
+  return easy !== null || (input.motion !== 'none' && (m.group === 'special' || m.group === 'hyper' || m.type === 'grab'));
 }
 
 function fitsStance(f: FighterState, m: Move): boolean {
