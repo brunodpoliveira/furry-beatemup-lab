@@ -3,7 +3,7 @@
 // The picture is 320 x 240 dots. x goes right and y goes down. A test checks that no text leaves the picture or covers another text.
 
 import {
-  bestOfTable, cellOf, coinLine, coinLineShows, countLeft, pageCount, rosterOf, secondsLeft,
+  bestOfTable, cellOf, coinLine, coinLineShows, countLeft, effectiveContext, layoutOf, pageCount, rosterOf, secondsLeft,
   type ArcadeContext, type AttractPage, type CabinetState, type Phase, type ScreenOf, type StoredRecord,
 } from '../../arcade/index.ts';
 import { clamp } from '../../core/index.ts';
@@ -35,10 +35,14 @@ export interface ScreenModel {
 
 type Parts = Pick<ScreenModel, 'lines'> & Partial<ScreenModel>;
 
-/** The page info of a caller with no page: one pixel for each dot, and no controller. */
-const NO_PAGE: PageInfo = { width: FRAME_WIDTH, height: FRAME_HEIGHT, pad: false };
+/** The page info of a caller with no page: one pixel for each dot, no controller, and the layout of the settings. */
+function noPage(state: CabinetState, ctx: ArcadeContext): PageInfo {
+  return { width: FRAME_WIDTH, height: FRAME_HEIGHT, pad: false, layout: layoutOf(state, ctx) };
+}
 
-export function screenModel(state: CabinetState, ctx: ArcadeContext, info: PageInfo = NO_PAGE): ScreenModel {
+/** `context` is the one of the cabinet step. The settings of the state go into its data here. */
+export function screenModel(state: CabinetState, context: ArcadeContext, info: PageInfo = noPage(state, context)): ScreenModel {
+  const ctx = effectiveContext(state, context);
   const make = (name: ScreenName, parts: Parts): ScreenModel => ({
     name, view: 'none', boxes: [], cursor: null, count: null, motion: {}, ...parts,
   });
@@ -106,7 +110,7 @@ function notice({ data: { words } }: ArcadeContext): Line[] {
 
 // --- the attract mode -------------------------------------------------------------------------------------------
 
-function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeContext, { pad }: PageInfo): Parts {
+function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeContext, info: PageInfo): Parts {
   const { data } = ctx;
   const { words } = data;
   /** The last line of each page. */
@@ -124,7 +128,7 @@ function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeCo
     case 'scores':
       return { lines: [...scoreTable(state.record.table, screen.ticks, ctx), coin] };
     case 'howto': {
-      const { lines, boxes } = controlsPage(pad, data);
+      const { lines, boxes } = controlsPage(info, data);
       return { boxes, lines: [line('title', words.howto.title, 18, { size: 2, color: 'gold' }), ...lines, coin] };
     }
   }

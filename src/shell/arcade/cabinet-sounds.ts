@@ -1,19 +1,27 @@
 // The sounds of the cabinet: which sound starts on a tick, and the recipe of each one. `cabinet-sound.ts` plays them. Pure.
 // The recipes are our own. No sample, and no sound of a real machine or of another game.
 
-import { countLeft, secondsLeft, type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetState } from '../../arcade/index.ts';
+import {
+  countLeft, effectiveContext, secondsLeft,
+  type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetState, type KeyRules, type SettingKey,
+} from '../../arcade/index.ts';
 import { TICK_HZ, type StepContext } from '../../core/index.ts';
+import { DEFAULT_LAYOUT, LAYOUTS, RESERVED_KEYS } from '../input.ts';
 import { SOUND_NAMES, type Layer } from '../sound-cues.ts';
 
 export const CABINET_SOUNDS = ['coin', 'start', 'cursor', 'take', 'count', 'clock', 'time-up', 'game-over', 'letter', 'row-ok'] as const;
 export type CabinetSoundName = (typeof CABINET_SOUNDS)[number];
 
+const KEY_RULES: KeyRules = { presets: LAYOUTS, defaultLayout: DEFAULT_LAYOUT, reserved: RESERVED_KEYS };
+
 /**
- * The context of the cabinet. The page and `pnpm fb arcade` both make it here, so both have the same sound test:
- * each sound of the game, then each sound of the cabinet. `gameSounds` is for the tests.
+ * The context of the cabinet. The page and `pnpm fb arcade` both make it here, so both have the same key layouts and the same sound test:
+ * each sound of the game, then each sound of the cabinet. `gameSounds` is for the tests. `locked` names the settings that a URL option gives.
  */
-export function makeArcadeContext(data: ArcadeData, core: StepContext, gameSounds: readonly string[] = SOUND_NAMES): ArcadeContext {
-  return { data, core, sounds: [...gameSounds, ...CABINET_SOUNDS] };
+export function makeArcadeContext(
+  data: ArcadeData, core: StepContext, gameSounds: readonly string[] = SOUND_NAMES, locked: readonly SettingKey[] = [],
+): ArcadeContext {
+  return { data, core, sounds: [...gameSounds, ...CABINET_SOUNDS], keys: KEY_RULES, locked };
 }
 
 /** The last counts of the select screen that have a sound. */
@@ -40,7 +48,7 @@ function eventSound(event: CabinetEvent): CabinetSoundName | null {
 
 /** The sounds that start on this tick. `state` is the state after the tick. Two events with the same sound give it one time. */
 export function cabinetSounds(events: readonly CabinetEvent[], state: CabinetState, ctx: ArcadeContext): CabinetSoundName[] {
-  const { data } = ctx;
+  const { data } = effectiveContext(state, ctx);
   const names = new Set<CabinetSoundName>();
   for (const event of events) {
     const name = eventSound(event);

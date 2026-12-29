@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkArcade, checkStored, firstRecord, rosterOf, type ArcadeData } from '../src/arcade/index.ts';
 import { CABINET_SOUNDS, makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
+import { LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
 import { loadArcadeContext } from '../tools/arcade.ts';
 import { CONTENT_DIR, loadAndCheckContent, loadContext } from '../tools/content.ts';
@@ -76,6 +77,14 @@ describe('the list of the sound test', () => {
 
   it('is the same for `pnpm fb arcade`', () => {
     expect(loadArcadeContext().sounds).toEqual(makeArcadeContext(raw, core).sounds);
+  });
+});
+
+describe('the key layouts of the context', () => {
+  it('are the two presets, the default layout and the reserved keys of the shell', () => {
+    const { keys, locked } = makeArcadeContext(raw, core);
+    expect(keys).toEqual({ presets: { arrows: LAYOUTS.arrows, classic: LAYOUTS.classic }, defaultLayout: 'arrows', reserved: RESERVED_KEYS });
+    expect(locked).toEqual([]);
   });
 });
 

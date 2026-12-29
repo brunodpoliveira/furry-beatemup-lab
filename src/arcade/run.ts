@@ -5,7 +5,9 @@ import { createCabinet, stepCabinet } from './cabinet.ts';
 import { firstRecord, type CoinMode } from './data.ts';
 import { makeDemoPilot } from './pilot.ts';
 import { makeCabinetPlayer } from './player.ts';
+import { effectiveContext } from './readout.ts';
 import { selectCount } from './roster.ts';
+import { EMPTY_SETTINGS, type SettingsRecord } from './settings.ts';
 import type { ArcadeContext, CabinetEvent, CabinetInput, CabinetState, HeldInput, TrailEntry } from './types.ts';
 
 export const DEFAULT_GAMES = 2;
@@ -14,6 +16,8 @@ export interface ArcadeRunOptions {
   readonly seed: number;
   /** The coin mode of the cabinet at its power-on. Default: the one of the data. */
   readonly coinMode?: CoinMode;
+  /** The settings of the cabinet at its power-on. Default: the empty record. */
+  readonly settings?: SettingsRecord;
   /** The fighter of each game. Default: the seed picks one for each game. */
   readonly fighterId?: string;
   /** The run ends in the attract mode after this number of games. */
@@ -31,6 +35,8 @@ export interface InputRecord extends Readonly<HeldInput> {
 export interface ArcadeRun {
   readonly seed: number;
   readonly coinMode: CoinMode;
+  /** The settings at the power-on. */
+  readonly settings: SettingsRecord;
   /** The number of games that the caller wants. */
   readonly games: number;
   /** The letters of the bot player. */
@@ -48,7 +54,7 @@ export interface ArcadeRun {
   readonly credits: { readonly min: number; readonly max: number };
 }
 
-/** The longest time of a good run: the full power-on, and for each game the attract loop and each phase to its limit. */
+/** The longest time of a good run: the full power-on, and for each game the attract loop and each phase to its limit. The data of `ctx` has the settings. */
 export function tickLimit(ctx: ArcadeContext, games: number): number {
   const { powerOn, attract, select, game, initials } = ctx.data;
   const loop = attract.pages.reduce((sum, page) => sum + page.ticks, 0);
@@ -63,16 +69,16 @@ export function trailEntryOf(event: CabinetEvent): TrailEntry | null {
 }
 
 /** A run starts at a power-on. The default coin mode gives a new cabinet with no stored record. */
-function powerOn(coinMode: CoinMode, ctx: ArcadeContext): CabinetState {
-  return createCabinet(ctx, coinMode === ctx.data.coins.defaultMode ? null : { ...firstRecord(ctx.data), coinMode });
+function powerOn(coinMode: CoinMode, settings: SettingsRecord, ctx: ArcadeContext): CabinetState {
+  return createCabinet(ctx, coinMode === ctx.data.coins.defaultMode ? null : { ...firstRecord(ctx.data), coinMode }, settings);
 }
 
 export function runArcade(options: ArcadeRunOptions, ctx: ArcadeContext): ArcadeRun {
-  const { seed, fighterId, coinMode = ctx.data.coins.defaultMode, games = DEFAULT_GAMES } = options;
-  const { maxTicks = tickLimit(ctx, games) } = options;
+  const { seed, fighterId, coinMode = ctx.data.coins.defaultMode, settings = EMPTY_SETTINGS, games = DEFAULT_GAMES } = options;
+  const { maxTicks = tickLimit(effectiveContext({ settings }, ctx), games) } = options;
   const player = makeCabinetPlayer(seed, ctx, fighterId);
   const pilot = makeDemoPilot(ctx.core);
-  let state = powerOn(coinMode, ctx);
+  let state = powerOn(coinMode, settings, ctx);
   const events: CabinetEvent[] = [];
   const inputs: InputRecord[] = [];
   const credits = { min: state.credits, max: state.credits };
@@ -91,16 +97,19 @@ export function runArcade(options: ArcadeRunOptions, ctx: ArcadeContext): Arcade
     finished = gamesDone >= games && state.screen.phase === 'attract';
   }
   const trail: TrailEntry[] = ['logo', ...events.map(trailEntryOf).filter((entry) => entry !== null)];
-  return { seed, coinMode, games, name: player.name, ticks: state.tick, finished, state, hash: hashState(state), trail, events, inputs, credits };
+  return { seed, coinMode, settings, games, name: player.name, ticks: state.tick, finished, state, hash: hashState(state), trail, events, inputs, credits };
 }
 
 function sameHeld(a: HeldInput, b: HeldInput): boolean {
   return a.x === b.x && a.z === b.z && a.buttons === b.buttons && a.start === b.start && a.coin === b.coin && a.service === b.service;
 }
 
+/** What a replay reads. `fb arcade` has no option for the settings, so its files have none. Those runs had the empty record. */
+export type StoredRun = Pick<ArcadeRun, 'coinMode' | 'ticks' | 'inputs'> & Partial<Pick<ArcadeRun, 'settings'>>;
+
 /** Plays the stored inputs on a new cabinet, with no bot and no pilot. Returns the hash of the final state. */
-export function replayArcade({ coinMode, ticks, inputs }: Pick<ArcadeRun, 'coinMode' | 'ticks' | 'inputs'>, ctx: ArcadeContext): string {
-  let state = powerOn(coinMode, ctx);
+export function replayArcade({ coinMode, settings = EMPTY_SETTINGS, ticks, inputs }: StoredRun, ctx: ArcadeContext): string {
+  let state = powerOn(coinMode, settings, ctx);
   let next = 0;
   while (state.tick < ticks) {
     const record = inputs[next];

@@ -1,6 +1,7 @@
 // The parts of a screen record: the texts, the shapes and their places. The models of the screens build on them. Pure.
 // The picture is 320 x 240 dots. x goes right and y goes down.
 
+import type { KeyLayout } from '../input.ts';
 import { GLYPH_HEIGHT, GLYPH_STEP, textWidth, wrapText } from './pixel-font.ts';
 
 export const FRAME_WIDTH = 320;
@@ -45,13 +46,15 @@ export interface Box {
   readonly round?: boolean;
 }
 
-/** What the page knows and the cabinet does not. */
+/** What the page gives to a screen, next to the state of the cabinet. */
 export interface PageInfo {
   /** The size of the 4:3 frame in pixels of the screen. */
   readonly width: number;
   readonly height: number;
   /** True: a controller plays, so the texts show its names. */
   readonly pad: boolean;
+  /** The keys that play. The texts show their names while no controller plays. */
+  readonly layout: KeyLayout;
 }
 
 /** The place of a text in the picture. */

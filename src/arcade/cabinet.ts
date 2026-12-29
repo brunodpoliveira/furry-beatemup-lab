@@ -7,8 +7,9 @@ import {
   type Command, type GameEvent, type GameState,
 } from '../core/index.ts';
 import { checkStored, firstRecord, type AttractPage, type Counts, type ServiceRow, type StoredRecord } from './data.ts';
-import { holdsTitle, isPaid } from './readout.ts';
+import { effectiveContext, holdsTitle, isPaid } from './readout.ts';
 import { moveCursor, rosterOf, selectCount } from './roster.ts';
+import { EMPTY_SETTINGS, type SettingsPart, type SettingsRecord } from './settings.ts';
 import type {
   ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, Screen, ScreenOf, TrailEntry,
 } from './types.ts';
@@ -19,6 +20,7 @@ const ATTACK_MASK = ATTACK_BUTTONS.reduce((mask, button) => mask | (1 << BUTTON_
 interface Tick {
   readonly input: CabinetInput;
   readonly press: Presses;
+  /** Its data has the settings of the player. */
   readonly ctx: ArcadeContext;
   readonly next: { -readonly [K in keyof CabinetState]: CabinetState[K] };
   readonly events: CabinetEvent[];
@@ -35,15 +37,19 @@ interface Presses {
   readonly service: boolean;
 }
 
-/** A cabinet at its power-on. `record` is the raw stored record. No record or a broken one gives a new cabinet. */
-export function createCabinet(ctx: ArcadeContext, record: unknown = null): CabinetState {
+/**
+ * A cabinet at its power-on. `record` is the raw stored record. No record or a broken one gives a new cabinet.
+ * `settings` is a record that `checkSettings` gave.
+ */
+export function createCabinet(ctx: ArcadeContext, record: unknown = null, settings: SettingsRecord = EMPTY_SETTINGS): CabinetState {
   const stored = checkStored(record, ctx.data).value;
   return {
-    version: 1,
+    version: 2,
     tick: 0,
     screen: { phase: 'logo', ticks: 0 },
     held: { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false },
     record: stored ?? firstRecord(ctx.data),
+    settings,
     hasStored: stored !== null,
     credits: 0,
     halves: 0,
@@ -54,9 +60,13 @@ export function createCabinet(ctx: ArcadeContext, record: unknown = null): Cabin
 
 /** Advances the cabinet one tick. It is the one way to change the cabinet. */
 export function stepCabinet(state: CabinetState, input: CabinetInput, ctx: ArcadeContext): CabinetStep {
-  const t: Tick = { input, press: pressesOf(state, input), ctx, next: { ...state }, events: [], coreEvents: [] };
+  const t: Tick = {
+    input, press: pressesOf(state, input), ctx: effectiveContext(state, ctx), next: { ...state }, events: [], coreEvents: [],
+  };
   if (t.press.coin && state.screen.phase !== 'service') insertCoin(t);
   screenStep(t, state.screen);
+  const { settings } = t.next;
+  for (const part of changedParts(state.settings, settings)) emit(t, 'settings_changed', { part, settings });
   if (t.next.record !== state.record) {
     t.next.hasStored = true;
     emit(t, 'data_changed', { data: t.next.record });
@@ -65,6 +75,13 @@ export function stepCabinet(state: CabinetState, input: CabinetInput, ctx: Arcad
   t.next.held = { x, z, buttons, start, coin, service };
   t.next.tick += 1;
   return { state: t.next, events: t.events, coreEvents: t.coreEvents };
+}
+
+const SETTINGS_PARTS = ['keys', 'play', 'game'] as const satisfies readonly SettingsPart[];
+
+/** The parts of the settings that are not the same object as before. */
+export function changedParts(before: SettingsRecord, now: SettingsRecord): SettingsPart[] {
+  return SETTINGS_PARTS.filter((part) => before[part] !== now[part]);
 }
 
 function pressesOf({ held }: CabinetState, input: CabinetInput): Presses {
@@ -133,8 +150,13 @@ function at<T>(list: readonly T[], index: number): T {
   return item;
 }
 
-function newFight(playerFighter: string, seed: number, ctx: ArcadeContext): GameState {
-  return createGame({ seed, playerFighter, dummyFighter: ctx.data.game.opponent }, ctx.core);
+function newFight(playerFighter: string, dummyFighter: string, seed: number, ctx: ArcadeContext): GameState {
+  return createGame({ seed, playerFighter, dummyFighter }, ctx.core);
+}
+
+/** The fight of the select screen. The screen shows no opponent, so the opponent of the settings does not count here. */
+function modelFight(playerFighter: string, ctx: ArcadeContext): GameState {
+  return newFight(playerFighter, ctx.data.demo.opponent, ctx.data.game.seed, ctx);
 }
 
 function stepFight(t: Tick, fight: GameState, commands: readonly Command[]): GameState {
@@ -215,10 +237,10 @@ function showPage(t: Tick, page: AttractPage): void {
   addToTrail(t, page);
   let fight: GameState | null = null;
   if (page === 'demo') {
-    const { fighters } = ctx.data.demo;
+    const { fighters, opponent } = ctx.data.demo;
     const { id: fighterId, seeds } = at(fighters, next.demos % fighters.length);
     const seed = at(seeds, Math.floor(next.demos / fighters.length) % seeds.length);
-    fight = newFight(fighterId, seed, ctx);
+    fight = newFight(fighterId, opponent, seed, ctx);
     next.demos += 1;
     emit(t, 'demo_started', { fighterId, seed });
   }
@@ -229,7 +251,7 @@ function attractStep(t: Tick, screen: ScreenOf<'attract'>): void {
   const { press, ctx, next } = t;
   if (press.service) return enter(t, { phase: 'service', ticks: 0, cursor: 0, open: null, clear: 'idle', sound: null });
   if (press.start && payGame(t)) {
-    const first = newFight(at(rosterOf(ctx), 0), ctx.data.game.seed, ctx);
+    const first = modelFight(at(rosterOf(ctx), 0), ctx);
     return enter(t, { phase: 'select', ticks: 0, cursor: 0, fight: first });
   }
   const hold = holdsTitle(next, ctx.data);
@@ -253,7 +275,7 @@ function selectStep(t: Tick, screen: ScreenOf<'select'>): void {
   const cursor = moveCursor(screen.cursor, press, roster.length, grid);
   let { fight } = screen;
   if (cursor !== screen.cursor) {
-    fight = newFight(at(roster, cursor), ctx.data.game.seed, ctx);
+    fight = modelFight(at(roster, cursor), ctx);
     emit(t, 'cursor_moved', { where: 'select', index: cursor });
   } else {
     fight = stepFight(t, fight, []);
@@ -264,7 +286,8 @@ function selectStep(t: Tick, screen: ScreenOf<'select'>): void {
 
 function startGame(t: Tick, fighterId: string): void {
   emit(t, 'fighter_taken', { fighterId });
-  const fight = newFight(fighterId, t.ctx.data.game.seed, t.ctx);
+  const { opponent, seed } = t.ctx.data.game;
+  const fight = newFight(fighterId, opponent, seed, t.ctx);
   enter(t, { phase: 'playing', ticks: 0, fighterId, score: 0, fight, timeUp: false, staleButtons: t.input.buttons & ATTACK_MASK });
   count(t, { gamesStarted: 1 });
   emit(t, 'game_started', { fighterId });

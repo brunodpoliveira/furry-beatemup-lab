@@ -3,6 +3,7 @@
 
 import type { Command, GameEvent, GameState, InputState, StepContext } from '../core/index.ts';
 import type { ArcadeData, AttractPage, CoinMode, SelftestRow, ServiceRow, StoredRecord } from './data.ts';
+import type { CustomLayout, LayoutId, SettingKey, SettingsPart, SettingsRecord } from './settings.ts';
 
 /** What the player holds on one tick. The cabinet finds a new press itself. */
 export interface HeldInput extends InputState {
@@ -61,7 +62,7 @@ export type ScreenOf<P extends Phase> = Extract<Screen, { phase: P }>;
 export type TrailEntry = Exclude<Phase, 'attract'> | AttractPage;
 
 export interface CabinetState {
-  readonly version: 1;
+  readonly version: 2;
   /** The ticks since `createCabinet`. The coin line blinks with it. */
   readonly tick: number;
   readonly screen: Screen;
@@ -69,6 +70,8 @@ export interface CabinetState {
   readonly held: Readonly<HeldInput>;
   /** The full stored record of now. */
   readonly record: StoredRecord;
+  /** The choices of the player. Each step uses the data with these choices in their places (`effectiveContext`). */
+  readonly settings: SettingsRecord;
   /** False: this cabinet has no stored data yet. */
   readonly hasStored: boolean;
   readonly credits: number;
@@ -95,6 +98,8 @@ export interface CabinetEventDetails {
   table_changed: { rank: number; name: string; score: number };
   service_row: { row: ServiceRow; value: CoinMode | 'open' | 'closed' | 'confirm' | 'cleared' | 'power-on' | (string & {}) };
   sound_test: { name: string };
+  /** One event for each part that changed. `settings` is the full record. */
+  settings_changed: { part: SettingsPart; settings: SettingsRecord };
   data_changed: { data: StoredRecord };
 }
 
@@ -104,12 +109,25 @@ export type CabinetEvent = {
   [N in CabinetEventName]: { readonly time: number; readonly name: N; readonly detail: Readonly<CabinetEventDetails[N]> }
 }[CabinetEventName];
 
+/** The key layouts of the shell. This layer does not import the shell, so the caller gives them. */
+export interface KeyRules {
+  readonly presets: Readonly<Record<Exclude<LayoutId, 'custom'>, CustomLayout>>;
+  /** The preset of a cabinet with no choice. */
+  readonly defaultLayout: Exclude<LayoutId, 'custom'>;
+  /** The keys that a layout cannot have. */
+  readonly reserved: ReadonlySet<string>;
+}
+
 /** Data that the cabinet reads and never changes. */
 export interface ArcadeContext {
+  /** The arcade data without the settings of the player. `effectiveContext` puts them in. */
   readonly data: ArcadeData;
   readonly core: StepContext;
   /** The names of the sound test, in their order. The caller knows the sounds, and this layer does not. */
   readonly sounds: readonly string[];
+  readonly keys: KeyRules;
+  /** The settings that keep the value of `data`, because a URL option gave it. */
+  readonly locked: readonly SettingKey[];
 }
 
 export interface CabinetStep {

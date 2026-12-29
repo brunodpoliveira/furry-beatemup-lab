@@ -3,6 +3,7 @@
 import { rankOf } from './cabinet.ts';
 import { firstRecord, type ArcadeData, type AttractPage, type Counts, type ScoreRow } from './data.ts';
 import { CREDIT_USE_TICKS } from './player.ts';
+import { effectiveContext } from './readout.ts';
 import { selectCount } from './roster.ts';
 import { replayArcade, trailEntryOf, type ArcadeRun } from './run.ts';
 import type { ArcadeContext, CabinetEventDetails, CabinetEventName, TrailEntry } from './types.ts';
@@ -65,7 +66,7 @@ export const checkOrder: Check = (run, { data }) => {
   return problems;
 };
 
-/** The most ticks of a phase or a page. The service menu has no limit. */
+/** The most ticks of a phase or a page. The service menu has no limit. The data of `ctx` has the settings of the run. */
 function phaseLimit(entry: TrailEntry, paid: boolean, ctx: ArcadeContext): number {
   const { data } = ctx;
   switch (entry) {
@@ -86,7 +87,8 @@ function phaseLimit(entry: TrailEntry, paid: boolean, ctx: ArcadeContext): numbe
 }
 
 /** No phase and no page lasts longer than its limit. The end of the run closes the last one. */
-export const checkPhaseTimes: Check = (run, ctx) => {
+export const checkPhaseTimes: Check = (run, context) => {
+  const ctx = effectiveContext(run, context);
   const problems: string[] = [];
   let entry: TrailEntry = 'logo';
   let from = 0;
@@ -149,7 +151,8 @@ export const checkTable: Check = (run, { data }) => {
 };
 
 /** The counts of the bookkeeping are the sums of the events. */
-export const checkCounts: Check = (run, { data }) => {
+export const checkCounts: Check = (run, ctx) => {
+  const { data } = effectiveContext(run, ctx);
   const games = gamesOf(run);
   const wanted: Counts = {
     coinsIn: details(run, 'coin_in').length,

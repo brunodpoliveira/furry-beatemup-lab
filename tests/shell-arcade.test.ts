@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  checkArcade, createCabinet, firstRecord, rosterOf, stepCabinet,
-  type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState, type CoinMode, type StoredRecord,
+  checkArcade, createCabinet, EMPTY_SETTINGS, firstRecord, rosterOf, stepCabinet, withKey,
+  type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState, type CoinMode, type SettingsRecord, type StoredRecord,
 } from '../src/arcade/index.ts';
 import { DUMMY, makeContext, PLAYER } from '../src/core/index.ts';
 import { createCabinetSound } from '../src/shell/arcade/cabinet-sound.ts';
@@ -17,7 +17,7 @@ import { screenModel, tileWay, type ScreenModel, type ScreenName } from '../src/
 import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN } from '../src/shell/arcade/screen-parts.ts';
 import { createRecords, STORE_KEY, type TextStore } from '../src/shell/arcade/storage.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
-import { buttonBit, KEYMAP, LAYOUTS } from '../src/shell/input.ts';
+import { buttonBit, KEYMAP, LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The real content with four fighters on the select screen. A new fighter of the content changes no test here. */
@@ -40,9 +40,9 @@ class Page {
   readonly events: CabinetEvent[] = [];
   readonly sounds: { tick: number; name: CabinetSoundName }[] = [];
 
-  constructor(change: (data: ArcadeData) => ArcadeData = (d) => d, record: StoredRecord | null = null) {
+  constructor(change: (data: ArcadeData) => ArcadeData = (d) => d, record: StoredRecord | null = null, settings?: SettingsRecord) {
     this.ctx = makeArcadeContext(change(data), core);
-    this.state = createCabinet(this.ctx, record);
+    this.state = createCabinet(this.ctx, record, settings);
   }
 
   hold(input: Input, ticks = 1): this {
@@ -321,6 +321,30 @@ describe('the select screen and the game', () => {
     const page = playing(5).wait(5 + data.game.timeUpTicks);
     expect(page.model).toMatchObject({ name: 'gameover', view: 'none' });
     expect([page.text('title-0'), page.text('score')]).toEqual(['GAME OVER', '0']);
+  });
+});
+
+describe('the settings on the screens', () => {
+  it('playing: the clock counts from the chosen time, and the last 10 seconds have their sounds', () => {
+    const settings = { ...EMPTY_SETTINGS, game: { ...EMPTY_SETTINGS.game, ticks: 1800 } };
+    const page = select(new Page(undefined, null, settings)).hold(TAKE);
+    expect(page.text('time')).toBe('30');
+    page.wait(1200);
+    expect(page.line('time')).toMatchObject({ text: '10', color: 'red' });
+    page.wait(600);
+    expect(page.model).toMatchObject({ name: 'timeup', count: 0 });
+    expect(page.heard('clock')).toBe(10);
+  });
+
+  it.each<[string, SettingsRecord['keys'], string]>([
+    ['the default', EMPTY_SETTINGS.keys, '↑ A SHIFT'],
+    ['arrows', { layout: 'arrows', custom: null }, '↑ A SHIFT'],
+    ['classic', { layout: 'classic', custom: null }, 'W U SHIFT'],
+    ['custom', { layout: 'custom', custom: withKey(LAYOUTS.arrows, 'lp', 'KeyQ', RESERVED_KEYS) }, '↑ Q SHIFT'],
+  ])('howto: shows the key names of the layout of the settings: %s', (_, keys, wanted) => {
+    const page = title(new Page(undefined, null, { ...EMPTY_SETTINGS, keys })).wait(480 + 1200 + 480);
+    expect(page.model.name).toBe('howto');
+    expect([page.text('key-up'), page.text('button-lp'), page.text('button-guard')].join(' ')).toBe(wanted);
   });
 });
 
