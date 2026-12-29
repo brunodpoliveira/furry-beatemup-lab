@@ -73,3 +73,10 @@ The acceptance items, from the design text:
 - The old font and each old test of it stay. Add the sign, and change no other glyph.
 
 ## Open questions
+
+## Runner report (2026-12-29T04:14:31.567Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-010728-verify-800507 (423.0 s, 370.4 CPU s))
+- Run folder: runs/task-0719-arcade-title-name/20261229-004535
+- Time: 28.9 min. Tokens: 1.48 M.
