@@ -16,10 +16,10 @@ const { data, core: { content } } = real;
 const full: ArcadeContext = {
   ...real, core:makeContext({ ...content, fighters: content.fighters.filter((f) => ['fox', 'dummy', 'quad', 'slime', 'tentacle'].includes(f.id)) }),
 };
-/** The real data with a game of 5 seconds, so a test is fast. The scores of the first table are lower too. */
+/** The real data with a game of 5 seconds and a move list of 1 second, so a test is fast. The scores of the first table are lower too. */
 const ctx: ArcadeContext = {
   ...full,
-  data: { ...data, game: { ...data.game, ticks: 300 }, table: data.table.map((row) => ({ ...row, score: row.score / 100 })) },
+  data: { ...data, game: { ...data.game, ticks: 300, listTicks: 60 }, table: data.table.map((row) => ({ ...row, score: row.score / 100 })) },
 };
 
 const free = runArcade({ seed: 1 }, ctx);
@@ -158,7 +158,7 @@ describe('the run', () => {
   });
 
   it('has a tick limit above the time of a good run', () => {
-    expect(tickLimit(full, 2)).toBe(630 + 2 * (2640 + selectCount(full) * 60 + 600 + 3720 + 240 + 1800));
+    expect(tickLimit(full, 2)).toBe(630 + 2 * (2640 + selectCount(full) * 60 + 600 + 3720 + 1200 + 240 + 1800));
     expect(free.ticks).toBeLessThan(tickLimit(ctx, 2));
   });
 
@@ -240,7 +240,7 @@ describe('the checks', () => {
 
   it('time: find a phase that is too long', () => {
     const late = withEvents(free, (e) => (e.name === 'phase_changed' && e.detail.to === 'gameover' ? { ...e, time: e.time + 5000 } : e));
-    expect(checkPhaseTimes(late, ctx).join()).toMatch(/stuck: playing lasted \d+ ticks from tick \d+, the limit is 420/);
+    expect(checkPhaseTimes(late, ctx).join()).toMatch(/stuck: playing lasted \d+ ticks from tick \d+, the limit is 480/);
   });
 
   it('time: find a last phase that does not end', () => {

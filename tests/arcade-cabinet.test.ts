@@ -363,7 +363,9 @@ describe('the game', () => {
     expect(secondsLeft(p.wait(1).screen('playing'), data)).toBe(59);
   });
 
-  it('has no use for START and SERVICE', () => {
+  it('has no use for SERVICE, and START does not end the game', () => {
+    // tests/arcade-move-list.test.ts has the page that START opens.
+    expect(atSelect().press(START, START, SERVICE).screen('playing').list).toBe(false);
     atSelect().press(START, START, START, SERVICE).screen('playing');
   });
 });

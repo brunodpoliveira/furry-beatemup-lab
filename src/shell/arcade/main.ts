@@ -21,7 +21,7 @@ import { createCabinetSound } from './cabinet-sound.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from './cabinet-sounds.ts';
 import { fighterFeel, onlyPlayer } from './fighter-view.ts';
 import { cabinetInput, createKeyFeed, isCabinetKey } from './keys.ts';
-import { loopTicks } from './loop-speed.ts';
+import { clockStood, loopTicks } from './loop-speed.ts';
 import { parseArcadeOptions, withOptions } from './options.ts';
 import { createCabinetPad, padPressed } from './pad.ts';
 import { screenModel, type ScreenModel } from './screen-model.ts';
@@ -100,7 +100,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   const layout = (): KeyLayout => layoutOf(cabinet, ctx);
   /** The fight of the last tick and its feel. Null: the screen has no fight. */
   let fight: { state: GameState; feel: Feel } | null = null;
-  /** The ticks since the camera went near the fighter. The setup step goes on with the swing of the select screen. */
+  /** The ticks of the select screen. The camera swings with them. */
   let nearTicks = 0;
   /** True for the ticks of the URL option `skip`. They play no sound. */
   let skipping = true;
@@ -118,6 +118,8 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
       fight = null;
       return;
     }
+    // At TIME UP and while the move list shows, the fight stands.
+    if (state === fight?.state) return;
     if (!fight || state.tick === 0) {
       // A new fight. The effects of the last one go away: no effect is alive at the tick -1.
       fight = { state, feel: createFeel(core, state) };
@@ -125,8 +127,6 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
       effects.note([], state, []);
       return;
     }
-    // At TIME UP the fight stands.
-    if (state === fight.state) return;
     fight.state = state;
     const cues = fight.feel.note(coreEvents, state);
     effects.note(coreEvents, state, cues);
@@ -135,10 +135,11 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   }
 
   function tick(input: HeldInput, key: string | null): void {
-    const step = stepCabinet(cabinet, { ...input, demo: pilot.commands(cabinet), key }, ctx);
+    const before = cabinet;
+    const step = stepCabinet(before, { ...input, demo: pilot.commands(before), key }, ctx);
     cabinet = step.state;
     pilot.note(step.events);
-    nearTicks = cabinet.screen.phase === 'select' || cabinet.screen.phase === 'setup' ? nearTicks + 1 : 0;
+    nearTicks = cabinet.screen.phase === 'select' ? nearTicks + 1 : 0;
     noteFight(step);
     for (const event of step.events) {
       if (event.name === 'data_changed') records.save(event.detail.data);
@@ -151,7 +152,10 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
         else cabinetSound.note(CABINET_SOUNDS.filter((n) => n === name));
       }
     }
-    if (!skipping) cabinetSound.note(cabinetSounds(step.events, cabinet, ctx));
+    if (!skipping) {
+      const stood = clockStood(before, cabinet);
+      cabinetSound.note(cabinetSounds(step.events, cabinet, ctx).filter((name) => !(stood && name === 'clock')));
+    }
   }
 
   const noKeys = cabinetInput(new Set());

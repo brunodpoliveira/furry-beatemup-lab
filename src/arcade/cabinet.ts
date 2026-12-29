@@ -339,7 +339,8 @@ function startGame(t: Tick, fighterId: string, { inputMode, speed }: GameChoice)
     playerInputMode: inputMode, playerMeter: game.meterBars * core.content.rules.meter.barPoints,
   }, core);
   enter(t, {
-    phase: 'playing', ticks: 0, fighterId, score: 0, fight, inputMode, speed, timeUp: false, staleButtons: t.input.buttons & ATTACK_MASK,
+    phase: 'playing', ticks: 0, fighterId, score: 0, fight, inputMode, speed, timeUp: false, list: false, listLeft: game.listTicks,
+    staleButtons: t.input.buttons & ATTACK_MASK,
   });
   count(t, { gamesStarted: 1 });
   emit(t, 'game_started', { fighterId, inputMode, speed });
@@ -353,6 +354,7 @@ function playingStep(t: Tick, screen: ScreenOf<'playing'>): void {
     t.next.screen = { ...screen, ticks };
     return;
   }
+  if (screen.list || (t.press.start && screen.listLeft > 0)) return listStep(t, screen);
   const staleButtons = screen.staleButtons & t.input.buttons;
   const modes = screen.ticks === 0 ? modeCommands(screen.fight, game) : [];
   const fight = stepFight(t, screen.fight, [...modes, ...playerCommands(t.input, staleButtons, screen.fight)]);
@@ -360,6 +362,19 @@ function playingStep(t: Tick, screen: ScreenOf<'playing'>): void {
   const timeUp = ticks >= game.ticks;
   t.next.screen = { ...screen, ticks, fight, score, staleButtons, timeUp };
   if (timeUp) emit(t, 'time_up', { score });
+}
+
+/**
+ * A tick of the page MOVE LIST, with the one that opens it and the one that closes it. The fight and the clock of the game stand.
+ * Each such tick uses one tick of the budget, so a game has a longest time.
+ */
+function listStep(t: Tick, screen: ScreenOf<'playing'>): void {
+  const { press, input } = t;
+  const listLeft = screen.listLeft - 1;
+  const list = listLeft > 0 && !(screen.list && (press.start || press.attack));
+  // When the game goes on, it does not read a button that is down now until its release.
+  t.next.screen = { ...screen, list, listLeft, staleButtons: input.buttons };
+  if (list !== screen.list) emit(t, 'list_changed', { open: list, left: listLeft });
 }
 
 /** The commands of the first tick. The game config has no dummy mode and no meter mode. */

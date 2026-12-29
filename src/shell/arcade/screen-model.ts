@@ -7,9 +7,10 @@ import {
   type ArcadeContext, type AttractPage, type CabinetState, type Phase, type ScreenOf, type StoredRecord,
 } from '../../arcade/index.ts';
 import { INPUT_MODES, setupCountLeft, SPEEDS, type SetupRow } from '../../arcade/data.ts';
-import { clamp } from '../../core/index.ts';
+import { clamp, PLAYER, TICK_HZ } from '../../core/index.ts';
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
+import { listLines, listRows } from './moves-model.ts';
 import { textWidth } from './pixel-font.ts';
 import {
   belowOf, bigBlock, block, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, MARGIN, MIDDLE, TEXT_WIDTH,
@@ -19,7 +20,8 @@ import { serviceScreen } from './service-model.ts';
 
 const RIGHT = FRAME_WIDTH - MARGIN;
 
-export type ScreenName = Exclude<Phase, 'attract'> | AttractPage | 'timeup';
+/** `moves` is the page MOVE LIST in a game. */
+export type ScreenName = Exclude<Phase, 'attract'> | AttractPage | 'timeup' | 'moves';
 
 export interface ScreenModel {
   readonly name: ScreenName;
@@ -29,7 +31,7 @@ export interface ScreenModel {
   readonly boxes: readonly Box[];
   /** The index of the entry under the cursor. On the select screen it is an index of the roster, and on the setup step an index of the rows. Null: the screen has no cursor. */
   readonly cursor: number | null;
-  /** The count of the select screen or of the setup step, or the seconds left of the game. */
+  /** The count of the select screen or of the setup step, or the seconds left of the game or of the move list. */
   readonly count: number | null;
   /** The values that change on each tick. The style sheet reads each one as `--m-<name>`. */
   readonly motion: Readonly<Record<string, number>>;
@@ -55,8 +57,8 @@ export function screenModel(state: CabinetState, context: ArcadeContext, info: P
     case 'notice': return make('notice', { lines: notice(ctx) });
     case 'attract': return make(screen.page, attract(state, screen, ctx, info));
     case 'select': return make('select', select(state, screen, ctx));
-    case 'setup': return make('setup', setup(screen, ctx));
-    case 'playing': return make(screen.timeUp ? 'timeup' : 'playing', playing(state, screen, ctx));
+    case 'setup': return make('setup', setup(screen, ctx, info));
+    case 'playing': return screen.list ? make('moves', movesPage(screen, ctx, info)) : make(screen.timeUp ? 'timeup' : 'playing', playing(state, screen, ctx));
     case 'gameover': return make('gameover', gameover(screen, ctx));
     case 'initials': return make('initials', initials(state, screen, ctx));
     case 'service': return make('service', serviceScreen(state, screen, ctx, info));
@@ -179,12 +181,21 @@ const CELL_MAX_STEP_X = 76;
 /** The name and the style of the fighter stay left of the count. */
 const NAME_WIDTH = 256;
 
-/** The top of the select screen and of the setup step: the title, the count, and the fighter with its style. */
-function fighterHead(words: { readonly title: string; readonly count: string }, count: number, fighterId: string, ctx: ArcadeContext): Line[] {
-  const { core } = ctx;
+interface HeadWords {
+  readonly title: string;
+  readonly count: string;
+}
+
+const styleIdOf = (fighterId: string, { core }: ArcadeContext): string => core.fighterById.get(fighterId)?.styleId ?? '';
+
+function styleName(fighterId: string, ctx: ArcadeContext): string {
+  return (ctx.core.styleById.get(styleIdOf(fighterId, ctx))?.name ?? '').toUpperCase();
+}
+
+/** The top of the select screen: the title, the count, and the fighter with its style. */
+function fighterHead(words: HeadWords, count: number, fighterId: string, ctx: ArcadeContext): Line[] {
   const color: Color = count <= LOUD_COUNTS ? 'red' : 'white';
   const name = fighterName(fighterId, ctx);
-  const style = core.styleById.get(core.fighterById.get(fighterId)?.styleId ?? '')?.name ?? '';
   const nameSize = cutText(name, NAME_WIDTH, 3) === name ? 3 : 2;
   const left: Look = { x: MARGIN, align: 'left' };
   return [
@@ -192,8 +203,31 @@ function fighterHead(words: { readonly title: string; readonly count: string }, 
     line('count-label', words.count, 38, { x: RIGHT, align: 'right', color }),
     line('count', String(count), 50, { x: RIGHT, align: 'right', size: 3, color }),
     line('name', cutText(name, NAME_WIDTH, nameSize), 38, { ...left, size: nameSize }),
-    line('style', cutText(style.toUpperCase(), NAME_WIDTH), 64, { ...left, color: 'orange' }),
+    line('style', cutText(styleName(fighterId, ctx), NAME_WIDTH), 64, { ...left, color: 'orange' }),
   ];
+}
+
+/** The places in the low head: the name, and the style between the name and the count. */
+const LOW_HEAD = { nameWidth: 176, styleX: 192, styleWidth: 76 } as const;
+
+/** The top of a screen with a move list. It is low, because a long list needs the rest of the picture. */
+function listHead(words: HeadWords, count: number, fighterId: string, ctx: ArcadeContext): Line[] {
+  const color: Color = count <= LOUD_COUNTS ? 'red' : 'white';
+  const left: Look = { x: MARGIN, align: 'left' };
+  return [
+    line('title', words.title, 8, { size: 2, color: 'gold' }),
+    line('count-label', words.count, 8, { x: RIGHT, align: 'right', color }),
+    line('count', String(count), 18, { x: RIGHT, align: 'right', size: 3, color }),
+    line('name', cutText(fighterName(fighterId, ctx), LOW_HEAD.nameWidth, 2), 26, { ...left, size: 2 }),
+    line('style', cutText(styleName(fighterId, ctx), LOW_HEAD.styleWidth), 30, { ...left, x: LOW_HEAD.styleX, color: 'orange' }),
+  ];
+}
+
+/** The move list of the fighter of a fight, with the inputs of the mode of this screen. */
+function fighterMoves(screen: ScreenOf<'setup' | 'playing'>, y: number, ctx: ArcadeContext, info: PageInfo): Line[] {
+  const { fighterId, inputMode, fight } = screen;
+  const facing = fight.fighters[PLAYER]?.facing ?? 1;
+  return listLines(listRows({ styleId: styleIdOf(fighterId, ctx), inputMode, facing }, info, ctx), y);
 }
 
 function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeContext): Parts {
@@ -230,11 +264,13 @@ function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeCont
   return { view: 'fighter', lines, boxes, cursor: screen.cursor, count };
 }
 
-/** The place of the rows of the setup step. Each choice has the same width. */
-const SETUP = { plateTop: 172, top: 184, step: 19, choiceX: 84, choiceStep: 76 } as const;
+/** The place of the rows of the setup step and of the move list under them. Each choice has the same width. A list of 14 rows fits. */
+const SETUP = { top: 50, step: 19, choiceX: 84, choiceStep: 76, listTop: 92 } as const;
+/** The last line of a screen with a move list. */
+const HELP_Y = 225;
 
-/** Each row shows all its choices, with a frame on the one of now. A black plate keeps the texts clear of the fighter. */
-function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext): Parts {
+/** Each row shows all its choices, with a frame on the one of now. The move list has the inputs of the mode of now. It leaves no place for the fighter. */
+function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext, info: PageInfo): Parts {
   const { data } = ctx;
   const { setup: words, service: { settings } } = data.words;
   const count = setupCountLeft(screen.ticks, data);
@@ -242,8 +278,8 @@ function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext): Parts {
     mode: INPUT_MODES.map((id) => ({ text: settings.inputMode[id], now: id === screen.inputMode })),
     speed: SPEEDS.map((id) => ({ text: settings.speed[id], now: id === screen.speed })),
   };
-  const lines = fighterHead(words, count, screen.fighterId, ctx);
-  const boxes = [box('plate', 0, SETUP.plateTop, FRAME_WIDTH, FRAME_HEIGHT - SETUP.plateTop, { color: 'bar-black' })];
+  const lines = listHead(words, count, screen.fighterId, ctx);
+  const boxes: Box[] = [];
   words.rows.forEach(({ id, label }, i) => {
     const y = SETUP.top + i * SETUP.step;
     const here = i === screen.row;
@@ -256,8 +292,23 @@ function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext): Parts {
       if (now) boxes.push(box(`choice-${id}`, x + 6, y - 5, SETUP.choiceStep - 12, 17, { color, full: false }));
     });
   });
-  lines.push(line('help', words.help, 225, { color: 'dim' }));
-  return { view: 'fighter', lines, boxes, cursor: screen.row, count };
+  lines.push(...fighterMoves(screen, SETUP.listTop, ctx, info), line('help', words.help, HELP_Y, { color: 'dim' }));
+  return { lines, boxes, cursor: screen.row, count };
+}
+
+/** The page MOVE LIST in a game. The count is the time that the page has left. */
+function movesPage(screen: ScreenOf<'playing'>, ctx: ArcadeContext, info: PageInfo): Parts {
+  const { moves: words, service: { settings } } = ctx.data.words;
+  const count = Math.ceil(screen.listLeft / TICK_HZ);
+  return {
+    count,
+    lines: [
+      ...listHead(words, count, screen.fighterId, ctx),
+      line('mode', settings.inputMode[screen.inputMode], 48, { x: MARGIN, align: 'left', color: 'dim' }),
+      ...fighterMoves(screen, 70, ctx, info),
+      line('help', words.help, HELP_Y, { color: 'dim' }),
+    ],
+  };
 }
 
 /** The input mode and the speed of the game stand in this width, to the right of the name of the fighter. */

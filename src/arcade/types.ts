@@ -43,11 +43,16 @@ export type Screen =
   | { readonly phase: 'select'; readonly ticks: number; readonly cursor: number; readonly fight: GameState }
   /** The step after the fighter pick. `row` is the index of the row under the cursor. `fight` is the one of the select screen, and it goes on. */
   | GameChoice & { readonly phase: 'setup'; readonly ticks: number; readonly fighterId: string; readonly row: number; readonly fight: GameState }
+  /** `ticks` is the clock of the game. It stands while the move list shows. */
   | GameChoice & {
     readonly phase: 'playing'; readonly ticks: number; readonly fighterId: string; readonly score: number; readonly fight: GameState;
     /** True: the clock is at 0. The fight stands, and TIME UP shows. */
     readonly timeUp: boolean;
-    /** The attack buttons that the player holds since before the game. They do nothing until their release. */
+    /** True: the page MOVE LIST shows, and the fight stands. It is never true at TIME UP. */
+    readonly list: boolean;
+    /** The ticks that the page MOVE LIST can still use in this game. */
+    readonly listLeft: number;
+    /** The buttons that the player holds since before the game, or since the page MOVE LIST. They do nothing until their release. */
     readonly staleButtons: number;
   }
   /** `rank` is from 1, or 0 when the score is not in the table. */
@@ -113,6 +118,8 @@ export interface CabinetEventDetails {
   /** A new choice on the setup step. */
   setup_changed: { row: SetupRow; value: InputMode | SpeedId };
   game_started: { fighterId: string } & GameChoice;
+  /** The page MOVE LIST opened or closed. `left` is the rest of its time in ticks. */
+  list_changed: { open: boolean; left: number };
   time_up: { score: number };
   game_finished: { score: number; rank: number };
   initial_taken: { index: number; letter: string };

@@ -480,6 +480,9 @@ describe('the place of the texts', () => {
     page.tap(TAKE);
     run(200);
     page.tap(TAKE);
+    page.tap(START);
+    look();
+    page.tap(START);
     if (page.state.screen.phase !== 'playing') throw new Error('no game');
     page.state = { ...page.state, screen: { ...page.state.screen, score: 9_999_999 } };
     run(5 + data.game.timeUpTicks + data.game.gameoverTicks);
@@ -489,7 +492,7 @@ describe('the place of the texts', () => {
     }
     run(60);
     expect([...seen.keys()].toSorted()).toEqual([
-      'demo', 'gameover', 'howto', 'initials', 'logo', 'notice', 'playing', 'scores', 'select', 'selftest', 'service', 'setup', 'timeup', 'title',
+      'demo', 'gameover', 'howto', 'initials', 'logo', 'moves', 'notice', 'playing', 'scores', 'select', 'selftest', 'service', 'setup', 'timeup', 'title',
     ]);
   });
 

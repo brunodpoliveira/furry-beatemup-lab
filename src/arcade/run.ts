@@ -58,7 +58,8 @@ export function tickLimit(ctx: ArcadeContext, games: number): number {
   const { powerOn, attract, select, play, game, initials } = ctx.data;
   const loop = attract.pages.reduce((sum, page) => sum + page.ticks, 0);
   const setup = play.setup ? setupTicks(ctx.data) : 0;
-  const oneGame = loop + selectCount(ctx) * select.countTicks + setup + game.ticks + game.timeUpTicks + game.gameoverTicks + initials.ticks;
+  const oneGame = loop + selectCount(ctx) * select.countTicks + setup + game.ticks + game.listTicks + game.timeUpTicks + game.gameoverTicks
+    + initials.ticks;
   return powerOn.logoTicks + powerOn.selftestTicks + powerOn.noticeTicks + games * oneGame;
 }
 
