@@ -7,13 +7,14 @@ import {
   setupCountLeft, SPEEDS,
   type ArcadeContext, type AttractPage, type CabinetState, type Phase, type ScreenOf, type SetupRow, type StoredRecord,
 } from '../../arcade/index.ts';
-import { clamp, PLAYER, TICK_HZ } from '../../core/index.ts';
+import { clamp, PLAYER, TICK_HZ, type GameEvent, type GameState } from '../../core/index.ts';
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
 import { listLines, listRows } from './moves-model.ts';
 import { textWidth } from './pixel-font.ts';
 import {
-  belowOf, bigBlock, block, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, MARGIN, MIDDLE, TEXT_WIDTH,
+  BAR_FRAME, belowOf, bigBlock, block, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, LIFE_BAR, lifeBar, line, lineArea, MARGIN,
+  METER_BAR, meterBar, MIDDLE, TEXT_WIDTH,
   type Box, type Color, type Line, type Look, type PageInfo,
 } from './screen-parts.ts';
 import { serviceScreen } from './service-model.ts';
@@ -44,8 +45,10 @@ function noPage(state: CabinetState, ctx: ArcadeContext): PageInfo {
   return { width: FRAME_WIDTH, height: FRAME_HEIGHT, pad: false, layout: layoutOf(state, ctx) };
 }
 
-/** `context` is the one of the cabinet step. The settings of the state go into its data here. */
-export function screenModel(state: CabinetState, context: ArcadeContext, info: PageInfo = noPage(state, context)): ScreenModel {
+/** `context` is the one of the cabinet step. The settings of the state go into its data here. `hits` is the memory of the fight of now. */
+export function screenModel(
+  state: CabinetState, context: ArcadeContext, info: PageInfo = noPage(state, context), hits: HitMemory = NO_HITS,
+): ScreenModel {
   const ctx = effectiveContext(state, context);
   const make = (name: ScreenName, parts: Parts): ScreenModel => ({
     name, view: 'none', boxes: [], cursor: null, count: null, motion: {}, ...parts,
@@ -55,10 +58,10 @@ export function screenModel(state: CabinetState, context: ArcadeContext, info: P
     case 'logo': return make('logo', logo(screen, ctx));
     case 'selftest': return make('selftest', selftest(screen, ctx));
     case 'notice': return make('notice', { lines: notice(ctx) });
-    case 'attract': return make(screen.page, attract(state, screen, ctx, info));
+    case 'attract': return make(screen.page, attract(state, screen, ctx, info, hits));
     case 'select': return make('select', select(state, screen, ctx));
     case 'setup': return make('setup', setup(screen, ctx, info));
-    case 'playing': return screen.list ? make('moves', movesPage(screen, ctx, info)) : make(screen.timeUp ? 'timeup' : 'playing', playing(state, screen, ctx));
+    case 'playing': return screen.list ? make('moves', movesPage(screen, ctx, info)) : make(screen.timeUp ? 'timeup' : 'playing', playing(state, screen, ctx, hits));
     case 'gameover': return make('gameover', gameover(screen, ctx));
     case 'initials': return make('initials', initials(state, screen, ctx));
     case 'service': return make('service', serviceScreen(state, screen, ctx, info));
@@ -115,7 +118,7 @@ function notice({ data: { words } }: ArcadeContext): Line[] {
 
 // --- the attract mode -------------------------------------------------------------------------------------------
 
-function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeContext, info: PageInfo): Parts {
+function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeContext, info: PageInfo, hits: HitMemory): Parts {
   const { data } = ctx;
   const { words } = data;
   /** The last line of each page. */
@@ -130,8 +133,10 @@ function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeCo
         lines: [...title, line('subtitle', words.subtitle, belowOf(title) + 10, { size }), line('maker', `${words.year} ${words.maker}`, 190, { color: 'dim' }), coin],
       };
     }
-    case 'demo':
-      return { view: 'fight', lines: [line('demo', words.demo, 12, { size: 2, on: coin.on }), coin] };
+    case 'demo': {
+      const { lines, boxes } = screen.fight ? fightHud(screen.fight, hits, DEMO_LIFT, ctx) : { lines: [], boxes: [] };
+      return { view: 'fight', boxes, lines: [line('demo', words.demo, 10, { x: RIGHT, align: 'right', size: 2, on: coin.on }), ...lines, coin] };
+    }
     case 'scores':
       return { lines: [...scoreTable(state.record.table, screen.ticks, ctx), coin] };
     case 'howto': {
@@ -311,29 +316,118 @@ function movesPage(screen: ScreenOf<'playing'>, ctx: ArcadeContext, info: PageIn
   };
 }
 
-/** The input mode and the speed of the game stand in this width, to the right of the name of the fighter. */
-const CHOICE_WIDTH = 50;
+// The bars of a fight: rules L24 to L27 of the look study. Proposal, not confirmed by Bruno.
 
-function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeContext): Parts {
-  const { playing: words, service: { settings } } = ctx.data.words;
+/** What the state of a fight does not hold. The page keeps it for each fight. */
+export interface HitMemory {
+  /** The place in `state.fighters` of the enemy that the player hit last, or that hit the player last. Null: no hit yet. */
+  readonly enemy: number | null;
+  /** The last combo of the player that ended, and its tick. */
+  readonly ended: { readonly hits: number; readonly tick: number } | null;
+}
+export const NO_HITS: HitMemory = { enemy: null, ended: null };
+
+/** The memory after the core events of one tick. A hit on a guard counts too, because it can also take health. */
+export function noteHits(memory: HitMemory, events: readonly GameEvent[]): HitMemory {
+  let { enemy, ended } = memory;
+  for (const { name, time, detail } of events) {
+    if (name === 'hit' || name === 'guarded') enemy = Number(detail.attacker === PLAYER ? detail.target : detail.attacker);
+    if (name === 'combo_ended' && detail.target !== PLAYER) ended = { hits: Number(detail.hits), tick: time };
+  }
+  return enemy === memory.enemy && ended === memory.ended ? memory : { enemy, ended };
+}
+
+/** The counter stays for these ticks after the end of a combo, so the player reads the last number. */
+export const COUNTER_TICKS = 45;
+/** The counter shows from this number of hits. */
+const COUNTER_FROM = 2;
+/** The only word of a screen that is not in content/arcade.json yet. */
+const HITS_WORD = 'HITS';
+
+/** The hits that the counter shows. 0: no counter. */
+function counterHits({ fighters, tick }: GameState, { enemy, ended }: HitMemory): number {
+  const now = enemy === null ? 0 : (fighters[enemy]?.combo.hits ?? 0);
+  const last = ended && tick - ended.tick < COUNTER_TICKS ? ended.hits : 0;
+  const hits = now > 0 ? now : last;
+  return hits >= COUNTER_FROM ? hits : 0;
+}
+
+/**
+ * The places of the bars. The bar of the player is at the top left. The bar of the enemy is one row lower, at the right.
+ * `x` and `y` of a bar are the corner of its inside.
+ */
+const HUD = {
+  player: { x: MARGIN + BAR_FRAME, y: MARGIN + BAR_FRAME, nameY: 28 },
+  enemy: { x: RIGHT - BAR_FRAME - LIFE_BAR.width, y: 39, nameY: 57 },
+  /** The width of the place to the left of the bar of the enemy. */
+  leftWidth: 124,
+  counterY: 60,
+  levelY: 202,
+  meter: { x: 41, y: FRAME_HEIGHT - MARGIN - BAR_FRAME - METER_BAR.height },
+} as const;
+/** In the demo, the meter is higher by this much, because the coin line is under it. */
+const DEMO_LIFT = 16;
+
+/** The bars, the names, the level and the hit counter. `lift` moves the meter up. */
+function fightHud(fight: GameState, memory: HitMemory, lift: number, ctx: ArcadeContext): { lines: Line[]; boxes: Box[] } {
+  const { fighterById, content: { rules: { meter } } } = ctx.core;
+  const left: Look = { x: MARGIN, align: 'left' };
+  const lines: Line[] = [];
+  const boxes: Box[] = [];
+  const player = fight.fighters[PLAYER];
+  if (player) {
+    const level = Math.floor(player.meter / meter.barPoints);
+    boxes.push(
+      ...lifeBar('hud-player', HUD.player.x, HUD.player.y, player.health, fighterById.get(player.fighterId)?.health ?? 0),
+      ...meterBar('hud-meter', HUD.meter.x, HUD.meter.y - lift, player.meter, meter),
+    );
+    lines.push(
+      line('fighter', cutText(fighterName(player.fighterId, ctx), HUD.leftWidth), HUD.player.nameY, { ...left, color: 'gold' }),
+      line('level', String(level), HUD.levelY - lift, { ...left, size: 2, bold: true, color: level > 0 ? 'gold' : 'white' }),
+    );
+  }
+  const enemy = memory.enemy === null ? undefined : fight.fighters[memory.enemy];
+  if (enemy) {
+    boxes.push(...lifeBar('hud-enemy', HUD.enemy.x, HUD.enemy.y, enemy.health, fighterById.get(enemy.fighterId)?.health ?? 0));
+    lines.push(line('enemy', cutText(fighterName(enemy.fighterId, ctx), LIFE_BAR.width), HUD.enemy.nameY, { x: RIGHT, align: 'right' }));
+  }
+  const hits = counterHits(fight, memory);
+  if (hits > 0) {
+    const count = line('hits', String(hits), HUD.counterY, { ...left, size: 2, bold: true, color: 'gold' });
+    const { x1, y1 } = lineArea(count);
+    const word = line('hits-word', HITS_WORD, 0, { x: x1 + 2, align: 'left', bold: true, color: 'orange' });
+    // The word stands on the same floor as the digits.
+    lines.push(count, { ...word, y: y1 - lineArea(word).y1 });
+  }
+  return { lines, boxes };
+}
+
+function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeContext, hits: HitMemory): Parts {
+  const { playing: words, controls, moves, service: { settings } } = ctx.data.words;
   const count = secondsLeft(screen, ctx.data);
   const color: Color = count <= LOUD_SECONDS ? 'red' : 'white';
   const left: Look = { x: MARGIN, align: 'left' };
   const right: Look = { x: RIGHT, align: 'right' };
+  // The best score and the clock stand to the right of the bar of the player. The score is under the name.
+  // The labels are gold: orange is weak over the orange sky of the city.
+  const best: Look = { x: 187, align: 'left' };
+  const hud = fightHud(screen.fight, hits, 0, ctx);
   const lines = [
-    line('score-label', words.score, 8, { ...left, color: 'orange' }),
-    line('score', String(screen.score), 19, { ...left, size: 2 }),
-    line('time-label', words.time, 8, { color: 'orange' }),
-    line('time', String(count), 19, { size: 3, color }),
-    line('best-label', words.best, 8, { ...right, color: 'orange' }),
-    line('best', String(bestOfTable(state)), 19, { ...right, size: 2 }),
-    line('fighter', cutText(fighterName(screen.fighterId, ctx), TEXT_WIDTH - CHOICE_WIDTH, 2), 218, { ...left, size: 2, color: 'gold' }),
+    line('best-label', words.best, 8, { ...best, color: 'gold' }),
+    line('best', String(bestOfTable(state)), 18, best),
+    line('time-label', words.time, 8, { x: 255, align: 'right', color: 'gold' }),
+    line('time', String(count), 8, { ...right, size: 3, color }),
+    line('score-label', words.score, 44, { ...left, color: 'gold' }),
+    line('score', String(screen.score), 40, { ...left, x: 42, size: 2 }),
     line('mode', settings.inputMode[screen.inputMode], 214, right),
     line('speed', settings.speed[screen.speed], 225, right),
+    ...hud.lines,
   ];
-  // Over the heads of two fighters on the floor.
-  if (screen.timeUp) lines.push(...bigBlock('time-up', words.timeUp, 52, { color: 'red' }));
-  return { view: 'fight', lines, count };
+  // Under the feet of two fighters on the floor, so it covers no head and no bar.
+  if (screen.timeUp) lines.push(...bigBlock('time-up', words.timeUp, 174, { color: 'red' }));
+  // START opens the move list only while the list has time left. A request of the lead, not confirmed by Bruno.
+  else if (screen.listLeft > 0) lines.push(line('list-help', `${controls.start} - ${moves.title}`, 207, { ...left, x: HUD.meter.x - BAR_FRAME }));
+  return { view: 'fight', lines, boxes: hud.boxes, count };
 }
 
 // --- the end of a game ------------------------------------------------------------------------------------------

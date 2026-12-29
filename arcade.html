@@ -16,7 +16,10 @@
       #screens > * { position: absolute; }
 
       .text { fill: currentColor; overflow: visible; }
-      .text .shadow { fill: #000; }
+      /* Each text has a dark outline, so a player reads it over each part of the stage. */
+      .text .dark { fill: #1c0f2e; }
+      .text .outline { stroke: #1c0f2e; stroke-linejoin: miter; }
+      .text .shade { fill: #8a1f3c; }
       .off { visibility: hidden; }
       .box { box-sizing: border-box; border: 2px solid currentColor; }
       .box.full { border: 0; background: currentColor; }
@@ -36,6 +39,20 @@
       .c-bar-red { color: #f00; }
       .c-bar-blue { color: #00f; }
       .c-bar-black { color: #000; }
+      /* The bars of a fight, in flat bands. Proposal, not confirmed by Bruno. */
+      .c-hud-dark { color: #1c0f2e; }
+      .c-hud-light { color: #fff8dc; }
+      .c-life-top { color: #fff2a0; }
+      .c-life-middle { color: #ffd21a; }
+      .c-life-low { color: #f0a010; }
+      .c-life-lost { color: #7a0c2a; }
+      .c-meter-top { color: #7ab8ff; }
+      .c-meter-middle { color: #2f7cf0; }
+      .c-meter-low { color: #1a4fd0; }
+      .c-level-top { color: #fff; }
+      .c-level-middle { color: #4ae3ff; }
+      .c-level-low { color: #1a9cff; }
+      .c-meter-empty { color: #1a2a6a; }
 
       /* The logo of the board. */
       .logo { inset: 0; width: 320px; height: 240px; }

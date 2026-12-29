@@ -2,7 +2,7 @@
 // The picture is 320 x 240 dots. x goes right and y goes down.
 
 import type { KeyLayout } from '../input.ts';
-import { GLYPH_HEIGHT, GLYPH_STEP, textWidth, wrapText } from './pixel-font.ts';
+import { BOLD_HEIGHT, BOLD_OUTLINE, BOLD_SHADE, boldTextWidth, GLYPH_HEIGHT, GLYPH_STEP, textWidth, wrapText } from './pixel-font.ts';
 
 export const FRAME_WIDTH = 320;
 export const FRAME_HEIGHT = 240;
@@ -16,7 +16,12 @@ export const LAST_LINE_Y = 222;
 export type Color = 'white' | 'gold' | 'orange' | 'green' | 'red' | 'dim';
 /** The full colours of the screen test, from bright to dark. */
 export const BAR_COLORS = ['bar-white', 'bar-yellow', 'bar-cyan', 'bar-green', 'bar-magenta', 'bar-red', 'bar-blue', 'bar-black'] as const;
-export type BoxColor = Color | (typeof BAR_COLORS)[number];
+/** The flat tones of the bars of a fight. The three bands of a bar go from the top down. */
+export const HUD_COLORS = [
+  'hud-dark', 'hud-light', 'life-top', 'life-middle', 'life-low', 'life-lost',
+  'meter-top', 'meter-middle', 'meter-low', 'level-top', 'level-middle', 'level-low', 'meter-empty',
+] as const;
+export type BoxColor = Color | (typeof BAR_COLORS)[number] | (typeof HUD_COLORS)[number];
 
 export interface Line {
   readonly id: string;
@@ -30,6 +35,8 @@ export interface Line {
   readonly color: Color;
   /** False: the text blinks, and it is off on this tick. It keeps its place. */
   readonly on: boolean;
+  /** True: the bold font. Its outline and its block shade are a part of the place of the text. */
+  readonly bold?: boolean;
 }
 
 /** A plain shape behind the text: a frame, or a full bar. */
@@ -58,10 +65,11 @@ export interface PageInfo {
 }
 
 /** The place of a text in the picture. */
-export function lineArea({ text, x, y, align, size }: Line): { x0: number; y0: number; x1: number; y1: number } {
-  const width = textWidth(text) * size;
+export function lineArea({ text, x, y, align, size, bold }: Line): { x0: number; y0: number; x1: number; y1: number } {
+  const width = (bold ? boldTextWidth(text) : textWidth(text)) * size;
+  const height = (bold ? BOLD_HEIGHT + 2 * BOLD_OUTLINE + BOLD_SHADE : GLYPH_HEIGHT) * size;
   const x0 = align === 'left' ? x : align === 'right' ? x - width : x - Math.floor(width / 2);
-  return { x0, y0: y, x1: x0 + width, y1: y + GLYPH_HEIGHT * size };
+  return { x0, y0: y, x1: x0 + width, y1: y + height };
 }
 
 export type Look = Partial<Omit<Line, 'id' | 'text' | 'y'>>;
@@ -101,3 +109,59 @@ export function bigBlock(id: string, text: string, y: number, look: Look = {}, m
 }
 
 export const belowOf = (lines: readonly Line[]): number => Math.max(0, ...lines.map((l) => lineArea(l).y1));
+
+// The bars of a fight: rules L24, L25 and L27 of the look study. Proposal, not confirmed by Bruno.
+
+/** The size of the inside of each bar. The frame goes around it. */
+export const LIFE_BAR = { width: 166, height: 11 } as const;
+export const METER_BAR = { width: 32, height: 7 } as const;
+/** A frame has three lines of one dot: dark, light, dark. */
+export const BAR_FRAME = 3;
+
+type Bands = readonly (readonly [color: BoxColor, height: number])[];
+const LIFE_BANDS: Bands = [['life-top', 3], ['life-middle', 5], ['life-low', 3]];
+const METER_BANDS: Bands = [['meter-top', 2], ['meter-middle', 3], ['meter-low', 2]];
+/** A full segment of the meter is lighter than the segment that fills now. */
+const LEVEL_BANDS: Bands = [['level-top', 2], ['level-middle', 3], ['level-low', 2]];
+
+/** The dots of a bar that `value` of `most` fills. A value above 0 shows as one dot or more. Only the full value fills the bar. */
+export function barDots(value: number, most: number, width: number): number {
+  if (value <= 0 || most <= 0) return 0;
+  return Math.min(width, Math.max(1, Math.floor((value * width) / most)));
+}
+
+interface BarLook {
+  readonly size: { readonly width: number; readonly height: number };
+  readonly bands: Bands;
+  /** The part of the bar with no value. */
+  readonly empty: BoxColor;
+}
+
+/** A framed bar. `x` and `y` are the corner of its inside. */
+function bar(id: string, x: number, y: number, dots: number, { size: { width, height }, bands, empty }: BarLook): Box[] {
+  const around = (part: string, by: number, color: BoxColor): Box => box(`${id}-${part}`, x - by, y - by, width + 2 * by, height + 2 * by, { color });
+  const boxes = [
+    around('frame', BAR_FRAME, 'hud-dark'), around('frame-light', BAR_FRAME - 1, 'hud-light'), around('frame-in', BAR_FRAME - 2, 'hud-dark'),
+    around('empty', 0, empty),
+  ];
+  if (dots === 0) return boxes;
+  let top = y;
+  bands.forEach(([color, tall], i) => {
+    boxes.push(box(`${id}-fill-${i}`, x, top, dots, tall, { color }));
+    top += tall;
+  });
+  return boxes;
+}
+
+export function lifeBar(id: string, x: number, y: number, health: number, most: number): Box[] {
+  return bar(id, x, y, barDots(health, most, LIFE_BAR.width), { size: LIFE_BAR, bands: LIFE_BANDS, empty: 'life-lost' });
+}
+
+/** One segment for each level. Two segments share the lines of the frame between them. */
+export function meterBar(id: string, x: number, y: number, meter: number, { bars, barPoints }: { readonly bars: number; readonly barPoints: number }): Box[] {
+  return Array.from({ length: bars }, (_, i) => {
+    const points = meter - i * barPoints;
+    const bands = points >= barPoints ? LEVEL_BANDS : METER_BANDS;
+    return bar(`${id}-${i}`, x + i * (METER_BAR.width + BAR_FRAME), y, barDots(points, barPoints, METER_BAR.width), { size: METER_BAR, bands, empty: 'meter-empty' });
+  }).flat();
+}
