@@ -82,13 +82,13 @@ const LINES: readonly (readonly [string, number, number, string])[] = [
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = SUFFIXES.map((x) => `six-line-squall-${x}`);
+const hyperIds = ['six-line-squall'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('tendril: the GDD tables', () => {
-  it('has 30 moves with ids and names of its own', () => {
+  it('has 28 moves with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'coil-heave', hyperIds);
-    expect(ids).toHaveLength(30);
+    expect(ids).toHaveLength(28);
     expect([...listed].sort()).toEqual([...ids].sort());
     const others = styles.filter((s) => s.id !== 'tendril').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -144,17 +144,13 @@ describe('tendril: the GDD tables', () => {
     });
   }
 
-  it('six-line squall: any punch, the same data', () => {
-    const first = move('six-line-squall-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'Six-line squall', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground',
-        startup: 9, active: 48, freezeTicks: 30, meterCost: 1000,
-        input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, beam: { box: { x: 3000, w: 37000 }, hitEveryTicks: 4, hit: { damage: 27 } },
-      });
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('six-line squall: one record with the pair LP and MP', () => {
+    const m = move('six-line-squall');
+    expect(m).toMatchObject({
+      name: 'Six-line squall', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground',
+      startup: 9, active: 48, freezeTicks: 30, meterCost: 1000, hyperKind: 'beam',
+      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, beam: { box: { x: 3000, w: 37000 }, hitEveryTicks: 4, hit: { damage: 25 } },
+    });
   });
 });
 
@@ -308,7 +304,6 @@ const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>
   qcf: [[0, 1], [1, 1], [1, 0]],
   qcb: [[0, 1], [-1, 1], [-1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]],
-  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
 
 /** Plays real inputs through `step`. `slack` is the space between the two push boxes. */
@@ -502,9 +497,9 @@ describe('tendril in play: the grab at range', () => {
       sim.input(move(id));
       // The motion comes in the hold, and the button comes with the end of it.
       sim.until(() => sim.dummy.status === 'thrown' && sim.dummy.ticksLeft === 10, 'the end of the hold');
-      sim.input(move('six-line-squall-l'));
+      sim.input(move('six-line-squall'));
       sim.settle();
-      expect(sim.started()).toEqual([id, 'six-line-squall-l']);
+      expect(sim.started()).toEqual([id, 'six-line-squall']);
       expect(sim.combos(), id).toHaveLength(1);
       expect(sim.combos()[0] as number, id).toBeGreaterThanOrEqual(1 + 5);
     }
@@ -542,9 +537,18 @@ describe('tendril in play: position, guard and combos', () => {
     expect(Math.abs(sim.gap - 20000)).toBeLessThanOrEqual(1000);
   });
 
+  it('six-line squall alone hits a standing target 12 times for 300 damage', () => {
+    const sim = new Sim().fill();
+    sim.input(move('six-line-squall'));
+    sim.settle();
+    expect(sim.all('hit').map((e) => e.detail.damage)).toEqual(Array.from({ length: 12 }, () => 25));
+    expect(sim.all('combo_ended').map((e) => e.detail.damage)).toEqual([300]);
+    expect(sim.f.meter).toBe(0);
+  });
+
   it('the guard stops the hyper', () => {
     const sim = new Sim({ mode: 'guard-all' }).fill();
-    sim.input(move('six-line-squall-l'));
+    sim.input(move('six-line-squall'));
     sim.settle();
     expect(sim.all('hit')).toEqual([]);
     expect(sim.all('guarded').length).toBeGreaterThan(0);
@@ -569,7 +573,7 @@ describe('tendril in play: position, guard and combos', () => {
     sim.chain(3);
     sim.input(move('eddy-wheel-l'));
     sim.until(() => sim.f.move?.moveId === 'eddy-wheel-l' && sim.f.move.result === 'hit', 'the eddy wheel');
-    sim.input(move('six-line-squall-l'));
+    sim.input(move('six-line-squall'));
     sim.settle();
     expect(sim.combos()).toHaveLength(1);
     expect(sim.combos()[0] as number).toBeGreaterThanOrEqual(4 + 8);

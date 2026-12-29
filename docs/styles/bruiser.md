@@ -103,9 +103,9 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Bedrock breaker | `bedrock-breaker-l`, `bedrock-breaker-m`, `bedrock-breaker-h` | QCF, QCF + punch | strike | Both fists hit the floor four times, and rock flies up around the body. |
+| Bedrock breaker | `bedrock-breaker` | QCF + LP and MP | strike | Both fists hit the floor four times, and rock flies up around the body. |
 
-The three punches give the same hyper. It costs one bar.
+It is hyper 1 of the style, and it costs one bar.
 
 ## 4. Data sketch
 
@@ -282,17 +282,17 @@ The body scale does not change the range of a grab. The range is the true distan
 |---|---|
 | Frames | `12 / 28 / 40, after a freeze of 30 ticks` |
 | Cost | `1 bar` |
-| Damage | `3 hits of 80, then 110` |
+| Damage | `3 hits of 75, then 105` |
 | Hit frames | `13 to 15, 21 to 23, 29 to 31, 37 to 40` |
 | Box | `x 0.00 to 2.60, y 0.00 to 2.40, depth 0.90` |
 | On hit | `launch 0 / 900. The last hit: launch 500 / 1100, then the target lies` |
-| On guard | `stun 18, chip 8 for each hit, 11 for the last hit` |
+| On guard | `stun 18, chip 7 for each hit, 10 for the last hit` |
 | Armor | `3 hits, frames 1 to 40` |
 | Armor strengths | `light, medium, heavy, special` |
 | Cancels | `none` |
 | Meter | `0` |
 
-It does 350 damage before the scale. The hyper of the brawler does 374 (measured in the core).
+It does 330 damage alone. The hyper of the brawler does 289 (measured in the core).
 The box is 3.25 m long after the body scale. It does not reach across the room, as a beam does.
 
 ### Balance against the brawler
@@ -369,10 +369,10 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### Combo 2: the pillar into the hyper
 
 - Start: 0.7 m from the dummy, with one bar or the refill meter.
-- Inputs: `MK, HP, HK, QCF + LP, QCF QCF + LP`
-- Moves: `ridge-kick`, `boulder-swing`, `landslip-kick`, `standing-stone-l`, `bedrock-breaker-l` (4 hits)
-- Result: `8` hits and `558` damage with the damage scale. The sum before the scale is `755`.
-- Each hit: `75, 100, 99, 96, 56, 48, 40, 44`.
+- Inputs: `MK, HP, HK, QCF + LP, QCF + LP and MP`
+- Moves: `ridge-kick`, `boulder-swing`, `landslip-kick`, `standing-stone-l`, `bedrock-breaker` (4 hits)
+- Result: `8` hits and `599` damage with the damage scale. The sum before the scale is `735`.
+- Each hit: `75, 100, 99, 96, 52, 52, 52, 73`.
 - Why it connects: Standing stone launches the target, and the hyper cancels Standing stone in the frames 19 to 32.
 - The box of the hyper is 3 m high after the scale, so it holds a target in the air.
 

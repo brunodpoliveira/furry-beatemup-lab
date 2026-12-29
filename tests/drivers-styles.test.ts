@@ -8,7 +8,7 @@ import {
   type KeyFrame, type SimResult,
 } from '../src/drivers/index.ts';
 import { cancelTicks, chainEnds, comboHypers, comboTicks, fullFormFits, fullTicks, linkSpecials, shortForm } from '../src/drivers/combos.ts';
-import { GROUND_COMBO } from '../src/drivers/holds.ts';
+import { GROUND_COMBO, SHORT_HYPER } from '../src/drivers/holds.ts';
 import { checkStuck, STATUS_CAP } from '../src/drivers/keys.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
@@ -202,9 +202,15 @@ describe('the forms of the ground combo', () => {
     expect(checkComboParts(none, movesOf('bear'), cannot)).toEqual(['no combo with a chain of 3 normals and a special']);
   });
 
-  it('keep the short form under the cap, and it is null with no hyper that a cancel can start', () => {
+  it('keep the short form under the cap, and it is null with no hyper that a cancel can start or that fits after one normal', () => {
     expect(shortForm(movesOf('bear'), rules, STATUS_CAP)).toBeNull();
-    for (const fighter of ['dragon', 'sergal', 'wolf']) {
+    // The quickest normal, the hyper, and its two buttons as late as they can come. The short form keeps one tick free under the cap.
+    const wolf = movesOf('wolf');
+    const least = Math.min(...wolf.filter((m) => m.group === 'normal' && m.stance === 'ground').map((m) => comboTicks([m], comboHypers(wolf)[0]!, rules)));
+    expect(least).toBe(STATUS_CAP);
+    expect(shortForm(wolf, rules, STATUS_CAP)).toBeNull();
+    expect(findScenario('training-keys-wolf').cannot?.map((c) => c.what)).toEqual([GROUND_COMBO, SHORT_HYPER]);
+    for (const fighter of ['dragon', 'sergal']) {
       const form = shortForm(movesOf(fighter), rules, STATUS_CAP)!;
       const links = [...form.normals, ...(form.special ? [form.special] : [])];
       expect(form.normals.length, fighter).toBeGreaterThan(0);

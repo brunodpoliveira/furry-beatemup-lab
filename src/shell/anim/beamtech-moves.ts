@@ -572,7 +572,5 @@ export const BEAMTECH_MOVE_CLIPS: MoveClips = {
   'slant-bolt-m': SLANT_BOLT,
   'slant-bolt-h': SLANT_BOLT,
   'static-hurl': STATIC_HURL,
-  'prism-flood-l': PRISM_FLOOD,
-  'prism-flood-m': PRISM_FLOOD,
-  'prism-flood-h': PRISM_FLOOD,
+  'prism-flood': PRISM_FLOOD,
 };

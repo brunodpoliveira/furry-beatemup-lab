@@ -520,7 +520,5 @@ export const TENTACLE_MOVE_CLIPS: MoveClips<TentaclePose> = {
   'eddy-wheel-m': EDDY_WHEEL,
   'eddy-wheel-h': EDDY_WHEEL,
   'coil-heave': COIL_HEAVE,
-  'six-line-squall-l': SIX_LINE_SQUALL,
-  'six-line-squall-m': SIX_LINE_SQUALL,
-  'six-line-squall-h': SIX_LINE_SQUALL,
+  'six-line-squall': SIX_LINE_SQUALL,
 };

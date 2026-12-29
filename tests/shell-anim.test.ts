@@ -326,7 +326,7 @@ function play(ticks: number, commandsAt: (tick: number) => Command[], prepare: (
   return range(1, ticks).map((tick) => (state = step(state, commandsAt(tick), ctx).state));
 }
 const input = (x: 0 | 1, z: 0 | 1, buttons = 0): Command => ({ kind: 'input', fighter: PLAYER, x, z, buttons });
-const HYPER: readonly Command[] = [input(0, 1), input(1, 1), input(1, 0), input(0, 1), input(1, 1), input(1, 0), input(0, 0, buttonBit('lp'))];
+const HYPER: readonly Command[] = [input(0, 1), input(1, 1), input(1, 0), input(0, 0, buttonBit('lp') | buttonBit('mp'))];
 const fullMeter = (s: GameState): void => {
   const player = s.fighters[PLAYER];
   if (player) player.meter = 1000;
@@ -353,10 +353,10 @@ describe('the pose in the game', () => {
   it('holds in the freeze of the hyper', () => {
     const states = play(60, (tick) => HYPER.slice(tick - 1, tick), fullMeter);
     const frozen = states.filter((s) => s.freeze > 0);
-    expect(frozen.length).toBe(moveById('nine-tail-flare-l').freezeTicks);
+    expect(frozen.length).toBe(moveById('nine-tail-flare').freezeTicks);
     holds(frozen);
     // It holds the first key pose of the clip, and not the stance.
-    const key = MOVE_CLIPS['nine-tail-flare-l']?.startup[0];
+    const key = MOVE_CLIPS['nine-tail-flare']?.startup[0];
     expect(key?.at).toBe(0);
     expect(poses(frozen[0] as GameState)[PLAYER]?.rot.forearmL).toEqual(key && sample({ name: 'key', keys: [{ f: 0, root: key.root, pose: key.pose }] }, 0, BODY).rot.forearmL);
   });
@@ -451,12 +451,12 @@ describe('the poses on twos (the look rule L21)', () => {
   it('holds the pose of each fighter in the freeze of a hyper', () => {
     const states = play(60, (tick) => HYPER.slice(tick - 1, tick), fullMeter);
     const frozen = states.flatMap((s, i) => (s.freeze > 0 ? [i] : []));
-    expect(frozen.length).toBe(moveById('nine-tail-flare-l').freezeTicks);
+    expect(frozen.length).toBe(moveById('nine-tail-flare').freezeTicks);
     for (const id of [PLAYER, DUMMY]) {
       const poses = posesOf(states, id);
       for (const i of frozen) expect(poses[i]).toEqual(poses[frozen[0] ?? -1]);
     }
-    expect(shownOf(states, PLAYER)[frozen[0] ?? -1]?.move).toMatchObject({ moveId: 'nine-tail-flare-l', frame: 1 });
+    expect(shownOf(states, PLAYER)[frozen[0] ?? -1]?.move).toMatchObject({ moveId: 'nine-tail-flare', frame: 1 });
   });
 
   it('does not count a picture: not a second one of a tick, and not one of another game', () => {

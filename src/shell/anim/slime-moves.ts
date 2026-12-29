@@ -422,7 +422,5 @@ export const SLIME_MOVE_CLIPS: MoveClips<SlimePose> = {
   'puddle-ring-m': PUDDLE_RING,
   'puddle-ring-h': PUDDLE_RING,
   'swallow-whole': SWALLOW_WHOLE,
-  'high-tide-l': HIGH_TIDE,
-  'high-tide-m': HIGH_TIDE,
-  'high-tide-h': HIGH_TIDE,
+  'high-tide': HIGH_TIDE,
 };

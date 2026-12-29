@@ -102,9 +102,9 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Lean season | `lean-season-l`, `lean-season-m`, `lean-season-h` | QCF, QCF + punch | rush | Tithe runs through the target with bite after bite. Each bite gives it some health. |
+| Lean season | `lean-season` | QCF + LP and MP | rush | Tithe runs through the target with bite after bite. Each bite gives it some health. |
 
-The three punches give the same hyper. It costs one bar.
+It is hyper 1 of the style, and it costs one bar.
 
 ## 4. Data sketch
 
@@ -284,8 +284,8 @@ It takes 120 meter points. The hold is longer than the recovery, so the attacker
 | Cancels | `none` |
 | Meter | `0` |
 
-It does 290 damage before the scale. The hyper of the brawler does 374 (measured in the core).
-Alone, it does 197 damage with the scale, and the drain gives back 46 health. In a combo, the scale makes it much less.
+It does 290 damage alone, and the drain gives back 69 health. The hyper of the brawler does 289 (measured in the core).
+In a combo, all its hits use the scale of its first hit.
 The whole move takes 226 ticks with its freeze and its 8 hit stops. It is the longest move of the style.
 
 ### Values from like moves
@@ -400,13 +400,13 @@ The test `tests/content-leech.test.ts` plays each combo in the core with real in
 ### Combo 3: the lunge into the hyper
 
 - Start: 0.6 m from the dummy, with one bar or the refill meter.
-- Inputs: `LP, LK, MP, MK, HP, HK, QCF + LP, QCF QCF + LP`
-- Moves: `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `famine-claw`, `winter-heel`, `hunger-lunge-l`, `lean-season-l` (8 hits)
-- Result: `15` hits and `377` damage with the damage scale. The sum before the scale is `675`.
-- Each hit: `30, 35, 45, 44, 56, 57, 20, 12, 9, 9, 9, 9, 9, 9, 24`.
+- Inputs: `LP, LK, MP, MK, HP, HK, QCF + LP, QCF + LP and MP`
+- Moves: `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `famine-claw`, `winter-heel`, `hunger-lunge-l`, `lean-season` (8 hits)
+- Result: `15` hits and `432` damage with the damage scale. The sum before the scale is `675`.
+- Each hit: `30, 35, 45, 44, 56, 57, 20, 15, 15, 15, 15, 15, 15, 15, 40`.
 - Why it connects: the first hit of the lunge gives 20 ticks of stun, and the hyper starts in 8.
 - Cancel after the first hit of the lunge. The second hit is a knockdown, and nothing hits a target that lies.
-- The drain gives back `27` health. It takes 300 permille of the lunge hit and 250 permille of each hyper hit, after the scale.
+- The drain gives back `37` health. It takes 300 permille of the lunge hit and 250 permille of each hyper hit, after the scale.
 
 ### Air route
 

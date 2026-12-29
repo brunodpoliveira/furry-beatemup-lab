@@ -526,7 +526,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0720).
 
-A hyper can need one quarter circle forward and two buttons together. No move of the game has this input yet. The hypers of now keep the double QCF and one punch, until their data changes.
+A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. No move has the input of hyper 2 or hyper 3 yet.
 
 | Slot | Input | Cost | Freeze |
 |---|---|---|---|
@@ -546,6 +546,24 @@ A hyper can need one quarter circle forward and two buttons together. No move of
 **Too little meter.** When the input of a hyper is complete and only the meter is too low, the core emits `meter_short`. One input gives one event. The special of the first button still starts.
 
 **The kind.** A hyper can have a word in `hyperKind`: `beam`, `beatdown`, `grab` or `martial`. No rule of the core reads it. The content check makes sure that the word fits the data.
+
+### Hyper 1 of each style
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0724).
+
+The hyper that each style had is now its hyper 1. It is one move: the input is QCF + LP and MP, the cost is 1 bar, and the freeze is 30 ticks. The damage is for the hyper alone on the training dummy.
+
+| Style | Hyper 1 | Kind | Damage |
+|---|---|---|---|
+| brawler | Nine-tail flare | beam | 289 |
+| feral | Bramble frenzy | none yet | 260 |
+| ooze | High tide | beam | 299 |
+| tendril | Six-line squall | beam | 300 |
+| bruiser | Bedrock breaker | martial | 330 |
+| grappler | Heartwood crush | grab | 360 |
+| shadow | Longest night | none yet | 330 |
+| beamtech | Prism flood | beam | 300 |
+| leech | Lean season | none yet | 290 |
 
 ### The contact of a hyper
 
@@ -666,7 +684,7 @@ Style idea: a fast fox that fights with fists, feet, tail and fox fire. All name
 
 | Move | Input | Type | Startup | Note |
 |---|---|---|---|---|
-| Nine-tail flare | QCF, QCF + punch | beam | 8 after a freeze of 30 ticks | One bar. A beam 6 m long for 50 ticks, 17 hits of 22 (measured in the core). Its depth band is wide. |
+| Nine-tail flare | QCF + LP and MP | beam | 8 after a freeze of 30 ticks | One bar. A beam 6 m long for 50 ticks, 17 hits of 17 (measured in the core). Its depth band is wide. |
 
 A playtest must tune every number in this section.
 
@@ -855,11 +873,11 @@ The same bot plays Scoria, Burl, Gloam, Diode and Tithe, with the same human lim
 
 | Fighter | The shortest full combo | Part 1: three normals and a special | Part 2: the hyper |
 |---|---|---|---|
-| Scoria | 241 ticks: too long by 1 | 96 to 127 ticks | two normals, rubble run, hyper: 222 to 224 ticks |
-| Burl | none: the hyper is a grab, and no cancel goes into a grab | 135 to 152 ticks | the hyper alone |
-| Gloam | 255 ticks: too long by 15 | 70 to 146 ticks | one normal, night needle, hyper: 231 to 235 ticks |
-| Diode | 199 to 211 ticks in the runs | not needed | not needed |
-| Tithe | 265 ticks with no special: too long by 25 | 92 to 136 ticks | one normal, hyper: 237 ticks |
+| Scoria | 241 ticks: too long by 1 | 95 to 130 ticks | two normals, rubble run, hyper: 222 to 225 ticks |
+| Burl | none: the hyper is a grab, and no cancel goes into a grab | 130 to 150 ticks | the hyper alone |
+| Gloam | 255 ticks: too long by 15 | 71 to 134 ticks | one normal, night needle, hyper: 228 to 232 ticks |
+| Diode | 196 to 213 ticks in the runs | not needed | not needed |
+| Tithe | 265 ticks with no special: too long by 25 | 94 to 139 ticks | the hyper alone: one normal, the hyper and a late second button take 240 ticks |
 
 The combos of the sections 21 to 25 stay possible. The cap is a rule of the test, and not a rule of the game.
 
@@ -945,9 +963,9 @@ The rules of the pounces:
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Bramble frenzy | QCF, QCF + punch | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. The body charges 3 m and hits for 50. Then it holds the target for 7 hits of 30 with claws and teeth, and throws it. It also takes a target in the air. The guard stops it. |
+| Bramble frenzy | QCF + LP and MP | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. The body charges 3 m and hits for 50. Then it holds the target for 7 hits of 30 with claws and teeth, and throws it. It also takes a target in the air. The guard stops it. |
 
-The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.
+A playtest must tune every number in this section.
 
 ## 18. The ooze style: move list
 
@@ -1024,9 +1042,9 @@ The rules of the devour:
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| High tide | QCF, QCF + punch | beam | 10 after a freeze of 30 ticks | One bar. The body melts into a wave that runs 4.9 m along the floor for 52 ticks, with 13 hits of 25. Its depth band is wide. A target high in the air is over it. |
+| High tide | QCF + LP and MP | beam | 10 after a freeze of 30 ticks | One bar. The body melts into a wave that runs 4.9 m along the floor for 52 ticks, with 13 hits of 23. Its depth band is wide. A target high in the air is over it. |
 
-The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.
+A playtest must tune every number in this section.
 
 ## 19. The tendril style: move list
 
@@ -1107,9 +1125,9 @@ The rules of the undertow line:
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Six-line squall | QCF, QCF + punch | beam | 9 after a freeze of 30 ticks | One bar. The core braces, and all six limbs whip forward one after the other. The storm of limbs fills 4 m in front of the core for 48 ticks, with 12 hits of 27. |
+| Six-line squall | QCF + LP and MP | beam | 9 after a freeze of 30 ticks | One bar. The core braces, and all six limbs whip forward one after the other. The storm of limbs fills 4 m in front of the core for 48 ticks, with 12 hits of 25. |
 
-The three punches give the same hyper, as with the brawler. A playtest must tune every number in this section.
+A playtest must tune every number in this section.
 
 ## 20. The first roster
 
@@ -1220,9 +1238,7 @@ After a full charge, a quick QCF + punch gives the rubble run and not the standi
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Bedrock breaker | QCF, QCF + punch | strike | 12 after a freeze of 30 ticks | One bar. Both fists hit the floor four times, and rock flies up around the body. It does 3 hits of 80, then 110. It reaches 3.25 m after the scale of the body. Move armor. |
-
-The three punches give the same hyper, as with the brawler.
+| Bedrock breaker | QCF + LP and MP | strike | 12 after a freeze of 30 ticks | One bar. Both fists hit the floor four times, and rock flies up around the body. It does 3 hits of 75, then 105. It reaches 3.25 m after the scale of the body. Move armor. |
 
 ### The combos
 
@@ -1231,7 +1247,7 @@ The tests play each combo on the training dummy with real inputs, from 0.7 m.
 | Combo | Hits | Damage |
 |---|---|---|
 | The full ground chain, light standing stone | 7 | 399 |
-| MK, HP, HK, light standing stone, hyper | 8 | 615 |
+| MK, HP, HK, light standing stone, hyper | 8 | 599 |
 | The full ground chain with back and GRD held, light rubble run | 8 | 393 |
 | Launcher, follow jump, LP, MP, MK, double jump, MK, HP with the spike, LP in the bounce | 7 | 355 |
 
@@ -1308,9 +1324,8 @@ The full chain does 380 damage before the damage scale. That is 5.6 percent more
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Heartwood crush | QCF, QCF + punch | grab | 3 after a freeze of 30 ticks | One bar. The arms close and squeeze six times, and then the body falls forward on the target, like a cut tree. It does 160 damage, then 6 hits of 40. It reaches 1.3 m, on the floor and in the air. |
+| Heartwood crush | QCF + LP and MP | grab | 3 after a freeze of 30 ticks | One bar. The arms close and squeeze six times, and then the body falls forward on the target, like a cut tree. It does 120 damage, then 6 hits of 40. It reaches 1.3 m, on the floor and in the air. |
 
-- The three punches give the same hyper, as with the brawler.
 - PROPOSED: The hyper has move armor for 2 hits on the frames 1 to 3. The armor takes light, medium and heavy hits and specials.
 - PROPOSED: The armor ends before the hold. Burl stands on frame 4 for the hold of 60 ticks, so armor on frame 4 also covers the hold. Now a heavy hit of a second opponent breaks the hold.
 
@@ -1322,7 +1337,7 @@ The tests play each combo on the training dummy with real inputs, from 0.7 m.
 |---|---|---|
 | The full ground chain, light long haul | 10 | 341 |
 | Launcher, the end of its recovery, medium canopy catch | 2 | 205 |
-| Launcher, the end of its recovery, hyper | 8 | 485 |
+| Launcher, the end of its recovery, hyper | 8 | 445 |
 | Launcher, follow jump, LP, MP, MK, double jump, MK, HP with the spike, LP in the bounce | 7 | 324 |
 | Launcher, follow jump, heavy bough breaker | 2 | 235 |
 
@@ -1412,9 +1427,9 @@ The three places of the eventide step:
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Longest night | QCF, QCF + punch | rush | 6 after a freeze of 30 ticks | One bar. The body goes in and out of the target and cuts from all sides, and one last cut ends it. PROPOSED: it does 6 hits of 40, then 90. No hit touches Gloam on its first 8 frames. The guard stops it. |
+| Longest night | QCF + LP and MP | rush | 6 after a freeze of 30 ticks | One bar. The body goes in and out of the target and cuts from all sides, and one last cut ends it. PROPOSED: it does 6 hits of 40, then 90. No hit touches Gloam on its first 8 frames. The guard stops it. |
 
-The three punches give the same hyper, as with the brawler. PROPOSED: with its freeze and its hit stop, the whole move takes 208 ticks, or about 3.5 s.
+PROPOSED: with its freeze and its hit stop, the whole move takes 208 ticks, or about 3.5 s.
 
 ### The combos
 
@@ -1506,9 +1521,9 @@ The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the br
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Prism flood | QCF, QCF + punch | beam | 10 after a freeze of 30 ticks | One bar. The feet set wide, and a wide beam of all colors leaves both paws. The beam is 8 m long and lasts 60 ticks: 20 hits of 20. |
+| Prism flood | QCF + LP and MP | beam | 10 after a freeze of 30 ticks | One bar. The feet set wide, and a wide beam of all colors leaves both paws. The beam is 8 m long and lasts 60 ticks: 20 hits of 15. |
 
-The three punches give the same hyper, as with the brawler. The whole move takes 136 ticks with its freeze.
+The whole move takes 136 ticks with its freeze.
 
 ### The combos
 
@@ -1517,8 +1532,8 @@ The tests play each combo on the training dummy with real inputs. Combo 3 starts
 | Combo | Hits | Damage |
 |---|---|---|
 | The full ground chain, light lumen lance | 9 | 267 |
-| MP, MK, HP, heavy glint bolt, hyper | 24 | 487 |
-| Medium beacon pillar, hyper | 21 | 485 |
+| MP, MK, HP, heavy glint bolt, hyper | 24 | 407 |
+| Medium beacon pillar, hyper | 21 | 385 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 271 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
@@ -1599,9 +1614,9 @@ The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the br
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Lean season | QCF, QCF + punch | rush | 8 after a freeze of 30 ticks | One bar. Tithe runs through the target with bite after bite: 7 hits of 30, then 80. The last hit launches. Tithe gets 25 percent of the damage as health. |
+| Lean season | QCF + LP and MP | rush | 8 after a freeze of 30 ticks | One bar. Tithe runs through the target with bite after bite: 7 hits of 30, then 80. The last hit launches. Tithe gets 25 percent of the damage as health. |
 
-The three punches give the same hyper, as with the brawler. The whole move takes 226 ticks with its freeze and its hit stops.
+The whole move takes 226 ticks with its freeze and its hit stops.
 
 ### The combos
 

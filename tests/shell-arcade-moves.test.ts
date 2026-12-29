@@ -69,7 +69,7 @@ const inGame = play([START, START, START, START, START]);
 describe('the rows', () => {
   it('of the brawler in manual mode are the motions with the keys, and the chain last', () => {
     expect(asText(rowsOf('brawler', 'manual'))).toEqual([
-      'NINE-TAIL FLARE|↓↘→↓↘→ A/S/D|1|BEAM', 'FOX FIRE|↓↘→ A/S/D||SHOT', 'RISING FANG|→↓↘ A/S/D||STRIKE', 'DASH KICKS|↓↘→ Z/X/C||RUSH',
+      'NINE-TAIL FLARE|↓↘→ A+S|1|BEAM', 'FOX FIRE|↓↘→ A/S/D||SHOT', 'RISING FANG|→↓↘ A/S/D||STRIKE', 'DASH KICKS|↓↘→ Z/X/C||RUSH',
       'CRESCENT TAIL|↓↙← Z/X/C||STRIKE', 'SCRUFF TOSS|A+Z||THROW', 'SKY UPPER|→ D||LAUNCHER', 'TAIL SWEEP|→ C||STRIKE', 'CHAIN|A Z S X D C||',
     ]);
   });
@@ -114,7 +114,7 @@ describe('the rows', () => {
 
   it('have the names of the buttons in place of key names that are too long', () => {
     const rows = rowsOf('brawler', 'manual', LONG).map((r) => r.input);
-    expect(rows.slice(0, 2)).toEqual(['↓↘→↓↘→ PUNCH', '↓↘→ PUNCH']);
+    expect(rows.slice(0, 2)).toEqual(['↓↘→ LP+MP', '↓↘→ PUNCH']);
     expect(rows.at(-1)).toBe('LP LK MP MK HP HK');
   });
 

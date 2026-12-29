@@ -18,7 +18,7 @@ function brawlerEasy(): Easy {
   return {
     ground: {
       special: { neutral: 'fox-fire-m', side: 'dash-kicks-m', up: 'rising-fang-m', down: 'crescent-tail-m' },
-      hyper: { neutral: 'nine-tail-flare-m' },
+      hyper: { neutral: 'nine-tail-flare' },
       auto: ['jab', 'shin-kick', 'cross', 'side-kick', 'hook', 'roundhouse', 'sky-upper', 'jump'],
     },
     air: { special: {}, hyper: {}, auto: ['air-jab', 'air-knee', 'air-elbow', 'air-kick', 'hammer-fist', 'drop-kick'] },
@@ -83,7 +83,7 @@ describe('the rules of the easy table: each fault gives one problem', () => {
     const not = (where: string, id: string): Problems => [`styles.json: brawler: easy rule 1: ${where}: "${id}" is not a move of the style`];
     expect(withPart('ground', { special: { ...special, up: 'nothing' } })).toEqual(not('ground.special.up', 'nothing'));
     // A move of another style.
-    expect(withPart('ground', { hyper: { neutral: 'high-tide-m' } })).toEqual(not('ground.hyper.neutral', 'high-tide-m'));
+    expect(withPart('ground', { hyper: { neutral: 'high-tide' } })).toEqual(not('ground.hyper.neutral', 'high-tide'));
     expect(withPart('ground', { auto: ['jab', 'nip', 'cross'] })).toEqual(not('ground.auto[1]', 'nip'));
   });
 
@@ -95,7 +95,7 @@ describe('the rules of the easy table: each fault gives one problem', () => {
   it('rule 2: an entry has the group of its map', () => {
     expect(withPart('ground', { special: { ...special, up: 'jab' } }))
       .toEqual(['styles.json: brawler: easy rule 2: ground.special.up: "jab" has the group "normal", and it must have the group "special"']);
-    expect(withPart('ground', { hyper: { neutral: 'nine-tail-flare-m', side: 'fox-fire-l' } }))
+    expect(withPart('ground', { hyper: { neutral: 'nine-tail-flare', side: 'fox-fire-l' } }))
       .toEqual(['styles.json: brawler: easy rule 2: ground.hyper.side: "fox-fire-l" has the group "special", and it must have the group "hyper"']);
   });
 
@@ -121,7 +121,7 @@ describe('the rules of the easy table: each fault gives one problem', () => {
   });
 
   it('rule 4: a map with an entry has the slot "neutral"', () => {
-    expect(withPart('ground', { hyper: { side: 'nine-tail-flare-m' } }))
+    expect(withPart('ground', { hyper: { side: 'nine-tail-flare' } }))
       .toEqual(['styles.json: brawler: easy rule 4: ground.hyper: a map with an entry needs the slot "neutral"']);
   });
 
@@ -134,7 +134,7 @@ describe('the rules of the easy table: each fault gives one problem', () => {
 
   it('rule 6: no id is in the auto list two times, and no hyper is in it', () => {
     expect(withPart('ground', { auto: ['jab', 'cross', 'jab'] })).toEqual([expect.stringMatching(/easy rule 6: ground\.auto\[2\]: "jab" is in the list two times/)]);
-    expect(withPart('ground', { auto: ['jab', 'nine-tail-flare-m'] })).toEqual([expect.stringMatching(/easy rule 6: ground\.auto\[1\]: "nine-tail-flare-m" is a hyper/)]);
+    expect(withPart('ground', { auto: ['jab', 'nine-tail-flare'] })).toEqual([expect.stringMatching(/easy rule 6: ground\.auto\[1\]: "nine-tail-flare" is a hyper/)]);
   });
 
   it('rule 7: each entry has its cancel in the entry before it', () => {

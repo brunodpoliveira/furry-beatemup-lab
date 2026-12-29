@@ -82,13 +82,13 @@ const DEVOURS: readonly (readonly [string, number])[] = [
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = SUFFIXES.map((x) => `high-tide-${x}`);
+const hyperIds = ['high-tide'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('ooze: the GDD tables', () => {
-  it('has 30 moves with ids and names of its own', () => {
+  it('has 28 moves with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'swallow-whole', hyperIds);
-    expect(ids).toHaveLength(30);
+    expect(ids).toHaveLength(28);
     expect([...listed].sort()).toEqual([...ids].sort());
     const others = styles.filter((s) => s.id !== 'ooze').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -144,17 +144,13 @@ describe('ooze: the GDD tables', () => {
     });
   }
 
-  it('high tide: any punch, the same data', () => {
-    const first = move('high-tide-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'High tide', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground',
-        startup: 10, active: 52, freezeTicks: 30, meterCost: 1000,
-        input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, beam: { box: { y: 0, w: 45000 }, hitEveryTicks: 4, hit: { damage: 25 } },
-      });
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('high tide: one record with the pair LP and MP', () => {
+    const m = move('high-tide');
+    expect(m).toMatchObject({
+      name: 'High tide', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground',
+      startup: 10, active: 52, freezeTicks: 30, meterCost: 1000, hyperKind: 'beam',
+      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, beam: { box: { y: 0, w: 45000 }, hitEveryTicks: 4, hit: { damage: 23 } },
+    });
   });
 });
 
@@ -306,7 +302,6 @@ const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>
   qcf: [[0, 1], [1, 1], [1, 0]],
   qcb: [[0, 1], [-1, 1], [-1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]],
-  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
 
 /** Plays real inputs through `step`. `slack` is the space between the two push boxes. */
@@ -479,14 +474,23 @@ describe('ooze in play: guard and combos', () => {
     expect(sim.combos()).toEqual([3 + 1 + 3]);
   });
 
+  it('high tide alone hits a standing target 13 times for 299 damage', () => {
+    const sim = new Sim().fill();
+    sim.input(move('high-tide'));
+    sim.settle();
+    expect(sim.all('hit').map((e) => e.detail.damage)).toEqual(Array.from({ length: 13 }, () => 23));
+    expect(sim.all('combo_ended').map((e) => e.detail.damage)).toEqual([299]);
+    expect(sim.f.meter).toBe(0);
+  });
+
   it.each(dummies)('high tide after a gulp lunge hits %s in the same combo', (dummy) => {
     const sim = new Sim({ dummy }).fill();
     sim.input(move('gulp-lunge-m'));
     // The motion comes in the hold, and the button comes with the end of it.
     sim.until(() => sim.dummy.status === 'thrown' && sim.dummy.ticksLeft === 10, 'the end of the hold');
-    sim.input(move('high-tide-l'));
+    sim.input(move('high-tide'));
     sim.settle();
-    expect(sim.started()).toEqual(['gulp-lunge-m', 'high-tide-l']);
+    expect(sim.started()).toEqual(['gulp-lunge-m', 'high-tide']);
     expect(sim.combos()).toHaveLength(1);
     expect(sim.combos()[0] as number).toBeGreaterThanOrEqual(1 + 4 + 3);
   });

@@ -85,13 +85,13 @@ const BITES: readonly (readonly [string, number])[] = [
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = SUFFIXES.map((x) => `bramble-frenzy-${x}`);
+const hyperIds = ['bramble-frenzy'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('feral: the GDD tables', () => {
-  it('has 33 moves with ids and names of its own', () => {
+  it('has 31 moves with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND, ...FROM_RUN].map((r) => r[0]).concat(specialIds, 'jaw-fling', hyperIds);
-    expect(ids).toHaveLength(33);
+    expect(ids).toHaveLength(31);
     expect([...listed].sort()).toEqual([...ids].sort());
     const others = styles.filter((s) => s.id !== 'feral').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -180,18 +180,14 @@ describe('feral: the GDD tables', () => {
     expect(Math.abs(pull!.x + toss!.vx * airTicks(toss!.vy) - 20000)).toBeLessThanOrEqual(1000);
   });
 
-  it('bramble frenzy: any punch, the same data', () => {
-    const first = move('bramble-frenzy-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'Bramble frenzy', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground',
-        startup: 8, freezeTicks: 30, meterCost: 1000,
-        input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, grab: { targets: 'both', holdHits: { count: 7, damage: 30 } },
-      });
-      expect(onlyHit(m)).toMatchObject({ damage: 50, grabs: true });
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('bramble frenzy: one record with the pair LP and MP', () => {
+    const m = move('bramble-frenzy');
+    expect(m).toMatchObject({
+      name: 'Bramble frenzy', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground',
+      startup: 8, freezeTicks: 30, meterCost: 1000,
+      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, grab: { targets: 'both', holdHits: { count: 7, damage: 30 } },
+    });
+    expect(onlyHit(m)).toMatchObject({ damage: 50, grabs: true });
   });
 });
 
@@ -301,7 +297,6 @@ const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>
   qcf: [[0, 1], [1, 1], [1, 0]],
   qcb: [[0, 1], [-1, 1], [-1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]],
-  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
 
 /** Plays real inputs through `step`. `slack` is the space between the two push boxes. */

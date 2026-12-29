@@ -31,7 +31,7 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 "easy": {
   "ground": {
     "special": { "neutral": "fox-fire-m", "side": "dash-kicks-m", "up": "rising-fang-m", "down": "crescent-tail-m" },
-    "hyper": { "neutral": "nine-tail-flare-m" },
+    "hyper": { "neutral": "nine-tail-flare" },
     "auto": ["jab", "shin-kick", "cross", "side-kick", "sky-upper", "jump"]
   },
   "air": {
@@ -90,7 +90,7 @@ The tests are in `tests/content-easy.test.ts`.
 
 **Proposal, not confirmed by Bruno.**
 
-`content/styles.json` holds these tables. Each special and each hyper is the medium move of its family.
+`content/styles.json` holds these tables. Each special is the medium move of its family. Each hyper is hyper 1 of the style.
 
 ### The specials
 
@@ -112,15 +112,15 @@ The tests are in `tests/content-easy.test.ts`.
 
 | Style | Hyper `neutral` | Auto list of the ground |
 |---|---|---|
-| brawler | `nine-tail-flare-m` | `jab`, `shin-kick`, `cross`, `side-kick`, `sky-upper`, `jump` |
-| feral | `bramble-frenzy-m` | `nip`, `paw-swat`, `raking-claw`, `shoulder-bump`, `deep-bite`, `buck-kick`, `snout-heave`, `jump` |
-| ooze | `high-tide-m` | `goo-prod`, `puddle-lap`, `taffy-reach`, `belly-bulge`, `geyser-hoist`, `jump` |
-| tendril | `six-line-squall-m` | `feeler-flick`, `toe-lash`, `long-spar`, `keel-prod`, `buoy-toss`, `jump` |
-| bruiser | `bedrock-breaker-m` | `stone-knuckle`, `pebble-kick`, `shale-palm`, `ridge-kick`, `crust-lifter`, `jump` |
-| grappler | `heartwood-crush-m` | `cuff`, `root-kick`, `heavy-mitt`, `trunk-knee`, `shoulder-hoist`, `jump` |
-| shadow | `longest-night-m` | `dusk-flick`, `shade-stamp`, `sliver-claw`, `veil-kick`, `moonrise-claw`, `jump` |
-| beamtech | `prism-flood-m` | `spark-jab`, `heel-tap`, `arc-palm`, `coil-kick`, `uplink-palm`, `jump` |
-| leech | `lean-season-m` | `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `hackle-raise`, `jump` |
+| brawler | `nine-tail-flare` | `jab`, `shin-kick`, `cross`, `side-kick`, `sky-upper`, `jump` |
+| feral | `bramble-frenzy` | `nip`, `paw-swat`, `raking-claw`, `shoulder-bump`, `deep-bite`, `buck-kick`, `snout-heave`, `jump` |
+| ooze | `high-tide` | `goo-prod`, `puddle-lap`, `taffy-reach`, `belly-bulge`, `geyser-hoist`, `jump` |
+| tendril | `six-line-squall` | `feeler-flick`, `toe-lash`, `long-spar`, `keel-prod`, `buoy-toss`, `jump` |
+| bruiser | `bedrock-breaker` | `stone-knuckle`, `pebble-kick`, `shale-palm`, `ridge-kick`, `crust-lifter`, `jump` |
+| grappler | `heartwood-crush` | `cuff`, `root-kick`, `heavy-mitt`, `trunk-knee`, `shoulder-hoist`, `jump` |
+| shadow | `longest-night` | `dusk-flick`, `shade-stamp`, `sliver-claw`, `veil-kick`, `moonrise-claw`, `jump` |
+| beamtech | `prism-flood` | `spark-jab`, `heel-tap`, `arc-palm`, `coil-kick`, `uplink-palm`, `jump` |
+| leech | `lean-season` | `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `hackle-raise`, `jump` |
 
 - The auto list of the air has the six air normals of the style in the chain order.
 - Each slot has its own line in `content/styles.json`. Put the line of a new hyper above the line `neutral`. Then the new hyper needs one new line and no other change.

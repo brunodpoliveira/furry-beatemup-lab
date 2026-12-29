@@ -78,16 +78,16 @@ const SUFFIXES = ['l', 'm', 'h'];
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = SUFFIXES.map((x) => `nine-tail-flare-${x}`);
+const hyperIds = ['nine-tail-flare'];
 /** Ticks in the air for a jump with this y speed: 44 for the jump of the rules, as in GDD section 5. */
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 /** The distance between two fighters whose push boxes touch. */
 const contact = fighters.find((f) => f.id === 'fox')?.boxes.push.w ?? 0;
 
 describe('brawler: the GDD tables', () => {
-  it('has the 30 moves, and the style lists each one', () => {
+  it('has the 28 moves, and the style lists each one', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'scruff-toss', hyperIds);
-    expect(ids).toHaveLength(30);
+    expect(ids).toHaveLength(28);
     expect(moves.map((m) => m.id).sort()).toEqual([...ids].sort());
     expect([...(styles.find((s) => s.id === 'brawler')?.moves ?? [])].sort()).toEqual([...ids].sort());
   });
@@ -160,17 +160,13 @@ describe('brawler: the GDD tables', () => {
     expect(Math.abs(contact + toss.vx * airTicks(toss.vy) - 20000)).toBeLessThanOrEqual(1000);
   });
 
-  it('nine-tail flare: any punch, the same data', () => {
-    const first = move('nine-tail-flare-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'Nine-tail flare', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground',
-        startup: 8, active: 50, freezeTicks: 30, meterCost: 1000,
-        input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, beam: { box: { w: 60000 }, hit: { damage: 22 } },
-      });
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('nine-tail flare: one record with the pair LP and MP', () => {
+    const m = move('nine-tail-flare');
+    expect(m).toMatchObject({
+      name: 'Nine-tail flare', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground',
+      startup: 8, active: 50, freezeTicks: 30, meterCost: 1000, hyperKind: 'beam',
+      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, beam: { box: { w: 60000 }, hit: { damage: 17 } },
+    });
   });
 });
 
@@ -245,7 +241,7 @@ describe('brawler: move types', () => {
 });
 
 describe('brawler in play: the beam hyper', () => {
-  it('hits a standing target 17 times: 374 damage, because each hit of a hyper alone does its full damage', () => {
+  it('hits a standing target 17 times: 289 damage, because each hit of a hyper alone does its full damage', () => {
     const ctx = makeContext(bundle);
     let state = createGame({ seed: 1, playerFighter: 'fox', dummyFighter: 'dummy' }, ctx);
     const [player, dummy] = [state.fighters[PLAYER]!, state.fighters[DUMMY]!];
@@ -259,19 +255,19 @@ describe('brawler in play: the beam hyper', () => {
     };
     const input = (x: Sign, z: Sign, buttons: number): Command => ({ kind: 'input', fighter: PLAYER, x: (x * player.facing || 0) as Sign, z, buttons });
     tick([{ kind: 'set-dummy-mode', mode: 'stand' }]);
-    for (const [x, z] of [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]] as const) {
+    for (const [x, z] of [[0, 1], [1, 1], [1, 0]] as const) {
       tick([input(x, z, 0)]);
       tick();
     }
-    tick([input(1, 0, 1 << BUTTON_ORDER.indexOf('lp'))]);
+    tick([input(1, 0, (1 << BUTTON_ORDER.indexOf('lp')) | (1 << BUTTON_ORDER.indexOf('mp')))]);
     tick([input(0, 0, 0)]);
     for (let i = 0; i < 600; i++) tick();
 
-    expect(events.filter((e) => e.name === 'move_started').map((e) => e.detail.moveId)).toEqual(['nine-tail-flare-l']);
+    expect(events.filter((e) => e.name === 'move_started').map((e) => e.detail.moveId)).toEqual(['nine-tail-flare']);
     const hits = events.filter((e) => e.name === 'hit');
     expect(hits).toHaveLength(17);
-    expect(hits.length * (move('nine-tail-flare-l').beam?.hit.damage ?? 0)).toBe(374);
-    expect(hits.reduce((n, e) => n + Number(e.detail.damage), 0)).toBe(374);
+    expect(hits.length * (move('nine-tail-flare').beam?.hit.damage ?? 0)).toBe(289);
+    expect(hits.reduce((n, e) => n + Number(e.detail.damage), 0)).toBe(289);
   });
 });
 

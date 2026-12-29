@@ -93,13 +93,13 @@ const ARMOR_STRENGTHS = ['light', 'medium', 'heavy', 'special'];
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = SUFFIXES.map((x) => `bedrock-breaker-${x}`);
+const hyperIds = ['bedrock-breaker'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('bruiser: the tables of the design', () => {
-  it('has 30 moves in the order of the design, with ids and names of its own', () => {
+  it('has 28 moves in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'quarry-toss', hyperIds);
-    expect(ids).toHaveLength(30);
+    expect(ids).toHaveLength(28);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'bruiser').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -176,18 +176,14 @@ describe('bruiser: the tables of the design', () => {
     });
   });
 
-  it('bedrock breaker: any punch, the same data', () => {
-    const first = move('bedrock-breaker-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'Bedrock breaker', type: 'strike', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 12, active: 28, recovery: 40,
-        freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] },
-        armor: { fromFrame: 1, toFrame: 40, hits: 3, strengths: ARMOR_STRENGTHS },
-      });
-      expect(m.hits.map((h) => [h.fromFrame, h.toFrame, h.damage])).toEqual([[13, 15, 80], [21, 23, 80], [29, 31, 80], [37, 40, 110]]);
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('bedrock breaker: one record with the pair LP and MP', () => {
+    const m = move('bedrock-breaker');
+    expect(m).toMatchObject({
+      name: 'Bedrock breaker', type: 'strike', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 12, active: 28, recovery: 40,
+      freezeTicks: 30, meterCost: 1000, hyperKind: 'martial', input: { motion: 'qcf', buttons: ['lp', 'mp'] },
+      armor: { fromFrame: 1, toFrame: 40, hits: 3, strengths: ARMOR_STRENGTHS },
+    });
+    expect(m.hits.map((h) => [h.fromFrame, h.toFrame, h.damage])).toEqual([[13, 15, 75], [21, 23, 75], [29, 31, 75], [37, 40, 105]]);
   });
 });
 
@@ -265,10 +261,11 @@ describe('bruiser: balance against the brawler', () => {
     for (const [i, [id, , , startup]] of AIR.entries()) expect(startup, id).toBe(foxAir.find((m) => m.chainStep === i + 1)!.startup + 1);
   });
 
-  it('the hyper does 350 damage before the scale, and the beam of the brawler 330', () => {
-    expect(move('bedrock-breaker-l').hits.reduce((n, h) => n + h.damage, 0)).toBe(350);
-    const flare = move('nine-tail-flare-l');
-    expect(flare.beam!.hit.damage * 15).toBe(330);
+  it('the hyper does 330 damage before the scale, and the beam of the brawler 289', () => {
+    expect(move('bedrock-breaker').hits.reduce((n, h) => n + h.damage, 0)).toBe(330);
+    const flare = move('nine-tail-flare');
+    // The beam hits 17 times: content-brawler.test.ts counts the hits in the core.
+    expect(flare.beam!.hit.damage * 17).toBe(289);
   });
 });
 
@@ -279,7 +276,6 @@ const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>
   forward: [[1, 0]],
   qcf: [[0, 1], [1, 1], [1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]],
-  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
 
 interface SimOptions {
@@ -594,7 +590,7 @@ describe('bruiser in play: the armor (sections 5.1 and 5.2 of the design)', () =
   });
 
   it('bedrock breaker takes a heavy kick in its startup and still does its 4 hits', () => {
-    const sim = signature('bedrock-breaker-l', 1);
+    const sim = signature('bedrock-breaker', 1);
     sim.settle();
     expect(sim.taken()).toEqual([['roundhouse', 95, 'move']]);
     expect(sim.hits()).toHaveLength(4);
@@ -723,11 +719,11 @@ describe('bruiser in play: the leap (section 5.5 of the design)', () => {
     sim.until(() => sim.f.move?.result === 'guard', 'the guard');
     // The motion comes in the fall, and the button comes with the landing.
     sim.untilFrame(33);
-    for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
+    for (const [x, z] of STEPS.qcf!) sim.hold(x, z, []);
     sim.until(() => sim.f.grounded, 'the landing');
-    sim.press('lp');
+    sim.press('lp', 'mp');
     sim.settle();
-    expect(sim.started()).toEqual(['tumbling-crag-l', 'bedrock-breaker-l']);
+    expect(sim.started()).toEqual(['tumbling-crag-l', 'bedrock-breaker']);
     const [landed, hyper] = [sim.all('landed')[0]!, sim.all('move_started')[1]!];
     expect(hyper.time).toBeGreaterThan(landed.time);
     expect(hyper.detail.cancelOf).toBe('tumbling-crag-l');
@@ -743,12 +739,21 @@ describe('bruiser in play: the throw and the guard', () => {
     expect(Math.abs(sim.gap - 18000)).toBeLessThanOrEqual(1000);
   });
 
+  it('bedrock breaker alone hits a standing target 4 times for 330 damage', () => {
+    const sim = new Sim().fill();
+    sim.input(move('bedrock-breaker'));
+    sim.settle();
+    expect(sim.hits().map((h) => h[1])).toEqual([75, 75, 75, 105]);
+    expect(sim.combos()).toEqual([[4, 330]]);
+    expect(sim.f.meter).toBe(0);
+  });
+
   it('the guard stops the hyper, and each hit does its chip', () => {
     const sim = new Sim({ mode: 'guard-all' }).fill();
-    sim.input(move('bedrock-breaker-l'));
+    sim.input(move('bedrock-breaker'));
     sim.settle();
     expect(sim.hits()).toEqual([]);
-    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([8, 8, 8, 11]);
+    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([7, 7, 7, 10]);
   });
 
   // The first active frame of the last hit gives these numbers. A target at the end of the reach gives a better one.
@@ -782,16 +787,16 @@ describe('bruiser in play: the combos (section 6 of the design)', () => {
     expectCombo(sim, late, [...chainIds, 'standing-stone-l'], [40, 45, 58, 60, 70, 66, 60], 399);
   });
 
-  it.each(LATE)('combo 2, the pillar into the hyper: 8 hits and 615 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 2, the pillar into the hyper: 8 hits and 599 damage, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
     const chain = ['ridge-kick', 'boulder-swing', 'landslip-kick'];
     sim.chain(chain, late);
     sim.input(move('standing-stone-l'));
     sim.untilHit('standing-stone-l');
     sim.tick(late);
-    sim.input(move('bedrock-breaker-l'));
-    const hyper = Array.from({ length: 4 }, () => 'bedrock-breaker-l');
-    expectCombo(sim, late, [...chain, 'standing-stone-l', ...hyper], [75, 100, 99, 96, 56, 56, 56, 77], 615);
+    sim.input(move('bedrock-breaker'));
+    const hyper = Array.from({ length: 4 }, () => 'bedrock-breaker');
+    expectCombo(sim, late, [...chain, 'standing-stone-l', ...hyper], [75, 100, 99, 96, 52, 52, 52, 73], 599);
   });
 
   it.each(LATE)('combo 3, the charge in the chain: 8 hits and 393 damage, each press %i ticks late', (late) => {

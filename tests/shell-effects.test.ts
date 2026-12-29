@@ -133,7 +133,7 @@ const STYLES: readonly StyleFx[] = [
   { kind: 'strike', look: pillar, w: 0.8, h: 2.6 },
   { kind: 'launched' }, { kind: 'knocked_down' }, { kind: 'freeze_started' },
   // The lowest and the highest hit box of a beam that a body does not draw.
-  ...[0.4, 1.2].map((h) => ({ kind: 'beam_started', dir: 1, tones: beamLook('nine-tail-flare-l').tones, h }) as const),
+  ...[0.4, 1.2].map((h) => ({ kind: 'beam_started', dir: 1, tones: beamLook('nine-tail-flare').tones, h }) as const),
 ];
 const nameOf = (fx: StyleFx): string => JSON.stringify(fx);
 
@@ -349,7 +349,7 @@ describe('the start of a beam', () => {
   });
 
   it.each([1, -1] as const)('keeps the star of a beam hit on a near target before the attacker, for the facing %i', (facing) => {
-    const id = 'nine-tail-flare-l';
+    const id = 'nine-tail-flare';
     const { state, near } = room(facing, id);
     const at = (moveId: string, s = state): number => (effectsOf([blow('hit', moveId)], s, new Map(), ctx)[0]?.at.x ?? 0) / 10000;
     expect((at(id) - near) * facing).toBeCloseTo(SPARK_SIZES.hyper.radius);
@@ -505,7 +505,7 @@ describe('the flash limit (rule L17)', () => {
     });
 
     it('burns with one star while it hits: the stars after the first white drawing have one shape, one size and one angle', () => {
-      const stars = pictures('nine-tail-flare-l', 4, 'hit').slice(2, 48).map((parts) => {
+      const stars = pictures('nine-tail-flare', 4, 'hit').slice(2, 48).map((parts) => {
         const core = parts.filter((p) => p.plane === 'over' && p.color === FX_WHITE && p.layer > 0).sort((a, b) => a.scaleX - b.scaleX).at(-1);
         return [core?.outline, core?.scaleX.toFixed(4), core?.turn];
       });
@@ -518,8 +518,8 @@ describe('the flash limit (rule L17)', () => {
     });
 
     it('has its start burst behind the bands, so a burst that gets small shows no other tone over the white core', () => {
-      const [start] = pictures('prism-flood-l', 4, 'hit');
-      const beam = beamParts(beamLook('prism-flood-l'), { length: 4, height: 1.2 }, 59);
+      const [start] = pictures('prism-flood', 4, 'hit');
+      const beam = beamParts(beamLook('prism-flood'), { length: 4, height: 1.2 }, 59);
       const burst = (start ?? []).slice(beam.length).filter((p) => p.plane === 'near');
       expect(burst).toHaveLength(3);
       expect(Math.max(...burst.map(drawOrder))).toBeLessThan(Math.min(...beam.map(drawOrder)));
@@ -530,7 +530,7 @@ describe('the flash limit (rule L17)', () => {
     let recent: FeelCue[] = [];
     let white = 0;
     for (let tick = 100; tick < 160; tick += 3) {
-      const [cue] = feelCues([blow('hit', 'nine-tail-flare-l')], game(tick), new Map(), ctx, recent);
+      const [cue] = feelCues([blow('hit', 'nine-tail-flare')], game(tick), new Map(), ctx, recent);
       if (!cue) throw new Error('no cue');
       recent = [...recent, cue];
       if (fxParts('hit', cue, 0).every((p) => p.color === FX_WHITE)) white++;
@@ -565,7 +565,7 @@ describe('the room in a hyper', () => {
     const state = createGame({ seed: 1 }, ctx);
     const f = state.fighters[PLAYER];
     if (!f) throw new Error('no player');
-    f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
+    f.move = { moveId: 'nine-tail-flare', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     const feel = createFeel(ctx, state);
     const seen = (): boolean[] => [20, 0].flatMap((freeze) => {
       state.freeze = freeze;
@@ -583,7 +583,7 @@ describe('the room in a hyper', () => {
     const draw = (owner: number | null, dummyFighter: string, freeze: number): void => {
       const state = createGame({ seed: 1, dummyFighter }, ctx);
       const f = owner === null ? undefined : state.fighters[owner];
-      if (f) f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
+      if (f) f.move = { moveId: 'nine-tail-flare', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
       state.freeze = freeze;
       view.draw(state, createFeel(ctx, state));
       expect([room.visible, back.visible]).toEqual([owner === null, owner !== null]);
@@ -633,7 +633,7 @@ describe('the drawn effects', () => {
     [mine('projectile_spawned', { id: 1, moveId: 'glint-bolt-l' }), mine('projectile_ended', { id: 1, reason: 'wall' })],
     [mine('move_active', { moveId: 'beacon-pillar-l', frame: 13 })],
     [mine('launched', { vx: 0, vy: 900 })], [mine('knocked_down')],
-    [mine('beam_started', { id: 1, moveId: 'nine-tail-flare-l' })], [mine('freeze_started', { moveId: 'nine-tail-flare-l', ticks: 30 })],
+    [mine('beam_started', { id: 1, moveId: 'nine-tail-flare' })], [mine('freeze_started', { moveId: 'nine-tail-flare', ticks: 30 })],
   ];
 
   it('draws each part with its full color on each tick, for each kind of effect: no part is transparent', () => {

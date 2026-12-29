@@ -109,9 +109,9 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Heartwood crush | `heartwood-crush-l`, `heartwood-crush-m`, `heartwood-crush-h` | QCF, QCF + punch | grab | The arms close and squeeze six times. Then the body falls forward on the target, like a cut tree. |
+| Heartwood crush | `heartwood-crush` | QCF + LP and MP | grab | The arms close and squeeze six times. Then the body falls forward on the target, like a cut tree. |
 
-The three punches give the same hyper. It costs one bar.
+It is hyper 1 of the style, and it costs one bar.
 
 ## 4. Data sketch
 
@@ -301,7 +301,7 @@ PROPOSED: the target stands 0.75 m in front of Burl in the hold. It lands about 
 | Range | `1.30, depth 0.45` |
 | Height band | `y 0.00 to 2.20` |
 | Targets | `both` |
-| Damage | `160, then 6 hold hits of 40` |
+| Damage | `120, then 6 hold hits of 40` |
 | Hold | `60 ticks. The attacker waits. Pull in 4 ticks to x 0.55` |
 | Hold hits | `on the hold ticks 8, 16, 24, 32, 40 and 48` |
 | End | `slam 0 / 1900 / 900` |
@@ -311,7 +311,7 @@ PROPOSED: the target stands 0.75 m in front of Burl in the hold. It lands about 
 | Meter | `0` |
 
 Burl stands on frame 4 for the whole hold. So the armor ends on frame 3, and a heavy hit of a second opponent breaks the hold.
-It does 400 damage before the scale. The hyper of the brawler does 374 (measured in the core), and the guard stops that one.
+It does 360 damage alone. The hyper of the brawler does 289 (measured in the core), and the guard stops that one.
 The target has 3 ticks after the freeze. A jump in that time is still inside the height band.
 A back dash with safe frames gets out. A target in hit stun on the floor is safe, as from each grab.
 
@@ -406,10 +406,10 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### Combo 3: the launcher into the hyper
 
 - Start: 0.7 m from the dummy, with one bar or the refill meter.
-- Inputs: `forward + HP`, wait for the end of the recovery, then `QCF QCF + LP`
-- Moves: `shoulder-hoist`, `heartwood-crush-l` (7 hits)
-- Result: `8` hits and `401` damage with the damage scale. The sum before the scale is `485`.
-- Each hit: `85, 160, 36, 32, 28, 24, 20, 16`.
+- Inputs: `forward + HP`, wait for the end of the recovery, then `QCF + LP and MP`
+- Moves: `shoulder-hoist`, `heartwood-crush` (7 hits)
+- Result: `8` hits and `445` damage with the damage scale. The sum before the scale is `445`.
+- Each hit: `85, 120, 40, 40, 40, 40, 40, 40`.
 - Why it connects: the hyper takes targets in the air too, and its height band reaches 2.2 m.
 - The freeze stops the target in the air. The check comes 4 ticks after the freeze.
 - The target is then about 1.3 m over the floor and 1.0 m away.

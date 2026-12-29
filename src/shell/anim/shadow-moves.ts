@@ -667,7 +667,5 @@ export const SHADOW_MOVE_CLIPS: MoveClips = {
   'falling-needle-m': FALLING_NEEDLE,
   'falling-needle-h': FALLING_NEEDLE,
   'nightfall-toss': NIGHTFALL_TOSS,
-  'longest-night-l': LONGEST_NIGHT,
-  'longest-night-m': LONGEST_NIGHT,
-  'longest-night-h': LONGEST_NIGHT,
+  'longest-night': LONGEST_NIGHT,
 };

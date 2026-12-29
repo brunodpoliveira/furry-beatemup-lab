@@ -247,8 +247,8 @@ describe('the frame data', () => {
 
   it('measures each phase of each move from the events', () => {
     const plays = measureMoves(first.events, moves);
-    expect(new Set(plays.map((p) => p.moveId)).size).toBe(30);
-    const hyper = plays.find((p) => p.moveId === 'nine-tail-flare-l' && p.phases.recovery !== undefined);
+    expect(new Set(plays.map((p) => p.moveId)).size).toBe(28);
+    const hyper = plays.find((p) => p.moveId === 'nine-tail-flare' && p.phases.recovery !== undefined);
     expect(hyper?.phases).toEqual({ startup: 8, active: 50, recovery: 30 });
     const rush = plays.find((p) => p.moveId === 'dash-kicks-h' && p.phases.recovery !== undefined);
     expect(rush?.phases).toEqual({ startup: 14, active: 31, recovery: 22 });
@@ -262,7 +262,7 @@ describe('the check of the scenario', () => {
     (e.name === name && e.detail.moveId === moveId ? { ...e, time: e.time + 1 } : e);
 
   it('finds a wrong startup, active and recovery', () => {
-    expect(check(edited(shift('move_active', 'nine-tail-flare-l')))).toMatch(/nine-tail-flare-l at tick \d+: the measured startup is 9 ticks, the data has 8/);
+    expect(check(edited(shift('move_active', 'nine-tail-flare')))).toMatch(/nine-tail-flare at tick \d+: the measured startup is 9 ticks, the data has 8/);
     expect(check(edited(shift('move_recovery', 'tail-sweep')))).toMatch(/tail-sweep at tick \d+: the measured active is 6 ticks, the data has 5/);
     expect(check(edited(shift('move_ended', 'tail-sweep')))).toMatch(/tail-sweep at tick \d+: the measured recovery is 25 ticks, the data has 24/);
     expect(check(edited(shift('move_recovery', 'air-jab')))).toMatch(/air-jab at tick \d+: the recovery did not start at the landing/);
@@ -274,7 +274,7 @@ describe('the check of the scenario', () => {
 
   it('finds a motion that did not hit with the fighter facing left', () => {
     const failures = check(edited((e) => (e.name === 'facing_changed' ? null : e)));
-    for (const motion of ['forward', 'qcf', 'qcb', 'rise', 'qcf-qcf']) expect(failures).toContain(`no hit with the motion ${motion} and the fighter facing left`);
+    for (const motion of ['forward', 'qcf', 'qcb', 'rise']) expect(failures).toContain(`no hit with the motion ${motion} and the fighter facing left`);
   });
 
   it('finds a missing combo', () => {

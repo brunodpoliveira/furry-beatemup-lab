@@ -11,7 +11,7 @@
       "dash-kicks-l", "dash-kicks-m", "dash-kicks-h",
       "crescent-tail-l", "crescent-tail-m", "crescent-tail-h",
       "scruff-toss",
-      "nine-tail-flare-l", "nine-tail-flare-m", "nine-tail-flare-h"
+      "nine-tail-flare"
     ],
     "lends": ["fox-fire-l", "fox-fire-m", "fox-fire-h"],
     "easy": {
@@ -23,7 +23,7 @@
           "down": "crescent-tail-m"
         },
         "hyper": {
-          "neutral": "nine-tail-flare-m"
+          "neutral": "nine-tail-flare"
         },
         "auto": ["jab", "shin-kick", "cross", "side-kick", "sky-upper", "jump"]
       },
@@ -47,7 +47,7 @@
       "treetop-snap-l", "treetop-snap-m", "treetop-snap-h",
       "brush-whirl-l", "brush-whirl-m", "brush-whirl-h",
       "jaw-fling",
-      "bramble-frenzy-l", "bramble-frenzy-m", "bramble-frenzy-h"
+      "bramble-frenzy"
     ],
     "lends": ["thicket-ram-l", "thicket-ram-m", "thicket-ram-h"],
     "easy": {
@@ -59,7 +59,7 @@
           "down": "brush-whirl-m"
         },
         "hyper": {
-          "neutral": "bramble-frenzy-m"
+          "neutral": "bramble-frenzy"
         },
         "auto": ["nip", "paw-swat", "raking-claw", "shoulder-bump", "deep-bite", "buck-kick", "snout-heave", "jump"]
       },
@@ -82,7 +82,7 @@
       "cellar-spout-l", "cellar-spout-m", "cellar-spout-h",
       "puddle-ring-l", "puddle-ring-m", "puddle-ring-h",
       "swallow-whole",
-      "high-tide-l", "high-tide-m", "high-tide-h"
+      "high-tide"
     ],
     "lends": ["slab-drop-l", "slab-drop-m", "slab-drop-h"],
     "easy": {
@@ -94,7 +94,7 @@
           "down": "puddle-ring-m"
         },
         "hyper": {
-          "neutral": "high-tide-m"
+          "neutral": "high-tide"
         },
         "auto": ["goo-prod", "puddle-lap", "taffy-reach", "belly-bulge", "geyser-hoist", "jump"]
       },
@@ -117,7 +117,7 @@
       "kelp-helix-l", "kelp-helix-m", "kelp-helix-h",
       "eddy-wheel-l", "eddy-wheel-m", "eddy-wheel-h",
       "coil-heave",
-      "six-line-squall-l", "six-line-squall-m", "six-line-squall-h"
+      "six-line-squall"
     ],
     "easy": {
       "ground": {
@@ -128,7 +128,7 @@
           "down": "eddy-wheel-m"
         },
         "hyper": {
-          "neutral": "six-line-squall-m"
+          "neutral": "six-line-squall"
         },
         "auto": ["feeler-flick", "toe-lash", "long-spar", "keel-prod", "buoy-toss", "jump"]
       },
@@ -151,7 +151,7 @@
       "creeping-fault-l", "creeping-fault-m", "creeping-fault-h",
       "tumbling-crag-l", "tumbling-crag-m", "tumbling-crag-h",
       "quarry-toss",
-      "bedrock-breaker-l", "bedrock-breaker-m", "bedrock-breaker-h"
+      "bedrock-breaker"
     ],
     "lends": ["creeping-fault-l", "creeping-fault-m", "creeping-fault-h"],
     "easy": {
@@ -163,7 +163,7 @@
           "down": "standing-stone-m"
         },
         "hyper": {
-          "neutral": "bedrock-breaker-m"
+          "neutral": "bedrock-breaker"
         },
         "auto": ["stone-knuckle", "pebble-kick", "shale-palm", "ridge-kick", "crust-lifter", "jump"]
       },
@@ -187,7 +187,7 @@
       "canopy-catch-l", "canopy-catch-m", "canopy-catch-h",
       "bough-breaker-l", "bough-breaker-m", "bough-breaker-h",
       "windthrow",
-      "heartwood-crush-l", "heartwood-crush-m", "heartwood-crush-h"
+      "heartwood-crush"
     ],
     "lends": ["long-haul-l", "long-haul-m", "long-haul-h"],
     "easy": {
@@ -199,7 +199,7 @@
           "down": "salmon-scoop-m"
         },
         "hyper": {
-          "neutral": "heartwood-crush-m"
+          "neutral": "heartwood-crush"
         },
         "auto": ["cuff", "root-kick", "heavy-mitt", "trunk-knee", "shoulder-hoist", "jump"]
       },
@@ -225,7 +225,7 @@
       "eventide-step-l", "eventide-step-m", "eventide-step-h",
       "falling-needle-l", "falling-needle-m", "falling-needle-h",
       "nightfall-toss",
-      "longest-night-l", "longest-night-m", "longest-night-h"
+      "longest-night"
     ],
     "lends": ["eventide-step-l", "eventide-step-m", "eventide-step-h"],
     "easy": {
@@ -237,7 +237,7 @@
           "down": "eventide-step-m"
         },
         "hyper": {
-          "neutral": "longest-night-m"
+          "neutral": "longest-night"
         },
         "auto": ["dusk-flick", "shade-stamp", "sliver-claw", "veil-kick", "moonrise-claw", "jump"]
       },
@@ -263,7 +263,7 @@
       "burner-lift-l", "burner-lift-m", "burner-lift-h",
       "slant-bolt-l", "slant-bolt-m", "slant-bolt-h",
       "static-hurl",
-      "prism-flood-l", "prism-flood-m", "prism-flood-h"
+      "prism-flood"
     ],
     "lends": ["lumen-lance-l", "lumen-lance-m", "lumen-lance-h"],
     "easy": {
@@ -275,7 +275,7 @@
           "down": "beacon-pillar-m"
         },
         "hyper": {
-          "neutral": "prism-flood-m"
+          "neutral": "prism-flood"
         },
         "auto": ["spark-jab", "heel-tap", "arc-palm", "coil-kick", "uplink-palm", "jump"]
       },
@@ -300,7 +300,7 @@
       "whetted-fang-l", "whetted-fang-m", "whetted-fang-h",
       "sheepskin-l", "sheepskin-m", "sheepskin-h",
       "rag-shake",
-      "lean-season-l", "lean-season-m", "lean-season-h"
+      "lean-season"
     ],
     "lends": ["bone-picker-l", "bone-picker-m", "bone-picker-h"],
     "easy": {
@@ -312,7 +312,7 @@
           "down": "bone-picker-m"
         },
         "hyper": {
-          "neutral": "lean-season-m"
+          "neutral": "lean-season"
         },
         "auto": ["lean-jab", "heel-nick", "hungry-paw", "gaunt-kick", "hackle-raise", "jump"]
       },
