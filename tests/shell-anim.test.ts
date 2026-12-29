@@ -11,6 +11,7 @@ import { lastFrame, moveMotions, type MoveClip, type MoveClips } from '../src/sh
 import { GRAPPLER_MOVE_CLIPS } from '../src/shell/anim/grappler-moves.ts';
 import { LEECH_MOVE_CLIPS } from '../src/shell/anim/leech-moves.ts';
 import { MOVE_CLIPS } from '../src/shell/anim/moves.ts';
+import { createPoseClock, type PoseClock } from '../src/shell/anim/pose-clock.ts';
 import { quadMoveFrame } from '../src/shell/anim/quad-animate.ts';
 import { QUAD_MOVE_CLIPS } from '../src/shell/anim/quad-moves.ts';
 import { slimeMoveFrame } from '../src/shell/anim/slime-animate.ts';
@@ -315,17 +316,23 @@ describe('the clocks', () => {
   });
 });
 
+/** Steps the game with the held buttons, and gives the state of each tick. The dummy stands 0.6 m away. */
+function play(ticks: number, commandsAt: (tick: number) => Command[], prepare: (s: GameState) => void = () => {}): GameState[] {
+  let state = createGame({ seed: 1 }, ctx);
+  const [player, dummy] = state.fighters;
+  if (!player || !dummy) throw new Error('no fighters');
+  dummy.pos.x = player.pos.x + 6000;
+  prepare(state);
+  return range(1, ticks).map((tick) => (state = step(state, commandsAt(tick), ctx).state));
+}
+const input = (x: 0 | 1, z: 0 | 1, buttons = 0): Command => ({ kind: 'input', fighter: PLAYER, x, z, buttons });
+const HYPER: readonly Command[] = [input(0, 1), input(1, 1), input(1, 0), input(0, 1), input(1, 1), input(1, 0), input(0, 0, buttonBit('lp'))];
+const fullMeter = (s: GameState): void => {
+  const player = s.fighters[PLAYER];
+  if (player) player.meter = 1000;
+};
+
 describe('the pose in the game', () => {
-  /** Steps the game with the held buttons, and gives the state of each tick. The dummy stands 0.6 m away. */
-  function play(ticks: number, commandsAt: (tick: number) => Command[], prepare: (s: GameState) => void = () => {}): GameState[] {
-    let state = createGame({ seed: 1 }, ctx);
-    const [player, dummy] = state.fighters;
-    if (!player || !dummy) throw new Error('no fighters');
-    dummy.pos.x = player.pos.x + 6000;
-    prepare(state);
-    return range(1, ticks).map((tick) => (state = step(state, commandsAt(tick), ctx).state));
-  }
-  const input = (x: 0 | 1, z: 0 | 1, buttons = 0): Command => ({ kind: 'input', fighter: PLAYER, x, z, buttons });
   const poses = (s: GameState): Sample[] => s.fighters.map((f) => poseOf(f, ctx));
   const holds = (states: readonly GameState[]): void => {
     const first = states[0];
@@ -344,11 +351,7 @@ describe('the pose in the game', () => {
   });
 
   it('holds in the freeze of the hyper', () => {
-    const stick: readonly Command[] = [input(0, 1), input(1, 1), input(1, 0), input(0, 1), input(1, 1), input(1, 0), input(0, 0, buttonBit('lp'))];
-    const states = play(60, (tick) => stick.slice(tick - 1, tick), (s) => {
-      const player = s.fighters[PLAYER];
-      if (player) player.meter = 1000;
-    });
+    const states = play(60, (tick) => HYPER.slice(tick - 1, tick), fullMeter);
     const frozen = states.filter((s) => s.freeze > 0);
     expect(frozen.length).toBe(moveById('nine-tail-flare-l').freezeTicks);
     holds(frozen);
@@ -356,6 +359,151 @@ describe('the pose in the game', () => {
     const key = MOVE_CLIPS['nine-tail-flare-l']?.startup[0];
     expect(key?.at).toBe(0);
     expect(poses(frozen[0] as GameState)[PLAYER]?.rot.forearmL).toEqual(key && sample({ name: 'key', keys: [{ f: 0, root: key.root, pose: key.pose }] }, 0, BODY).rot.forearmL);
+  });
+});
+
+describe('the poses on twos (the look rule L21)', () => {
+  const at = (s: GameState | undefined, id: number): FighterState => {
+    const f = s?.fighters[id];
+    if (!f) throw new Error('no fighter');
+    return f;
+  };
+  const far = (s: GameState): void => { at(s, DUMMY).pos.x += 40000; };
+  type Button = Parameters<typeof buttonBit>[0];
+  /** One tap of each button, at its tick. */
+  const taps = (...list: readonly (readonly [Button, number])[]) => (tick: number): Command[] =>
+    list.flatMap(([button, on]) => (tick === on ? [input(0, 0, buttonBit(button))] : tick === on + 1 ? [input(0, 0)] : []));
+  /** The fighter whose pose shows, on each tick. */
+  const shownOf = (states: readonly GameState[], id: number, clock: PoseClock = createPoseClock(true)): FighterState[] =>
+    states.map((s) => {
+      clock.note(s);
+      return at(clock.shown(s, id), id);
+    });
+  const posesOf = (states: readonly GameState[], id: number): Sample[] => shownOf(states, id).map((f) => poseOf(f, ctx));
+
+  it('shows the pose of tick 2k on tick 2k + 1 of a move, from its first tick to its end', () => {
+    // Tick 0 of a move is its frame 1. The move can start on each tick of the stand.
+    for (const start of [1, 2, 3, 4]) {
+      const states = play(60, taps(['hp', start]), far);
+      const poses = posesOf(states, PLAYER);
+      const ticks = states.flatMap((s, i) => (at(s, PLAYER).move ? [i] : []));
+      const first = ticks[0] ?? -1;
+      expect(at(states[first], PLAYER).move?.frame).toBe(1);
+      expect(ticks.length).toBeGreaterThan(10);
+      ticks.forEach((i, tick) => expect(poses[i], `${start} ${tick}`).toEqual(poseOf(at(states[i - (tick % 2)], PLAYER), ctx)));
+      expect(poses[first + 2]).not.toEqual(poses[first + 1]);
+    }
+  });
+
+  it('keeps the place of each tick in a jump', () => {
+    const states = play(50, taps(['jump', 1]), far);
+    const shown = shownOf(states, PLAYER);
+    expect(shown.map((f) => f.pos)).toEqual(states.map((s) => at(s, PLAYER).pos));
+    expect(shown.some((f, i) => f.vel.y !== at(states[i], PLAYER).vel.y)).toBe(true);
+  });
+
+  it('shows the first pose of a cancel on its first tick', () => {
+    for (const second of [10, 11, 12, 13]) {
+      const states = play(60, taps(['lp', 1], ['mp', second]));
+      const shown = shownOf(states, PLAYER);
+      const ids = states.map((s) => at(s, PLAYER).move?.moveId);
+      expect(shown.map((f) => f.move?.moveId)).toEqual(ids);
+      const cancel = ids.findIndex((id, i) => i > 0 && id !== undefined && ids[i - 1] !== undefined && id !== ids[i - 1]);
+      expect(cancel, String(second)).toBeGreaterThan(0);
+      expect(shown[cancel]?.move?.frame).toBe(1);
+    }
+  });
+
+  it('shows a hit on its tick for the two fighters, holds it in the hit stop, and then goes on with the same beat', () => {
+    const hitFrames: number[] = [];
+    for (const button of ['lp', 'mp', 'hp', 'lk', 'mk', 'hk'] as const) {
+      const states = play(40, taps([button, 1]));
+      const from = states.findIndex((s) => at(s, DUMMY).hitStop > 0);
+      expect(from, button).toBeGreaterThan(0);
+      const end = from + at(states[from], DUMMY).hitStop;
+      for (const id of [PLAYER, DUMMY]) {
+        const shown = shownOf(states, id);
+        const real = at(states[from], id);
+        const hit = poseOf(real, ctx);
+        for (const i of range(from, end)) expect(poseOf(shown[i] as FighterState, ctx), `${button} ${id} ${i}`).toEqual(hit);
+        // The clip of a long stun can stand at its start. So this reads the state of the pose.
+        expect(shown[end + 2]?.statusTicks, `${button} ${id}`).toBeGreaterThan(real.statusTicks);
+      }
+      const hitFrame = at(states[from], PLAYER).move?.frame ?? 0;
+      hitFrames.push(hitFrame);
+      shownOf(states, PLAYER).slice(end + 1).forEach((f, i) => {
+        const frame = at(states[end + 1 + i], PLAYER).move?.frame;
+        if (frame !== undefined) expect(f.move?.frame, button).toBe(Math.max(hitFrame, frame - ((frame - 1) % 2)));
+      });
+    }
+    // An even frame is an odd tick of the move. So the hits of this test also come between two beats.
+    expect(new Set(hitFrames.map((f) => f % 2)).size).toBe(2);
+  });
+
+  it('shows each new hit of a combo on its tick, also in the stun of the hit before', () => {
+    const states = play(60, taps(['lp', 1], ['mp', 10]));
+    const shown = shownOf(states, DUMMY);
+    const hits = states.flatMap((s, i) => (i > 0 && at(s, DUMMY).combo.hits > at(states[i - 1], DUMMY).combo.hits ? [i] : []));
+    expect(hits.length).toBeGreaterThan(1);
+    for (const i of hits) expect(shown[i]).toEqual(at(states[i], DUMMY));
+  });
+
+  it('holds the pose of each fighter in the freeze of a hyper', () => {
+    const states = play(60, (tick) => HYPER.slice(tick - 1, tick), fullMeter);
+    const frozen = states.flatMap((s, i) => (s.freeze > 0 ? [i] : []));
+    expect(frozen.length).toBe(moveById('nine-tail-flare-l').freezeTicks);
+    for (const id of [PLAYER, DUMMY]) {
+      const poses = posesOf(states, id);
+      for (const i of frozen) expect(poses[i]).toEqual(poses[frozen[0] ?? -1]);
+    }
+    expect(shownOf(states, PLAYER)[frozen[0] ?? -1]?.move).toMatchObject({ moveId: 'nine-tail-flare-l', frame: 1 });
+  });
+
+  it('does not count a picture: not a second one of a tick, and not one of another game', () => {
+    const states = play(20, taps(['hp', 1]), far);
+    const once = shownOf(states, PLAYER);
+    const other = createGame({ seed: 1 }, ctx);
+    const clock = createPoseClock(true);
+    // The select screen draws a copy of the state. The cabinet draws each fighter one time after the option `skip`.
+    const again = states.map((s) => {
+      clock.note(s);
+      expect(clock.shown(other, PLAYER)).toBe(other);
+      clock.shown({ ...s }, PLAYER);
+      return at(clock.shown({ ...s }, PLAYER), PLAYER);
+    });
+    expect(again).toEqual(once);
+  });
+
+  it('starts again in a new game', () => {
+    const clock = createPoseClock(true);
+    shownOf(play(20, taps(['hp', 1]), far), PLAYER, clock);
+    const states = play(20, taps(['hp', 1]), far);
+    expect(shownOf(states, PLAYER, clock)).toEqual(shownOf(states, PLAYER));
+  });
+
+  it('moves a held body with the body that holds it', () => {
+    const [first, second] = play(2, () => []);
+    if (!first || !second) throw new Error('no states');
+    const clock = createPoseClock(true);
+    clock.note(first);
+    at(second, PLAYER).pos.x += 300;
+    clock.note(second);
+    const shown = clock.shown(second, PLAYER);
+    expect(at(shown, PLAYER).statusTicks).toBe(at(first, PLAYER).statusTicks);
+    expect(at(shown, PLAYER).pos).toEqual(at(second, PLAYER).pos);
+    expect(at(shown, DUMMY).pos.x - at(shown, PLAYER).pos.x).toBe(at(first, DUMMY).pos.x - at(first, PLAYER).pos.x);
+  });
+
+  it('shows each tick when it is off, and never changes a state', () => {
+    const states = play(40, taps(['hp', 1]));
+    const before = JSON.stringify(states);
+    const off = createPoseClock(false);
+    for (const s of states) {
+      off.note(s);
+      expect(off.shown(s, PLAYER)).toBe(s);
+    }
+    shownOf(states, PLAYER);
+    expect(JSON.stringify(states)).toBe(before);
   });
 });
 

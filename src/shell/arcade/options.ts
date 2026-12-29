@@ -4,7 +4,7 @@
 import { COIN_MODES, type ArcadeData, type CoinMode } from '../../arcade/index.ts';
 import { parseShellOptions, type ShellOptions } from '../hook.ts';
 
-export interface ArcadeOptions extends Pick<ShellOptions, 'skip' | 'pause' | 'sound' | 'volume' | 'greybox'> {
+export interface ArcadeOptions extends Pick<ShellOptions, 'skip' | 'pause' | 'sound' | 'volume' | 'greybox' | 'twos'> {
   /** `seed=N`: the seed of the score attack. Null: the seed of content/arcade.json. The demos keep their own seeds. */
   readonly seed: number | null;
   /** `store=0`: no storage, so each load is a new cabinet. */
@@ -17,10 +17,10 @@ export interface ArcadeOptions extends Pick<ShellOptions, 'skip' | 'pause' | 'so
 
 export function parseArcadeOptions(search: string): ArcadeOptions {
   const q = new URLSearchParams(search);
-  const { seed, skip, pause, sound, volume, greybox } = parseShellOptions(search);
+  const { seed, skip, pause, sound, volume, greybox, twos } = parseShellOptions(search);
   const playTicks = q.get('playticks') ?? '';
   return {
-    skip, pause, sound, volume, greybox,
+    skip, pause, sound, volume, greybox, twos,
     seed: /^\d{1,9}$/.test(q.get('seed') ?? '') ? seed : null,
     store: q.get('store') !== '0',
     coin: COIN_MODES.find((mode) => mode === q.get('coin')) ?? null,

@@ -214,12 +214,12 @@ describe('the gamepad reader', () => {
 
 describe('the URL options', () => {
   it('has defaults', () => {
-    expect(parseShellOptions('')).toEqual({ seed: 1, skip: 0, pause: false, boxes: false, hud: true, bot: false, greybox: false, shake: 100, sound: true, volume: 70, p1: 'fox', p2: 'dummy', dot: 2 });
+    expect(parseShellOptions('')).toEqual({ seed: 1, skip: 0, pause: false, boxes: false, hud: true, bot: false, greybox: false, shake: 100, sound: true, volume: 70, p1: 'fox', p2: 'dummy', dot: 2, twos: true });
   });
 
   it('reads each option', () => {
-    expect(parseShellOptions('?seed=7&skip=120&pause=1&boxes=1&hud=0&bot=1&greybox=1&shake=50&sound=0&volume=35&p1=slime&p2=quad&dot=3'))
-      .toEqual({ seed: 7, skip: 120, pause: true, boxes: true, hud: false, bot: true, greybox: true, shake: 50, sound: false, volume: 35, p1: 'slime', p2: 'quad', dot: 3 });
+    expect(parseShellOptions('?seed=7&skip=120&pause=1&boxes=1&hud=0&bot=1&greybox=1&shake=50&sound=0&volume=35&p1=slime&p2=quad&dot=3&twos=0'))
+      .toEqual({ seed: 7, skip: 120, pause: true, boxes: true, hud: false, bot: true, greybox: true, shake: 50, sound: false, volume: 35, p1: 'slime', p2: 'quad', dot: 3, twos: false });
   });
 
   it('ignores a value that is not a number', () => {

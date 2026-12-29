@@ -1,4 +1,4 @@
-// The settings of the look, and the grid of dots of the 3D picture (the look rule L10). Pure: numbers only.
+// The settings of the look, and the grid of dots of the 3D picture (the look rule L10). Pure.
 
 /** The sizes that a dot can have. The URL option `dot` takes one of them. */
 export const DOTS = [1, 2, 3] as const;
@@ -7,8 +7,10 @@ export type Dot = (typeof DOTS)[number];
 /**
  * `dot`: the size of a dot in pixels of the screen, for a picture with `lines` lines of pixels. Bruno chose 2 (docs/RULINGS.md, round 15).
  * `lines` is a proposal, not confirmed by Bruno.
+ * `twos`: a body shows a new pose on each second tick only (the look rule L21, `anim/pose-clock.ts`). False: on each tick.
+ * It is a proposal, not confirmed by Bruno. The URL option `twos` replaces it.
  */
-export const LOOK: { readonly dot: Dot; readonly lines: number } = { dot: 2, lines: 720 };
+export const LOOK: { readonly dot: Dot; readonly lines: number; readonly twos: boolean } = { dot: 2, lines: 720, twos: true };
 
 export interface DotGrid {
   /** The size of the small picture, in dots. */

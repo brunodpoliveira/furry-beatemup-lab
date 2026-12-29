@@ -10,6 +10,7 @@ import {
   type Facing, type FighterState, type GameState, type ProjectileState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
+import type { PoseClock } from './anim/pose-clock.ts';
 import { beamLook, shotAngle, shotLook } from './anim/shot-looks.ts';
 import { beamBurstName, createPainter, type FxPainter } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
@@ -80,6 +81,8 @@ export interface View {
 
 export interface ViewOptions {
   readonly boxes: boolean;
+  /** Selects the pose of each body. The page notes each tick, because one frame can have more than one. With no clock, each tick has a new pose. */
+  readonly poses?: Pick<PoseClock, 'shown'>;
   /** Loads the model of a row of the skins table. A test gives its own. */
   readonly load?: (skin: Skin) => Promise<LoadedModel>;
   /** Makes the pictures. A test has no graphics card and gives its own. */
@@ -419,7 +422,9 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       view.group.position.set(f.pos.x * M + shakeX, f.pos.y * M, f.pos.z * M);
       // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
       view.holder?.scale.set(f.facing, 1, 1);
-      view.figure?.show(f, ctx, state);
+      // The place above is of this tick. The pose can be of the tick before (the look rule L21).
+      const posed = options.poses?.shown(state, f.id) ?? state;
+      view.figure?.show(posed.fighters[f.id] ?? f, ctx, posed);
       // A plain body on the floor shows as a low, long box: its long side lies, and its short side is lower.
       const bodyW = lying ? Math.max(w, h) : w;
       const bodyH = lying ? Math.min(w, h) * 0.6 : h;
