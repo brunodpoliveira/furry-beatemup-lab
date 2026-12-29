@@ -17,5 +17,5 @@ export function setStatus(state: GameState, f: FighterState, status: FighterStat
 
 /** True: the fighter can start a move, a jump, a dash or the guard from its status alone. */
 export function isFree(f: FighterState): boolean {
-  return f.status === 'neutral' || f.status === 'air' || f.status === 'guard' || f.status === 'dash';
+  return f.status === 'neutral' || f.status === 'air' || f.status === 'guard' || f.status === 'dash' || f.status === 'crouch';
 }

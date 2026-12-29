@@ -441,4 +441,8 @@ export const STATUS_CLIPS: Readonly<Record<FighterStatus, StatusClip>> = {
   knockdown: KNOCKDOWN,
   getup: GETUP,
   thrown: THROWN,
+  // These three have no pose of their own yet.
+  plane: DASH,
+  jumpstart: IDLE,
+  crouch: IDLE,
 };

@@ -134,7 +134,7 @@ class Sim {
 
   /** The dummy is in a combo that took this number of hits. */
   inCombo(hits: number, scalePermille: number): this {
-    Object.assign(this.dummy, { status: 'hitstun', ticksLeft: 60, combo: { hits, damage: 0, scalePermille, gravityPermille: 1000, lastHitTick: 0 } });
+    Object.assign(this.dummy, { status: 'hitstun', ticksLeft: 60, combo: { hits, damage: 0, scalePermille, gravityPermille: 1000, lastHitTick: 0, shoves: 0 } });
     return this;
   }
 

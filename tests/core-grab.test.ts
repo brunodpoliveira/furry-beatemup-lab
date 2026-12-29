@@ -151,7 +151,7 @@ describe('a grab', () => {
     sim.tick(GRAB_TICK - 1);
     // `stunTick` ends the combo of a free target. A target in hit stop skips it, so the combo is still there for the grab.
     sim.dummy.hitStop = 1;
-    sim.dummy.combo = { hits: 4, damage: 200, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0 };
+    sim.dummy.combo = { hits: 4, damage: 200, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0, shoves: 0 };
     sim.tick();
     expect(sim.dummy).toMatchObject({ status: 'thrown', health: 930, combo: { hits: 5, damage: 270, scalePermille: 600 } });
   });

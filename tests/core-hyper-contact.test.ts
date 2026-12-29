@@ -126,7 +126,7 @@ class Sim {
   /** The dummy is in a combo with this number of hits, and it stays in hit stun. */
   inCombo(hits: number): this {
     const scalePermille = Math.max(1000 - Math.max(hits + 2 - rules.hit.scaleFromHit, 0) * rules.hit.scaleStepPermille, rules.hit.scaleMinPermille);
-    Object.assign(this.dummy, { status: 'hitstun', ticksLeft: 200, combo: { hits, damage: 0, scalePermille, gravityPermille: 1000, lastHitTick: 0 } });
+    Object.assign(this.dummy, { status: 'hitstun', ticksLeft: 200, combo: { hits, damage: 0, scalePermille, gravityPermille: 1000, lastHitTick: 0, shoves: 0 } });
     return this;
   }
 
@@ -449,7 +449,7 @@ describe('rule 6: the scale of a hyper', () => {
     // No grab takes a target in hit stun, so the combo is on a target that is free now.
     sim.start('k-dive');
     sim.untilFrame(6);
-    sim.dummy.combo = { hits: 4, damage: 0, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0 };
+    sim.dummy.combo = { hits: 4, damage: 0, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0, shoves: 0 };
     sim.dummy.hitStop = 5; // The end of the combo waits for the hit stop.
     sim.finish();
     expect(sim.scales()).toEqual([700, 700, 700]);

@@ -364,6 +364,10 @@ export const QUAD_CLIPS: ClipSet<QuadPose> = {
     knockdown: KNOCKDOWN,
     getup: GETUP,
     thrown: THROWN,
+    // These three have no pose of their own yet.
+    plane: RUN,
+    jumpstart: IDLE,
+    crouch: IDLE,
   },
   walk: WALK,
   guardWalk: GUARD_WALK,

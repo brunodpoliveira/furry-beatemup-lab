@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { makeContext, planeGap, planeOf, planeZ, reachHalf, samePlane, startPoint } from '../src/core/index.ts';
+import { RulesSchema } from '../src/content/schema.ts';
+import {
+  createGame, isFree, makeContext, planeGap, planeOf, planeZ, reachHalf, samePlane, startPoint, type FighterStatus, type GameState,
+} from '../src/core/index.ts';
+import { runScenario, SCENARIOS, type Driver } from '../src/drivers/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
 import { testBundle, testRules } from './helpers/bundle.ts';
 
@@ -53,5 +57,63 @@ describe('the three planes', () => {
     expect([planeOf(8000, ctx), planeOf(8001, ctx)]).toEqual([0, 1]);
     expect([0, 1, 2].map((reach) => reachHalf(reach, ctx))).toEqual([2000, 10000, 18000]);
     expect([samePlane(0, 2999, ctx), samePlane(0, 3000, ctx)]).toEqual([true, false]);
+  });
+});
+
+describe('the names of the plane change', () => {
+  const NEW_STATUSES: readonly FighterStatus[] = ['plane', 'jumpstart', 'crouch'];
+
+  it('gives a new fighter no target plane, no slide and no shove', () => {
+    for (const f of createGame({ seed: 1 }, real).fighters) {
+      expect(f).toMatchObject({ planeTo: -1, shoveTicks: 0, combo: { shoves: 0 } });
+    }
+  });
+
+  it('says that a crouching fighter is free, and that a plane change and a jump startup are not free', () => {
+    const [f] = createGame({ seed: 1 }, real).fighters;
+    if (!f) throw new Error('no player');
+    expect(NEW_STATUSES.filter((status) => isFree({ ...f, status }))).toEqual(['crouch']);
+  });
+
+  it('has a jump startup of 0 in the rules, and permits 0 to 10', () => {
+    expect(real.content.rules.movement.jumpStartTicks).toBe(0);
+    const accepts = (jumpStartTicks: number): boolean => {
+      const rules = testRules();
+      return RulesSchema.safeParse({ ...rules, movement: { ...rules.movement, jumpStartTicks } }).success;
+    };
+    expect([-1, 0, 4, 10, 11, 1.5].filter(accepts)).toEqual([0, 4, 10]);
+  });
+
+  it('has no new value in 600 ticks of the scenario training: no rule sets one yet', () => {
+    const scenario = SCENARIOS.find((s) => s.name === 'training');
+    if (!scenario) throw new Error('no scenario training');
+    const faults: string[] = [];
+    let states = 0;
+    const check = (state: GameState): void => {
+      states += 1;
+      for (const f of state.fighters) {
+        if (NEW_STATUSES.includes(f.status) || f.planeTo !== -1 || f.shoveTicks !== 0 || f.combo.shoves !== 0) {
+          faults.push(`tick ${state.tick}: fighter ${f.id} has ${f.status}, ${f.planeTo}, ${f.shoveTicks}, ${f.combo.shoves}`);
+        }
+      }
+    };
+    const watch = (inner: Driver): Driver => ({
+      name: inner.name,
+      structural: inner.structural,
+      commands(state, ctx, events) {
+        check(state);
+        return inner.commands(state, ctx, events);
+      },
+    });
+    const make = scenario.makeDriver;
+    const watched = {
+      ...scenario, ticks: 600, driver: watch(scenario.driver), ...(make ? { makeDriver: (seed: number) => watch(make(seed)) } : {}),
+    };
+    const result = runScenario(watched, 1, { ctx: real });
+    check(result.finalState);
+    expect(faults).toEqual([]);
+    expect(states).toBe(601);
+    // The run has a fight, so the check is not empty.
+    expect(result.events.some((e) => e.name === 'hit')).toBe(true);
   });
 });

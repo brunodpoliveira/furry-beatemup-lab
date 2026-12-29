@@ -326,7 +326,7 @@ describe('combo', () => {
     expect(ended.detail).toEqual({ target: DUMMY, hits: 2, damage: 115 });
     expect(ended.time).toBe(sim.statusTime(DUMMY, 'neutral'));
     expect(sim.state.training.comboEndedTick).toBe(ended.time);
-    expect(sim.dummy.combo).toEqual({ hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 });
+    expect(sim.dummy.combo).toEqual({ hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1, shoves: 0 });
   });
 
   it('two jabs with a pause are two combos', () => {

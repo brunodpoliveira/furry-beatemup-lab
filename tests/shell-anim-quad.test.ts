@@ -20,7 +20,10 @@ const ctx = loadContext();
 /** The compiler wants every status here, so a new status needs a clip. */
 const STATUSES = Object.keys({
   neutral: 0, dash: 0, backdash: 0, air: 0, guard: 0, move: 0, hitstun: 0, blockstun: 0, launched: 0, knockdown: 0, getup: 0, thrown: 0,
+  plane: 0, jumpstart: 0, crouch: 0,
 } satisfies Record<FighterStatus, 0>) as FighterStatus[];
+/** The statuses with no pose of their own yet, and the status whose clip they show. */
+const SHARED: Partial<Record<FighterStatus, FighterStatus>> = { plane: 'dash', jumpstart: 'neutral', crouch: 'neutral' };
 
 function quad(over: Partial<FighterState> = {}): FighterState {
   const f = createGame({ seed: 1, playerFighter: 'quad' }, ctx).fighters[PLAYER];
@@ -35,8 +38,13 @@ describe('the clips of the quadruped', () => {
   it('cover each fighter status, with a pose of its own', () => {
     expect(Object.keys(QUAD_CLIPS.status).sort()).toEqual([...STATUSES].sort());
     // `move` is the stand: it shows only for a move with no clip.
-    const poses = STATUSES.filter((s) => s !== 'move').map((status) => JSON.stringify(quadPoseOf(quad({ status, statusTicks: 8, ticksLeft: 8 }), ctx).rot));
-    expect(new Set(poses).size).toBe(STATUSES.length - 1);
+    const own = STATUSES.filter((s) => s !== 'move' && !SHARED[s]);
+    const poses = own.map((status) => JSON.stringify(quadPoseOf(quad({ status, statusTicks: 8, ticksLeft: 8 }), ctx).rot));
+    expect(new Set(poses).size).toBe(own.length);
+  });
+
+  it('show the clip of another status for the three statuses with no pose yet', () => {
+    for (const status of STATUSES) expect(QUAD_CLIPS.status[status], status).toBe(QUAD_CLIPS.status[SHARED[status] ?? status]);
   });
 
   it('have rising frame numbers', () => {

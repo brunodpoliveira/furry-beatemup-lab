@@ -259,7 +259,7 @@ describe('rule 4: the link', () => {
 
   it('the parts hit in one combo with one damage scale', () => {
     const sim = new Sim({ gap: NEAR });
-    Object.assign(sim.dummy, { status: 'hitstun', ticksLeft: 200, combo: { hits: 4, damage: 0, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0 } });
+    Object.assign(sim.dummy, { status: 'hitstun', ticksLeft: 200, combo: { hits: 4, damage: 0, scalePermille: 700, gravityPermille: 1000, lastHitTick: 0, shoves: 0 } });
     sim.start('s-chop').finish();
     expect(sim.all('hit').map((e) => [e.detail.moveId, e.detail.damage, e.detail.scalePermille, e.detail.comboHits]))
       .toEqual([['s-chop', 56, 700, 5], ['s-chop-2', 70, 700, 6]]);

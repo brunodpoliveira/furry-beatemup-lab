@@ -106,7 +106,9 @@ function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events
     f.spikesTaken = 0;
     f.heldBy = -1;
     f.heldMove = -1;
-    f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1 };
+    f.planeTo = -1;
+    f.shoveTicks = 0;
+    f.combo = { hits: 0, damage: 0, scalePermille: 1000, gravityPermille: 1000, lastHitTick: -1, shoves: 0 };
     // The shell sends the held input only when it changes, so `held` stays.
     // A buffered press goes: it would start a move right after the reset.
     f.input.presses = [];

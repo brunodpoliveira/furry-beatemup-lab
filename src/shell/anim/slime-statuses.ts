@@ -226,6 +226,10 @@ export const SLIME_CLIPS: ClipSet<SlimePose> = {
     knockdown: KNOCKDOWN,
     getup: GETUP,
     thrown: THROWN,
+    // These three have no pose of their own yet.
+    plane: DASH,
+    jumpstart: IDLE,
+    crouch: IDLE,
   },
   walk: WALK,
   guardWalk: GUARD_WALK,

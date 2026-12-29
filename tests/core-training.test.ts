@@ -109,8 +109,8 @@ describe('training-reset', () => {
     const sim = new Sim();
     Object.assign(sim.f, { facing: -1, grounded: false, status: 'air', hitStop: 3, chainUsed: ['t-jab'], meter: 500 });
     sim.f.pos.y = 5000;
-    Object.assign(sim.dummy, { facing: 1, status: 'thrown', ticksLeft: 9, heldBy: PLAYER, knockdownOnLanding: true, health: 0 });
-    sim.dummy.combo = { hits: 4, damage: 200, scalePermille: 700, gravityPermille: 1160, lastHitTick: 0 };
+    Object.assign(sim.dummy, { facing: 1, status: 'thrown', ticksLeft: 9, heldBy: PLAYER, knockdownOnLanding: true, health: 0, planeTo: 2, shoveTicks: 5 });
+    sim.dummy.combo = { hits: 4, damage: 200, scalePermille: 700, gravityPermille: 1160, lastHitTick: 0, shoves: 1 };
     sim.state.projectiles = [{ id: 1, owner: PLAYER, moveId: 't-shot', pos: { x: 100, y: 10000, z: 15000 }, facing: 1, ticksLeft: 50 }];
     sim.state.beams = [{ id: 2, owner: PLAYER, moveId: 't-beam', ticksLeft: 20, nextHitIn: 1 }];
     sim.state.freeze = 20;

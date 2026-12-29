@@ -101,10 +101,13 @@ export interface FighterInput {
  * neutral: on the ground, free (it stands or walks). air: in a jump, free. guard: guard is held on the ground.
  * dash: a dash, or the run of a fighter with `movement.run`.
  * move: a move plays (`move` is set). launched: in the air after a hit, not free. thrown: a grab holds it.
+ * plane: a plane change (`planeTo` is set). jumpstart: the startup of a jump, on the ground. crouch: the stick is at Down, free.
+ * No rule sets these three yet. Proposal, not confirmed by Bruno.
  */
 export type FighterStatus =
   | 'neutral' | 'dash' | 'backdash' | 'air' | 'guard' | 'move'
-  | 'hitstun' | 'blockstun' | 'launched' | 'knockdown' | 'getup' | 'thrown';
+  | 'hitstun' | 'blockstun' | 'launched' | 'knockdown' | 'getup' | 'thrown'
+  | 'plane' | 'jumpstart' | 'crouch';
 
 export interface ActiveMove {
   moveId: string;
@@ -150,6 +153,8 @@ export interface ComboState {
   /** The fall speed part of the target, 1000 or more. */
   gravityPermille: number;
   lastHitTick: number;
+  /** The shoves that the target took in this combo. No rule counts them yet. */
+  shoves: number;
 }
 
 export interface FighterState {
@@ -223,6 +228,10 @@ export interface FighterState {
   heldBy: number;
   /** The index in `content.moves` of the move that holds it, or -1. */
   heldMove: number;
+  /** The number of the plane to which a plane change or the slide of a shove moves the fighter, or -1. No rule sets it yet. */
+  planeTo: number;
+  /** Ticks left of the slide after a shove. 0: no slide. No rule sets it yet. */
+  shoveTicks: number;
   combo: ComboState;
   input: FighterInput;
 }
@@ -259,7 +268,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 13;
+  version: 14;
   seed: number;
   tick: number;
   rng: RngState;
