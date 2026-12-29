@@ -14,6 +14,7 @@ import { shotAngle, shotLook, type ShotLook } from './anim/shot-looks.ts';
 import { flameGeometry } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
+import { dotGrid } from './look/settings.ts';
 import { createModelStore } from './rig/model-store.ts';
 import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/registry.ts';
 import { BODIES } from './rig/skeleton.ts';
@@ -60,6 +61,7 @@ interface FighterView {
 export interface View {
   /** Draws one frame from the state. `feel` gives the camera, the flash and the shake of each body. */
   draw(state: GameState, feel: Pick<Feel, 'camera' | 'body'>): void;
+  /** Covers this size, in pixels of the style sheet. It also sets the size of the canvas, so measure the parent of the canvas. */
   resize(width: number, height: number): void;
   setBoxes(on: boolean): void;
   /** The group of a fighter, at its `pos` plus the shake of a hit. It holds the model, or the greybox body. */
@@ -74,7 +76,7 @@ export interface ViewOptions {
   /** Loads the model of a row of the skins table. A test gives its own. */
   readonly load?: (skin: Skin) => Promise<LoadedModel>;
   /** Makes the pictures. A test has no graphics card and gives its own. */
-  readonly renderer?: Pick<THREE.WebGLRenderer, 'render' | 'setPixelRatio' | 'setSize'>;
+  readonly renderer?: Pick<THREE.WebGLRenderer, 'render' | 'setSize'>;
 }
 
 function lines(points: number[], color: number): THREE.LineSegments {
@@ -87,13 +89,15 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   const { lengthTmm, depthTmm } = ctx.content.rules.room;
   const length = lengthTmm * M;
   const depth = depthTmm * M;
+  // In one large dot, the depth of the floor changes more than the height of a line over it. So the floor goes back by one dot of its slope.
+  const under = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
   // The floor of the belt, with 4 m more on each side so the walls read as walls.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(length, depth), new THREE.MeshLambertMaterial({ color: COLORS.floor }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(length, depth), new THREE.MeshLambertMaterial({ color: COLORS.floor, ...under }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(length / 2, 0, depth / 2);
   scene.add(floor);
   // Deep enough for the camera that goes back in an air combo.
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(length + 24, 14), new THREE.MeshLambertMaterial({ color: 0x1a1d25 }));
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(length + 24, 14), new THREE.MeshLambertMaterial({ color: 0x1a1d25, ...under }));
   front.rotation.x = -Math.PI / 2;
   // At the height of the floor and next to it. A step between the two shows a body that is in the floor.
   front.position.set(length / 2, 0, depth + 7);
@@ -314,8 +318,9 @@ function activeHitBoxes(f: FighterState, ctx: StepContext): WorldBox[] {
 }
 
 export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options: ViewOptions): View {
-  const renderer = options.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const { greybox, dot } = parseShellOptions(window.location.search);
+  // Smooth edges only for the smallest dot. Each larger dot has a hard edge.
+  const renderer = options.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: dot === 1 });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x14161c);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x30343f, 1.5));
@@ -361,7 +366,6 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     options.load ?? ((skin) => rigOf(skin).load()),
     (skin, e) => reportError(`the ${rigOf(skin).name} model did not load: ${errorText(e)}`),
   );
-  const { greybox } = parseShellOptions(window.location.search);
 
   function skinOfFighter({ fighterId }: FighterState): Skin | undefined {
     const def = ctx.fighterById.get(fighterId);
@@ -482,8 +486,16 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   return {
     draw,
     resize(width, height) {
-      renderer.setSize(width, height, false);
-      camera.aspect = width / Math.max(1, height);
+      // The canvas has one pixel for each dot, and the browser shows it larger with hard edges.
+      const ratio = window.devicePixelRatio;
+      const { columns, rows, pixels } = dotGrid(width * ratio, height * ratio, dot);
+      renderer.setSize(columns, rows, false);
+      // The minimum closes the gap at the edge of a page whose size is not a whole number.
+      Object.assign(canvas.style, {
+        width: `${(columns * pixels) / ratio}px`, height: `${(rows * pixels) / ratio}px`,
+        minWidth: '100%', minHeight: '100%', imageRendering: 'pixelated',
+      });
+      camera.aspect = columns / rows;
       camera.updateProjectionMatrix();
     },
     setBoxes(on) {

@@ -2,6 +2,7 @@
 // docs/CONTRACT.md, section 7, describes both.
 
 import type { FighterStatus } from '../core/index.ts';
+import { DOTS, LOOK, type Dot } from './look/settings.ts';
 
 /** The options in the page URL. All are optional. */
 export interface ShellOptions {
@@ -29,6 +30,8 @@ export interface ShellOptions {
   readonly p1: string;
   /** `p2=<fighter id>`: the fighter that is the dummy. Default: dummy. */
   readonly p2: string;
+  /** `dot=1`, `dot=2` or `dot=3`: the size of a dot of the 3D picture. Default: `LOOK.dot` of `look/settings.ts`. */
+  readonly dot: Dot;
 }
 
 /** The largest value of the option `shake`. */
@@ -53,6 +56,7 @@ export function parseShellOptions(search: string): ShellOptions {
     volume: Math.min(int(q.get('volume')) ?? 70, MAX_VOLUME_PERCENT),
     p1: q.get('p1') ?? 'fox',
     p2: q.get('p2') ?? 'dummy',
+    dot: DOTS.find((dot) => String(dot) === q.get('dot')) ?? LOOK.dot,
   };
 }
 

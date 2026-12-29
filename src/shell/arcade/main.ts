@@ -62,13 +62,18 @@ if (content.bundle && arcade?.value) {
   el.className = 'errors';
   el.textContent = ['The content check is DIRTY.', ...lines].join('\n');
   screensEl.append(el);
-  fitScreens(screensEl, canvasEl);
+  fitScreens(screensEl, frameOf(canvasEl));
   hook.errors.push(...lines);
   hook.ready = true;
 }
 
-function fitScreens(root: HTMLElement, canvas: HTMLCanvasElement): void {
-  root.style.transform = `scale(${canvas.clientWidth / FRAME_WIDTH})`;
+/** The 4:3 frame. The 3D picture and the texts take their size from it, because the view changes the size of the canvas. */
+function frameOf(canvas: HTMLCanvasElement): HTMLElement {
+  return canvas.parentElement ?? canvas;
+}
+
+function fitScreens(root: HTMLElement, frame: HTMLElement): void {
+  root.style.transform = `scale(${frame.clientWidth / FRAME_WIDTH})`;
 }
 
 function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElement, root: HTMLElement): void {
@@ -81,6 +86,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   });
   const pilot = makeDemoPilot(core);
   const view = createView(canvas, core, { boxes: false });
+  const frameEl = frameOf(canvas);
   const effects = createEffects(view.scene, core);
   const screens = createScreens(root);
   const readPad = createCabinetPad();
@@ -204,8 +210,8 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   });
 
   function fit(): void {
-    view.resize(canvas.clientWidth, canvas.clientHeight);
-    fitScreens(root, canvas);
+    view.resize(frameEl.clientWidth, frameEl.clientHeight);
+    fitScreens(root, frameEl);
   }
   window.addEventListener('resize', fit);
   fit();
@@ -216,10 +222,10 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     view.draw(first, createFeel(core, first));
   }
 
-  /** The canvas fills the frame. The size is in pixels of the screen, not of the style sheet. */
+  /** The size of the frame is in pixels of the screen, not of the style sheet. */
   function pageInfo(): PageInfo {
     const pixels = (size: number): number => Math.round(size * window.devicePixelRatio);
-    return { width: pixels(canvas.clientWidth), height: pixels(canvas.clientHeight), pad: pad.ready, layout: layout() };
+    return { width: pixels(frameEl.clientWidth), height: pixels(frameEl.clientHeight), pad: pad.ready, layout: layout() };
   }
 
   function drawFight(model: ScreenModel): void {
