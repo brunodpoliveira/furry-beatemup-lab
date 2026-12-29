@@ -78,3 +78,10 @@ The acceptance items, from the design text:
 - The demo of the attract mode uses the key bot. Its script is the shuffled list of all parts, so each new move changes each demo, and the test `tests/arcade-pilot.test.ts` then breaks for a seed. The lead made a repair on 2026-12-29: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/demo-combos.patch` (for `main` at `14bb139`, before the tasks 0720 to 0722). With it, `makeKeyPlayer(seed, true)` plays the combo parts first and then the other parts, and only `src/arcade/pilot.ts` asks for that. The lead measured 24 seeds for each of the three fighters: each run has a combo of 12 to 22 hits in the first 2 seconds of the demo, also with 18 more moves in the content. Read the patch, and write the change by hand in your code. Write the rule in `docs/ARCADE.md`, section 7, as a proposal. Do not change the seeds in `content/arcade.json` when they pass.
 
 ## Open questions
+
+## Runner report (2026-12-29T16:12:56.455Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-131005-verify-1260525 (170.3 s, 371.2 CPU s))
+- Run folder: runs/task-0723-driver-hyper-ready/20261229-124207
+- Time: 30.8 min. Tokens: 5.62 M.
