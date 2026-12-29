@@ -68,6 +68,8 @@ The acceptance items, from the design text:
 - If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
+- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -75,3 +77,10 @@ The acceptance items, from the design text:
 - Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
 
 ## Open questions
+
+## Runner report (2026-12-29T04:41:50.366Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-013646-verify-813499 (303.6 s, 386.6 CPU s))
+- Run folder: runs/task-0718-arcade-move-list/20261229-011433
+- Time: 27.3 min. Tokens: 5.51 M.
