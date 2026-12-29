@@ -47,3 +47,176 @@ export function wrapText(text: string, most: number): string[] {
   }
   return parts;
 }
+
+// The bold font for the large words: rule L26 of the look study. Our own drawing. Proposal, not confirmed by Bruno.
+// A letter has its heavy stroke on the left. A digit has it on the right, so 0 and O or 8 and B do not look the same.
+
+export const BOLD_WIDTH = 9;
+export const BOLD_HEIGHT = 11;
+/** From one bold letter to the next one, in dots. The outlines of the two fill the space between them. */
+export const BOLD_STEP = 9;
+/** The outline goes this many dots around the letters. */
+export const BOLD_OUTLINE = 1;
+/** The block shade goes this many dots to the right and down from the outline. */
+export const BOLD_SHADE = 2;
+
+/** The lean: how many dots each row goes to the right, from the top. The wide letters M and W have less space for it. */
+const LEAN: readonly number[] = [2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0];
+const WIDE_LEAN: readonly number[] = [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0];
+
+/** The drawings with no lean, side by side in the order of the characters. One empty column is between two drawings. */
+const BOLD_DRAWINGS: readonly (readonly [chars: string, lean: readonly number[], drawing: string])[] = [
+  ['ABCDEFGHI', LEAN, `
+..###.. ######. .#####. #####.. ####### ####### .#####. ###..## .#####.
+.#####. ####### ####### ######. ####### ####### ####### ###..## .#####.
+###.### ###..## ###..## ###.### ###.... ###.... ###..## ###..## ..###..
+###..## ###..## ###..## ###..## ###.... ###.... ###.... ###..## ..###..
+###..## ######. ###.... ###..## ######. ######. ###.... ####### ..###..
+####### ######. ###.... ###..## ######. ######. ###.### ####### ..###..
+####### ####### ###.... ###..## ###.... ###.... ###.### ###..## ..###..
+###..## ###..## ###.... ###.### ###.... ###.... ###.### ###..## ..###..
+###..## ###..## ###..## ###.### ###.... ###.... ###.### ###..## ..###..
+###..## ####### ####### ####### ####### ###.... ####### ###..## .#####.
+###..## ######. .#####. #####.. ####### ###.... .#####. ###..## .#####.`],
+  ['JKLNOPQR', LEAN, `
+....### ###..## ###.... ###..## .#####. ######. .#####. ######.
+....### ###..## ###.... ###..## ####### ####### ####### #######
+....### ###.### ###.... ####.## ###..## ###..## ###..## ###..##
+....### ######. ###.... ####.## ###..## ###..## ###..## ###..##
+....### #####.. ###.... ####### ###..## ###..## ###..## ###..##
+....### ####... ###.... ####### ###..## ####### ###..## #######
+....### #####.. ###.... ##.#### ###..## ######. ###..## ######.
+....### ######. ###.... ##.#### ###..## ###.... ###.### ######.
+##..### ###.### ###.... ##..### ###..## ###.... .###### ###.###
+####### ###..## ####### ##..### ####### ###.... .###### ###..##
+.#####. ###..## ####### ##..### .#####. ###.... ....### ###..##`],
+  ['MW', WIDE_LEAN, `
+##....## ##....##
+###..### ##....##
+######## ##....##
+######## ##....##
+##.##.## ##.##.##
+##.##.## ##.##.##
+##....## ##.##.##
+##....## ##.##.##
+##....## ########
+##....## ########
+##....## .##..##.`],
+  ['STUVXYZ&', LEAN, `
+.#####. ####### ###..## ##...## ##...## ##...## ####### .####..
+####### ####### ###..## ##...## ###.### ##...## ####### ######.
+###..## ..###.. ###..## ##...## ###.### ###.### ....### ##..##.
+###.... ..###.. ###..## ##...## .#####. .#####. ...#### ##..##.
+######. ..###.. ###..## ###.### ..###.. ..###.. ..####. .####..
+####### ..###.. ###..## ###.### ..###.. ..###.. ..###.. .####..
+.###### ..###.. ###..## ###.### ..###.. ..###.. .####.. #######
+....### ..###.. ###..## .#####. ..###.. ..###.. ####... ##.####
+##..### ..###.. ###.### ..###.. .#####. ..###.. ###.... ##..##.
+####### ..###.. ####### ..###.. ###.### ..###.. ####### #######
+.#####. ..###.. ..###.. ..###.. ##...## ..###.. ####### .###.##`],
+  ['01234567', LEAN, `
+.#####. ..###.. .#####. ######. ##..### ####### .###### #######
+####### #####.. ####### ####### ##..### ####### ####### #######
+##..### #####.. ##..### ....### ##..### ##..... ##..... ....###
+##..### ..###.. ....### ....### ##..### ##..... ##..... ....###
+##..### ..###.. ....### ..####. ##..### ######. ######. ...###.
+##..### ..###.. ...#### ..####. ##..### ####### ####### ...###.
+##..### ..###.. .#####. ....### ####### ....### ##..### ..###..
+##..### ..###.. ####... ....### ####### ....### ##..### ..###..
+##..### ..###.. ###.... ....### ....### ....### ##..### ..###..
+####### ####### ####### ####### ....### ####### ####### ..###..
+.#####. ####### ####### ######. ....### ######. .#####. ..###..`],
+  ['89!?.-\' ', LEAN, `
+.#####. .#####. ..###.. .#####. ....... ....... ..###.. .......
+####### ####### ..###.. ####### ....... ....... ..###.. .......
+##..### ##..### ..###.. ##..### ....... ....... ..###.. .......
+##..### ##..### ..###.. ....### ....... ....... ..##... .......
+.#####. ##..### ..###.. ...#### ....... .#####. ....... .......
+.#####. ####### ..###.. ..####. ....... .#####. ....... .......
+####### .###### ..###.. ..###.. ....... .#####. ....... .......
+##..### ....### ....... ....... ....... ....... ....... .......
+##..### ....### ..###.. ..###.. ..###.. ....... ....... .......
+####### ####### ..###.. ..###.. ..###.. ....... ....... .......
+.#####. ######. ..###.. ..###.. ..###.. ....... ....... .......`],
+];
+
+/** The places [x, y] of the dots of each bold glyph, with the lean. */
+const BOLD_GLYPHS: ReadonlyMap<string, readonly (readonly [x: number, y: number])[]> = new Map(
+  BOLD_DRAWINGS.flatMap(([chars, lean, drawing]) => {
+    const rows = drawing.trim().split('\n').map((row) => row.split(' '));
+    return [...chars].map((char, i) => {
+      const dots = rows.flatMap((row, y) => [...(row[i] ?? '')].flatMap((dot, x) => (dot === '#' ? [[x + (lean[y] ?? 0), y] as const] : [])));
+      return [char, dots] as const;
+    });
+  }),
+);
+
+export function hasBoldGlyph(char: string): boolean {
+  return BOLD_GLYPHS.has(char);
+}
+
+/** The three shapes of a bold text, each one as the path of one SVG shape. One dot is one unit. */
+export interface BoldText {
+  /** The size of the whole picture in dots, with the outline and the shade. */
+  readonly width: number;
+  readonly height: number;
+  readonly letters: string;
+  /** The letters and the outline around them, with no hole for the letters. */
+  readonly outline: string;
+  /** The outline shape and its block shade, with no hole for the outline. */
+  readonly shade: string;
+}
+
+/** The width of a bold text in dots, with the outline and the shade. */
+export function boldTextWidth(text: string): number {
+  const count = [...text].length;
+  return count === 0 ? 0 : (count - 1) * BOLD_STEP + BOLD_WIDTH + 2 * BOLD_OUTLINE + BOLD_SHADE;
+}
+
+/**
+ * The shapes of a text in the bold font. Draw the shade first, then the outline, then the letters: each shape covers a part of the
+ * shape before it. The outline starts at 0, 0. A character with no bold glyph shows as a question mark.
+ */
+export function boldText(text: string): BoldText {
+  const width = boldTextWidth(text);
+  const height = width === 0 ? 0 : BOLD_HEIGHT + 2 * BOLD_OUTLINE + BOLD_SHADE;
+  const [letters, outline, shade] = [emptyGrid(width, height), emptyGrid(width, height), emptyGrid(width, height)];
+  [...text].forEach((char, i) => {
+    for (const [x, y] of BOLD_GLYPHS.get(char) ?? BOLD_GLYPHS.get('?') ?? []) setDots(letters, i * BOLD_STEP + x + BOLD_OUTLINE, y + BOLD_OUTLINE);
+  });
+  forEachDot(letters, (x, y) => {
+    for (let dy = -BOLD_OUTLINE; dy <= BOLD_OUTLINE; dy++) setDots(outline, x - BOLD_OUTLINE, y + dy, 2 * BOLD_OUTLINE + 1);
+  });
+  forEachDot(outline, (x, y) => {
+    for (let step = 0; step <= BOLD_SHADE; step++) setDots(shade, x + step, y + step);
+  });
+  return { width, height, letters: gridPath(letters), outline: gridPath(outline), shade: gridPath(shade) };
+}
+
+type Grid = boolean[][];
+
+function emptyGrid(width: number, height: number): Grid {
+  return Array.from({ length: height }, () => Array<boolean>(width).fill(false));
+}
+
+function setDots(grid: Grid, x: number, y: number, count = 1): void {
+  grid[y]?.fill(true, x, x + count);
+}
+
+function forEachDot(grid: Grid, use: (x: number, y: number) => void): void {
+  grid.forEach((row, y) => {
+    row.forEach((on, x) => {
+      if (on) use(x, y);
+    });
+  });
+}
+
+/** One rectangle for each run of dots in a row, as in `textPath`. */
+function gridPath(grid: Grid): string {
+  let path = '';
+  grid.forEach((row, y) => {
+    const bits = row.map((on) => (on ? '1' : '0')).join('');
+    for (const run of bits.matchAll(/1+/g)) path += `M${run.index} ${y}h${run[0].length}v1h-${run[0].length}z`;
+  });
+  return path;
+}
