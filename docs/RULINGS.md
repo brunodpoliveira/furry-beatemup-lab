@@ -547,3 +547,13 @@ The lead asked for the merge of two repairs (0690 and 0691), and for one commit 
 
 - This covers the finished work: this file, the task files of the queue, and the merge of the finished repair `0690-core-follow-beside`.
 - The repair `0691-core-turn-first` did not start yet. So it has no merge marker, and the lead asks for its merge when it is ready.
+
+## Round 28: the word for the night (2026-12-29)
+
+The lead asked for the merge of the second repair (`0691-core-turn-first`). Bruno wrote at about 00:47:
+
+> i'll be going to sleep now, so keep it going; i authorize everything you need to do
+
+- This covers the merge of 0691, and the work that keeps the queue going this night. That work is the merges of the waiting tasks, the commits of the lead, and the push of `main`.
+- The lead does not use this word for a change of a limit or a gate, for a paid art job, for a delete, or for a rename. Those stay questions for Bruno.
+- Each design choice stays a proposal until Bruno answers it.
