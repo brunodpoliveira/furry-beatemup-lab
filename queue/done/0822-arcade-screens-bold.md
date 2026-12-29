@@ -82,3 +82,10 @@ The acceptance items, from the design text:
 - The title of the game is `FUR & IRON: REPRISAL` (the ledger, rounds 19 and 20). `FUR & IRON` is the title and `REPRISAL` is the subtitle. The game has no tagline: draw no line of that kind. Read the logo note in `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/story/TITLE.md`, part 5. The name leads, so the subtitle is smaller than the name. One picture of the proof shows this title.
 
 ## Open questions
+
+## Runner report (2026-12-29T13:05:29.459Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-100027-verify-1078923 (302.1 s, 374.8 CPU s))
+- Run folder: runs/task-0822-arcade-screens-bold/20261229-093420
+- Time: 31.2 min. Tokens: 4.62 M.
