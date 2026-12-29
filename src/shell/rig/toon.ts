@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { dotGrid, LOOK } from '../look/settings.ts';
 import { findPalette, inColorSet, PALETTE_GLSL, PALETTE_RULE, paletteKey, surfaceColors, type Palette, type SurfaceColor } from './palette.ts';
-import { glslNumber, TONE_TABLE, tonesGlsl, type ToneTable } from './tones.ts';
+import { glslNumber, TONE_TABLE, tonesGlsl, type StageTones, type ToneTable } from './tones.ts';
 
 /** Frees a texture of a model file on the graphics card, and its decoded picture. */
 export function freeTexture(map: THREE.Texture | null): void {
@@ -53,9 +53,21 @@ const READ_BASE = `
 const READ_PALETTE = `
  toneShown = paletteBase( toneShown );`;
 
+/** The two colors of the stage (rule W3). All bodies share these uniforms. With `stageOn` at 0, no stage changes the tones. */
+const stageUniforms = { stageLight: { value: new THREE.Vector3() }, stageShade: { value: new THREE.Vector3() }, stageOn: { value: 0 } };
+
+/** Gives the tones of all bodies the light and the shade of a stage. Null: no stage. The outline keeps its own dark tone. */
+export function setStageTones(stage: StageTones | null): void {
+  stageUniforms.stageOn.value = stage ? 1 : 0;
+  if (!stage) return;
+  const { light, shade } = stage;
+  stageUniforms.stageLight.value.set(light.r, light.g, light.b);
+  stageUniforms.stageShade.value.set(shade.r, shade.g, shade.b);
+}
+
 /** Shows the flat tone in place of the light of three. */
 const SHOW_TONE = `
- toneShown = toneOf( toneShown, dot( normal, vec3( ${TO_LIGHT.toArray().map(glslNumber).join(', ')} ) ) );
+ toneShown = toneOnStage( toneShown, dot( normal, vec3( ${TO_LIGHT.toArray().map(glslNumber).join(', ')} ) ), stageLight, stageShade, stageOn );
  gl_FragColor.rgb = sRGBTransferEOTF( vec4( toneShown, 1.0 ) ).rgb;`;
 
 interface Painter {
@@ -100,9 +112,9 @@ export function toonMaterial(paint: Paint): ToonLook {
   const tintColor = { value: new THREE.Color(0xffffff) };
   const tintAmount = { value: 0 };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { tintColor, tintAmount });
+    Object.assign(shader.uniforms, uniforms, stageUniforms, { tintColor, tintAmount });
     const { functions, read } = text();
-    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\n${tonesGlsl()}${functions}${shader.fragmentShader.replace(
+    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\nuniform vec3 stageLight;\nuniform vec3 stageShade;\nuniform float stageOn;\n${tonesGlsl()}${functions}${shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `#include <opaque_fragment>${read}${SHOW_TONE}\n gl_FragColor.rgb = mix( gl_FragColor.rgb, tintColor, tintAmount );`,
     )}`;

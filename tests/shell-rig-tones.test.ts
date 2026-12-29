@@ -1,8 +1,8 @@
 // The four flat tones of the toon material (task 0810): the rules L1 to L8, one table for the function and the shader, and the tint.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { textureBase, TONE_TABLE, toHsv, toneColor, toneIndex, tonesGlsl, type Rgb, type ToneTable } from '../src/shell/rig/tones.ts';
-import { toonMaterial } from '../src/shell/rig/toon.ts';
+import { textureBase, TONE_TABLE, toHsv, toneColor, toneIndex, tonesGlsl, type Rgb, type StageTones, type ToneTable } from '../src/shell/rig/tones.ts';
+import { setStageTones, toonMaterial } from '../src/shell/rig/toon.ts';
 
 const rgb = (hex: number): Rgb => ({ r: ((hex >> 16) & 255) / 255, g: ((hex >> 8) & 255) / 255, b: (hex & 255) / 255 });
 const hex = ({ r, g, b }: Rgb): string => `#${[r, g, b].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
@@ -15,6 +15,9 @@ const GREY = rgb(0x808080);
 const BLUE = rgb(0x3366cc);
 const BROWN = rgb(0x4d3019);
 const BASES = { ORANGE, WHITE, GREY, BLUE, BROWN };
+
+/** A made-up stage: an orange light and a blue violet shade. */
+const STAGE: StageTones = { light: rgb(0xff8a3a), shade: rgb(0x3a2a9a) };
 
 /** The table with no color steps, so a test can read a hue. */
 const SMOOTH: ToneTable = { ...TONE_TABLE, steps: 1_000_001 };
@@ -88,6 +91,32 @@ describe('the four tones', () => {
   });
 });
 
+describe('the tones on a stage (W3)', () => {
+  it('of white go toward the light color in the light, and toward the shade color in the shade', () => {
+    const [light, middle, shade, deep] = COSINES.map((c) => toneColor(WHITE, c, SMOOTH, STAGE));
+    // Calculated by hand from the parts of the table: 14 and 4 percent of the way to the light, 14 and 18 percent to the shade.
+    const way = (own: Rgb, to: Rgb, part: number): Rgb => ({ r: own.r + (to.r - own.r) * part, g: own.g + (to.g - own.g) * part, b: own.b + (to.b - own.b) * part });
+    const [, , ownShade = WHITE, ownDeep = WHITE] = COSINES.map((c) => toneColor(WHITE, c, SMOOTH));
+    const expected = [way(WHITE, STAGE.light, 0.14), way(WHITE, STAGE.light, 0.04), way(ownShade, STAGE.shade, 0.14), way(ownDeep, STAGE.shade, 0.18)];
+    [light, middle, shade, deep].forEach((color, i) => {
+      for (const c of ['r', 'g', 'b'] as const) expect(color?.[c], `${i} ${c}`).toBeCloseTo(expected[i]?.[c] ?? -1, 4);
+    });
+    // With the 16 steps, the small part of the middle tone does not move white.
+    expect(COSINES.map((c) => hex(toneColor(WHITE, c, TONE_TABLE, STAGE)))).toEqual(['#ffeedd', '#ffffff', '#8877bb', '#554488']);
+  });
+
+  it('change only a little: no channel of a color goes more than 3 of its 15 steps, and each color keeps its order from light to deep', () => {
+    for (const [name, base] of Object.entries(BASES)) {
+      const values = COSINES.map((c) => {
+        const [plain, staged] = [toneColor(base, c), toneColor(base, c, TONE_TABLE, STAGE)];
+        for (const k of ['r', 'g', 'b'] as const) expect(Math.abs(plain[k] - staged[k]), `${name} ${c}`).toBeLessThan(3.01 / 15);
+        return toHsv(staged).v;
+      });
+      expect(values, name).toEqual([...values].sort((a, b) => b - a));
+    }
+  });
+});
+
 describe('the color of a texture and of the screen', () => {
   it('gets 1.55 times the saturation, and its value loses 6 points and goes up 1.42 times (L6)', () => {
     const { h, s, v } = toHsv(textureBase({ r: 0.6, g: 0.5, b: 0.4 }));
@@ -117,9 +146,14 @@ describe('the color of a texture and of the screen', () => {
 // --- the shader text --------------------------------------------------------------------------------------------------
 
 type ShaderColor = (color: Rgb, cosine?: number) => Rgb;
+interface ShaderTones {
+  readonly toneBase: ShaderColor;
+  readonly toneOf: ShaderColor;
+  readonly toneOnStage: (color: Rgb, cosine: number, light: Rgb, shade: Rgb, on: number) => Rgb;
+}
 
 /** Runs the shader text as JavaScript. The text has only the parts of GLSL that are the same in the two languages (`tonesGlsl`). */
-function runGlsl(text: string): { toneBase: ShaderColor; toneOf: ShaderColor } {
+function runGlsl(text: string): ShaderTones {
   const js = text
     .replace(/^(?:float|vec3) (\w+)\(([^)]*)\) \{/gm, (_, name: string, args: string) => `function ${name}(${args.replace(/\b(?:float|vec3) /g, '')}) {`)
     .replace(/^ {2}(?:float|vec3) (\w+) =/gm, '  const $1 =');
@@ -129,7 +163,7 @@ function runGlsl(text: string): { toneBase: ShaderColor; toneOf: ShaderColor } {
     const fract = (v) => v - floor(v);
     const mix = (a, b, t) => a * (1 - t) + b * t;
     const vec3 = (r, g, b) => ({ r, g, b });`;
-  return new Function(`"use strict";${tools}\n${js}\nreturn { toneBase, toneOf };`)() as { toneBase: ShaderColor; toneOf: ShaderColor };
+  return new Function(`"use strict";${tools}\n${js}\nreturn { toneBase, toneOf, toneOnStage };`)() as ShaderTones;
 }
 
 /** The base colors of this file, and a grid of the color cube. The odd numbers keep each channel away from the edge of a step. */
@@ -144,7 +178,11 @@ function expectSame(table: ToneTable): void {
   let most = 0;
   for (const color of SAMPLES) {
     most = Math.max(most, far(shader.toneBase(color), textureBase(color, table)));
-    for (const c of COSINES) most = Math.max(most, far(shader.toneOf(color, c), toneColor(color, c, table)));
+    for (const c of COSINES) {
+      const [plain, staged] = [toneColor(color, c, table), toneColor(color, c, table, STAGE)];
+      most = Math.max(most, far(shader.toneOf(color, c), plain));
+      most = Math.max(most, far(shader.toneOnStage(color, c, STAGE.light, STAGE.shade, 1), staged), far(shader.toneOnStage(color, c, STAGE.light, STAGE.shade, 0), plain));
+    }
   }
   expect(most).toBeLessThan(1e-4);
 }
@@ -157,7 +195,7 @@ describe('the shader text', () => {
 
   it('changes with each number of the table, and still gives the same colors as the function', () => {
     const [light, middle, shade, deep] = TONE_TABLE.tones;
-    const all = { above: 0.05, toward: 9, turn: 5, sat: 0.1, minSat: 0.1, value: 0.07, add: 0.03, greyHue: 11, greyTurn: 6, greyValue: 0.05 };
+    const all = { above: 0.05, toward: 9, turn: 5, sat: 0.1, minSat: 0.1, value: 0.07, add: 0.03, greyHue: 11, greyTurn: 6, greyValue: 0.05, toLight: 0.07, toShade: 0.09 };
     const other = (tone: typeof light, key: keyof typeof all): typeof light => ({ ...tone, [key]: tone[key] + all[key] });
     const base = { ...TONE_TABLE, steps: SMOOTH.steps };
     const tables: ToneTable[] = (Object.keys(all) as (keyof typeof all)[]).flatMap((key) => [
@@ -203,6 +241,17 @@ describe('the toon material', () => {
   it('changes the colors of a texture only, and not one flat color (L6)', () => {
     const { fragmentShader } = compiled(toonMaterial({ color: 0xffffff }).material);
     expect(fragmentShader).toMatch(/#ifdef USE_MAP\s+toneShown = toneBase\( toneShown \);\s+#endif/);
+  });
+
+  it('reads the two colors of the stage from uniforms that all bodies share, so a body from before the stage gets them too', () => {
+    const { uniforms, fragmentShader } = compiled(toonMaterial({ color: 0xffffff }).material);
+    expect(fragmentShader).toMatch(/toneShown = toneOnStage\( toneShown, dot\( normal, .+ \), stageLight, stageShade, stageOn \);/);
+    expect(uniforms.stageOn?.value).toBe(0);
+    setStageTones(STAGE);
+    expect(uniforms.stageOn?.value).toBe(1);
+    expect([uniforms.stageLight, uniforms.stageShade].map((u) => (u?.value as THREE.Vector3).toArray())).toEqual([STAGE.light, STAGE.shade].map(({ r, g, b }) => [r, g, b]));
+    setStageTones(null);
+    expect(uniforms.stageOn?.value).toBe(0);
   });
 
   it('puts the tint over the tones, so the flash of a hit is one flat color', () => {

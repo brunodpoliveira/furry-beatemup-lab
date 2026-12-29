@@ -1,8 +1,8 @@
-// The 3D view of the training room: a greybox room, the fighters, the boxes of the rules, projectiles and beams.
+// The 3D view of the training room: the stage (`look/stage.ts`), the fighters, the boxes of the rules, projectiles and beams.
 // It reads the core state and never writes it. The body plan and the species of a fighter select
 // its model (`rig/skins.ts`). `draw` starts the load of a model that a fighter of the state needs. Until the model is there,
 // the fighter is a plain body: a box of the size of its body box, with its name over it.
-// A fighter whose model does not load stays a plain body. With `greybox=1`, no model loads.
+// A fighter whose model does not load stays a plain body. With `greybox=1`, no model loads, and a grey room replaces the stage.
 
 import * as THREE from 'three';
 import {
@@ -18,11 +18,13 @@ import { beamParts } from './look/beam.ts';
 import { flameParts, shotParts } from './look/fx-shapes.ts';
 import { drawingTick, HYPER_BACK_SHADERS, hyperPattern, PATTERN_TONES, patternTones, shownHue, type HyperPattern } from './look/hyper-back.ts';
 import { dotGrid } from './look/settings.ts';
+import { buildStage } from './look/stage.ts';
+import { CITY_COLORS, CITY_TONES, SHADOW } from './look/stage-table.ts';
 import { createModelStore } from './rig/model-store.ts';
 import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/registry.ts';
 import { BODIES } from './rig/skeleton.ts';
 import { skinOf, type Skin } from './rig/skins.ts';
-import { setOutlineLines, wearColorSet, type Tint } from './rig/toon.ts';
+import { setOutlineLines, setStageTones, wearColorSet, type Tint } from './rig/toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
@@ -90,6 +92,7 @@ function lines(points: number[], color: number): THREE.LineSegments {
   return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color }));
 }
 
+/** The grey room of `greybox=1`. */
 function buildRoom(ctx: StepContext): THREE.Group {
   const room = new THREE.Group();
   const { lengthTmm, depthTmm } = ctx.content.rules.room;
@@ -182,6 +185,17 @@ function buildFigure(make: FigureMaker, f: FighterState, twin: boolean, ctx: Ste
 
 /** The shadow circle fits a body box of this width and depth, in metres. A larger body gets a larger shadow. */
 const SHADOW_BODY = 0.5;
+
+/** The shadow of a fighter: one flat ellipse (the look rule L12). The grey room keeps its dark glass. */
+function buildShadow(greybox: boolean): THREE.Mesh {
+  const [radius, material] = greybox
+    ? [0.34, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })] as const
+    : [(SHADOW_BODY * SHADOW.wide) / 2, new THREE.MeshBasicMaterial({ color: SHADOW.color })] as const;
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), material);
+  shadow.rotation.x = -Math.PI / 2;
+  return shadow;
+}
+
 /** The height of the name over a plain body, in metres. */
 const LABEL_HEIGHT = 0.2;
 
@@ -222,7 +236,7 @@ function removeFighter(scene: THREE.Scene, view: FighterView): void {
   });
 }
 
-function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | null, twin: boolean, figure: Figure | null, ctx: StepContext): FighterView {
+function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | null, twin: boolean, figure: Figure | null, shadow: THREE.Mesh, ctx: StepContext): FighterView {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
   // The greybox view of the biped keeps its two colors.
@@ -231,8 +245,6 @@ function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | 
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color }));
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: COLORS.nose }));
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }));
-  shadow.rotation.x = -Math.PI / 2;
   const label = figure ? null : buildLabel(def.name);
   const holder = figure ? new THREE.Group().add(figure.object) : null;
   if (holder) group.add(holder);
@@ -293,13 +305,15 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   // Smooth edges only for the smallest dot. Each larger dot has a hard edge.
   const renderer = options.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: dot === 1 });
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x14161c);
+  scene.background = new THREE.Color(greybox ? 0x14161c : CITY_COLORS.skyHigh);
+  setStageTones(greybox ? null : CITY_TONES);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x30343f, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(-3, 8, 6);
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV,16 / 9, 0.1, 200);
-  const room = buildRoom(ctx);
+  const { lengthTmm, depthTmm } = ctx.content.rules.room;
+  const room = greybox ? buildRoom(ctx) : buildStage(lengthTmm * M, depthTmm * M);
   const hyperBack = createHyperBack();
   scene.add(room, hyperBack.object);
 
@@ -380,7 +394,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const old = fighters[f.id];
       if (old?.fighterId === f.fighterId && old.model === model && old.twin === twin) continue;
       if (old) removeFighter(scene, old);
-      fighters[f.id] = buildFighter(scene, f, model, twin, figureOf(f, model, twin), ctx);
+      fighters[f.id] = buildFighter(scene, f, model, twin, figureOf(f, model, twin), buildShadow(greybox), ctx);
     }
     const hurt: WorldBox[] = [];
     const hit: WorldBox[] = [];
