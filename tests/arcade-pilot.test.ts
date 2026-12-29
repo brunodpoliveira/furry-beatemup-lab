@@ -65,6 +65,12 @@ describe('the demo pilot', () => {
     expect(played.coreEvents.filter((e) => e.name === 'command_rejected')).toEqual([]);
   });
 
+  // The time of one demo is short, so each run here is short too.
+  it.each(['fox', 'quad', 'slime'])('starts with the combos: %s lands 3 hits or more on each seed 1 to 8', (id) => {
+    const best = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => bestCombo(id === 'fox' && seed === 1 ? one : watch(TITLE_TICKS + DEMO_TICKS, [{ id, seeds: [seed] }])));
+    expect(best.filter((hits) => hits < 3)).toEqual([]);
+  });
+
   it('gives commands only in the demo, and the core refuses none of them', () => {
     expect(watch(TITLE_TICKS - 1).commands).toEqual([]);
     expect(one.commands.length).toBeGreaterThan(20);

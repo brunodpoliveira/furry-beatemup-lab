@@ -1,11 +1,13 @@
 // What makes a style special, read from its data, and the check that a run of the key driver shows it.
 // Three of these things need an opponent that attacks: the armor of a move, a warp through a shot, and a drain that heals.
+// No input starts a part of a series, so no list here has one.
 // No function knows a move, a style or a fighter.
 
 import type { FighterMovement, Move, Rules, Strength } from '../content/schema.ts';
 import {
   DUMMY, movementOf, PLAYER, type GameConfig, type GameEvent, type GameState, type StepContext, type TimedCommand,
 } from '../core/index.ts';
+import { withoutParts } from './combos.ts';
 
 /** The armor frames of a move are of use when they last this long or longer. Shorter ones take a hit on 1 to 3 ticks only. */
 const ARMOR_FRAMES = 10;
@@ -14,32 +16,32 @@ export type Lender = Pick<StepContext, 'styleById' | 'moveById'>;
 
 /** Moves with armor that a player can time against a normal of the opponent: a strike from the ground, with no charge and no meter. */
 export function armoredMoves(moves: readonly Move[]): Move[] {
-  return moves.filter((m) => m.armor && m.armor.toFrame - m.armor.fromFrame >= ARMOR_FRAMES
+  return withoutParts(moves).filter((m) => m.armor && m.armor.toFrame - m.armor.fromFrame >= ARMOR_FRAMES
     && m.stance === 'ground' && m.hits.length > 0 && m.meterCost === 0 && m.input.motion !== 'charge');
 }
 
 /** Moves that go through a shot: a warp forward on a safe frame. */
 export function warpsThrough(moves: readonly Move[]): Move[] {
-  return moves.filter(({ warp, safe, stance }) => warp && stance === 'ground' && warp.x > 0
+  return withoutParts(moves).filter(({ warp, safe, stance }) => warp && stance === 'ground' && warp.x > 0
     && safe.some((s) => s.against !== 'throw' && s.fromFrame <= warp.frame && s.toFrame >= warp.frame));
 }
 
 /** Moves with a hit that gives health. */
 export function healingMoves(moves: readonly Move[]): Move[] {
-  return moves.filter((m) => m.drain?.healPermille && m.stance === 'ground' && m.meterCost === 0);
+  return withoutParts(moves).filter((m) => m.drain?.healPermille && m.stance === 'ground' && m.meterCost === 0);
 }
 
 export function flightMoves(moves: readonly Move[]): Move[] {
-  return moves.filter((m) => m.buff?.flight);
+  return withoutParts(moves).filter((m) => m.buff?.flight);
 }
 
 export function borrowMoves(moves: readonly Move[]): Move[] {
-  return moves.filter((m) => m.buff?.borrow);
+  return withoutParts(moves).filter((m) => m.buff?.borrow);
 }
 
 /** The shots that a fighter fires in the air. */
 export function airShots(moves: readonly Move[]): Move[] {
-  return moves.filter((m) => m.projectile && m.stance === 'air');
+  return withoutParts(moves).filter((m) => m.projectile && m.stance === 'air');
 }
 
 /** The move that a borrow gives to the input of `m` from this style, or undefined. */

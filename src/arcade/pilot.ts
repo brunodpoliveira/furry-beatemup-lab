@@ -25,7 +25,8 @@ export function makeDemoPilot(ctx: StepContext): DemoPilot {
     note(events) {
       for (const event of events) {
         if (event.name !== 'demo_started') continue;
-        bot = makeKeyPlayer(event.detail.seed);
+        // The combos come first, so each demo shows one before its page ends.
+        bot = makeKeyPlayer(event.detail.seed, true);
         held = { x: 0, z: 0, buttons: 0 };
       }
     },

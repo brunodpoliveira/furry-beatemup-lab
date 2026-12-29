@@ -88,6 +88,15 @@ The game has no stage fight yet. Until it has one, the loop plays a score attack
 - The demo has no sound. The coin line and the word DEMO show over it.
 - A caller gives the commands of the bot to the cabinet for each tick of the demo. The cabinet tells the caller when a demo starts, so the caller makes a new bot.
 
+### The combos come first
+
+**Proposal, not confirmed by Bruno.** Task 0723 built it, 2026-12-29.
+
+- The script of the bot has a part for each move and for each combo of the fighter. The seed gives the order.
+- In the demo, the parts with a combo come first, and the other parts follow. The seed gives the order in each of the two groups.
+- So a demo shows a combo of 3 hits or more, also when a fighter gets more moves.
+- Only the demo has this order. The training room and the headless run of section 18 use one group.
+
 ## 8. The service menu
 
 The service button opens it from the attract mode. Stick up and down move the cursor. An attack button takes a row. The service button goes back, or leaves the menu from its top level.
