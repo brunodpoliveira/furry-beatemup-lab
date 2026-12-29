@@ -89,3 +89,10 @@ The acceptance items, from the design text:
 - Read the code before you write a sentence of the contract. The contract says what the code does today.
 
 ## Open questions
+
+## Runner report (2026-12-29T05:04:35.498Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-020055-verify-824708 (219.8 s, 361.2 CPU s))
+- Run folder: runs/task-0735-lead-docs-hands/20261229-014226
+- Time: 22.2 min. Tokens: 2.75 M.
