@@ -1,19 +1,25 @@
 // What the training room starts with (GDD, sections 4 and 10). Pure: `main.ts` gives the data and the URL option.
 
-import type { ArcadeData } from '../arcade/index.ts';
+import type { ArcadeData, SpeedId } from '../arcade/index.ts';
 import type { Command, GameConfig, InputMode, MeterMode, StepContext } from '../core/index.ts';
 
 export interface TrainingStart {
   readonly inputMode: InputMode;
   readonly meterMode: MeterMode;
+  readonly speed: SpeedId;
 }
 
 /** The meter mode of the core at the start of a game. */
 const CORE_METER_MODE: MeterMode = 'normal';
 
-/** `data` is content/arcade.json. The script of the bot needs the manual inputs and an empty meter, so its room does not read the data. */
+/**
+ * `data` is content/arcade.json. The script of the bot needs the manual inputs and an empty meter, and it plays at normal speed.
+ * So its room does not read the data.
+ */
 export function trainingStart(data: Pick<ArcadeData, 'play'>, bot: boolean): TrainingStart {
-  return bot ? { inputMode: 'manual', meterMode: CORE_METER_MODE } : { inputMode: data.play.inputMode, meterMode: 'refill' };
+  return bot
+    ? { inputMode: 'manual', meterMode: CORE_METER_MODE, speed: 'normal' }
+    : { inputMode: data.play.inputMode, meterMode: 'refill', speed: data.play.speed };
 }
 
 /** The values for the game config. A meter that fills again also starts full. */

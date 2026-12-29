@@ -8,6 +8,7 @@ import {
   type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputMode, type InputSample, type StepContext,
 } from '../core/index.ts';
 import { KEYMAP, keyNames, type KeyLayout } from './input.ts';
+import type { SpeedStatus } from './speed.ts';
 
 // --- the model (pure) -------------------------------------------------------------------------------------------
 
@@ -321,6 +322,25 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
   };
 }
 
+/** The panel of the clock. */
+export interface ClockModel {
+  readonly tick: number;
+  readonly speed: SpeedStatus;
+  /** The other words of the panel: the pause, the boxes with the number of sounds, and the freeze. */
+  readonly notes: readonly string[];
+}
+
+export function clockModel(state: GameState, speed: SpeedStatus, boxes: boolean, paused: boolean, sounds: number): ClockModel {
+  return {
+    tick: state.tick,
+    speed,
+    notes: [...(paused ? ['PAUSED'] : []), ...(boxes ? ['boxes on', `sounds ${sounds}`] : []), ...(state.freeze > 0 ? ['FREEZE'] : [])],
+  };
+}
+
+export const clockLine = ({ tick, speed, notes }: ClockModel): string =>
+  [`tick ${tick}`, `${speed.name} ${speed.ticksPerSecond} ticks/s`, ...notes].join('  ');
+
 // --- the page ---------------------------------------------------------------------------------------------------
 
 export interface SoundStatus {
@@ -332,8 +352,8 @@ export interface SoundStatus {
 export interface Hud {
   /** Takes the events of one tick, and the state after it. */
   note(events: readonly GameEvent[], state: GameState): void;
-  /** `layout` is the key layout of now. The key line shows its names. */
-  draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout): void;
+  /** `layout` is the key layout of now. The key line shows its names. `speed` is the game speed of now. */
+  draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout, speed: SpeedStatus): void;
 }
 
 /** The key line, with the key names of the layout. The keys 5 and 6 are `FIGHTER_KEYS` of the key driver. */
@@ -342,7 +362,7 @@ export const keyLines = (soundOn: boolean, player: string, dummy: string, layout
   + `   jump ${keyNames(layout, 'jump')}   guard + lock ${keyNames(layout, 'guard')}   0 next key layout`
   + `   next fighter: 5 player (${player})  6 dummy (${dummy})`,
   `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
-  '7 easy or manual input   9 move list',
+  '7 easy or manual input   8 next speed   9 move list',
 ].join('\n');
 
 /** The inner width of the frame bar in px. A long move gets thin cells. */
@@ -489,7 +509,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     });
   }
 
-  function draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout): void {
+  function draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout, speed: SpeedStatus): void {
     if (!on) return;
     const model = hudModel(state, memory, ctx);
     if (!model) return;
@@ -524,7 +544,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     setText(acceptedName, accepted?.name ?? '-');
     setText(acceptedInput, accepted?.input ?? '');
 
-    setText(clock, `tick ${state.tick}${paused ? '  PAUSED' : ''}${boxes ? `  boxes on  sounds ${sound.played}` : ''}${state.freeze > 0 ? '  FREEZE' : ''}`);
+    setText(clock, clockLine(clockModel(state, speed, boxes, paused, sound.played)));
     setText(keyBox, keyLines(sound.on, player.name, dummy.name, layout));
     drawFrames(model.frames);
   }

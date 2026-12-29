@@ -2,7 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkArcade } from '../src/arcade/index.ts';
+import { checkArcade, SPEEDS } from '../src/arcade/index.ts';
 import { createGame, hashState, PLAYER, step, type GameState } from '../src/core/index.ts';
 import { startCommands, startConfig, trainingStart } from '../src/shell/training-settings.ts';
 import { loadContext } from '../tools/content.ts';
@@ -20,16 +20,21 @@ function room(bot: boolean): readonly [GameState, GameState] {
 }
 
 describe('trainingStart', () => {
-  it('gives the input mode of the data file and the meter that fills again', () => {
-    expect(trainingStart(data, false)).toEqual({ inputMode: data.play.inputMode, meterMode: 'refill' });
+  it('gives the input mode and the speed of the data file, and the meter that fills again', () => {
+    expect(trainingStart(data, false)).toEqual({ inputMode: data.play.inputMode, meterMode: 'refill', speed: data.play.speed });
     for (const inputMode of ['easy', 'manual'] as const) {
       expect(trainingStart({ play: { ...data.play, inputMode } }, false).inputMode).toBe(inputMode);
     }
+    for (const speed of SPEEDS) {
+      expect(trainingStart({ play: { ...data.play, speed } }, false).speed).toBe(speed);
+    }
   });
 
-  it('gives the manual mode and the normal meter to the bot, with each data file', () => {
+  it('gives the manual mode, the normal meter and the normal speed to the bot, with each data file', () => {
     for (const inputMode of ['easy', 'manual'] as const) {
-      expect(trainingStart({ play: { ...data.play, inputMode } }, true)).toEqual({ inputMode: 'manual', meterMode: 'normal' });
+      for (const speed of SPEEDS) {
+        expect(trainingStart({ play: { ...data.play, inputMode, speed } }, true)).toEqual({ inputMode: 'manual', meterMode: 'normal', speed: 'normal' });
+      }
     }
   });
 });
