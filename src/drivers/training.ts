@@ -8,7 +8,9 @@ import {
   type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { Driver } from './driver.ts';
-import { CHAIN, chainEnds, comboHypers, fullFormFits, shortForm } from './combos.ts';
+import {
+  CHAIN, chainEnds, comboHypers, fullForm, hypersThatFit, isPart, seriesOf, shortForm, withoutParts, type FullForm,
+} from './combos.ts';
 import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, LONG_CHAIN, need, SHORT_HYPER, type CannotDo } from './holds.ts';
 import { STATUS_CAP } from './keys.ts';
 import type { SimResult } from './sim.ts';
@@ -111,13 +113,13 @@ export class TrainingBot implements Driver {
   protected *run(): Script {
     const moves = this.moves();
     const can = partsFor(moves);
-    const full = can.groundCombo && fullFormFits(moves, this.ctx.content.rules, STATUS_CAP);
+    const full = can.groundCombo ? fullForm(this.allMoves(), this.ctx.content.rules, STATUS_CAP) : null;
     const parts: (() => Script)[] = [
       ...moves.map((m) => () => this.soloPart(m)),
       ...(can.projectile ? [() => this.leftPart(this.pick(moves.filter((m) => m.type === 'projectile')))] : []),
       ...(can.back ? [() => this.leftPart(this.pick(moves.filter((m) => m.input.motion === 'qcb')))] : []),
       ...(can.throw ? [() => this.guardThrowPart()] : []),
-      ...(full ? [() => this.groundComboPart()] : can.groundCombo ? [() => this.splitComboPart()] : []),
+      ...(full ? [() => this.groundComboPart(full)] : can.groundCombo ? [() => this.splitComboPart()] : []),
       ...(can.airCombo ? [() => this.airComboPart()] : []),
     ];
     for (const part of this.shuffle(parts)) {
@@ -138,6 +140,7 @@ export class TrainingBot implements Driver {
   /** One move from the other side of the dummy, so the fighter faces left. */
   protected *leftPart(m: Move): Script {
     yield* this.reset();
+    if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'refill' }];
     const distance = this.startDistance(m);
     // The push boxes stop a walk through the dummy, so the bot goes around it in the depth.
     const { walkSpeedZ, dashTapTicks } = movementOf(this.player, this.ctx);
@@ -152,11 +155,15 @@ export class TrainingBot implements Driver {
     // The turn is a tap. The motion must not make a double tap with it.
     yield* this.hold(0, 0, [], dashTapTicks + this.int(1, 4));
     yield* this.solo(m);
+    if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'normal' }];
   }
 
   /** The throw beats the guard. */
   protected *guardThrowPart(): Script {
-    const m = must(this.moves().find((x) => x.type === 'grab'), 'a throw');
+    // The first grab, when it needs no meter and takes a target on the ground. If not, the throw of the two buttons.
+    const grabs = this.moves().filter((x) => x.type === 'grab');
+    const fits = (x: Move): boolean => x.meterCost === 0 && x.grab?.targets !== 'air';
+    const m = must(grabs.slice(0, 1).find(fits) ?? grabs.find((x) => x.group === 'throw' && fits(x)) ?? grabs.find(fits) ?? grabs[0], 'a throw');
     yield* this.reset();
     yield [{ kind: 'set-dummy-mode', mode: 'guard-all' }];
     yield* this.walkTo(this.startDistance(m));
@@ -164,8 +171,9 @@ export class TrainingBot implements Driver {
     yield [{ kind: 'set-dummy-mode', mode: 'stand' }];
   }
 
-  /** A chain of 3 or 4 normals, a special, then the hyper. */
-  protected *groundComboPart(): Script {
+  /** A chain of 3 or 4 normals, a special, then the first hyper that fits under the cap. `quickest` is a form that fits. */
+  protected *groundComboPart(quickest: FullForm): Script {
+    const { rules } = this.ctx.content;
     const moves = this.moves();
     const normals = this.normals('ground');
     const early = normals.filter((m) => m.strength !== 'heavy');
@@ -178,7 +186,9 @@ export class TrainingBot implements Driver {
       ? [...this.pickInOrder(early, 2), this.pick(normals.filter((m) => m.strength === 'heavy'))]
       : this.pickInOrder(early, this.int(3, early.length));
 
-    yield* this.groundCombo(chain, special, moves.filter((m) => m.group === 'hyper'));
+    const hypers = hypersThatFit([...chain, special], this.allMoves(), rules, STATUS_CAP);
+    const form = hypers.length > 0 ? { chain, special, hypers } : fullForm(this.allMoves(), rules, STATUS_CAP, [special]) ?? quickest;
+    yield* this.groundCombo(form.chain, form.special, form.hypers);
   }
 
   /** The two parts of the ground combo, for a style with a full combo that is longer than the cap of the judge. */
@@ -192,8 +202,8 @@ export class TrainingBot implements Driver {
       yield* this.settle();
     }
     // This bot has no plan for a charge in a chain. The key driver has one (`chargedChain`).
-    const short = shortForm(moves.filter((m) => m.input.motion !== 'charge'), this.ctx.content.rules, STATUS_CAP);
-    if (short)yield* this.groundCombo(short.normals, short.special, comboHypers(moves));
+    const short = shortForm(this.allMoves().filter((m) => m.input.motion !== 'charge'), this.ctx.content.rules, STATUS_CAP);
+    if (short) yield* this.groundCombo(short.normals, short.special, short.hypers);
   }
 
   /** A chain, then a special, then one of the hypers. A part with no special or no hyper is shorter. */
@@ -331,7 +341,13 @@ export class TrainingBot implements Driver {
     return must(this.state.fighters[DUMMY], 'a dummy');
   }
 
+  /** The moves that the inputs of the player can start. */
   protected moves(): readonly Move[] {
+    return withoutParts(this.allMoves());
+  }
+
+  /** The moves of the player with the parts of each series. */
+  private allMoves(): readonly Move[] {
     return must(this.ctx.movesByStyle.get(this.player.styleId), 'a style');
   }
 
@@ -419,7 +435,7 @@ export function checkTraining(result: SimResult, moves: readonly Move[], cannot:
     }
     failures.push(...need(hitOf(m), hits.some((h) => h.move === m), `${m.id} did not ${m.grab ? 'grab' : 'hit'}`, cannot));
   }
-  failures.push(...checkStartup(events, moves));
+  failures.push(...checkStartup(events, moves), ...checkSeries(events, moves), ...checkVolleys(events, moves));
 
   failures.push(...need(GROUND_COMBO, combos.some(isGroundCombo), 'no combo with a chain of 3 normals, a special and the hyper has 5 hits or more', cannot));
   // With an entry for the air combo, `checkTrainingKeys` asks that the full one does not come. This shorter one is then no question.
@@ -532,6 +548,37 @@ function isAirCombo(c: Combo): boolean {
     && rest.filter((m) => m.group === 'normal' && m.stance === 'air').length >= 2;
 }
 
+/** Each move with a link plays its whole series one time or more: the link of each part starts the next one, in order. */
+function checkSeries(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  const starts = events.filter((e) => e.name === 'move_started' && e.detail.fighter === PLAYER);
+  return moves.filter((m) => m.link && !isPart(m)).flatMap((head) => {
+    const ids = seriesOf(head, moves).map((m) => m.id);
+    const came = starts.some((_, i) => ids.every((id, k) => {
+      const start = starts[i + k];
+      return start?.detail.moveId === id && (k === 0 || start.detail.linkOf === ids[k - 1]);
+    }));
+    return came ? [] : [`${head.id}: no play has all its parts in order: ${ids.join(', ')}`];
+  });
+}
+
+/** Each volley fires all its objects in one play or more, with the gap of the data. */
+function checkVolleys(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  return moves.flatMap((m) => {
+    const volley = m.projectile?.volley;
+    if (!volley) return [];
+    const { count, gapTicks } = volley;
+    const came = events.some((start, i) => {
+      if (start.name !== 'move_started' || !isPlayerMove(start, m)) return false;
+      const after = events.slice(i + 1);
+      const end = after.findIndex((e) => e.name === 'move_ended' && isPlayerMove(e, m));
+      const ticks = (end < 0 ? after : after.slice(0, end))
+        .filter((e) => e.name === 'projectile_spawned' && e.detail.owner === PLAYER && e.detail.moveId === m.id).map((e) => e.time);
+      return ticks.length === count && ticks.every((t, k) => t === (ticks[0] ?? 0) + k * gapTicks);
+    });
+    return came ? [] : [`${m.id}: no play fired its ${count} objects, one each ${gapTicks} ticks`];
+  });
+}
+
 /**
  * The measured startup of each ground move with a fixed length equals its data.
  * A move that a cancel or a replace ended does not count, and a move with a freeze or a hit stop before its active frames does not count.
@@ -553,7 +600,8 @@ function checkStartup(events: readonly GameEvent[], moves: readonly Move[]): str
         && (e.name === 'freeze_started' || ((e.name === 'hit' || e.name === 'guarded') && e.detail.moveId !== m.id)));
       if (stopped) continue;
       measured += 1;
-      const ticks = active ? active.time - start.time : null;
+      // The first frame of a part of a series plays on the tick after its start.
+      const ticks = active ? active.time - start.time - (start.detail.linkOf === undefined ? 0 : 1) : null;
       if (ticks !== m.startup) {
         failures.push(`${m.id} at tick ${start.time}: ${ticks === null ? 'no active frame' : `the startup is ${ticks} ticks`}, the data has ${m.startup}`);
       }

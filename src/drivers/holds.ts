@@ -3,6 +3,7 @@
 
 import type { Grab, Move } from '../content/schema.ts';
 import { DUMMY, PLAYER, type FighterStatus, type GameEvent, type TimedCommand } from '../core/index.ts';
+import { withoutParts } from './combos.ts';
 
 /**
  * A thing that a scenario asks for, and that the content does not permit. The check then asks that it does not come.
@@ -114,6 +115,15 @@ export function reachesFromStart(m: Move, startGapTmm: number): boolean {
 }
 
 /**
+ * True: event `i` starts the move of the first button of a pair, and the move of the two buttons replaces it on this tick.
+ * It played some startup frames only, so it is a part of the input.
+ */
+function isReplacedAt(events: readonly GameEvent[], i: number, tick: number): boolean {
+  const end = events.slice(i + 1).find((e) => e.name === 'move_ended' && e.detail.fighter === events[i]?.detail.fighter);
+  return end?.time === tick && end.detail.reason === 'replace';
+}
+
+/**
  * Each grab that reaches the start gap takes a target from farther away than each throw of the style can.
  * No event tells a distance, so this uses the smallest one that is possible: the start gap without the ticks of the walk.
  */
@@ -126,7 +136,8 @@ export function checkRange(
   const distanceAt = (tick: number): number => {
     const reset = events.findLast((e) => e.name === 'training_reset' && e.detail.cause === 'command' && e.time <= tick);
     if (!reset) return 0;
-    const moved = events.some((e) => e.time >= reset.time && e.time < tick && (e.name === 'dash_started' || e.name === 'jumped' || e.name === 'move_started'));
+    const moved = events.some((e, i) => e.time >= reset.time && e.time < tick
+      && (e.name === 'dash_started' || e.name === 'jumped' || (e.name === 'move_started' && !isReplacedAt(events, i, tick))));
     if (moved) return 0;
     let walk = 0;
     let since = reset.time;
@@ -140,7 +151,7 @@ export function checkRange(
     if (x !== 0) walk += tick - since;
     return startGapTmm - walk * walkSpeedX;
   };
-  return moves.filter((m) => reachesFromStart(m, startGapTmm)).flatMap((m) => {
+  return withoutParts(moves).filter((m) => reachesFromStart(m, startGapTmm)).flatMap((m) => {
     const far = events.some((e, i) => {
       if (e.name !== 'move_started' || e.detail.fighter !== PLAYER || e.detail.moveId !== m.id) return false;
       const end = events.slice(i + 1).find((x) => (x.name === 'grab_connected' || x.name === 'grab_missed' || x.name === 'move_ended') && x.detail.moveId === m.id);
