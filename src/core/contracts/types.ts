@@ -120,12 +120,13 @@ export interface ActiveMove {
   armorLeft: number;
   /**
    * The buttons of the input that started this move. For a lent move and for an easy input, they are not the buttons in the data
-   * of the move. A move with more buttons needs all of them.
+   * of the move. A move with more buttons needs all of them. Empty for a part of a series: no input started it.
    */
   buttons: Button[];
   /**
    * The groups that could start on the tick when this move started. A move with more buttons replaces this one only into these
    * groups. A start from a free status opens each group. After a cancel, `normal` and `throw` are never open.
+   * Empty for a part of a series: no move replaces it.
    */
   openGroups: MoveGroup[];
 }

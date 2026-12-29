@@ -1,4 +1,4 @@
-// Moves: selection from inputs, the frame counter, self motion, cancels and the chain rule (GDD, section 7).
+// Moves: selection from inputs, the frame counter, self motion, cancels, the chain rule and the link of a series (GDD, section 7).
 // The signatures are part of the M2 contract.
 
 import type { Button, CancelTarget, Move, MoveGroup } from '../content/schema.ts';
@@ -10,7 +10,7 @@ import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
 import { canAirJump, endAirDash, endFollow, keepInRoom, motionOn, startAirJump, startFollowJump, startJump, turn } from './movement.ts';
-import { spawnObject } from './objects.ts';
+import { firesOn, spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
 /** Each group. A start from a free status opens all of them. */
@@ -113,15 +113,22 @@ function tellMeterShort(state: GameState, f: FighterState, { move, way }: Choice
   emit(state, events, 'meter_short', { fighter: f.id, moveId: id, meter: f.meter, cost: meterCost });
 }
 
-/** True: the fresh presses give this input of `m`, and a rule permits the start now. The caller checks the meter (`canPay`). */
+/**
+ * True: the fresh presses give this input of `m`, and a rule permits the start now. The caller checks the meter (`canPay`).
+ * No input starts a part of a series.
+ */
 function canStart(state: GameState, f: FighterState, m: Move, way: InputWay, fresh: readonly Button[], ctx: StepContext): boolean {
-  if ((m.stance === 'ground') !== f.grounded || !buttonsToPress(f, m, way, ctx).every((b) => fresh.includes(b))) return false;
+  if (m.onlyFrom === 'link' || !fitsStance(f, m) || !buttonsToPress(f, m, way, ctx).every((b) => fresh.includes(b))) return false;
   const starts = moveToStart(f, m, ctx);
-  return (starts.stance === 'ground') === f.grounded
+  return fitsStance(f, starts)
     && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && startedFree(f) && canReplace(f, m, way, ctx)))
     && hasObjectLeft(state, f, starts)
     && (isFree(f) || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
     && motionDone(f.input, way.input.motion, state.tick, ctx);
+}
+
+function fitsStance(f: FighterState, m: Move): boolean {
+  return (m.stance === 'ground') === f.grounded;
 }
 
 /** True: the fighter has a jump left, and the move that plays has a `jump` cancel that fits now. */
@@ -268,11 +275,7 @@ function startMove(
   // A cancel and a replace keep the status "move", so the start of the first move counts.
   if (f.status !== 'move') f.moveFromRun = isRunning(f, ctx) ? 1 : 0;
   setStatus(state, f, 'move', 0, events);
-  f.move = {
-    moveId: m.id, frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: m.armor?.hits ?? 0, buttons: [...input.buttons], openGroups,
-  };
-  // movementTick runs before the first moveTick, so the speed of the walk or the dash stops here.
-  if (f.grounded) f.vel = { x: 0, y: 0, z: 0 };
+  putMove(f, m, [...input.buttons], openGroups);
   if (m.meterCost > 0) {
     const from = f.meter;
     f.meter -= m.meterCost;
@@ -286,8 +289,31 @@ function startMove(
   emit(state, events, 'move_started', { fighter: f.id, moveId: m.id, cancelOf, ...(easy ? { easy } : {}) });
 }
 
+/** Gives the fighter a new move before its first frame. */
+function putMove(f: FighterState, m: Move, buttons: Button[], openGroups: MoveGroup[]): void {
+  f.move = { moveId: m.id, frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: m.armor?.hits ?? 0, buttons, openGroups };
+  // movementTick runs before the first moveTick, so the speed of the walk, the dash or the move before stops here.
+  if (f.grounded) f.vel = { x: 0, y: 0, z: 0 };
+}
+
+/** The part that a link starts when `m` ends now by itself, or undefined. The result and the stance of the fighter must fit. */
+function linkedPart(f: FighterState, { link }: Move, ctx: StepContext): Move | undefined {
+  if (!link || !f.move || (link.on && !link.on.includes(f.move.result))) return undefined;
+  const part = ctx.moveById.get(link.to);
+  return part && fitsStance(f, part) ? part : undefined;
+}
+
+/**
+ * Starts the next part of a series on the tick when the part before it ended. The next tick plays its first frame. It needs no
+ * input, no meter and no freeze, and the status stays "move". It has no buttons and no open groups, so no move replaces it.
+ */
+function startPart(state: GameState, f: FighterState, part: Move, linkOf: string, events: GameEvent[]): void {
+  putMove(f, part, [], []);
+  emit(state, events, 'move_started', { fighter: f.id, moveId: part.id, cancelOf: null, linkOf });
+}
+
 /** Removes the move and emits `move_ended`. The caller sets the next status. */
-function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 'land' | 'replace', events: GameEvent[]): void {
+function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 'land' | 'replace' | 'link', events: GameEvent[]): void {
   if (!f.move) return;
   emit(state, events, 'move_ended', { fighter: f.id, moveId: f.move.moveId, frames: f.move.frame, reason });
   f.move = null;
@@ -295,7 +321,7 @@ function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 
 
 /**
  * Plays one frame of the move of a fighter: self motion, the warp, the events of the first active and the first recovery frame,
- * the end of the move. objects.ts reads the first active frame of a projectile and a beam. hits.ts reads the hit windows.
+ * the objects, and the end of the move or its link. hits.ts reads the hit windows.
  */
 export function moveTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const m = currentMove(f, ctx);
@@ -308,17 +334,24 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
   // A landing ends the active part of the move, so it takes a later warp away too.
   if (m.warp?.frame === frame && !hasLanded(f, m)) warp(state, f, m.warp, ctx, events);
 
-  if (frame === m.startup + 1 && isActiveFrame(f, ctx)) {
-    emit(state, events, 'move_active', { fighter: f.id, moveId: m.id, frame });
-    startBuff(state, f, m, 'active', null, ctx, events);
-    spawnObject(state, f, m, ctx, events);
+  if (isActiveFrame(f, ctx)) {
+    if (frame === m.startup + 1) {
+      emit(state, events, 'move_active', { fighter: f.id, moveId: m.id, frame });
+      startBuff(state, f, m, 'active', null, ctx, events);
+    }
+    if (firesOn(m, frame) && hasObjectLeft(state, f, m)) spawnObject(state, f, m, ctx, events);
   }
   const recovery = recoveryOf(f, m);
   if (!recovery) return;
   const { before, ticks, reason } = recovery;
   if (frame === before + 1 && ticks > 0) emit(state, events, 'move_recovery', { fighter: f.id, moveId: m.id, frame });
   if (frame >= before + ticks) {
-    endMove(state, f, reason, events);
+    const part = linkedPart(f, m, ctx);
+    endMove(state, f, part ? 'link' : reason, events);
+    if (part) {
+      startPart(state, f, part, m.id, events);
+      return;
+    }
     // An air move ends with "done" only by its air recovery. A new air chain can start then.
     if (m.stance === 'air' && reason === 'done') f.chainUsed = [];
     setStatus(state, f, f.grounded ? 'neutral' : 'air', 0, events);

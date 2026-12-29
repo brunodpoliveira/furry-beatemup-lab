@@ -644,6 +644,56 @@ export function contactBundle(change: (m: Move) => Move = (m) => m, fighters?: C
   return testBundle({ moves: [...testMoves(), ...contactMoves()].map(change), ...(fighters ? { fighters } : {}) });
 }
 
+/**
+ * The moves for a series and a volley (GDD, section 7: "The series and the volley"): two strikes, a leap and a strike after its landing, a
+ * beam and a strike, and a shot with five objects. Each part has the name and the input of its head. The inputs do not collide
+ * with `testMoves`.
+ */
+export function seriesMoves(): Move[] {
+  const hyper = { group: 'hyper', strength: 'hyper', chainStep: null, cancels: [] } satisfies Partial<Move>;
+  const part = { ...hyper, onlyFrom: 'link' } satisfies Partial<Move>;
+  const chop = { name: 'Series chop', input: { motion: 'qcf', buttons: ['lp', 'mp'] } } satisfies Partial<Move>;
+  const leap = { name: 'Series leap', input: { motion: 'qcf', buttons: ['lk', 'mk'] } } satisfies Partial<Move>;
+  const ray = { name: 'Series ray', input: { motion: 'qcf', buttons: ['hp', 'hk'] } } satisfies Partial<Move>;
+  return [
+    testMove({
+      ...hyper, ...chop, id: 's-chop', hyperKind: 'martial', freezeTicks: 30, meterCost: 1000, startup: 5, active: 3, recovery: 4,
+      hits: [testHit({ fromFrame: 6, toFrame: 8, damage: 80, hitStun: 40, push: 0 })], link: { to: 's-chop-2' },
+    }),
+    testMove({
+      ...part, ...chop, id: 's-chop-2', startup: 2, active: 3, recovery: 15,
+      hits: [testHit({ fromFrame: 3, toFrame: 5, damage: 100, hitStun: 30, push: 0 })],
+    }),
+    testMove({
+      ...hyper, ...leap, id: 's-leap', hyperKind: 'martial', freezeTicks: 30, meterCost: 1000, startup: 6, active: 6, recovery: 3, endsOnLanding: true,
+      hits: [testHit({ fromFrame: 7, toFrame: 12 })], selfMotion: [{ fromFrame: 7, toFrame: 7, vx: 300, vy: 648 }], link: { to: 's-leap-2' },
+    }),
+    testMove({ ...part, ...leap, id: 's-leap-2', startup: 3, active: 4, recovery: 20, hits: [testHit({ fromFrame: 4, toFrame: 7 })] }),
+    testMove({
+      ...hyper, ...ray, id: 's-ray', hyperKind: 'martial', type: 'beam', freezeTicks: 45, meterCost: 2000, startup: 8, active: 12, recovery: 1, hits: [],
+      beam: {
+        box: { x: 3000, y: 6000, w: 40000, h: 5000, depth: 3000 }, hitEveryTicks: 3,
+        hit: { damage: 20, hitStun: 20, blockStun: 12, push: 0, launch: null, knockdown: false },
+      },
+      link: { to: 's-ray-2' },
+    }),
+    testMove({ ...part, ...ray, id: 's-ray-2', startup: 4, active: 3, recovery: 20, hits: [testHit()] }),
+    testMove({
+      id: 's-volley', name: 'Series volley', type: 'projectile', group: 'special', strength: 'special', input: { motion: 'qcf', buttons: ['mp'] },
+      chainStep: null, cancels: [], startup: 6, active: 17, recovery: 10, hits: [],
+      projectile: {
+        offset: { x: 4000, y: 10000 }, speed: 600, lifeTicks: 60, max: 5, volley: { count: 5, gapTicks: 4 },
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 20, hitStun: 20, blockStun: 12, push: 0, launch: null, knockdown: false },
+      },
+    }),
+  ];
+}
+
+/** The test bundle with `seriesMoves`. `change` can change a move. */
+export function seriesBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  return testBundle({ moves: [...testMoves(), ...seriesMoves()].map(change), ...(fighters ? { fighters } : {}) });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }

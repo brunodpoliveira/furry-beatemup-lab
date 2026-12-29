@@ -235,6 +235,8 @@ function ticksToFree(f: FighterState, ctx: StepContext): number | null {
 function moveTicksLeft(f: FighterState, ctx: StepContext): number | null {
   const m = currentMove(f, ctx);
   if (!m || !f.move) return 0;
+  // The next part of a series can follow. That depends on the last result, and each part can have a landing or a link of its own.
+  if (m.link) return null;
   if (!m.endsOnLanding) return m.startup + m.active + m.recovery - f.move.frame + Math.max(f.waitTicks - 1, 0);
   if (!f.grounded) {
     const landing = fallTicks(f, ctx);

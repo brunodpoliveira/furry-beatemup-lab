@@ -64,10 +64,10 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `landed` | fighter. It also comes when a hold, a release or a pin puts a target from the air on the floor. | core: movement, hits |
 | `dash_started` | fighter, back (true or false), run (true, only for a run), air (true, only for a dash in the air). A run ends with `status_changed`. A dash in the air ends with `air_dash_ended`. | core: movement |
 | `air_dash_ended` | fighter, reason (`time`, `move`, `jump`, `hit`, `land`). `hit` is also for a grab. | core: movement, moves, hits |
-| `move_started` | fighter, moveId, cancelOf (a move id or null), easy (only for a start by an easy input: `special` or `hyper` for a chord, `auto` for a step of the auto list). A manual start has no key `easy`. An easy start emits no `motion_read`. | core: moves |
+| `move_started` | fighter, moveId, cancelOf (a move id or null), easy (only for a start by an easy input: `special` or `hyper` for a chord, `auto` for a step of the auto list). A manual start has no key `easy`. An easy start emits no `motion_read`. `linkOf` (only for a part of a series): the id of the move that ended on this tick. Then `cancelOf` is null, and no `motion_read` and no `freeze_started` comes. | core: moves |
 | `move_active` | fighter, moveId, frame (the first active frame) | core: moves |
 | `move_recovery` | fighter, moveId, frame (the first recovery frame). A landing in the air recovery of a move starts the landing recovery. Then this event comes a second time for that move. | core: moves |
-| `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
+| `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace, `link`: the move ended by itself, and `move_started` of the next part follows on the same tick) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
 | `meter_short` | fighter, moveId, meter, cost. The input of this hyper is complete, and only the meter is too low. One input gives one event. A `move_started` of another move can follow on the same tick. | core: moves |
 | `warped` | fighter, moveId, from (x, y, z), to (x, y, z). `to` is the place after the walls and before the push of two bodies. With a turn, `facing_changed` follows on the same tick. | core: moves |
@@ -82,7 +82,7 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `combo_ended` | target, hits, damage | core: hits |
 | `drained` | attacker, target, moveId, health (that the attacker got back), meter (points that the target lost). It comes only when one of the two is above 0. It follows the `hit` events of its tick. | core: meter |
 | `meter_changed` | fighter, from, to, cause (hit, guard, cost, refill, drain). `drain` comes after `drained`: one for the target that lost points, and one for the attacker that got points. An attacker with a full meter gets none, and the target still loses its points. | core: meter, moves, training |
-| `projectile_spawned` | id, owner, moveId | core: objects |
+| `projectile_spawned` | id, owner, moveId. A volley emits it for each object. | core: objects |
 | `projectile_ended` | id, reason (hit, guard, wall, floor, life). `floor` is only for a shot with a speed down. | core: objects |
 | `beam_started` | id, owner, moveId | core: objects |
 | `beam_ended` | id, reason (done, owner_hit: the owner left its move). A hit that armor takes does not end the beam. | core: objects |
@@ -105,6 +105,7 @@ It is null in these cases:
 - The hit is a hit in a hold (`hold: true`).
 - The hit is the strike of "on hit, grab", and its hold starts on the same tick. The hold replaces the hit stun. When no hold starts, the number stays.
 - The attacker must still land, and its move did not leave the ground yet.
+- One of the two fighters plays a move with a `link`. The next part can follow, so the end is not known.
 
 ### The order of one step
 
@@ -193,6 +194,24 @@ Proposal, not confirmed by Bruno (task 0721). `docs/GDD.md`, section 7, has the 
 - The content check takes `endsOnGuard` for a strike or a rush only, and it refuses `hyper` in `armor.strengths` of a move.
 - The content check compares `hyperKind` with the data. `beam` and `grab` need that type. `beatdown` needs a rush with `endsOnGuard` and a first hit with `grabs`. `martial` has no rule.
 - For a grab with no `attackerWaits`, the hold must fit in the recovery, because the grab can connect on its last active frame.
+
+### The series and the volley
+
+Proposal, not confirmed by Bruno (task 0722). `docs/GDD.md`, section 7, has the rules ("The series and the volley"). No rule adds state, so the state version stays 13.
+
+- `link` of a move names the next part. `moveTick` starts it on the tick when the move ends with `done` or `land`. The next tick plays frame 1 of the part.
+- The part starts only when `link.on` has the result of the move, or when there is no `on`. The stance of the part must fit the fighter. If not, the move ends as before.
+- The status `move` continues, so no `status_changed` comes and `statusTicks` goes on.
+- A part has empty lists in `buttons` and `openGroups` of `ActiveMove`. So no move replaces it.
+- `onlyFrom: 'link'` marks a part. `canStart` refuses it for each input, each cancel and each step of the auto list.
+- `movesByStyle` holds the parts too. Code that lists the moves of a player must skip a move with `onlyFrom: 'link'`.
+- The content check wants exactly one link to each part, and no loop. The two moves of a link are in the same style.
+- The content check wants the name, the group, the strength and the input of the head in each part. A part has no cost, no freeze, no cancel and no `hyperKind`.
+- These checks skip the parts: the input that two moves share, the cost of a hyper, the families of the easy table, the chords, and the startup for `multiPressTicks`.
+- A beam with a link needs a recovery of 1 or more, so its beam ends with `done`.
+- `projectile.volley` has `count` and `gapTicks`. `firesOn` in `src/core/objects.ts` gives the frames on which an object leaves.
+- An object does not leave while the fighter has `projectile.max` objects of the move in the room. The move does not fire that object later.
+- The content check wants `(count - 1) * gapTicks + 1` active frames or more, and a `max` of `count` or more.
 
 ## 4. Budgets
 

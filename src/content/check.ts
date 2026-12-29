@@ -38,7 +38,7 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   if (m.type === 'grab' && !m.grab) at('the type "grab" needs "grab" data');
   if (m.grab && (m.type === 'projectile' || m.type === 'beam' || m.type === 'self')) at('"grab" data is for the types "grab", "strike" and "rush"');
   if (m.grab) checkGrab(m, m.grab, at);
-  if (m.onlyFrom && m.stance !== 'ground') at('a move from a run starts on the ground');
+  if (m.onlyFrom === 'run' && m.stance !== 'ground') at('a move from a run starts on the ground');
   if (m.type === 'strike' || m.type === 'rush') {
     if (m.hits.length === 0) at(`a ${m.type} needs at least one hit window`);
   } else if (m.type === 'self') {
@@ -74,10 +74,14 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
     if (c.into === 'chain' && m.group !== 'normal') at(`cancels[${i}]: only a normal can cancel into the chain`);
   }
-  if (m.group === 'hyper') checkHyperCost(m, at);
+  if (isPart(m)) checkPart(m, at);
+  else if (m.group === 'hyper') checkHyperCost(m, at);
+  // Its beam ends on its last active frame. With no recovery, the next part would take the owner away before that.
+  if (m.type === 'beam' && m.link && m.recovery === 0) at('a beam with a link needs a recovery of 1 or more');
+  if (m.projectile?.volley) checkVolley(m, m.projectile.max, m.projectile.volley, at);
   if (m.group !== 'hyper' && m.hyperKind) at('only a hyper has a hyperKind');
-  if (m.group === 'hyper' && m.hyperKind) checkHyperKind(m, m.hyperKind, at);
-  if (m.group !== 'hyper' && (m.meterCost > 0 || m.freezeTicks > 0)) at('only a hyper has a meter cost or a freeze');
+  if (m.group === 'hyper' && m.hyperKind && !isPart(m)) checkHyperKind(m, m.hyperKind, at);
+  if (m.group !== 'hyper' && !isPart(m) && (m.meterCost > 0 || m.freezeTicks > 0)) at('only a hyper has a meter cost or a freeze');
   if (m.stance === 'air' && !m.endsOnLanding) at('an air move ends on landing');
   if (m.stance === 'ground' && m.endsOnLanding && !m.selfMotion.some((s) => s.vy > 0)) {
     at('a ground move with endsOnLanding needs a self motion with vy above 0, or it never lands');
@@ -85,6 +89,73 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   if (m.group === 'throw' && m.type !== 'grab') at('the group "throw" needs the type "grab"');
   if (new Set(m.input.buttons).size !== m.input.buttons.length) at('input.buttons names a button two times');
   if (m.input.buttons.includes('jump') || m.input.buttons.includes('guard')) at('a move uses attack buttons only');
+}
+
+/** True: the move is a part of a series, and not its head. Only a link starts it. */
+function isPart(m: Move): boolean {
+  return m.onlyFrom === 'link';
+}
+
+/** The head of the series pays, freezes and has the kind. */
+function checkPart(m: Move, at: (message: string) => void): void {
+  if (m.meterCost > 0) at(`a part of a series costs no meter, and it has the cost ${m.meterCost}`);
+  if (m.freezeTicks > 0) at(`a part of a series has no freeze, and it has ${m.freezeTicks} ticks`);
+  if (m.cancels.length > 0) at('a part of a series has no cancel');
+  if (m.hyperKind) at('a part of a series has no hyperKind: its head has it');
+}
+
+function checkVolley(
+  m: Move, max: number, { count, gapTicks }: NonNullable<NonNullable<Move['projectile']>['volley']>, at: (message: string) => void,
+): void {
+  const needs = (count - 1) * gapTicks + 1;
+  if (m.active < needs) at(`volley: ${count} objects with a gap of ${gapTicks} need ${needs} active frames or more, and the move has ${m.active}`);
+  if (max < count) at(`volley: projectile.max ${max} is less than the count ${count}`);
+}
+
+/** The links between all moves: each part has exactly one link to it, no link makes a loop, and a part is like the move before it. */
+function checkLinks(moves: ReadonlyMap<string, Move>, at: (m: Move, message: string) => void): void {
+  const before = new Map<string, Move[]>();
+  for (const m of moves.values()) {
+    if (!m.link) continue;
+    const part = moves.get(m.link.to);
+    if (!part) at(m, `link: unknown move "${m.link.to}"`);
+    else if (!isPart(part)) at(m, `link: "${part.id}" needs "onlyFrom": "link"`);
+    else before.set(part.id, [...(before.get(part.id) ?? []), m]);
+  }
+  for (const part of moves.values()) {
+    if (!isPart(part)) continue;
+    const from = before.get(part.id) ?? [];
+    const [only] = from;
+    if (!only || from.length > 1) {
+      at(part, `a part of a series needs exactly one link to it, and it has ${from.map((m) => `"${m.id}"`).join(' and ') || 'none'}`);
+      continue;
+    }
+    if (isInLoop(part, moves)) {
+      at(part, 'the links make a loop, so nothing starts this part');
+      continue;
+    }
+    // Each part before it has the same rule, so this compares each part with the head.
+    const differs = [
+      ...(['name', 'group', 'strength'] as const).filter((field) => part[field] !== only[field]),
+      ...(inputKey(part) === inputKey(only) ? [] : ['input']),
+    ];
+    if (differs.length > 0) at(part, `a part has the name, the group, the strength and the input of its head, but "${only.id}" has another ${differs.join(' and ')}`);
+  }
+}
+
+/** True: the links that start at this part come back to it. */
+function isInLoop(part: Move, moves: ReadonlyMap<string, Move>): boolean {
+  const seen = new Set<string>();
+  let next = part.link?.to;
+  while (next !== undefined && next !== part.id && !seen.has(next)) {
+    seen.add(next);
+    next = moves.get(next)?.link?.to;
+  }
+  return next === part.id;
+}
+
+function inputKey({ input }: Move): string {
+  return `${input.motion} ${[...input.buttons].sort().join('+')}`;
 }
 
 function checkHyperCost({ meterCost, freezeTicks }: Move, at: (message: string) => void): void {
@@ -235,7 +306,7 @@ function familyOf(m: Move): string {
 function hasCancelTo(from: Move, to: Move | typeof AUTO_JUMP): boolean {
   const has = (into: CancelTarget): boolean => from.cancels.some((c) => c.into === into);
   if (to === AUTO_JUMP) return has('jump');
-  // No cancel goes into a move of the type "grab" or into a move from a run.
+  // No cancel goes into a move of the type "grab", into a move from a run or into a part of a series.
   if (to.type === 'grab' || to.onlyFrom || to.group === 'throw') return false;
   if (to.group !== 'normal') return has(to.group);
   return has('chain') && from.chainStep !== null && to.chainStep !== null && to.chainStep > from.chainStep;
@@ -253,11 +324,14 @@ function checkEasy(style: Style, moves: ReadonlyMap<string, Move>, at: Report): 
     const moveAt: MoveAt = (where, moveId) => {
       const m = ownMoves.find((own) => own.id === moveId);
       if (!m) at(`easy rule 1: ${where}: "${moveId}" is not a move of the style`);
+      else if (isPart(m)) at(`easy rule 1: ${where}: "${moveId}" is a part of a series, and no input starts it`);
       else if (m.stance !== stance) at(`easy rule 1: ${where}: "${moveId}" has the stance "${m.stance}"`);
-      return m?.stance === stance ? m : undefined;
+      else return m;
+      return undefined;
     };
     for (const group of ['special', 'hyper'] as const) {
-      const needed = ownMoves.filter((m) => m.group === group && m.stance === stance);
+      // A part of a series is no family of its own: its head has the entry.
+      const needed = ownMoves.filter((m) => m.group === group && m.stance === stance && !isPart(m));
       checkEasySlots(`${stance}.${group}`, part[group], group, needed, moveAt, at);
     }
     checkEasyAuto(`${stance}.auto`, part.auto, moveAt, at);
@@ -320,7 +394,8 @@ function checkChords(easy: Rules['easy'], moves: readonly Move[], at: Report): v
       at(`easy rule 8: easy.${name} needs two different attack buttons, and it has "${first}" and "${second}"`);
       continue;
     }
-    for (const { id, input } of moves) {
+    // A part of a series has the input of its head, so the head gives the problem.
+    for (const { id, input } of moves.filter((m) => !isPart(m))) {
       if (easy[name].every((b) => input.buttons.includes(b))) at(`easy rule 9: "${id}" has the two buttons of easy.${name} in its own input`);
     }
   }
@@ -357,6 +432,8 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
 
   for (const m of bundle.moves) checkMove(m, bundle.rules.movement.gravity, (message) => problems.push({ file: 'moves.json', message: `${m.id}: ${message}` }));
 
+  checkLinks(moves, (m, message) => problems.push({ file: 'moves.json', message: `${m.id}: ${message}` }));
+
   for (const s of bundle.styles) {
     const at = (message: string): void => {
       problems.push({ file: 'styles.json', message: `${s.id}: ${message}` });
@@ -369,9 +446,15 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
         at(`unknown move "${moveId}"`);
         continue;
       }
+      if (m.link && !s.moves.includes(m.link.to)) at(`"${moveId}" has a link to "${m.link.to}", and that is not a move of the style`);
+      if (isPart(m)) {
+        const from = bundle.moves.find((other) => other.link?.to === moveId);
+        if (from && !s.moves.includes(from.id)) at(`"${moveId}" is the part after "${from.id}", and that is not a move of the style`);
+        continue; // It has the input of its head, and no input starts it.
+      }
       // Two moves of one style with the same stance, motion and buttons: the player cannot select the second one.
       // A move from a run can share the input of a move that does not need the run.
-      const key = `${m.onlyFrom ?? m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`;
+      const key = `${m.onlyFrom ?? m.stance} ${inputKey(m)}`;
       const other = inputs.get(key);
       if (other) at(`"${moveId}" and "${other}" have the same input (${key})`);
       inputs.set(key, moveId);
@@ -381,7 +464,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       if (!m) continue;
       for (const c of m.cancels) {
         if (c.into === 'jump' || c.into === 'chain') continue;
-        // No cancel goes into a move of the type "grab" or into a move from a run.
+        // No cancel goes into a move of the type "grab", into a move from a run or into a part of a series.
         const fits = (other: Move | undefined): boolean => other?.group === c.into && other.type !== 'grab' && !other.onlyFrom;
         if (!s.moves.some((other) => fits(moves.get(other)))) at(`"${moveId}" cancels into "${c.into}", but the style has no such move`);
       }
@@ -394,7 +477,8 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       }
       if (m.group !== 'special' || m.stance !== 'ground') at(`lends: "${moveId}" must have the group "special" and the stance "ground"`);
       if (m.buff) at(`lends: "${moveId}" has a buff, so it would end the borrow`);
-      if (m.onlyFrom) at(`lends: "${moveId}" starts only from a run, and the fighter that borrows it can have no run`);
+      if (isPart(m)) at(`lends: "${moveId}" is a part of a series, and no input starts it`);
+      if (m.onlyFrom === 'run') at(`lends: "${moveId}" starts only from a run, and the fighter that borrows it can have no run`);
     }
     checkEasy(s, moves, at);
     // A fighter in flight does not land, so a move that ends only at the landing would hold it until the flight ends.
@@ -435,9 +519,9 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
     if (followJump.minSpeedY <= jumpSpeedY) atRules('movement.followJump.minSpeedY must be more than movement.jumpSpeedY');
     if (followJump.maxSpeedY < followJump.minSpeedY) atRules('movement.followJump.maxSpeedY must not be less than minSpeedY');
   }
-  // Then a move that a move with more buttons replaces never had an active frame.
+  // Then a move that a move with more buttons replaces never had an active frame. No move replaces a part of a series.
   for (const m of bundle.moves) {
-    if (['normal', 'command', 'special'].includes(m.group) && r.input.multiPressTicks >= m.startup) {
+    if (!isPart(m) && ['normal', 'command', 'special'].includes(m.group) && r.input.multiPressTicks >= m.startup) {
       atRules(`input.multiPressTicks must be less than the startup of each ${m.group}: "${m.id}" has ${m.startup}`);
     }
   }
