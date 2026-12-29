@@ -5,15 +5,20 @@ owns:
   - src/shell/view.ts
   - src/shell/look/beam.ts
   - src/shell/anim/shot-looks.ts
+  - src/shell/effects.ts
+  - src/shell/look/fx-shapes.ts
   - tests/shell-anim-shots.test.ts
+  - tests/shell-effects.test.ts
+  - tests/shell-hud.test.ts
 depends: [0812-shell-look-pixels, 0816-shell-fx-styles]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-anim-shots.test.ts
+  - pnpm exec vitest run tests/shell-anim-shots.test.ts tests/shell-effects.test.ts tests/shell-hud.test.ts
   - pnpm fb shots --shot fox-beam 'p1=fox&p2=dummy&seed=1&bot=1&skip=1215&pause=1'
   - pnpm fb shots --shot protogen-beam 'p1=protogen&p2=dummy&seed=1&bot=1&skip=175&pause=1&boxes=1'
+  - pnpm fb shots --shot fox-first 'p1=fox&p2=dummy&seed=1&bot=1&skip=1202&pause=1'
   - pnpm fb perf --seconds 10 --query 'p1=protogen&p2=protogen&seed=1'
 ---
 
@@ -25,12 +30,17 @@ A beam shows as three flat bands with teeth, with a round start and a burst at i
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The first run made the bands, the round start and the burst at the far end. Its verify is CLEAN, and the lead likes its pictures. Only item 6 was open.
+- Start from `main`, and bring back the four files of the first run. They are in the commit `08467ff` of this repo: `git show 08467ff:<path>` gives the text of a file. Write each file with the same text. Do not design that work again. Then check that `git diff 08467ff -- src/shell/look/beam.ts src/shell/view.ts src/shell/anim/shot-looks.ts tests/shell-anim-shots.test.ts` is empty. If `main` has a newer change in one of these files, keep that change too, and say so in the report.
+- Then repair item 6. The old burst of the event `beam_started` is in `src/shell/effects.ts` and `src/shell/look/fx-shapes.ts`. It lies on the chest of the attacker for 16 ticks, and it is orange on each beam. Move it in front of the attacker: its center is in front of the near side of the hit box, and no part of it goes behind that side. Give it the tones of `beamLook(moveId)`. Keep it loud: it is the flash of the start. A body that is its own beam (`Figure.drawsBeam`) gets no burst.
+- A test: for each beam move, each part of this burst at each age is in front of the near side of the hit box, for the two facings. A test: its tones are those of the beam.
+- Pictures after the repair: the first ticks of the fox beam (`bot=1`, tick 1202), the first ticks of the lance of the protogen, and one beam to the left with its burst at the far end. The face and the chest of the attacker are free in each one.
+- The report of the first run is `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0817-shell-fx-beam/20261229-063638/builder-report.md`, and its pictures are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0817-shell-fx-beam/shots/`.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/LOOK.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
 - The task `0812-shell-look-pixels` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0812-shell-look-pixels/` (the newest folder, `builder-report.md`).
 - The task `0816-shell-fx-styles` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0816-shell-fx-styles/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/look/beam.ts` (new), `src/shell/anim/shot-looks.ts`, `tests/shell-anim-shots.test.ts`.
+The files of this task: `src/shell/view.ts`, `src/shell/look/beam.ts` (new), `src/shell/anim/shot-looks.ts`, `src/shell/effects.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-anim-shots.test.ts`, `tests/shell-effects.test.ts`, `tests/shell-hud.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -84,3 +94,10 @@ The acceptance items, from the design text:
 - Run folder: runs/task-0817-shell-fx-beam/20261229-063638
 - Time: 16.9 min. Tokens: 3.51 M.
 - The branch task/0817-shell-fx-beam stays for review.
+
+## Runner report (2026-12-29T10:31:16.295Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-072749-verify-988784 (205.4 s, 369.0 CPU s))
+- Run folder: runs/task-0817-shell-fx-beam/20261229-070949
+- Time: 21.4 min. Tokens: 4.29 M.
