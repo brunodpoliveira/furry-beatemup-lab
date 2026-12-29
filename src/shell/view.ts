@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import {
   bodyScale, currentMove, flightOf, hasBody, hitBox, hurtBox, placeBox, PLAYER, pushBox,
-  type FighterState, type GameState, type ProjectileState, type StepContext, type WorldBox,
+  type Facing, type FighterState, type GameState, type ProjectileState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
 import { beamLook, shotAngle, shotLook } from './anim/shot-looks.ts';
@@ -16,6 +16,7 @@ import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
 import { flameParts, shotParts } from './look/fx-shapes.ts';
+import { drawingTick, HYPER_BACK_SHADERS, hyperPattern, PATTERN_TONES, patternTones, shownHue, type HyperPattern } from './look/hyper-back.ts';
 import { dotGrid } from './look/settings.ts';
 import { createModelStore } from './rig/model-store.ts';
 import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/registry.ts';
@@ -89,7 +90,8 @@ function lines(points: number[], color: number): THREE.LineSegments {
   return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color }));
 }
 
-function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
+function buildRoom(ctx: StepContext): THREE.Group {
+  const room = new THREE.Group();
   const { lengthTmm, depthTmm } = ctx.content.rules.room;
   const length = lengthTmm * M;
   const depth = depthTmm * M;
@@ -99,32 +101,70 @@ function buildRoom(scene: THREE.Scene, ctx: StepContext): void {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(length, depth), new THREE.MeshLambertMaterial({ color: COLORS.floor, ...under }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(length / 2, 0, depth / 2);
-  scene.add(floor);
+  room.add(floor);
   // Deep enough for the camera that goes back in an air combo.
   const front = new THREE.Mesh(new THREE.PlaneGeometry(length + 24, 14), new THREE.MeshLambertMaterial({ color: 0x1a1d25, ...under }));
   front.rotation.x = -Math.PI / 2;
   // At the height of the floor and next to it. A step between the two shows a body that is in the floor.
   front.position.set(length / 2, 0, depth + 7);
-  scene.add(front);
+  room.add(front);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(length + 16, 5), new THREE.MeshLambertMaterial({ color: COLORS.wall }));
   wall.position.set(length / 2, 2.5, -0.01);
-  scene.add(wall);
+  room.add(wall);
   for (const x of [0, length]) {
     const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, depth), new THREE.MeshLambertMaterial({ color: 0x343b49 }));
     side.position.set(x + (x === 0 ? -0.06 : 0.06), 1.3, depth / 2);
-    scene.add(side);
+    room.add(side);
   }
   // A line for each metre along the stage, and a line for each half metre of depth.
   const metre: number[] = [];
   for (let x = 0; x <= length + 1e-6; x += 1) metre.push(x, 0.002, 0, x, 0.002, depth, x, 0, 0, x, 0.25, 0);
-  scene.add(lines(metre, COLORS.floorLine));
+  room.add(lines(metre, COLORS.floorLine));
   const lanes: number[] = [];
   for (let z = 0; z <= depth + 1e-6; z += 0.5) lanes.push(0, 0.002, z, length, 0.002, z);
-  scene.add(lines(lanes, COLORS.depthLine));
+  room.add(lines(lanes, COLORS.depthLine));
+  return room;
+}
+
+/** The flat pattern of a hyper. It covers the picture behind each other object, while the room does not show. */
+interface HyperBack {
+  readonly object: THREE.Mesh;
+  /** `hue` is the hue that the fighter shows. `center` is its place in the picture, from -1 to 1 on each axis. */
+  show(kind: 'rays' | 'lines', tick: number, hue: number, facing: Facing, center: THREE.Vector3, aspect: number): void;
+}
+
+function createHyperBack(): HyperBack {
+  const tones = PATTERN_TONES.map(() => new THREE.Vector3());
+  const uniforms = {
+    isRays: { value: true }, aspect: { value: 1 }, tick: { value: 0 }, facing: { value: 1 }, center: { value: new THREE.Vector2() },
+    tones: { value: tones },
+  };
+  const material = new THREE.ShaderMaterial({ uniforms, ...HYPER_BACK_SHADERS, depthTest: false, depthWrite: false });
+  const object = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  object.name = 'hyper back';
+  object.frustumCulled = false;
+  object.renderOrder = -1;
+  object.visible = false;
+  let shownFor: number | null = null;
+  return {
+    object,
+    show(kind, tick, hue, facing, center, aspect) {
+      uniforms.isRays.value = kind === 'rays';
+      uniforms.tick.value = drawingTick(kind, tick);
+      uniforms.facing.value = facing;
+      uniforms.aspect.value = aspect;
+      uniforms.center.value.set(center.x * aspect, center.y);
+      if (hue === shownFor) return;
+      shownFor = hue;
+      patternTones(hue).forEach(({ r, g, b }, i) => tones[i]?.set(r, g, b));
+    },
+  };
 }
 
 /** The color set of a twin of the player: an index of `COLOR_SETS` in `rig/palette.ts`. */
 const TWIN_SET = 1;
+/** The hue of the flat color of the dummy, in degrees. */
+const DUMMY_HUE = new THREE.Color(COLORS.dummy).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
 
 /**
  * The model of a fighter, in the size of its standing hurt box. The dummy has one flat color.
@@ -259,7 +299,9 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   sun.position.set(-3, 8, 6);
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV,16 / 9, 0.1, 200);
-  buildRoom(scene, ctx);
+  const room = buildRoom(ctx);
+  const hyperBack = createHyperBack();
+  scene.add(room, hyperBack.object);
 
   const fighters: FighterView[] = [];
   const layers = { hurt: new BoxLayer(COLORS.hurt), hit: new BoxLayer(COLORS.hit), push: new BoxLayer(COLORS.push) };
@@ -313,6 +355,20 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       reportError(`the model of "${f.fighterId}" did not start: ${errorText(e)}`);
       return null;
     }
+  }
+
+  /** In a hyper, the pattern takes the place of the room. The camera must have its place of this frame. */
+  function drawBack(state: GameState, pattern: HyperPattern): void {
+    const f = pattern.kind === 'none' ? undefined : state.fighters[pattern.fighter];
+    room.visible = f === undefined;
+    hyperBack.object.visible = f !== undefined;
+    if (!f || pattern.kind === 'none') return;
+    const box = hurtBox(f, ctx);
+    camera.updateMatrixWorld();
+    const center = new THREE.Vector3(f.pos.x * M, ((box.y0 + box.y1) / 2) * M, f.pos.z * M).project(camera);
+    // The dummy shows one flat color, and a twin of the player shows the second color set.
+    const hue = f.id === PLAYER ? shownHue(f.fighterId, 0) : fighters[f.id]?.twin ? shownHue(f.fighterId, TWIN_SET) : DUMMY_HUE;
+    hyperBack.show(pattern.kind, pattern.tick, hue, f.facing, center, camera.aspect);
   }
 
   function draw(state: GameState, feel: Pick<Feel, 'camera' | 'body'>): void {
@@ -425,6 +481,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     const { eye, look } = feel.camera();
     camera.position.set(eye.x, eye.y, eye.z);
     camera.lookAt(look.x, look.y, look.z);
+    drawBack(state, hyperPattern(state, ctx));
     renderer.render(scene, camera);
   }
 

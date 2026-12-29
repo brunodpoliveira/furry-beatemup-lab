@@ -1,7 +1,7 @@
 // The flat shapes of each effect (src/shell/look/fx-shapes.ts), and how `effects.ts` draws them.
 
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STRENGTHS, type Strength } from '../src/content/schema.ts';
 import { bodyScale, createGame, DUMMY, placeBox, PLAYER, type GameEvent, type GameState } from '../src/core/index.ts';
 import { beamLook, CHURCH_MOVES, shotLook, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
@@ -11,6 +11,8 @@ import {
   DUST_TONES, FX_TICKS, FX_WHITE, fxParts, fxSize, GUARD_TONES, SPARK_SIZES, SPARK_TONES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
   type FxCue, type FxKind, type FxPart, type StyleFx,
 } from '../src/shell/look/fx-shapes.ts';
+import { hyperTone, luminance, PATTERN_TONES, patternTones, shownHue } from '../src/shell/look/hyper-back.ts';
+import { createView, type View } from '../src/shell/view.ts';
 import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
@@ -327,6 +329,15 @@ describe('the flash limit (rule L17)', () => {
    * That is 2.8 percent of the picture. The picture of the cabinet is 4 wide and 3 high.
    */
   const SMALL_PART = (341 * 256) / 4 / (1024 * 768);
+  const rgbOf = (color: number): { r: number; g: number; b: number } => ({ r: (color >> 16) / 255, g: ((color >> 8) & 255) / 255, b: (color & 255) / 255 });
+  const inside = (points: readonly (readonly [number, number])[], x: number, y: number): boolean => {
+    let odd = false;
+    points.forEach(([x0, y0], i) => {
+      const [x1, y1] = points[(i + 1) % points.length] ?? [0, 0];
+      if (y0 > y !== y1 > y && x < x0 + ((y - y0) / (y1 - y0)) * (x1 - x0)) odd = !odd;
+    });
+    return odd;
+  };
 
   it('keeps the white drawing of each hit a small part of the picture, also with a body of 1.7 m at 40 percent of the height', () => {
     for (const height of [pictureHeight(), 1.7 / 0.4]) {
@@ -346,14 +357,6 @@ describe('the flash limit (rule L17)', () => {
     const light = (color: number): number => {
       const { r, g, b } = new THREE.Color(color);
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const inside = (points: readonly (readonly [number, number])[], x: number, y: number): boolean => {
-      let odd = false;
-      points.forEach(([x0, y0], i) => {
-        const [x1, y1] = points[(i + 1) % points.length] ?? [0, 0];
-        if (y0 > y !== y1 > y && x < x0 + ((y - y0) / (y1 - y0)) * (x1 - x0)) odd = !odd;
-      });
-      return odd;
     };
     for (const fx of STYLES) {
       const drawings = Array.from({ length: STYLE_TICKS[fx.kind] / 2 }, (_, d) =>
@@ -378,6 +381,56 @@ describe('the flash limit (rule L17)', () => {
     expect([...flickers].filter(([, part]) => part >= SMALL_PART)).toEqual([]);
   });
 
+  it('changes a large part of the picture between light and dark at most 3 times in 60 ticks, in a whole hyper with its ring', () => {
+    const half = pictureHeight() / 2;
+    const tones = PATTERN_TONES.map(({ light }) => light);
+    const center = { x: -0.15, y: -0.05 };
+    const ring = Array.from({ length: STYLE_TICKS.freeze_started / 2 }, (_, d) => [...styleParts({ kind: 'freeze_started' }, 2 * d)]
+      .sort((a, b) => b.layer - a.layer).map((p) => {
+        const points = corners(p);
+        const { left, right, height } = bounds([p]);
+        const low = Math.min(...points.map(([, y]) => y));
+        return { light: luminance(rgbOf(p.color)), points, left, right, low, high: low + height };
+      }));
+    const FREEZE = 30;
+    const lights = new Map<string, number>();
+    /** The light at a point in the freeze: the ring over the rays. */
+    const freezeLight = (x: number, y: number, tick: number): number => {
+      const key = `${x} ${y} ${tick}`;
+      const [px, py] = [(x - center.x) * half, (y - center.y) * half];
+      const light = lights.get(key)
+        ?? ring[tick / 2]?.find((p) => px >= p.left && px <= p.right && py >= p.low && py <= p.high && inside(p.points, px, py))?.light
+        ?? tones[hyperTone('rays', { x, y }, tick, center, 1)] ?? 0;
+      lights.set(key, light);
+      return light;
+    };
+    // The dark room of now, and a pale stage. The shortest hyper (a grab that misses) and a long one. The lines start at each part of their round.
+    const cases = [0.01, 0.6].flatMap((stage) => [48, 88].flatMap((acts) => [0, 16, 32, 48, 64, 80].map((clock) => ({ stage, acts, clock }))));
+    const flickers = cases.map(({ stage, acts, clock }) => {
+      let [bad, all] = [0, 0];
+      for (let x = -1.75; x <= 1.75; x += 0.07) {
+        for (let y = -0.97; y < 1; y += 0.07) {
+          let [last, way] = [stage, 0];
+          const turns: number[] = [];
+          for (let tick = 0; tick <= FREEZE + acts; tick += 2) {
+            let light = stage;
+            if (tick < FREEZE) {
+              light = freezeLight(x, y, tick);
+            } else if (tick < FREEZE + acts) light = tones[hyperTone('lines', { x, y }, clock + tick, center, 1)] ?? 0;
+            if (Math.abs(light - last) < 0.1) continue;
+            const now = Math.sign(light - last);
+            if (now !== way) turns.push(tick);
+            [last, way] = [light, now];
+          }
+          all++;
+          if (turns.some((at, i) => (turns[i + 3] ?? Infinity) - at < 60)) bad++;
+        }
+      }
+      return { stage, acts, clock, part: bad / all };
+    });
+    expect(flickers.filter(({ part }) => part >= SMALL_PART)).toEqual([]);
+  });
+
   it('gives a beam that hits each 3 ticks one white drawing', () => {
     let recent: FeelCue[] = [];
     let white = 0;
@@ -389,6 +442,56 @@ describe('the flash limit (rule L17)', () => {
     }
     expect(recent).toHaveLength(20);
     expect(white).toBe(1);
+  });
+});
+
+describe('the room in a hyper', () => {
+  beforeEach(() => {
+    const pen = { measureText: () => ({ width: 40 }), strokeText: () => undefined, fillText: () => undefined };
+    vi.stubGlobal('window', { location: { search: '?greybox=1' }, devicePixelRatio: 1, __fb: { errors: [] } });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pen }) });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** The flat pattern and the room: the first group of the scene. */
+  function parts(view: View): { back: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; room: THREE.Object3D } {
+    const back = view.scene.children.find((o) => o.name === 'hyper back');
+    const room = view.scene.children.find((o) => o instanceof THREE.Group);
+    if (!back || !room) throw new Error('no pattern or no room');
+    return { back: back as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>, room };
+  }
+
+  it('gives its place to the pattern, with the tones of the fighter that acts, and comes back', () => {
+    const view = createView({} as HTMLCanvasElement, ctx, { boxes: false, renderer: { render: () => undefined, setSize: () => undefined } });
+    const { back, room } = parts(view);
+    const draw = (owner: number | null, dummyFighter: string, freeze: number): void => {
+      const state = createGame({ seed: 1, dummyFighter }, ctx);
+      const f = owner === null ? undefined : state.fighters[owner];
+      if (f) f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+      state.freeze = freeze;
+      view.draw(state, createFeel(ctx, state));
+      expect([room.visible, back.visible]).toEqual([owner === null, owner !== null]);
+    };
+    const tones = (): unknown => back.material.uniforms.tones?.value;
+    const expected = (hue: number): THREE.Vector3[] => patternTones(hue).map(({ r, g, b }) => new THREE.Vector3(r, g, b));
+    draw(null, 'dummy', 0);
+    draw(PLAYER, 'dummy', 20);
+    expect(back.material.uniforms.isRays?.value).toBe(true);
+    expect(tones()).toEqual(expected(shownHue('fox', 0)));
+    draw(PLAYER, 'dummy', 0);
+    expect(back.material.uniforms.isRays?.value).toBe(false);
+    // The second fox is blue, so its pattern is orange. Each other dummy is blue grey.
+    draw(DUMMY, 'fox', 20);
+    expect(tones()).toEqual(expected(shownHue('fox', 1)));
+    draw(DUMMY, 'dummy', 20);
+    const [, , light] = tones() as THREE.Vector3[];
+    expect(light?.x).toBeGreaterThan(2 * (light?.z ?? 1));
+    draw(null, 'dummy', 0);
+    // The pattern is behind each other object, and it never hides one.
+    expect(back.renderOrder).toBeLessThan(0);
+    expect([back.material.depthTest, back.material.depthWrite, back.material.transparent]).toEqual([false, false, false]);
   });
 });
 

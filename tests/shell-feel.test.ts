@@ -10,6 +10,11 @@ import {
   bodyFeel, CAMERA_FOV, CAMERA_STEP, createFeel, feelCues, FLINCH_TICKS, hitPower, MAX_SHAKE_TICKS, nearBy, shakeAt, shakeSize, shakeTicks,
   trackProjectiles, type CameraPose, type CueKind, type FeelCue,
 } from '../src/shell/feel.ts';
+import {
+  DEFAULT_HUE, HYPER_BACK_GLSL, hyperPattern, hyperTone, luminance, MAIN_HUES, PATTERN_TONES, patternTones, shownHue,
+} from '../src/shell/look/hyper-back.ts';
+import { COLOR_SETS } from '../src/shell/rig/palette.ts';
+import { toHsv } from '../src/shell/rig/tones.ts';
 import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
@@ -454,6 +459,152 @@ describe('the framing of a fight', () => {
       feel.note([], state);
     }
     expect(distance()).toBeCloseTo(start, 1);
+  });
+});
+
+describe('the pattern of a hyper', () => {
+  const kindOf = (state: GameState): string => hyperPattern(state, ctx).kind;
+  /** One fighter in a move, at a frame. */
+  function playing(moveId: string, frame: number, freeze = 0): GameState {
+    const state = game();
+    const player = state.fighters[PLAYER];
+    if (!player) throw new Error('no player');
+    player.status = 'move';
+    player.move = { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    state.freeze = freeze;
+    return state;
+  }
+
+  it.each([['fox', 'beam'], ['bear', 'grab'], ['wolf', 'rush']] as const)('gives rays in the freeze, then lines, then none, for the hyper of the %s (%s)', (id, type) => {
+    let state = createGame({ seed: 1, playerFighter: id, playerMeter: 3000 }, ctx);
+    const styleId = state.fighters[PLAYER]?.styleId;
+    const hyper = ctx.content.moves.find((m) => m.group === 'hyper' && ctx.styleById.get(styleId ?? '')?.moves.includes(m.id));
+    if (!hyper) throw new Error('no hyper');
+    expect(hyper.type).toBe(type);
+    const seen: string[] = [];
+    const agesOfRays: number[] = [];
+    // The motion of the hyper: down, down-forward, forward, two times, then the button.
+    const bit = 1 << ['lp', 'mp', 'hp', 'lk', 'mk', 'hk'].indexOf(hyper.input.buttons[0] ?? 'lp');
+    const sticks = [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]] as const;
+    for (let i = 0; i < 260; i++) {
+      const stick = sticks[Math.floor(i / 3)];
+      const change = i % 3 === 0 && stick ? { x: stick[0], z: stick[1], buttons: 0 } : i === 18 ? { x: 1, z: 0, buttons: bit } as const : i === 20 ? { x: 0, z: 0, buttons: 0 } as const : null;
+      state = step(state, change ? [{ kind: 'input', fighter: PLAYER, ...change }] : [], ctx).state;
+      const pattern = hyperPattern(state, ctx);
+      if (pattern.kind === 'rays') agesOfRays.push(pattern.tick);
+      if (pattern.kind !== 'none') expect(pattern.fighter).toBe(PLAYER);
+      if (state.beams.length > 0 || state.fighters[DUMMY]?.status === 'thrown') expect(pattern.kind).toBe('lines');
+      if (seen.at(-1) !== pattern.kind) seen.push(pattern.kind);
+    }
+    expect(seen).toEqual(['none', 'rays', 'lines', 'none']);
+    expect(agesOfRays).toEqual(Array.from({ length: hyper.freezeTicks }, (_, i) => i));
+  });
+
+  it('gives lines on each frame of each hyper, and none for each other move', () => {
+    for (const { id, group } of ctx.content.moves) {
+      expect(kindOf(playing(id, 9)), id).toBe(group === 'hyper' ? 'lines' : 'none');
+      expect(kindOf(playing(id, 1, 20)), id).toBe(group === 'hyper' ? 'rays' : 'none');
+    }
+    expect(kindOf(game())).toBe('none');
+  });
+
+  it('belongs to the hyper that started last', () => {
+    const state = playing('nine-tail-flare-l', 30, 20);
+    const dummy = state.fighters[DUMMY];
+    if (!dummy) throw new Error('no dummy');
+    dummy.move = { moveId: 'longest-night-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    expect(hyperPattern(state, ctx)).toEqual({ kind: 'rays', fighter: DUMMY, tick: 10 });
+  });
+});
+
+describe('the tones of the pattern', () => {
+  const POINTS = Array.from({ length: 41 }, (_, i) => -1.95 + i * 0.0973).flatMap((x) => Array.from({ length: 27 }, (_, k) => ({ x, y: -0.98 + k * 0.0747 })));
+  const CENTER = { x: -0.3, y: -0.05 };
+  const KINDS = ['rays', 'lines'] as const;
+
+  it('changes at one point at most 3 times in 60 ticks (rule L17)', () => {
+    for (const kind of KINDS) {
+      let most = 0;
+      for (const point of POINTS) {
+        const tones = Array.from({ length: 200 }, (_, tick) => hyperTone(kind, point, tick, CENTER, 1));
+        const changes = tones.flatMap((tone, i) => (i > 0 && tone !== tones[i - 1] ? [i] : []));
+        // The first tick of 60 has no change of its own, so 4 changes in 60 ticks are at most 58 ticks apart.
+        changes.forEach((at, i) => (most = Math.max(most, changes.filter((c, k) => k >= i && c - at <= 58).length)));
+      }
+      expect(most, kind).toBeGreaterThan(0);
+      expect(most, kind).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('shows all four tones, and changes on each second tick only', () => {
+    for (const kind of KINDS) {
+      expect(new Set(POINTS.map((p) => hyperTone(kind, p, 20, CENTER, 1))), kind).toEqual(new Set([0, 1, 2, 3]));
+      for (const p of POINTS) for (const tick of [0, 6, 94, 1200]) expect(hyperTone(kind, p, tick + 1, CENTER, 1)).toBe(hyperTone(kind, p, tick, CENTER, 1));
+    }
+  });
+
+  it('sends the lines against the facing, and the strong rays out from the fighter', () => {
+    for (const p of POINTS) expect(hyperTone('lines', p, 40, CENTER, -1)).toBe(hyperTone('lines', { x: -p.x, y: p.y }, 40, CENTER, 1));
+    const count = (tick: number): number => POINTS.filter((p) => hyperTone('rays', p, tick, CENTER, 1) === 1).length;
+    expect(count(6)).toBeGreaterThan(2 * count(0));
+    expect(count(12)).toBeGreaterThan(1.2 * count(6));
+  });
+
+  it('has the same tones in the shader text: one table feeds the two', () => {
+    const js = HYPER_BACK_GLSL
+      .replace(/^const float (\w+)\[ \d+ \] = float\[ \d+ \]\((.*)\);$/gm, 'const $1 = [$2];')
+      .replace(/^float (\w+)\(([^)]*)\) \{/gm, (_, name: string, args: string) => `function ${name}(${args.replace(/\bfloat /g, '')}) {`)
+      .replace(/^ {2}(?:float|int) (\w+) =/gm, '  const $1 =');
+    const shader = new Function(`"use strict";
+      const { floor, min, max, sqrt, atan2: atan, trunc: int } = Math;
+      const fract = (v) => v - floor(v);
+      const clamp = (v, a, b) => min(max(v, a), b);
+      ${js}
+      return { rayTone, lineTone };`)() as Record<'rayTone' | 'lineTone', (x: number, y: number, tick: number) => number>;
+    let other = 0;
+    for (const { x, y } of POINTS) {
+      for (const tick of [0, 2, 8, 30, 58, 90]) {
+        for (const facing of [1, -1] as const) {
+          if (shader.rayTone(x - CENTER.x, y - CENTER.y, tick) !== hyperTone('rays', { x, y }, tick, CENTER, facing)) other++;
+          if (shader.lineTone(x * facing, y, tick) !== hyperTone('lines', { x, y }, tick, CENTER, facing)) other++;
+        }
+      }
+    }
+    // The numbers of the text have 6 digits, so a point on the edge of two tones can differ.
+    expect(other / (POINTS.length * 24)).toBeLessThan(0.001);
+  });
+});
+
+describe('the hue of the pattern (rule L20)', () => {
+  const between = (a: number, b: number): number => Math.abs(((a - b + 540) % 360) - 180);
+
+  it('has a row for each fighter of the content, and a default for each other one', () => {
+    expect(Object.keys(MAIN_HUES).sort()).toEqual(ctx.content.fighters.map((f) => f.id).sort());
+    expect(shownHue('nobody', 0)).toBe(DEFAULT_HUE.hue);
+  });
+
+  it('is opposite to the hue that the fighter shows: blue for the fox, and orange for the second fox', () => {
+    for (const { id } of ctx.content.fighters) {
+      for (const set of COLOR_SETS.keys()) {
+        const shown = shownHue(id, set);
+        const [, , light] = patternTones(shown);
+        if (!light) throw new Error('no light tone');
+        expect(between(toHsv(light).h * 360, shown + 180), `${id} ${set}`).toBeLessThan(0.5);
+      }
+    }
+    expect(shownHue('fox', 0) + 180).toBe(208);
+    expect(between(shownHue('fox', 1) + 180, 35)).toBeLessThan(0.5);
+    // A grey body has no hue to turn. In the second color set it is red.
+    expect(shownHue('wolf', 1)).toBe(350);
+  });
+
+  it('has the same light in each hue, and the two dark tones are too near for a flash', () => {
+    for (let hue = 0; hue < 360; hue += 15) {
+      const lights = patternTones(hue).map(luminance);
+      lights.forEach((light, i) => expect(light, `${hue}`).toBeCloseTo(PATTERN_TONES[i]?.light ?? -1, 4));
+      const [deep = 0, strong = 1] = lights;
+      expect(strong - deep).toBeLessThan(0.1);
+    }
   });
 });
 
