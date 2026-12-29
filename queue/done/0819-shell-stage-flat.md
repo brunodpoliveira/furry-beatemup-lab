@@ -6,6 +6,11 @@ owns:
   - src/shell/look/stage.ts
   - src/shell/look/stage-table.ts
   - tests/shell-stage.test.ts
+  - src/shell/rig/tones.ts
+  - src/shell/rig/toon.ts
+  - tests/shell-rig-tones.test.ts
+  - tests/shell-rig-outline.test.ts
+  - tests/shell-rig-palette.test.ts
 depends: [0818-shell-fx-hyper]
 merge: authorized
 timeout_min: 120
@@ -29,7 +34,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/LOOK.md`. Its part "Tasks" has this task as `10`, and the sections before it give each rule and each table.
 - The task `0818-shell-fx-hyper` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0818-shell-fx-hyper/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/look/stage.ts` (new), `src/shell/look/stage-table.ts` (new), `tests/shell-stage.test.ts` (new).
+The files of this task: `src/shell/view.ts`, `src/shell/look/stage.ts` (new), `src/shell/look/stage-table.ts` (new), `tests/shell-stage.test.ts` (new), `src/shell/rig/tones.ts`, `src/shell/rig/toon.ts`, `tests/shell-rig-tones.test.ts`, `tests/shell-rig-outline.test.ts`, `tests/shell-rig-palette.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -56,7 +61,8 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -69,12 +75,21 @@ The acceptance items, from the design text:
 - This task changes only how the shell draws. The core, the content and the drivers stay the same, and no golden hash changes.
 - A tick number of the design text is from the `main` of 2026-12-28 at 17:00. Other tasks change the bot, so the same moment can have another tick in your `main`. Find it in the `events.jsonl` of `pnpm fb run training --seed 1`, and give each new number in the report.
 - Each new file of the shell needs a row in `docs/CONTRACT.md`, section 7. That file is lead-only: write the request under LEAD-REQUESTS.
-- The measure scripts are `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/tools/stats.py` (a whole frame), `fighter_stats.py` (one body) and `edge.py` (a line). Run each one with `python3` and the full path.
+- Your shell refuses `python3`, so use the same measurements in TypeScript: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/tools/measure.ts`, with no other command before it on the line. `stats full FILES...` is `stats.py` (a whole frame). `fighter FILE x0,y0,x1,y1 0.27` is `fighter_stats.py` (one body, the box in dots). `edge FILE row INDEX FROM TO` or `edge FILE col INDEX FROM TO` is `edge.py` (a line). The lead compared them with the Python scripts on real pictures: the numbers are the same. If your shell refuses this command too, write the path of the picture and the box in the report: the lead measures it, and the task is not `partial` for that reason.
 - The frame budget does not change: `pnpm fb perf` must be CLEAN.
 - Bruno chose a dot of 2 pixels on 2026-12-28 (`docs/RULINGS.md`, round 15). The lead reads this as option (b) of question 2: fighters at 40 percent of the picture height. He did not answer the other questions yet. For those, build with the recommended option: stages of flat shapes in code, black fire for the power of Blackfire, and no blood. Keep each of these values in one table, so one line changes it later.
 - The plot of Bruno (`docs/RULINGS.md`, rounds 13 and 14): Bishop Blackfire hires four mercenaries to take his city back. The world is medieval with science fiction. The first stage is that city. Section 5 of the design text has the palette and the stage types.
 - Each name of a place in the design text is a proposal. Put no name of a place on the screen in this task.
 - The option `greybox=1` is in `src/shell/hook.ts` already. Do not change that file.
 - Draw the floor from a table of bands, with one band today. Bruno asked for three fixed planes in place of the free depth, after the other tasks (the ledger, round 18). Then each plane gets its own band.
+- Item 3 changes the tones of a fighter, so the lead added `tones.ts`, `toon.ts` and their tests to `owns`. The pure function and the shader text must stay equal: the tests compare them. The change toward the two stage colors is small, so the fighter stays the boldest thing in the picture (rule R15).
+- With `greybox=1`, the tones have no stage color.
 
 ## Open questions
+
+## Runner report (2026-12-29T11:46:27.666Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-084359-verify-1034904 (148.3 s, 329.8 CPU s))
+- Run folder: runs/task-0819-shell-stage-flat/20261229-081522
+- Time: 31.1 min. Tokens: 6.65 M.
