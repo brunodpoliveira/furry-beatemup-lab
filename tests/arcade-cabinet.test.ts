@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  checkArcade, coinLine, coinLineShows, countLeft, createCabinet, hitPoints, rankOf, secondsLeft, stepCabinet,
+  changedParts, checkArcade, coinLine, coinLineShows, countLeft, createCabinet, EMPTY_SETTINGS, hitPoints, rankOf, secondsLeft, stepCabinet,
   type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetEventDetails, type CabinetEventName, type CabinetInput, type CabinetState,
-  type CoinMode, type Phase, type ScreenOf, type StoredRecord,
+  type CoinMode, type Phase, type ScreenOf, type SettingsRecord, type StoredRecord,
 } from '../src/arcade/index.ts';
 import { DUMMY, makeContext, PLAYER, stableStringify, type GameEvent } from '../src/core/index.ts';
 import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
@@ -40,9 +40,9 @@ class Player {
   readonly coreEvents: GameEvent[] = [];
   readonly on: ArcadeContext;
 
-  constructor(on: ArcadeContext = ctx, record?: unknown) {
+  constructor(on: ArcadeContext = ctx, record?: unknown, settings?: SettingsRecord) {
     this.on = on;
-    this.state = createCabinet(on, record);
+    this.state = createCabinet(on, record, settings);
   }
 
   /** Holds the input for this number of ticks. */
@@ -549,6 +549,70 @@ describe('the service menu', () => {
     expect(p.screen('logo').ticks).toBe(0);
     expect(p.state.credits).toBe(0);
     expect(p.state.record.counts.coinsIn).toBe(1);
+  });
+});
+
+describe('the settings', () => {
+  const withGame = (game: Partial<SettingsRecord['game']>): SettingsRecord => ({ ...EMPTY_SETTINGS, game: { ...EMPTY_SETTINGS.game, ...game } });
+  const opponentOf = ({ fight }: { fight: CabinetFight }): string | undefined => fight?.fighters[DUMMY]?.fighterId;
+  type CabinetFight = ScreenOf<'attract'>['fight'];
+  /** The tick of the game at TIME UP, for this cabinet. */
+  function timeUpTick(on: ArcadeContext, settings: SettingsRecord): number {
+    const p = new Player(on, undefined, settings).press(START, START).hold(START);
+    while (!p.screen('playing').timeUp) p.wait(1);
+    return p.screen('playing').ticks;
+  }
+
+  it('are empty in a cabinet that gets none, and the state has the version 2', () => {
+    expect(createCabinet(ctx)).toMatchObject({ version: 2, settings: EMPTY_SETTINGS });
+    expect(createCabinet(ctx, recordWith({})).settings).toEqual(EMPTY_SETTINGS);
+  });
+
+  it('end the game at the chosen time', () => {
+    expect(timeUpTick(ctx, withGame({ ticks: 1800 }))).toBe(1800);
+  });
+
+  it('do not change a time that a URL option gave', () => {
+    const short = shortGame(300);
+    expect(timeUpTick(short, withGame({ ticks: 1800 }))).toBe(1800);
+    expect(timeUpTick({ ...short, locked: ['game.ticks'] }, withGame({ ticks: 1800 }))).toBe(300);
+  });
+
+  it('count the chosen time as the play time', () => {
+    const p = new Player(shortGame(300), undefined, withGame({ ticks: 20 })).press(START, START, START).wait(30);
+    expect(p.state.record.counts).toMatchObject({ gamesFinished: 1, playTicks: 20 });
+  });
+
+  it('give the game its opponent, and not the select screen and the demo', () => {
+    const p = new Player(ctx, undefined, withGame({ opponent: 'quad' })).press(START).wait(480);
+    expect(p.page).toBe('demo');
+    expect(opponentOf(p.screen('attract'))).toBe('dummy');
+    p.press(START);
+    expect(opponentOf(p.screen('select'))).toBe('dummy');
+    expect(opponentOf(p.press(RIGHT).screen('select'))).toBe('dummy');
+    expect(opponentOf(p.press(TAKE).screen('playing'))).toBe('quad');
+  });
+
+  it('do not decide the opponent of the demo: `demo.opponent` of the data does', () => {
+    const on: ArcadeContext = { ...ctx, data: { ...data, demo: { ...data.demo, opponent: 'slime' } } };
+    expect(opponentOf(atTitle(on).wait(480).screen('attract'))).toBe('slime');
+    expect(opponentOf(atSelect(on).press(TAKE).screen('playing'))).toBe('dummy');
+  });
+
+  it('stay after CLEAR DATA and after the power-on that follows', () => {
+    const settings = withGame({ ticks: 1800 });
+    const p = new Player(ctx, undefined, settings).press(START, SERVICE, UP, UP, TAKE, TAKE);
+    expect(p.named('service_row').at(-1)).toEqual({ row: 'clear-data', value: 'cleared' });
+    p.press(SERVICE).screen('logo');
+    expect(p.state.settings).toEqual(settings);
+    expect(p.named('settings_changed')).toEqual([]);
+  });
+
+  it('name each part that changed', () => {
+    const { keys, play, game } = structuredClone(EMPTY_SETTINGS);
+    expect(changedParts(EMPTY_SETTINGS, { ...EMPTY_SETTINGS })).toEqual([]);
+    expect(changedParts(EMPTY_SETTINGS, { ...EMPTY_SETTINGS, play })).toEqual(['play']);
+    expect(changedParts(EMPTY_SETTINGS, { version: 1, keys, play, game })).toEqual(['keys', 'play', 'game']);
   });
 });
 

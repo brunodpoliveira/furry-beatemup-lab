@@ -5,7 +5,7 @@ import type { ArcadeData } from '../../arcade/index.ts';
 import type { Button } from '../../content/schema.ts';
 import { BUTTON_ORDER, type InputState } from '../../core/index.ts';
 import { buttonBit, KEYMAP, keyNames, PADMAP, type KeyLayout, type StickKey } from '../input.ts';
-import { block, box, line, type Box, type Line } from './screen-parts.ts';
+import { block, box, line, type Box, type Line, type PageInfo } from './screen-parts.ts';
 
 export interface Shapes {
   readonly lines: readonly Line[];
@@ -71,7 +71,7 @@ export function inputTest(held: InputState & { readonly start: boolean; readonly
 }
 
 /** The how to play page: each control with the name of its key, or of the controller button, and what it does. */
-export function controlsPage(pad: boolean, { words: { howto } }: ArcadeData, layout: KeyLayout = KEYMAP): Shapes {
+export function controlsPage({ pad, layout }: Pick<PageInfo, 'pad' | 'layout'>, { words: { howto } }: ArcadeData): Shapes {
   const [x, y, unit] = [48, 84, 16];
   const far = unit * 1.5;
   const stick = pad
@@ -103,16 +103,4 @@ export function controlsPage(pad: boolean, { words: { howto } }: ArcadeData, lay
       ],
     },
   ]);
-}
-
-/**
- * The how to play screen with the key names of a layout. Each other screen stays as it is.
- * `screenModel` gets no layout, so the page calls this function after it.
- */
-export function withKeyNames<T extends { readonly name: string; readonly lines: readonly Line[] }>(
-  model: T, pad: boolean, data: ArcadeData, layout: KeyLayout,
-): T {
-  if (model.name !== 'howto') return model;
-  const named = new Map(controlsPage(pad, data, layout).lines.map((l) => [l.id, l]));
-  return { ...model, lines: model.lines.map((l) => named.get(l.id) ?? l) };
 }

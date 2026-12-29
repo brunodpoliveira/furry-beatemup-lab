@@ -7,14 +7,14 @@ import {
 } from '../src/arcade/index.ts';
 import { BUTTONS } from '../src/content/schema.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
-import { keyName, padName, withKeyNames } from '../src/shell/arcade/controls-model.ts';
+import { keyName, padName } from '../src/shell/arcade/controls-model.ts';
 import { cabinetInput } from '../src/shell/arcade/keys.ts';
 import { createCabinetPad, padPressed } from '../src/shell/arcade/pad.ts';
 import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
 import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
 import { BAR_COLORS, FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type Box, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
-import { buttonBit, LAYOUTS, type PresetId } from '../src/shell/input.ts';
+import { buttonBit, KEYMAP, LAYOUTS, type KeyLayout, type PresetId } from '../src/shell/input.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
 import { loadContext } from '../tools/content.ts';
 
@@ -35,7 +35,7 @@ const UP: Input = { z: -1 };
 /** The service menu, with the cursor on one row. */
 class Menu {
   state: CabinetState;
-  info: PageInfo = { width: 960, height: 720, pad: false };
+  info: PageInfo = { width: 960, height: 720, pad: false, layout: KEYMAP };
   readonly events: CabinetEvent[] = [];
   readonly sounds: string[] = [];
   readonly on: ArcadeContext;
@@ -236,7 +236,7 @@ describe('SOUND TEST', () => {
 
 /** A context with exactly this number of made sounds. */
 const withSounds = (count: number, nameOf = (i: number): string => `made-${i + 1}`, soundTest = { columns: 2, rows: 14 }): ArcadeContext =>
-  ({ data: { ...data, soundTest }, core, sounds: Array.from({ length: count }, (_, i) => nameOf(i)) });
+  ({ ...ctx, data: { ...data, soundTest }, sounds: Array.from({ length: count }, (_, i) => nameOf(i)) });
 const LONG_SOUND = 'a-made-sound-with-a-name-that-is-too-long-for-the-panel';
 const listed = ({ lines }: ScreenModel): number[] => lines.filter((l) => l.id.startsWith('sound-name-')).map((l) => Number(l.id.slice('sound-name-'.length)));
 
@@ -349,10 +349,10 @@ describe('EXIT', () => {
 });
 
 describe('the how to play page', () => {
-  const howto = (pad: boolean): ScreenModel => {
+  const howto = (pad: boolean, layout: KeyLayout = KEYMAP): ScreenModel => {
     const state = createCabinet(ctx);
     const page: CabinetState = { ...state, screen: { phase: 'attract', ticks: 0, page: 'howto', fight: null } };
-    return screenModel(page, ctx, { width: 960, height: 720, pad });
+    return screenModel(page, ctx, { width: 960, height: 720, pad, layout });
   };
   const names = (model: ScreenModel): string[] => model.lines.filter((l) => l.id.startsWith('button-')).map((l) => l.text);
 
@@ -380,8 +380,7 @@ describe('the how to play page', () => {
     for (const pad of [false, true]) expect(problems(howto(pad))).toEqual([]);
   });
 
-  /** The page with the names of a layout, as `main.ts` draws it. */
-  const withLayout = (id: PresetId, pad = false): ScreenModel => withKeyNames(howto(pad), pad, data, LAYOUTS[id]);
+  const withLayout = (id: PresetId, pad = false): ScreenModel => howto(pad, LAYOUTS[id]);
 
   it('shows the names of the layout of the page', () => {
     const model = withLayout('arrows');
@@ -396,8 +395,10 @@ describe('the how to play page', () => {
   });
 
   it('changes no other screen', () => {
-    const { model } = new Menu('input-test').tap(TAKE);
-    expect(withKeyNames(model, false, data, LAYOUTS.arrows)).toBe(model);
+    const menu = new Menu('input-test').tap(TAKE);
+    const { model } = menu;
+    menu.info = { ...menu.info, layout: LAYOUTS.arrows };
+    expect(menu.model).toEqual(model);
   });
 
   it.each(['arrows', 'classic'] as const)('has its texts in the right places with the layout %s', (id) => {
@@ -484,7 +485,7 @@ describe('the place of the texts', () => {
 
   it('is right for the size of a large screen', () => {
     const menu = new Menu('screen-test').tap(TAKE);
-    menu.info = { width: 10240, height: 7680, pad: true };
+    menu.info = { ...menu.info, width: 10240, height: 7680, pad: true };
     expect(problems(menu.model)).toEqual([]);
   });
 });

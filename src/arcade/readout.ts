@@ -1,9 +1,23 @@
-// What a view reads from the cabinet state: the coin line, the clocks and the best score. Nothing here changes the state.
+// What a view reads from the cabinet state: the data with the settings, the keys, the coin line, the clocks and the best score.
+// Nothing here changes the state.
 
 import { TICK_HZ } from '../core/index.ts';
 import type { ArcadeData } from './data.ts';
 import { selectCount } from './roster.ts';
+import { effectiveData, type CustomLayout } from './settings.ts';
 import type { ArcadeContext, CabinetState, ScreenOf } from './types.ts';
+
+/** The context with the settings of the player in its data. The cabinet, the screens, the sounds and the checks all use it. */
+export function effectiveContext({ settings }: Pick<CabinetState, 'settings'>, ctx: ArcadeContext): ArcadeContext {
+  return { ...ctx, data: effectiveData(ctx.data, settings, ctx.locked) };
+}
+
+/** The keys of the layout of now. */
+export function layoutOf({ settings }: Pick<CabinetState, 'settings'>, { keys }: Pick<ArcadeContext, 'keys'>): CustomLayout {
+  const { layout, custom } = settings.keys;
+  const id = layout ?? keys.defaultLayout;
+  return id === 'custom' ? custom ?? keys.presets[keys.defaultLayout] : keys.presets[id];
+}
 
 type Money = Pick<CabinetState, 'record' | 'credits' | 'halves'>;
 

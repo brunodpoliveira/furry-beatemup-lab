@@ -1,5 +1,5 @@
 // The arcade layer: the pure cabinet with the whole loop around the game (docs/ARCADE.md).
-export { createCabinet, hitPoints, rankOf, stepCabinet } from './cabinet.ts';
+export { changedParts, createCabinet, hitPoints, rankOf, stepCabinet } from './cabinet.ts';
 export {
   ArcadeSchema, ATTRACT_PAGES, checkArcade, checkStored, COIN_MODES, firstRecord, INPUT_MODES, METER_MODES, OPPONENT_MODES, SELFTEST_ROWS,
   SERVICE_ROWS, SPEEDS, storedSchema,
@@ -15,10 +15,12 @@ export {
 } from './check.ts';
 export { makeDemoPilot, type DemoPilot } from './pilot.ts';
 export { CREDIT_USE_TICKS, makeCabinetPlayer, type CabinetPlayer } from './player.ts';
-export { DEFAULT_GAMES, replayArcade, runArcade, tickLimit, type ArcadeRun, type ArcadeRunOptions, type InputRecord } from './run.ts';
-export { bestOfTable, coinLine, coinLineShows, countLeft, holdsTitle, isPaid, playTime, secondsLeft } from './readout.ts';
+export { DEFAULT_GAMES, replayArcade, runArcade, tickLimit, type ArcadeRun, type ArcadeRunOptions, type InputRecord, type StoredRun } from './run.ts';
+export {
+  bestOfTable, coinLine, coinLineShows, countLeft, effectiveContext, holdsTitle, isPaid, layoutOf, playTime, secondsLeft,
+} from './readout.ts';
 export { cellOf, moveCursor, pageCount, rosterOf, selectCount, stepToward, type Grid, type GridStep, type RosterSource } from './roster.ts';
 export type {
-  ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, HeldInput, Phase, Screen, ScreenOf,
-  ServicePage, TrailEntry,
+  ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, HeldInput, KeyRules, Phase, Screen,
+  ScreenOf, ServicePage, TrailEntry,
 } from './types.ts';

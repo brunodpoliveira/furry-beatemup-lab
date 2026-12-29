@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkArcadeRun, checkCounts, checkCredits, checkGames, checkOrder, checkPhaseTimes, checkReplay, checkScores, checkTable, COIN_MODES,
-  createCabinet, gamesOf, makeCabinetPlayer, replayArcade, rosterOf, runArcade, selectCount, stepCabinet, tickLimit,
+  createCabinet, effectiveContext, EMPTY_SETTINGS, gamesOf, makeCabinetPlayer, replayArcade, rosterOf, runArcade, selectCount, stepCabinet, tickLimit,
   type ArcadeContext, type ArcadeRun, type CabinetEvent, type CabinetEventDetails, type CabinetEventName, type CabinetState, type HeldInput,
+  type SettingsRecord, type StoredRun,
 } from '../src/arcade/index.ts';
 import { makeContext, stableStringify } from '../src/core/index.ts';
+import { LAYOUTS } from '../src/shell/input.ts';
 import { loadArcadeContext } from '../tools/arcade.ts';
 
 /** The real content with four fighters on the select screen. A new fighter of the content changes no test here. */
@@ -175,6 +177,37 @@ describe('the run', () => {
 
   it('has only integers in the final state', () => {
     expect(() => stableStringify(two.state)).not.toThrow();
+  });
+});
+
+describe('a run with settings', () => {
+  const settings: SettingsRecord = {
+    ...EMPTY_SETTINGS, keys: { layout: 'custom', custom: LAYOUTS.classic }, game: { ...EMPTY_SETTINGS.game, ticks: 400, opponent: 'quad' },
+  };
+  const run = runArcade({ seed: 6, settings }, ctx);
+
+  it('plays each game for the chosen time, and passes each check', () => {
+    expect(run.finished).toBe(true);
+    expect(run.state.settings).toEqual(settings);
+    expect(run.state.record.counts.playTicks).toBe(2 * 400);
+    expect(checkArcadeRun(run, ctx)).toEqual([]);
+  });
+
+  it('gives the same hash in its replay, also after JSON', () => {
+    expect(replayArcade(run, ctx)).toBe(run.hash);
+    const { coinMode, ticks, inputs } = run;
+    expect(replayArcade(JSON.parse(JSON.stringify({ coinMode, settings, ticks, inputs })) as StoredRun, ctx)).toBe(run.hash);
+  });
+
+  it('gives another hash without its settings', () => {
+    const { coinMode, ticks, inputs } = run;
+    expect(replayArcade({ coinMode, ticks, inputs }, ctx)).not.toBe(run.hash);
+  });
+
+  it('has a tick limit and a phase limit from the chosen time', () => {
+    const long = { ...settings, game: { ...settings.game, ticks: 1800 } };
+    expect(tickLimit(effectiveContext({ settings: long }, ctx), 2)).toBe(tickLimit(ctx, 2) + 2 * (1800 - 300));
+    expect(checkPhaseTimes({ ...run, settings: EMPTY_SETTINGS }, ctx).join()).toContain('stuck: playing lasted 520 ticks');
   });
 });
 

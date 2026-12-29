@@ -3,7 +3,7 @@
 
 import arcadeJson from '../../../content/arcade.json';
 import {
-  checkArcade, createCabinet, makeDemoPilot, rosterOf, stepCabinet,
+  checkArcade, createCabinet, layoutOf, makeDemoPilot, rosterOf, stepCabinet,
   type ArcadeData, type CabinetState, type CabinetStep, type HeldInput,
 } from '../../arcade/index.ts';
 import { createGame, makeContext, type GameState, type StepContext } from '../../core/index.ts';
@@ -11,14 +11,14 @@ import { loadContent } from '../content.ts';
 import { createEffects } from '../effects.ts';
 import { createFeel, type Feel } from '../feel.ts';
 import { recordFrame, type ShellHook } from '../hook.ts';
-import { DEFAULT_LAYOUT, LAYOUTS } from '../input.ts';
+import type { KeyLayout } from '../input.ts';
 import { ticksDue } from '../loop.ts';
+import { createSettingsStore } from '../settings-store.ts';
 import { beamPan, SOUND_NAMES, soundCues } from '../sound-cues.ts';
 import { createSound } from '../sound.ts';
 import { createView } from '../view.ts';
 import { createCabinetSound } from './cabinet-sound.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from './cabinet-sounds.ts';
-import { withKeyNames } from './controls-model.ts';
 import { fighterFeel, onlyPlayer } from './fighter-view.ts';
 import { cabinetInput, isCabinetKey } from './keys.ts';
 import { parseArcadeOptions, withOptions } from './options.ts';
@@ -26,7 +26,7 @@ import { createCabinetPad, padPressed } from './pad.ts';
 import { screenModel, type ScreenModel } from './screen-model.ts';
 import { FRAME_WIDTH, type PageInfo } from './screen-parts.ts';
 import { createScreens } from './screens.ts';
-import { createRecords } from './storage.ts';
+import { createRecords, type TextStore } from './storage.ts';
 
 /** The test hook of this page: the fields of the training page, and the state of the cabinet. */
 export interface ArcadeHook extends ShellHook {
@@ -40,9 +40,6 @@ export interface ArcadeHook extends ShellHook {
 }
 
 const TEST_SOUND_POWER = 700;
-
-/** The key layout of this page. */
-const LAYOUT = LAYOUTS[DEFAULT_LAYOUT];
 
 const options = parseArcadeOptions(window.location.search);
 const hook: ArcadeHook = {
@@ -74,8 +71,13 @@ function fitScreens(root: HTMLElement, canvas: HTMLCanvasElement): void {
 }
 
 function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElement, root: HTMLElement): void {
-  const ctx = makeArcadeContext(withOptions(fileData, options), core);
-  const records = createRecords(() => (options.store ? window.localStorage : null), fileData, options.coin);
+  // The URL option `playticks` wins against the stored game time.
+  const ctx = makeArcadeContext(withOptions(fileData, options), core, SOUND_NAMES, options.playTicks === null ? [] : ['game.ticks']);
+  const openStore = (): TextStore | null => (options.store ? window.localStorage : null);
+  const records = createRecords(openStore, fileData, options.coin);
+  const settings = createSettingsStore(openStore, {
+    data: fileData, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: ctx.keys.reserved,
+  });
   const pilot = makeDemoPilot(core);
   const view = createView(canvas, core, { boxes: false });
   const effects = createEffects(view.scene, core);
@@ -92,7 +94,9 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     cabinetSound.wake();
   };
 
-  let cabinet = createCabinet(ctx, records.load());
+  let cabinet = createCabinet(ctx, records.load(), settings.load());
+  /** The keys that play now. */
+  const layout = (): KeyLayout => layoutOf(cabinet, ctx);
   /** The fight of the last tick and its feel. Null: the screen has no fight. */
   let fight: { state: GameState; feel: Feel } | null = null;
   /** True for the ticks of the URL option `skip`. They play no sound. */
@@ -133,6 +137,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
     noteFight(step);
     for (const event of step.events) {
       if (event.name === 'data_changed') records.save(event.detail.data);
+      if (event.name === 'settings_changed') settings.savePart(event.detail.part, event.detail.settings[event.detail.part]);
       if (event.name === 'sound_test' && !skipping) {
         // A sound of the game, or one of the cabinet.
         const { name } = event.detail;
@@ -148,7 +153,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   for (let i = 0; i < options.skip; i++) tick(noKeys);
   skipping = false;
 
-  const oneTick = (): void => tick(cabinetInput(keys, pad, LAYOUT));
+  const oneTick = (): void => tick(cabinetInput(keys, pad, layout()));
 
   /** The keys of the page that are not on the cabinet. They are the same as in the training room. */
   function pageKey(code: string): boolean {
@@ -164,10 +169,11 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   }
 
   window.addEventListener('keydown', (e) => {
-    if (isCabinetKey(e.code, LAYOUT)) e.preventDefault();
+    const isInput = isCabinetKey(e.code, layout());
+    if (isInput) e.preventDefault();
     if (e.repeat) return;
     wake();
-    if (isCabinetKey(e.code, LAYOUT)) keys.add(e.code);
+    if (isInput) keys.add(e.code);
     else if (pageKey(e.code)) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => {
@@ -182,16 +188,17 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
   }
   window.addEventListener('resize', fit);
   fit();
-  // The first picture of a model takes a long time. Each fighter gets it here, so the first demo does not stop for it.
+  // The first picture of a model takes a long time. Each fighter gets it here with the opponent of the demo,
+  // so the first demo does not stop for it.
   for (const playerFighter of rosterOf(ctx).toReversed()) {
-    const first = createGame({ seed: 1, playerFighter, dummyFighter: ctx.data.game.opponent }, core);
+    const first = createGame({ seed: 1, playerFighter, dummyFighter: ctx.data.demo.opponent }, core);
     view.draw(first, createFeel(core, first));
   }
 
   /** The canvas fills the frame. The size is in pixels of the screen, not of the style sheet. */
   function pageInfo(): PageInfo {
     const pixels = (size: number): number => Math.round(size * window.devicePixelRatio);
-    return { width: pixels(canvas.clientWidth), height: pixels(canvas.clientHeight), pad: pad.ready };
+    return { width: pixels(canvas.clientWidth), height: pixels(canvas.clientHeight), pad: pad.ready, layout: layout() };
   }
 
   function drawFight(model: ScreenModel): void {
@@ -218,8 +225,7 @@ function start(core: StepContext, fileData: ArcadeData, canvas: HTMLCanvasElemen
       accMs = due.accMs;
       for (let i = 0; i < due.ticks; i++) oneTick();
     }
-    const info = pageInfo();
-    const model = withKeyNames(screenModel(cabinet, ctx, info), info.pad, ctx.data, LAYOUT);
+    const model = screenModel(cabinet, ctx, pageInfo());
     drawFight(model);
     screens.draw(model);
     recordFrame(hook, performance.now() - t0);

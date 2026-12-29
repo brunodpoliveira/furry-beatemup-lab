@@ -142,6 +142,7 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `table_changed` | rank, name, score |
 | `service_row` | row, value |
 | `sound_test` | name |
+| `settings_changed` | part (`keys`, `play` or `game`), settings (the full settings record). Section 22 has its rules. |
 | `data_changed` | data (the full stored record) |
 
 ## 12. The parts in the code
@@ -269,9 +270,9 @@ URL options:
 | `seed=N` | The seed of the score attack. Default: the seed of `content/arcade.json`. The demos keep their own seeds. |
 | `skip=N` | Steps N ticks with no input before the first frame. The demo bot plays in them. |
 | `pause=1`, `sound=0`, `volume=N`, `greybox=1` | As on the training page (`docs/CONTRACT.md`, section 7). |
-| `store=0` | No storage, so each load is a new cabinet. |
+| `store=0` | No storage, so each load is a new cabinet with no settings. |
 | `coin=free`, `coin=one`, `coin=two` | The coin mode of this load. The store keeps its own mode, until the service menu changes the mode. |
-| `playticks=N` | The length of the score attack in ticks. |
+| `playticks=N` | The length of the score attack in ticks. It wins against the stored game time. |
 
 The test hook `window.__fb` has the fields of the training page and these:
 
@@ -437,7 +438,7 @@ The pages:
 
 **Proposal, not confirmed by Bruno.** Task 0704 built it, 2026-12-28.
 
-The record holds the values that the player changed. So a change of a setting needs no rebuild. The pages do not read the record yet: later tasks add the cabinet state and the pages of the service menu.
+The record holds the values that the player changed. So a change of a setting needs no rebuild. The two pages read the record. Section 22 has the rules of the cabinet.
 
 The files:
 
@@ -494,4 +495,37 @@ The data in `content/arcade.json`:
 | `settings.speedTicks` | 66, 72, 75, 78, 84, 90, 96 | The choices of the two turbo speeds. | |
 
 - The check of the data finds a value that is not one of its choices, and a choice that comes two times.
-- The cabinet reads only `game.ticks` and `game.opponent` of this table now. The demo still uses `game.opponent`. The later tasks read the other values.
+- The cabinet reads only `game.ticks`, `game.opponent` and `demo.opponent` of this table now. The later tasks read the other values.
+
+## 22. The settings in the cabinet
+
+**Proposal, not confirmed by Bruno.** Task 0714 built it, 2026-12-28.
+
+The state and the context:
+
+- `CabinetState.settings` holds the settings record of now. `createCabinet(ctx, record, settings)` gets it. With no third value, the record is empty.
+- `CabinetState.version` is 2 since this change.
+- `ArcadeContext.data` has no setting of the player in it. `effectiveContext(state, ctx)` in `src/arcade/readout.ts` puts the settings into the data.
+- Each step of the cabinet uses the effective data. The screens, the sounds and the checks of a run use it too.
+- `ArcadeContext.locked` names the settings that keep the value of the data. The page puts `game.ticks` there when the address has `playticks`.
+- `ArcadeContext.keys` has the two presets, the default layout and the reserved keys. `makeArcadeContext` fills it from `src/shell/input.ts`.
+- `layoutOf(state, ctx)` gives the keys of the layout of now.
+
+The rules:
+
+- When a step changes a part of the settings, the cabinet emits one `settings_changed` for that part. It comes before `data_changed`.
+- No input changes a setting yet. The pages GAME SETTINGS and CONTROLS of the service menu come with later tasks.
+- The game uses `game.opponent`. The demo and the select screen use `demo.opponent`, so a setting never changes them.
+- CLEAR DATA and a power-on keep the settings.
+
+The page:
+
+- It loads the record at its start. A change from the training room shows after a new load.
+- It saves the part that `settings_changed` names. The other parts stay as the store has them.
+- It plays with the stored layout, and HOW TO PLAY shows the key names of that layout. `PageInfo.layout` gives the layout to the screens.
+- With `store=0`, it reads and writes no settings.
+
+The headless run:
+
+- `runArcade` takes `settings` as an option, and the run keeps them. `replayArcade` starts with the same settings.
+- `pnpm fb arcade` has no option for the settings. Its runs have the empty record.
