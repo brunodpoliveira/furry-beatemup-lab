@@ -4,6 +4,7 @@ title: Lanes - the design text of the game with the planes
 owns:
   - docs/GDD.md
   - docs/CONTRACT.md
+  - docs/PROJECT.md
 depends: [1155-driver-level-proof]
 merge: authorized
 timeout_min: 120
@@ -25,7 +26,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `57`, and the sections before it give each rule and each table.
 - The task `1155-driver-level-proof` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1155-driver-level-proof/` (the newest folder, `builder-report.md`).
 
-The files of this task: `docs/GDD.md`, `docs/CONTRACT.md`.
+The files of this task: `docs/GDD.md`, `docs/CONTRACT.md`, `docs/PROJECT.md`.
 
 The acceptance items, from the design text:
 
@@ -74,5 +75,6 @@ The acceptance items, from the design text:
 - **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 - Read the event table of `docs/CONTRACT.md`. The column "Emitted by" can still have the words "core, not yet" for an event that the code sends now, for example `plane_miss` (task `1129-core-plane-miss`). Write the module there. Then compare each other row of the seven plane events with the code.
+- For this task only, the lead gives you `docs/PROJECT.md`. Its line 11 says "Jump is a button". Up on the stick is also the jump since the task `1112-core-up-jump`. `docs/GDD.md` lines 38 and 123 to 126 name only the jump button. `docs/CONTRACT.md` needs the press from Up and its life in the buffer.
 
 ## Open questions

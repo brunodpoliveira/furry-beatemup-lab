@@ -7,7 +7,8 @@ owns:
   - src/shell/rig/toon.ts
   - tests/shell-look-planes.test.ts
   - src/shell/rig/tones.ts
-depends: [1116-arcade-plane-inputs, 1126-shell-plane-floor]
+  - docs/CONTRACT.md
+depends: [1159-core-status-before, 1126-shell-plane-floor]
 merge: authorized
 timeout_min: 120
 proof:
@@ -31,7 +32,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `28`, and the sections before it give each rule and each table.
 - The task `1126-shell-plane-floor` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1126-shell-plane-floor/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/look/planes.ts`, `src/shell/rig/toon.ts`, `tests/shell-look-planes.test.ts`, `src/shell/rig/tones.ts`.
+The files of this task: `src/shell/view.ts`, `src/shell/look/planes.ts`, `src/shell/rig/toon.ts`, `tests/shell-look-planes.test.ts`, `src/shell/rig/tones.ts`, `docs/CONTRACT.md`.
 
 The acceptance items, from the design text:
 
@@ -81,5 +82,8 @@ The acceptance items, from the design text:
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
 - **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
+- For this task only, the lead gives you `docs/CONTRACT.md`. In section 7, add a row for `look/planes.ts` (the bands of the three planes, the lit band of a state, and their tones: pure). In "The look", add the bands, the lit band and the shadow size. In the row of `greybox=1`, say that the grey room shows the bands too.
+- The order changed one more time on 2026-12-29: the jump startup (`1113`, `1114`) comes before the tones and the effects (`1127`, `1128`), because Up now starts a jump before a special with Up. This replaces the order of these five tasks in the note about the pack.
+- `docs/CONTRACT.md` also needs `src/core/posture.ts` in the module table, and the crouch: read the LEAD-REQUESTS of the newest report in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1117-content-crouch-box/`.
 
 ## Open questions
