@@ -53,7 +53,7 @@ const LIGHT = one([hit('jab', 30)]);
 const MEDIUM = one([hit('cross', 55)]);
 const HEAVY = one([hit('roundhouse', 95)]);
 const SPECIAL = one([hit('rising-fang-h', 130)]);
-const HYPER = one([hit('nine-tail-flare-l', 22)]);
+const HYPER = one([hit('nine-tail-flare', 22)]);
 
 describe('the cues', () => {
   it('gives the same list for the same events, and does not change the state', () => {
@@ -170,7 +170,7 @@ describe('the body that takes the hit', () => {
     let live: FeelCue[] = [];
     const white: boolean[] = [];
     for (let t = 100; t < 151; t++) {
-      if ((t - 100) % 3 === 0) live = [...live, ...cuesOf([hit('nine-tail-flare-l', 6, 16)], game(t), live)];
+      if ((t - 100) % 3 === 0) live = [...live, ...cuesOf([hit('nine-tail-flare', 6, 16)], game(t), live)];
       white.push(bodyFeel(live, DUMMY, t).flash !== null);
     }
     expect(white.filter(Boolean).length).toBeLessThanOrEqual(5 * 4);
@@ -205,9 +205,9 @@ describe('the body that takes the hit', () => {
     const first = one([hit('roundhouse', 95)]);
     expect(first.beam).toBe(false);
     expect(cuesOf([hit('roundhouse', 95)], game(114), [first])[0]?.flashTicks).toBe(first.flashTicks);
-    const beam = one([hit('nine-tail-flare-l', 22)]);
+    const beam = one([hit('nine-tail-flare', 22)]);
     expect(beam.beam).toBe(true);
-    expect(cuesOf([hit('nine-tail-flare-l', 22)], game(114), [beam])[0]?.flashTicks).toBe(0);
+    expect(cuesOf([hit('nine-tail-flare', 22)], game(114), [beam])[0]?.flashTicks).toBe(0);
   });
 });
 
@@ -282,7 +282,7 @@ describe('the flash limit of one body (rule L17)', () => {
   });
 
   it('gives no flash with the large flashes off: no white body, no guard tint, no white first drawing, and each hit keeps its small star', () => {
-    const blows = [hit('roundhouse', 95), guarded('hook', 0), hit('rising-fang-h', 130), hit('nine-tail-flare-l', 22, 16), holdHit('roundhouse')];
+    const blows = [hit('roundhouse', 95), guarded('hook', 0), hit('rising-fang-h', 130), hit('nine-tail-flare', 22, 16), holdHit('roundhouse')];
     const feel = createFeel(ctx, game(100), 100, false);
     let count = 0;
     for (let t = 0; t < 20 * blows.length; t++) {
@@ -311,7 +311,7 @@ describe('the flash limit of one body (rule L17)', () => {
   });
 
   it('makes one decision for each hit of the bramble frenzy: the white body, the white first drawing and the full star, or none of them', () => {
-    const id = 'bramble-frenzy-l';
+    const id = 'bramble-frenzy';
     const holdHits = ctx.moveById.get(id)?.grab?.holdHits;
     if (!holdHits) throw new Error('no hits in the hold');
     const times = [0, ...Array.from({ length: holdHits.count }, (_, i) => holdHits.firstTick + i * holdHits.gapTicks)];
@@ -332,7 +332,7 @@ describe('the flash limit of one body (rule L17)', () => {
   });
 
   it('gives the later flashes of a beam to the body only', () => {
-    const frames = playBlows(every(3, Array.from({ length: 17 }, () => hit('nine-tail-flare-l', 22, 16))), 60);
+    const frames = playBlows(every(3, Array.from({ length: 17 }, () => hit('nine-tail-flare', 22, 16))), 60);
     const flashes = frames.flatMap(({ cue }) => (cue && cue.flashTicks > 0 ? [cue] : []));
     expect(flashes.length).toBeGreaterThan(1);
     expect(flashes.map(whiteStar)).toEqual(flashes.map((_, i) => i === 0));
@@ -351,7 +351,7 @@ describe('the flash limit of one body (rule L17)', () => {
   });
 
   it('moves the picture and the body one time in a beam of 17 hits, and they come back slowly', () => {
-    const beam = every(3, Array.from({ length: 17 }, () => hit('nine-tail-flare-l', 22, 16)));
+    const beam = every(3, Array.from({ length: 17 }, () => hit('nine-tail-flare', 22, 16)));
     const last = 16 * 3;
     const frames = playBlows(beam, 90);
     /** How often a path turns back: one move out and one move back is one turn. */
@@ -681,12 +681,12 @@ describe('the pattern of a hyper', () => {
     expect(hyper.type).toBe(type);
     const seen: string[] = [];
     const agesOfRays: number[] = [];
-    // The motion of the hyper: down, down-forward, forward, two times, then the button.
-    const bit = 1 << ['lp', 'mp', 'hp', 'lk', 'mk', 'hk'].indexOf(hyper.input.buttons[0] ?? 'lp');
-    const sticks = [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]] as const;
+    // The motion of the hyper: down, down-forward, forward, then its two buttons.
+    const bits = hyper.input.buttons.reduce((mask, b) => mask | (1 << ['lp', 'mp', 'hp', 'lk', 'mk', 'hk'].indexOf(b)), 0);
+    const sticks = [[0, 1], [1, 1], [1, 0]] as const;
     for (let i = 0; i < 260; i++) {
       const stick = sticks[Math.floor(i / 3)];
-      const change = i % 3 === 0 && stick ? { x: stick[0], z: stick[1], buttons: 0 } : i === 18 ? { x: 1, z: 0, buttons: bit } as const : i === 20 ? { x: 0, z: 0, buttons: 0 } as const : null;
+      const change = i % 3 === 0 && stick ? { x: stick[0], z: stick[1], buttons: 0 } : i === 9 ? { x: 1, z: 0, buttons: bits } as const : i === 11 ? { x: 0, z: 0, buttons: 0 } as const : null;
       state = step(state, change ? [{ kind: 'input', fighter: PLAYER, ...change }] : [], ctx).state;
       const pattern = hyperPattern(state, ctx);
       if (pattern.kind === 'rays') agesOfRays.push(pattern.tick);
@@ -707,10 +707,10 @@ describe('the pattern of a hyper', () => {
   });
 
   it('belongs to the hyper that started last', () => {
-    const state = playing('nine-tail-flare-l', 30, 20);
+    const state = playing('nine-tail-flare', 30, 20);
     const dummy = state.fighters[DUMMY];
     if (!dummy) throw new Error('no dummy');
-    dummy.move = { moveId: 'longest-night-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
+    dummy.move = { moveId: 'longest-night', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     expect(hyperPattern(state, ctx)).toEqual({ kind: 'rays', fighter: DUMMY, tick: 10 });
   });
 });

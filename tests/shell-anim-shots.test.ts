@@ -190,7 +190,7 @@ describe('the looks of the beams', () => {
   });
 
   it('draws three bands with teeth, at most 1.32 times as tall as the hit box', () => {
-    const look = beamLook('nine-tail-flare-l');
+    const look = beamLook('nine-tail-flare');
     const bands = bandsOf(beamParts(look, size, 30));
     expect(bands.map((p) => p.color)).toEqual([look.tones.strong, look.tones.light, FX_WHITE]);
     expect(BEAM_BANDS.map((b) => b.tall)).toEqual([1.32, 0.98, 0.56]);
@@ -455,14 +455,14 @@ describe('the view of a shot and of a flight', () => {
   });
 
   const fireBeam = (state: GameState): void => {
-    state.beams = [{ id: 1, owner: PLAYER, moveId: 'nine-tail-flare-l', ticksLeft: 30, nextHitIn: 3 }];
+    state.beams = [{ id: 1, owner: PLAYER, moveId: 'nine-tail-flare', ticksLeft: 30, nextHitIn: 3 }];
   };
 
   it.each([1, -1] as const)('draws a beam from its hit box away from the attacker, and stops it at the wall, for the facing %i', (facing) => {
     const state = game(facing);
     const player = fighterOf(state, PLAYER);
     const wall = facing === 1 ? ctx.content.rules.room.lengthTmm : 0;
-    const { box } = moveOf('nine-tail-flare-l').beam ?? {};
+    const { box } = moveOf('nine-tail-flare').beam ?? {};
     if (!box) throw new Error('no beam');
     // In the first picture, the beam is 1 m before the wall at its end. In the second one, the wall cuts it.
     player.pos.x = wall - facing * (box.x + box.w + 10000);
@@ -505,7 +505,7 @@ describe('the view of a shot and of a flight', () => {
     // The burst at its start obeys the same rule.
     const effects = createEffects(view.scene, ctx);
     const before = new Set(view.scene.children);
-    effects.note([event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare-l' })], state, []);
+    effects.note([event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare' })], state, []);
     effects.draw(state.tick);
     const bursts = view.scene.children.filter((o) => !before.has(o));
     expect(bursts).toHaveLength(1);

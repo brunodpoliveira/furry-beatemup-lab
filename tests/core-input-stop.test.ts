@@ -177,15 +177,15 @@ describe('the shape of an input keeps real ticks', () => {
 
 /** The second fighter starts a hyper far away. `keys` are the inputs of the player from the first freeze tick. */
 function freeze(keys: readonly Key[]): { sim: Sim; first: number; free: number } {
-  const hyper = only(style.find((m) => m.group === 'hyper' && m.stance === 'ground' && m.input.motion === 'qcf-qcf'), 'hyper');
+  const hyper = only(style.find((m) => m.group === 'hyper' && m.stance === 'ground' && m.input.motion === 'qcf'), 'hyper');
   const sim = new Sim(60000);
   Object.assign(sim.at(DUMMY), { control: 'player', meter: hyper.meterCost });
-  const turns = [...QCF, ...QCF].map((place, i): Key => ({ at: 2 * i, ticks: 2, place }));
-  sim.play(13, [[DUMMY, [...turns, { ...press(hyper, 12), place: FORWARD }]]]);
-  expect(sim.all('freeze_started', DUMMY).map((e) => [e.time, e.detail.ticks])).toEqual([[12, hyper.freezeTicks]]);
+  const turns = QCF.map((place, i): Key => ({ at: 2 * i, ticks: 2, place }));
+  sim.play(7, [[DUMMY, [...turns, { ...press(hyper, 6), place: FORWARD }]]]);
+  expect(sim.all('freeze_started', DUMMY).map((e) => [e.time, e.detail.ticks])).toEqual([[6, hyper.freezeTicks]]);
   expect(sim.state.freeze).toBe(hyper.freezeTicks);
   sim.play(hyper.freezeTicks + 10, [[PLAYER, keys], [DUMMY, []]]);
-  return { sim, first: 13, free: 13 + hyper.freezeTicks };
+  return { sim, first: 7, free: 7 + hyper.freezeTicks };
 }
 
 describe('a freeze and no stop', () => {

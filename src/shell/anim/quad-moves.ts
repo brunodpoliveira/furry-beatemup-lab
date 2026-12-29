@@ -849,7 +849,5 @@ export const QUAD_MOVE_CLIPS: MoveClips<QuadPose> = {
   'brush-whirl-m': BRUSH_WHIRL,
   'brush-whirl-h': BRUSH_WHIRL,
   'jaw-fling': JAW_FLING,
-  'bramble-frenzy-l': BRAMBLE_FRENZY,
-  'bramble-frenzy-m': BRAMBLE_FRENZY,
-  'bramble-frenzy-h': BRAMBLE_FRENZY,
+  'bramble-frenzy': BRAMBLE_FRENZY,
 };

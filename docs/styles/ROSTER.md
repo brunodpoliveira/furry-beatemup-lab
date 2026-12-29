@@ -54,14 +54,14 @@ The values of the fox, of Bracken and of Dollop come from the content. The other
 
 | Fighter | Walk | Fastest normal | Longest normal | Ground chain | One combo with one bar | Hyper |
 |---|---|---|---|---|---|---|
-| Fox | 400 | 4 | 1.35 m | 360 | 432 | beam, 374 |
-| Diode | 360 | 5 | 1.40 m | 315 | 402 | beam, 400 |
-| Scoria | 300 | 6 | 1.50 m | 435 | 555 | strike, 350 |
-| Burl | 280 | 5 | 1.44 m | 380 | 401 | grab, 400 |
-| Gloam | 460 | 4 | 1.30 m | 310 | 377 | rush, 330 |
-| Tithe | 420 | 4 | 1.25 m | 345 | 386 | rush, 290 |
+| Fox | 400 | 4 | 1.35 m | 360 | 486 | beam, 289 |
+| Diode | 360 | 5 | 1.40 m | 315 | 450 | beam, 300 |
+| Scoria | 300 | 6 | 1.50 m | 435 | 600 | strike, 330 |
+| Burl | 280 | 5 | 1.44 m | 380 | 445 | grab, 360 |
+| Gloam | 460 | 4 | 1.30 m | 310 | 452 | rush, 330 |
+| Tithe | 420 | 4 | 1.25 m | 345 | 455 | rush, 290 |
 | Bracken | 500, and a run of 1150 | 4 | 1.10 m | 355 | not counted | rush |
-| Dollop | 260 | 5 | 1.70 m | 400 | not counted | beam, 325 |
+| Dollop | 260 | 5 | 1.70 m | 400 | not counted | beam, 299 |
 
 How to read the table:
 
@@ -71,12 +71,12 @@ How to read the table:
 - The chain is the damage of the six ground normals before the damage scale.
 - The combo is MP, MK, HP, HK, one special and the hyper, with the damage scale.
 - The combo of Burl is the launcher and the hyper, because no cancel goes into a grab.
-- The key driver plays a shorter combo with the hyper for Scoria, Gloam and Tithe, because one status has a cap of 240 ticks (`docs/GDD.md`, section 16). A search can find a better combo for each fighter.
+- The key driver plays a shorter combo with the hyper for Scoria and Gloam, and the hyper alone for Tithe, because one status has a cap of 240 ticks (`docs/GDD.md`, section 16). A search can find a better combo for each fighter.
 
 What the numbers say:
 
 - Four of the five new chains are in the limit of 15 percent around the brawler. The chain of Scoria is 21 percent over it, on purpose.
-- The combo of Scoria does 28 percent more than the combo of the fox. This is the "huge damage" of its archetype.
+- The combo of Scoria does 23 percent more than the combo of the fox. This is the "huge damage" of its archetype.
 - No normal starts in less than 4 ticks. The content check asks for this.
 - The health goes from 850 to 1200. The fast fighters have less, and the slow fighters have more.
 

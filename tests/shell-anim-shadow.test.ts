@@ -113,7 +113,7 @@ describe('the poses of the shadow style', () => {
 });
 
 describe('a move with a pose for each hit', () => {
-  const m = moveById('longest-night-l');
+  const m = moveById('longest-night');
   const at = (move: Move, frame: number): Sample => poseOf(inMove(move, frame), ctx);
 
   it('shows a different pose on each hit of the hyper', () => {

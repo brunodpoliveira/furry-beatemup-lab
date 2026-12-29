@@ -102,21 +102,13 @@ const SIX_LINE_SQUALL: BeamLook = { tones: { light: 0xd8a8ff, strong: 0x7a2ae0 }
 
 /** The looks by move id. A new beam hyper gets one row here. */
 export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
-  'nine-tail-flare-l': NINE_TAIL_FLARE,
-  'nine-tail-flare-m': NINE_TAIL_FLARE,
-  'nine-tail-flare-h': NINE_TAIL_FLARE,
+  'nine-tail-flare': NINE_TAIL_FLARE,
   'lumen-lance-l': LUMEN_LANCE,
   'lumen-lance-m': LUMEN_LANCE,
   'lumen-lance-h': LUMEN_LANCE,
-  'prism-flood-l': PRISM_FLOOD,
-  'prism-flood-m': PRISM_FLOOD,
-  'prism-flood-h': PRISM_FLOOD,
-  'high-tide-l': HIGH_TIDE,
-  'high-tide-m': HIGH_TIDE,
-  'high-tide-h': HIGH_TIDE,
-  'six-line-squall-l': SIX_LINE_SQUALL,
-  'six-line-squall-m': SIX_LINE_SQUALL,
-  'six-line-squall-h': SIX_LINE_SQUALL,
+  'prism-flood': PRISM_FLOOD,
+  'high-tide': HIGH_TIDE,
+  'six-line-squall': SIX_LINE_SQUALL,
 };
 
 export function beamLook(moveId: string): BeamLook {

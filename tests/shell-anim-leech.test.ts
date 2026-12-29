@@ -102,7 +102,8 @@ describe('the poses of the leech style', () => {
       }
     }
     expect(misses).toEqual([]);
-    expect(checked).toBeGreaterThan(200);
+    // The hyper is one move, and not three equal ones.
+    expect(checked).toBeGreaterThan(190);
   });
 
   it('put the jaws in the hit box in each bite of the lunges', () => {
@@ -125,7 +126,7 @@ describe('the poses of the leech style', () => {
   });
 
   it('show another pose for each of the first four hits of the hyper', () => {
-    const m = moveById('lean-season-l');
+    const m = moveById('lean-season');
     const poses = m.hits.slice(0, 4).map((h) => JSON.stringify(poseOf(inMove(m, h.fromFrame), ctx).rot.chest));
     expect(new Set(poses).size).toBe(4);
   });

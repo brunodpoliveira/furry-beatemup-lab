@@ -100,15 +100,15 @@ const SUFFIXES = ['l', 'm', 'h'];
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = SUFFIXES.map((x) => `heartwood-crush-${x}`);
+const hyperIds = ['heartwood-crush'];
 /** The damage before the scale: the hits, the connection of the grab and the hits of the hold. */
 const fullDamage = (m: Move): number =>
   m.hits.reduce((n, h) => n + h.damage, 0) + (m.grab?.damage ?? 0) + (m.grab?.holdHits ? m.grab.holdHits.count * m.grab.holdHits.damage : 0);
 
 describe('grappler: the tables of the design', () => {
-  it('has 33 moves in the order of the design, with ids and names of its own', () => {
+  it('has 31 moves in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'windthrow', hyperIds);
-    expect(ids).toHaveLength(33);
+    expect(ids).toHaveLength(31);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'grappler').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -187,19 +187,15 @@ describe('grappler: the tables of the design', () => {
     expect(fullDamage(move('windthrow'))).toBe(110);
   });
 
-  it('heartwood crush: any punch, the same data, and its armor ends before the frame of the hold', () => {
-    const first = move('heartwood-crush-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'Heartwood crush', type: 'grab', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 3, active: 1, recovery: 44,
-        freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] },
-        armor: { fromFrame: 1, toFrame: 3, hits: 2, strengths: ['light', 'medium', 'heavy', 'special'] },
-        grab: { rangeTmm: 13000, depthTmm: 4500, targets: 'both', damage: 160, holdTicks: 60, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 } },
-      });
-      expect(m.armor!.toFrame).toBeLessThan(m.startup + m.active);
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('heartwood crush: one record with the pair LP and MP, and its armor ends before the frame of the hold', () => {
+    const m = move('heartwood-crush');
+    expect(m).toMatchObject({
+      name: 'Heartwood crush', type: 'grab', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 3, active: 1, recovery: 44,
+      freezeTicks: 30, meterCost: 1000, hyperKind: 'grab', input: { motion: 'qcf', buttons: ['lp', 'mp'] },
+      armor: { fromFrame: 1, toFrame: 3, hits: 2, strengths: ['light', 'medium', 'heavy', 'special'] },
+      grab: { rangeTmm: 13000, depthTmm: 4500, targets: 'both', damage: 120, holdTicks: 60, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 } },
+    });
+    expect(m.armor!.toFrame).toBeLessThan(m.startup + m.active);
   });
 });
 
@@ -278,9 +274,10 @@ describe('grappler: balance against the brawler', () => {
     expect(normalsOf('grappler', 'air').map((m, i) => m.startup - foxAir[i]!.startup)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
-  it('the hyper does 400 damage before the scale, and the beam of the brawler 330', () => {
-    expect(fullDamage(move('heartwood-crush-l'))).toBe(400);
-    expect(move('nine-tail-flare-l').beam!.hit.damage * 15).toBe(330);
+  it('the hyper does 360 damage before the scale, and the beam of the brawler 289', () => {
+    expect(fullDamage(move('heartwood-crush'))).toBe(360);
+    // The beam hits 17 times: content-brawler.test.ts counts the hits in the core.
+    expect(move('nine-tail-flare').beam!.hit.damage * 17).toBe(289);
   });
 });
 
@@ -293,7 +290,6 @@ const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>
   // The turn of the signature test: left, down, right, up for a fighter that faces right.
   full: [[-1, 0], [0, 1], [1, 0], [0, -1]],
   rise: [[1, 0], [0, 1], [1, 1]],
-  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
 
 interface SimOptions {
@@ -591,7 +587,7 @@ describe('grappler in play: the command grab (sections 5.1 and 5.2 of the design
     expect(sim.grabbed()).toEqual(['deadfall-drop-l']);
   });
 
-  it.each([...SUFFIXES.flatMap((x) => [`deadfall-drop-${x}`, `salmon-scoop-${x}`]), 'windthrow', 'heartwood-crush-l'])('%s beats the guard', (id) => {
+  it.each([...SUFFIXES.flatMap((x) => [`deadfall-drop-${x}`, `salmon-scoop-${x}`]), 'windthrow', 'heartwood-crush'])('%s beats the guard', (id) => {
     const sim = new Sim({ mode: 'guard-all' }).fill();
     sim.input(move(id));
     sim.settle();
@@ -600,7 +596,7 @@ describe('grappler in play: the command grab (sections 5.1 and 5.2 of the design
   });
 
   it.each(['hitstun', 'blockstun'] as const)('a target in %s on the floor is safe from each ground grab', (status) => {
-    for (const id of ['deadfall-drop-l', 'salmon-scoop-l', 'windthrow', 'heartwood-crush-l']) {
+    for (const id of ['deadfall-drop-l', 'salmon-scoop-l', 'windthrow', 'heartwood-crush']) {
       const sim = new Sim().fill();
       sim.input(move(id));
       Object.assign(sim.dummy, { status, ticksLeft: 60 });
@@ -611,8 +607,8 @@ describe('grappler in play: the command grab (sections 5.1 and 5.2 of the design
   });
 
   it('no chain cancels into a grab, also with a full bar', () => {
-    // The double QCF and LP holds the input of the light long haul too, and a chain can cancel into that one.
-    for (const [id, next] of [['deadfall-drop-l', []], ['salmon-scoop-l', []], ['canopy-catch-l', []], ['heartwood-crush-l', ['long-haul-l']]] as const) {
+    // The QCF with LP and MP holds the input of a long haul too, and a chain can cancel into that one.
+    for (const [id, next] of [['deadfall-drop-l', []], ['salmon-scoop-l', []], ['canopy-catch-l', []], ['heartwood-crush', ['long-haul-l']]] as const) {
       const sim = new Sim().fill();
       sim.press('hk');
       sim.untilHit('felling-kick');
@@ -725,11 +721,13 @@ describe('grappler in play: a grab in the air (section 5.4 of the design)', () =
   it('heartwood crush takes a target on the floor and one that jumps away', () => {
     for (const y of [0, 8000]) {
       const sim = new Sim({ distance: 9000 }).fill();
-      sim.input(move('heartwood-crush-l'));
+      sim.input(move('heartwood-crush'));
       if (y > 0) sim.lift(sim.dummy, 9000, y, 900);
       sim.settle();
-      expect(sim.grabbed()).toEqual(['heartwood-crush-l']);
-      expect(sim.combos()).toEqual([[7, 400]]);
+      expect(sim.grabbed()).toEqual(['heartwood-crush']);
+      // The connection does 120, and it has no `hit` event.
+      expect(sim.hits().map((h) => h[1])).toEqual([40, 40, 40, 40, 40, 40]);
+      expect(sim.combos()).toEqual([[7, 360]]);
     }
   });
 });
@@ -792,14 +790,14 @@ describe('grappler in play: the armor (section 5.6 of the design)', () => {
 
   it('heartwood crush takes a heavy kick in its startup, and the grab connects', () => {
     const sim = new Sim({ distance: 9000, dummy: 'fox' }).wake().fill();
-    sim.input(move('heartwood-crush-l'));
+    sim.input(move('heartwood-crush'));
     expect(sim.state.freeze).toBeGreaterThan(0);
     readyKick(sim.dummy);
     sim.settle();
     expect(sim.taken()).toEqual([[kick.id, 95, 'move']]);
     expect(sim.f.health).toBe(1200 - 95);
-    expect(sim.grabbed()).toEqual(['heartwood-crush-l']);
-    expect(sim.combos()).toContainEqual([7, 400]);
+    expect(sim.grabbed()).toEqual(['heartwood-crush']);
+    expect(sim.combos()).toContainEqual([7, 360]);
   });
 
   it('the move armor ends before the hold: the heavy kick of a second opponent breaks it, and its jab does not', () => {
@@ -808,7 +806,7 @@ describe('grappler in play: the armor (section 5.6 of the design)', () => {
       // It is farther away than the first one, so the hyper takes the first one.
       const second = sim.addOpponent(2600);
       second.pos.x += 1500;
-      sim.input(move('heartwood-crush-l'));
+      sim.input(move('heartwood-crush'));
       sim.until(() => sim.dummy.status === 'thrown', 'the hold');
       sim.attack([button], second.id);
       sim.until(() => sim.all('grab_ended').length === 1, 'the end of the hold');
@@ -839,7 +837,7 @@ describe('grappler in play: the throw and the meter', () => {
 
   it('heartwood crush costs one bar and gives no meter', () => {
     const sim = new Sim().fill();
-    sim.input(move('heartwood-crush-l'));
+    sim.input(move('heartwood-crush'));
     sim.settle();
     expect(sim.f.meter).toBe(0);
   });
@@ -889,12 +887,12 @@ describe('grappler in play: the combos (section 6 of the design)', () => {
     expect(sim.combos()).toEqual([[2, 205]]);
   });
 
-  it.each(LATE)('combo 3, the launcher into the hyper: 8 hits and 485 damage, the button %i ticks late', (late) => {
+  it.each(LATE)('combo 3, the launcher into the hyper: 8 hits and 445 damage, the button %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
-    launchThen(sim, 'heartwood-crush-l', late);
-    // The connection does 160, and it has no `hit` event.
+    launchThen(sim, 'heartwood-crush', late);
+    // The connection does 120, and it has no `hit` event.
     expect(sim.hits().map((h) => h[1])).toEqual([85, 40, 40, 40, 40, 40, 40]);
-    expect(sim.combos()).toEqual([[8, 485]]);
+    expect(sim.combos()).toEqual([[8, 445]]);
   });
 
   /** The launcher hits, and the jump cancel follows the target. */

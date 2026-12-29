@@ -112,13 +112,13 @@ const SUFFIXES = ['l', 'm', 'h'];
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const idsOf = (id: string): string[] => SUFFIXES.map((x) => `${id}-${x}`);
 const specialIds = SPECIALS.flatMap((s) => idsOf(s.id));
-const hyperIds = idsOf('lean-season');
+const hyperIds = ['lean-season'];
 const chainIds = GROUND.map((r) => r[0]);
 
 describe('leech: the tables of the design', () => {
-  it('has 30 moves in the order of the design, with ids and names of its own', () => {
+  it('has 28 moves in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'rag-shake', hyperIds);
-    expect(ids).toHaveLength(30);
+    expect(ids).toHaveLength(28);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'leech').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -205,18 +205,14 @@ describe('leech: the tables of the design', () => {
     });
   });
 
-  it('lean season: any punch, the same data', () => {
-    const first = move('lean-season-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'Lean season', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 8, active: 30, recovery: 30,
-        freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, safe: [], drain: { healPermille: 250 },
-      });
-      expect(m.hits.map((h) => h.damage)).toEqual([30, 30, 30, 30, 30, 30, 30, 80]);
-      expect(m.hits.map((h) => h.fromFrame)).toEqual([9, 13, 17, 21, 25, 29, 33, 36]);
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('lean season: one record with the pair LP and MP', () => {
+    const m = move('lean-season');
+    expect(m).toMatchObject({
+      name: 'Lean season', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 8, active: 30, recovery: 30,
+      freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf', buttons: ['lp', 'mp'] }, safe: [], drain: { healPermille: 250 },
+    });
+    expect(m.hits.map((h) => h.damage)).toEqual([30, 30, 30, 30, 30, 30, 30, 80]);
+    expect(m.hits.map((h) => h.fromFrame)).toEqual([9, 13, 17, 21, 25, 29, 33, 36]);
   });
 
   it('the drain is on five moves, and the style has no shot, no beam and no armor', () => {
@@ -303,10 +299,10 @@ describe('leech: balance against the brawler', () => {
     expect(differences).toEqual([[1, 20], [1, 25], [1, 30]]);
   });
 
-  it('the hyper does 290 damage before the scale, and the one of the brawler does 374', () => {
-    expect(move('lean-season-l').hits.reduce((n, h) => n + h.damage, 0)).toBe(290);
-    const { active, beam } = move('nine-tail-flare-l');
-    expect(Math.ceil(active / beam!.hitEveryTicks) * beam!.hit.damage).toBe(374);
+  it('the hyper does 290 damage before the scale, and the one of the brawler does 289', () => {
+    expect(move('lean-season').hits.reduce((n, h) => n + h.damage, 0)).toBe(290);
+    const { active, beam } = move('nine-tail-flare');
+    expect(Math.ceil(active / beam!.hitEveryTicks) * beam!.hit.damage).toBe(289);
   });
 });
 
@@ -317,7 +313,6 @@ const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>
   forward: [[1, 0]],
   qcf: [[0, 1], [1, 1], [1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]],
-  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
 
 interface SimOptions {
@@ -571,7 +566,7 @@ describe('leech in play: the drain (section 5.1 of the design)', () => {
 
   it('lean season alone: 8 hits, 290 damage and 69 health', () => {
     const sim = new Sim().hurt(BAR);
-    sim.input(move('lean-season-l'));
+    sim.input(move('lean-season'));
     sim.settle();
     expect(sim.hits().map((h) => h[1])).toEqual([30, 30, 30, 30, 30, 30, 30, 80]);
     expect(sim.combos()).toEqual([[8, 290]]);
@@ -579,7 +574,7 @@ describe('leech in play: the drain (section 5.1 of the design)', () => {
     expect(sim.f.meter).toBe(0);
   });
 
-  it.each(['hunger-lunge-h', 'bone-picker-h', 'whetted-fang-h', 'sheepskin-h', 'lean-season-l'])('a guarded %s drains nothing and starts no buff', (id) => {
+  it.each(['hunger-lunge-h', 'bone-picker-h', 'whetted-fang-h', 'sheepskin-h', 'lean-season'])('a guarded %s drains nothing and starts no buff', (id) => {
     const sim = new Sim({ mode: 'guard-all' }).hurt(BAR, BAR);
     sim.input(move(id));
     sim.settle();
@@ -648,16 +643,16 @@ describe('leech in play: the timed buff (section 5.2 of the design)', () => {
     const sim = new Sim({ distance: 5000 }).hurt(BAR);
     sim.input(move(id));
     sim.untilHit(id);
-    sim.input(move('lean-season-l'));
+    sim.input(move('lean-season'));
     sim.until(() => sim.f.grounded && sim.f.move !== null && sim.f.move.landedAtFrame > 0, 'the landing');
     expect(sim.started()).toEqual([id]);
     const landed = sim.f.move!.landedAtFrame;
     // The window goes to 8 frames after the landing, or 1 frame more or less.
     expect(Math.abs(move(id).cancels[0]!.toFrame - landed - 8)).toBeLessThanOrEqual(1);
-    for (const [fwd, z] of STEPS['qcf-qcf']!) sim.hold(fwd, z, []);
-    sim.finish(move('lean-season-l'));
+    for (const [fwd, z] of STEPS.qcf!) sim.hold(fwd, z, []);
+    sim.finish(move('lean-season'));
     sim.settle();
-    expect(sim.started()).toEqual([id, 'lean-season-l']);
+    expect(sim.started()).toEqual([id, 'lean-season']);
   });
 
   it('a borrow takes the place of the buff of whetted fang', () => {
@@ -734,10 +729,10 @@ describe('leech in play: the borrow and the grab on hit (sections 5.3 and 5.4 of
     sim.settle();
     sim.inputAt(move('sheepskin-h'), 8000);
     sim.untilHit('fox-fire-h');
-    for (const [fwd, z] of STEPS['qcf-qcf']!) sim.hold(fwd, z, []);
-    sim.finish(move('lean-season-l'));
+    for (const [fwd, z] of STEPS.qcf!) sim.hold(fwd, z, []);
+    sim.finish(move('lean-season'));
     sim.settle();
-    expect(sim.started()).toEqual(['sheepskin-h', 'fox-fire-h', 'lean-season-l']);
+    expect(sim.started()).toEqual(['sheepskin-h', 'fox-fire-h', 'lean-season']);
   });
 
   it('the mirror match: the borrowed bone picker drains the other Tithe', () => {
@@ -765,7 +760,7 @@ describe('leech in play: the guard and the length of the moves', () => {
 
   it('the guard stops each hit of the hyper, with a chip of 3 and of 8 for the last one', () => {
     const sim = new Sim({ mode: 'guard-all' }).hurt(BAR);
-    sim.input(move('lean-season-l'));
+    sim.input(move('lean-season'));
     sim.settle();
     expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([3, 3, 3, 3, 3, 3, 3, 8]);
   });
@@ -838,10 +833,10 @@ describe('leech in play: the combos (section 6 of the design)', () => {
     cancelInto(sim, move('hunger-lunge-l'), late);
     sim.untilHit('hunger-lunge-l');
     sim.until(() => sim.f.hitStop <= 6, 'the hit stop');
-    for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
+    for (const [x, z] of STEPS.qcf!) sim.hold(x, z, []);
     sim.tick(late);
-    sim.finish(move('lean-season-l'));
-    expectCombo(sim, [...chainIds, 'hunger-lunge-l', ...times(8, 'lean-season-l')], [30, 35, 45, 44, 56, 57, 20, 15, 15, 15, 15, 15, 15, 15, 40], 432);
+    sim.finish(move('lean-season'));
+    expectCombo(sim, [...chainIds, 'hunger-lunge-l', ...times(8, 'lean-season')], [30, 35, 45, 44, 56, 57, 20, 15, 15, 15, 15, 15, 15, 15, 40], 432);
     expect(sim.f.health).toBe(537);
   });
 

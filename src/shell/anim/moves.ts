@@ -616,7 +616,5 @@ export const MOVE_CLIPS: Readonly<Partial<Record<string, MoveClip>>> = {
   'crescent-tail-m': CRESCENT_TAIL,
   'crescent-tail-h': CRESCENT_TAIL,
   'scruff-toss': SCRUFF_TOSS,
-  'nine-tail-flare-l': NINE_TAIL_FLARE,
-  'nine-tail-flare-m': NINE_TAIL_FLARE,
-  'nine-tail-flare-h': NINE_TAIL_FLARE,
+  'nine-tail-flare': NINE_TAIL_FLARE,
 };

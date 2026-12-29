@@ -97,13 +97,13 @@ const SUFFIXES = ['l', 'm', 'h'];
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const idsOf = (id: string): string[] => SUFFIXES.map((x) => `${id}-${x}`);
 const specialIds = SPECIALS.flatMap((s) => idsOf(s.id));
-const hyperIds = idsOf('prism-flood');
+const hyperIds = ['prism-flood'];
 const chainIds = GROUND.map((r) => r[0]);
 
 describe('beamtech: the tables of the design', () => {
-  it('has 33 moves in the order of the design, with ids and names of its own', () => {
+  it('has 31 moves in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'static-hurl', hyperIds);
-    expect(ids).toHaveLength(33);
+    expect(ids).toHaveLength(31);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'beamtech').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -183,17 +183,13 @@ describe('beamtech: the tables of the design', () => {
     });
   });
 
-  it('prism flood: any punch, the same data', () => {
-    const first = move('prism-flood-l');
-    for (const [i, id] of hyperIds.entries()) {
-      const m = move(id);
-      expect(m).toMatchObject({
-        name: 'Prism flood', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 10, active: 60, recovery: 36,
-        freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf-qcf', buttons: [PUNCHES[i]] }, safe: [],
-        beam: { box: { x: 4000, y: 5000, w: 80000, h: 12000, depth: 9000 }, hitEveryTicks: 3, hit: { damage: 20 } },
-      });
-      expect({ ...m, id: first.id, input: first.input }).toEqual(first);
-    }
+  it('prism flood: one record with the pair LP and MP', () => {
+    const m = move('prism-flood');
+    expect(m).toMatchObject({
+      name: 'Prism flood', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 10, active: 60, recovery: 36,
+      freezeTicks: 30, meterCost: 1000, hyperKind: 'beam', input: { motion: 'qcf', buttons: ['lp', 'mp'] }, safe: [],
+      beam: { box: { x: 4000, y: 5000, w: 80000, h: 12000, depth: 9000 }, hitEveryTicks: 3, hit: { damage: 15 } },
+    });
   });
 });
 
@@ -270,14 +266,14 @@ describe('beamtech: balance against the brawler', () => {
     }
   });
 
-  it('the hyper does 400 damage before the scale, and the one of the brawler does 374', () => {
+  it('the hyper does 300 damage before the scale, and the one of the brawler does 289', () => {
     // A beam hits on its first active tick, then one time every `hitEveryTicks`.
     const sum = (id: string): number => {
       const { active, beam } = move(id);
       return Math.ceil(active / beam!.hitEveryTicks) * beam!.hit.damage;
     };
-    expect(sum('prism-flood-l')).toBe(400);
-    expect(sum('nine-tail-flare-l')).toBe(374);
+    expect(sum('prism-flood')).toBe(300);
+    expect(sum('nine-tail-flare')).toBe(289);
   });
 
   it('a jump of the fox with an air normal reaches the ceiling of the flight', () => {
@@ -291,7 +287,7 @@ describe('beamtech: balance against the brawler', () => {
     const far = (m: Move): number => m.beam!.box.x + m.beam!.box.w;
     const beams = ctx.content.moves.filter((m) => m.beam);
     const others = beams.filter((m) => !listed.includes(m.id));
-    expect(far(move('prism-flood-l'))).toBeGreaterThan(Math.max(...others.map(far)));
+    expect(far(move('prism-flood'))).toBeGreaterThan(Math.max(...others.map(far)));
     expect(others.filter((m) => m.group === 'special')).toEqual([]);
   });
 
@@ -307,7 +303,6 @@ const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>
   forward: [[1, 0]],
   qcf: [[0, 1], [1, 1], [1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]],
-  'qcf-qcf': [[0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0]],
 };
 
 interface SimOptions {
@@ -592,13 +587,14 @@ describe('beamtech in play: the beam (section 5.1 of the design)', () => {
     expect(miss.hits()).toEqual([]);
   });
 
-  it('prism flood hits 20 times, near and at 8 m', () => {
+  it('prism flood hits 20 times for 300 damage, near and at 8 m', () => {
     for (const distance of [6000, 80000]) {
       const sim = new Sim().fill();
       sim.f.pos.x = 20000;
-      sim.inputAt(move('prism-flood-l'), distance);
+      sim.inputAt(move('prism-flood'), distance);
       sim.settle();
-      expect(sim.hits().map((h) => h[1])).toEqual(Array.from({ length: 20 }, () => 20));
+      expect(sim.hits().map((h) => h[1])).toEqual(Array.from({ length: 20 }, () => 15));
+      expect(sim.combos()).toEqual([[20, 300]]);
       expect(sim.f.meter).toBe(0);
     }
   });
@@ -875,7 +871,7 @@ describe('beamtech in play: the throw, the guard and the meter', () => {
   });
 
   it.each([
-    ['glint-bolt-h', 1, 5], ['lumen-lance-l', 3, 2], ['lumen-lance-m', 4, 2], ['lumen-lance-h', 5, 2], ['prism-flood-l', 20, 2],
+    ['glint-bolt-h', 1, 5], ['lumen-lance-l', 3, 2], ['lumen-lance-m', 4, 2], ['lumen-lance-h', 5, 2], ['prism-flood', 20, 1],
   ] as const)('the guard stops each of the hits of %s: %i hits with a chip of %i', (id, hits, chip) => {
     const sim = new Sim({ mode: 'guard-all' }).fill();
     sim.input(move(id));
@@ -893,7 +889,7 @@ describe('beamtech in play: the throw, the guard and the meter', () => {
 
   it('the slowest move is the hyper: 136 ticks with its freeze, because a beam gives no hit stop to its owner', () => {
     const sim = new Sim().fill();
-    sim.input(move('prism-flood-l'));
+    sim.input(move('prism-flood'));
     sim.settle();
     const [start, end] = [sim.all('move_started')[0]!, sim.all('move_ended')[0]!];
     // The first frame plays on the tick of the start.
@@ -927,30 +923,30 @@ describe('beamtech in play: the combos (section 6 of the design)', () => {
     expectCombo(sim, [...chainIds, ...times(3, 'lumen-lance-l')], [25, 30, 40, 44, 52, 51, 11, 8, 6], 267);
   });
 
-  it.each(LATE)('combo 2, the bolt into the hyper: 24 hits and 487 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 2, the bolt into the hyper: 24 hits and 407 damage, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
     const chain = ['arc-palm', 'coil-kick', 'halo-swing'];
     sim.chain(chain, late);
     cancelInto(sim, move('glint-bolt-h'), late);
     // The bolt does not stop its owner, so the motion comes before its hit. A motion waits at most `motionButtonTicks` for
-    // its button, so it starts on frame 6 and not sooner.
-    sim.untilFrame(6);
-    for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
+    // its button, so it starts on frame 9 and not sooner.
+    sim.untilFrame(9);
+    for (const [x, z] of STEPS.qcf!) sim.hold(x, z, []);
     sim.untilHit('glint-bolt-h');
     sim.tick(late);
-    sim.finish(move('prism-flood-l'));
-    expectCombo(sim, [...chain, 'glint-bolt-h', ...times(20, 'prism-flood-l')], [45, 55, 67, 40, ...Array.from({ length: 20 }, () => 14)], 487);
+    sim.finish(move('prism-flood'));
+    expectCombo(sim, [...chain, 'glint-bolt-h', ...times(20, 'prism-flood')], [45, 55, 67, 40, ...Array.from({ length: 20 }, () => 10)], 407);
   });
 
-  it.each(LATE)('combo 3, the pillar into the hyper: 21 hits and 485 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 3, the pillar into the hyper: 21 hits and 385 damage, each press %i ticks late', (late) => {
     const sim = new Sim().fill();
     sim.inputAt(move('beacon-pillar-m'), 21000);
     sim.untilHit('beacon-pillar-m');
     sim.until(() => sim.f.hitStop <= 6, 'the hit stop');
-    for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
+    for (const [x, z] of STEPS.qcf!) sim.hold(x, z, []);
     sim.tick(late);
-    sim.finish(move('prism-flood-l'));
-    expectCombo(sim, ['beacon-pillar-m', ...times(20, 'prism-flood-l')], [85, ...Array.from({ length: 20 }, () => 20)], 485);
+    sim.finish(move('prism-flood'));
+    expectCombo(sim, ['beacon-pillar-m', ...times(20, 'prism-flood')], [85, ...Array.from({ length: 20 }, () => 15)], 385);
   });
 
   it.each(LATE)('the air route: 9 hits and 271 damage, with the spike and the bounce, each press %i ticks late', (late) => {

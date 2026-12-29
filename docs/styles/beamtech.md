@@ -103,9 +103,9 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Prism flood | `prism-flood-l`, `prism-flood-m`, `prism-flood-h` | QCF, QCF + punch | beam | The feet set wide, and a wide beam of all colors leaves both paws. |
+| Prism flood | `prism-flood` | QCF + LP and MP | beam | The feet set wide, and a wide beam of all colors leaves both paws. |
 
-The three punches give the same hyper. It costs one bar.
+It is hyper 1 of the style, and it costs one bar.
 
 ## 4. Data sketch
 
@@ -289,16 +289,16 @@ The range is the range of the throw of the fox. With 0.70 m, it missed the long 
 |---|---|
 | Frames | `10 / 60 / 36, after a freeze of 30 ticks` |
 | Cost | `1 bar` |
-| Damage | `20 hits of 20` |
+| Damage | `20 hits of 15` |
 | Hit rhythm | `one hit every 3 ticks` |
 | Box | `x 0.40 to 8.40, y 0.50 to 1.70, down 0.20, depth 0.90` |
 | On hit | `stun 14, push 60` |
-| On guard | `stun 12, chip 2 for each hit` |
+| On guard | `stun 12, chip 1 for each hit` |
 | Cancels | `none` |
 | Meter | `0` |
 
 It is the move type of the hyper of the brawler, with other numbers: 8 m long and 1.2 m high.
-It does 400 damage before the scale, and 190 alone with it. The hyper of the brawler does 374 before the scale: its data gives 17 hits of 22.
+It does 300 damage alone. The hyper of the brawler does 289: its data gives 17 hits of 17.
 
 ### Balance against the brawler
 
@@ -381,10 +381,10 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### Combo 2: the bolt into the hyper
 
 - Start: 0.6 m from the dummy, with one bar or the refill meter.
-- Inputs: `MP, MK, HP, QCF + HP, QCF QCF + LP`
-- Moves: `arc-palm`, `coil-kick`, `halo-swing`, `glint-bolt-h`, `prism-flood-l` (20 hits)
-- Result: `24` hits and `347` damage with the damage scale. The sum before the scale is `625`.
-- Each hit: `45, 55, 67, 40, 14, 12, 10, 8, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6`.
+- Inputs: `MP, MK, HP, QCF + HP, QCF + LP and MP`
+- Moves: `arc-palm`, `coil-kick`, `halo-swing`, `glint-bolt-h`, `prism-flood` (20 hits)
+- Result: `24` hits and `407` damage with the damage scale. The sum before the scale is `525`.
+- Each hit: `45, 55, 67, 40`, then 20 hits of `10`.
 - Why it connects: the hit stun of Halo swing is 23, and the heavy bolt starts in 14.
 - The hyper cancels the bolt in the frames 15 to 23, after the bolt hits.
 - The bolt hits on frame 16 or later. The motion of the hyper waits at most 10 ticks for its button, so it must not come too early in the bolt.
@@ -392,10 +392,10 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### Combo 3: the pillar into the hyper
 
 - Start: 2.1 m from the dummy, with one bar or the refill meter.
-- Inputs: `forward, down, down-forward + MP`, then `QCF QCF + LP`
-- Moves: `beacon-pillar-m`, `prism-flood-l` (20 hits)
-- Result: `21` hits and `261` damage with the damage scale. The sum before the scale is `485`.
-- Each hit: `85, 20, 18, 16, 14, 12, 10, 8, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6`.
+- Inputs: `forward, down, down-forward + MP`, then `QCF + LP and MP`
+- Moves: `beacon-pillar-m`, `prism-flood` (20 hits)
+- Result: `21` hits and `385` damage with the damage scale. The sum before the scale is `385`.
+- Each hit: `85`, then 20 hits of `15`.
 - Why it connects: the pillar launches the target, and the hyper cancels the pillar.
 - The beam is 1.2 m high, so it holds a target that is low in the air.
 

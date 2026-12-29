@@ -599,7 +599,5 @@ export const GRAPPLER_MOVE_CLIPS: MoveClips = {
   'bough-breaker-m': BOUGH_BREAKER,
   'bough-breaker-h': BOUGH_BREAKER,
   'windthrow': WINDTHROW,
-  'heartwood-crush-l': HEARTWOOD_CRUSH,
-  'heartwood-crush-m': HEARTWOOD_CRUSH,
-  'heartwood-crush-h': HEARTWOOD_CRUSH,
+  'heartwood-crush': HEARTWOOD_CRUSH,
 };

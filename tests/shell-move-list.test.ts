@@ -161,13 +161,13 @@ describe('the panel', () => {
     const model = panel('moves', room('slime'));
     expect(model.title).toBe('MOVES OF DOLLOP');
     expect(textOf(model)).toEqual([
-      'HYPER', 'HIGH TIDE | ↓↘→↓↘→ A/S/D | 1 | BEAM',
+      'HYPER', 'HIGH TIDE | ↓↘→ A+S | 1 | BEAM',
       'SPECIAL', 'GULP LUNGE | ↓↘→ A/S/D |  | DEVOUR, GRAB', 'SLAB DROP | ↓↘→ Z/X/C |  | RUSH',
       'CELLAR SPOUT | →↓↘ A/S/D |  | STRIKE', 'PUDDLE RING | ↓↙← Z/X/C |  | STRIKE',
       'THROW', 'SWALLOW WHOLE | A+Z |  | DEVOUR, THROW',
       'COMMAND', 'GEYSER HOIST | → D |  | LAUNCHER', 'SLICK SPILL | → C |  | STRIKE',
     ]);
-    expect(model.notes).toEqual(['A/S/D one of them   A+Z together']);
+    expect(model.notes).toEqual(['A/S/D one of them   A+S together']);
   });
 
   it('has its own section for the moves in the air, and a note for the full turn', () => {

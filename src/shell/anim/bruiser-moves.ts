@@ -619,7 +619,5 @@ export const BRUISER_MOVE_CLIPS: MoveClips = {
   'tumbling-crag-m': TUMBLING_CRAG,
   'tumbling-crag-h': TUMBLING_CRAG,
   'quarry-toss': QUARRY_TOSS,
-  'bedrock-breaker-l': BEDROCK_BREAKER,
-  'bedrock-breaker-m': BEDROCK_BREAKER,
-  'bedrock-breaker-h': BEDROCK_BREAKER,
+  'bedrock-breaker': BEDROCK_BREAKER,
 };

@@ -39,7 +39,7 @@ describe('the sound cues', () => {
     ['a heavy hit', hit('hook', 85), 'hit-heavy'],
     ['a special strike', hit('rising-fang-h', 130), 'hit-heavy'],
     ['the hit of the fire ball', hit('fox-fire-l', 70), 'fire-hit'],
-    ['a hit of the beam', hit('nine-tail-flare-l', 22), 'beam-hit'],
+    ['a hit of the beam', hit('nine-tail-flare', 22), 'beam-hit'],
     ['a light hit that armor takes', event('hit', { ...hit('jab', 30).detail, armor: true }), 'hit-armor'],
     ['a medium hit that armor takes', event('hit', { ...hit('cross', 55).detail, armor: true }), 'hit-armor'],
     ['a guarded hit', event('guarded', { attacker: PLAYER, target: DUMMY, moveId: 'jab', chip: 0, hitStop: 6 }), 'guard'],
@@ -52,8 +52,8 @@ describe('the sound cues', () => {
     ['a floor bounce', event('bounced', { fighter: DUMMY, by: PLAYER, speed: 900 }), 'bounce'],
     ['a throw', event('grab_connected', { attacker: PLAYER, target: DUMMY, moveId: 'scruff-toss' }), 'throw'],
     ['the start of the fire ball', event('projectile_spawned', { id: 1, owner: PLAYER, moveId: 'fox-fire-l' }), 'fire'],
-    ['the start of the beam', event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare-l' }), 'beam'],
-    ['the freeze of the hyper', event('freeze_started', { fighter: PLAYER, moveId: 'nine-tail-flare-l', ticks: 30 }), 'freeze'],
+    ['the start of the beam', event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare' }), 'beam'],
+    ['the freeze of the hyper', event('freeze_started', { fighter: PLAYER, moveId: 'nine-tail-flare', ticks: 30 }), 'freeze'],
   ] as const)('gives one sound for %s', (_, e, name) => {
     expect(names(e)).toEqual([name]);
   });
@@ -64,7 +64,7 @@ describe('the sound cues', () => {
     expect(names(active('jab'), hit('jab', 30))).toEqual(['hit-light']);
     expect(names(active('jab'), event('hit', { ...hit('jab', 30).detail, armor: true }))).toEqual(['hit-armor']);
     expect(names(active('fox-fire-l'))).toEqual([]);
-    expect(names(active('nine-tail-flare-l'))).toEqual([]);
+    expect(names(active('nine-tail-flare'))).toEqual([]);
   });
 
   it('keeps the whiff of a strike when an older fire ball hits on the same tick', () => {
@@ -113,7 +113,7 @@ describe('the sound cues', () => {
   });
 
   it('gives no cue for a skipped tick', () => {
-    const events = [hit('jab', 30), event('landed', { fighter: PLAYER }), event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare-l' })];
+    const events = [hit('jab', 30), event('landed', { fighter: PLAYER }), event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare' })];
     expect(cuesOf(events)).toHaveLength(3);
     expect(cuesOf(events, game(), true)).toEqual([]);
   });

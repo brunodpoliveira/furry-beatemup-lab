@@ -164,7 +164,7 @@ describe('the poses of the grappler', () => {
   });
 
   it('fall flat on the floor after the hyper', () => {
-    const { after } = playHold(moveById('heartwood-crush-l'), 8000);
+    const { after } = playHold(moveById('heartwood-crush'), 8000);
     const flat = after.filter((f) => Math.abs(poseOf(f, ctx).pos.chest.y - poseOf(f, ctx).pos.hips.y) < 0.1);
     expect(flat.length).toBeGreaterThan(5);
   });

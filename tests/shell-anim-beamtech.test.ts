@@ -112,7 +112,8 @@ describe('the poses of the beamtech style', () => {
 
   it('keep both paws at the start of each beam, for all its frames', () => {
     const beams = MOVES.filter((m) => m.beam);
-    expect(beams.length).toBe(6);
+    // Three strengths of the lance, and the hyper.
+    expect(beams.length).toBe(4);
     for (const m of beams) {
       const box = m.beam?.box;
       if (!box) throw new Error('no box');

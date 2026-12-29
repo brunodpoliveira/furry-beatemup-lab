@@ -648,7 +648,5 @@ export const LEECH_MOVE_CLIPS: MoveClips = {
   'sheepskin-m': SHEEPSKIN,
   'sheepskin-h': SHEEPSKIN,
   'rag-shake': RAG_SHAKE,
-  'lean-season-l': LEAN_SEASON,
-  'lean-season-m': LEAN_SEASON,
-  'lean-season-h': LEAN_SEASON,
+  'lean-season': LEAN_SEASON,
 };

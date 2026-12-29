@@ -24,8 +24,8 @@ const ctx: ArcadeContext = {
 
 const free = runArcade({ seed: 1 }, ctx);
 const two = runArcade({ seed: 2, coinMode: 'two', fighterId: 'quad' }, ctx);
-/** The run of seed 6 in the default coin mode. Two tests read it. */
-const six = runArcade({ seed: 6 }, ctx);
+/** The run of seed 7 in the default coin mode. Two tests read it. */
+const seven = runArcade({ seed: 7 }, ctx);
 
 function named<N extends CabinetEventName>(run: ArcadeRun, name: N): CabinetEventDetails[N][] {
   return run.events.filter((e) => e.name === name).map((e) => e.detail as CabinetEventDetails[N]);
@@ -51,7 +51,7 @@ function deepFreeze<T>(value: T): T {
 describe('the bot player', () => {
   it.each(COIN_MODES)('plays two games and comes back to the attract mode in the coin mode %s', (coinMode) => {
     // In a game of 5 seconds, some seeds land no hit. This one lands a hit in each game.
-    const run = coinMode === six.coinMode ? six : runArcade({ seed: 6, coinMode }, ctx);
+    const run = coinMode === seven.coinMode ? seven : runArcade({ seed: 7, coinMode }, ctx);
     expect(run.finished).toBe(true);
     expect(gamesOf(run)).toHaveLength(2);
     expect(run.state.screen.phase).toBe('attract');
@@ -127,7 +127,7 @@ describe('the bot player', () => {
 describe('the run', () => {
   it('gives the same run two times for the same seed, and another one for another seed', () => {
     expect(runArcade({ seed: 1 }, ctx)).toEqual(free);
-    expect(six.hash).not.toBe(free.hash);
+    expect(seven.hash).not.toBe(free.hash);
   });
 
   it('ends on the first tick of the attract mode after its games', () => {

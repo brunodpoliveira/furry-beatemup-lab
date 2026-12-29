@@ -103,9 +103,9 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Longest night | `longest-night-l`, `longest-night-m`, `longest-night-h` | QCF, QCF + punch | rush | The body goes in and out of the target and cuts from all sides. One last cut ends it. |
+| Longest night | `longest-night` | QCF + LP and MP | rush | The body goes in and out of the target and cuts from all sides. One last cut ends it. |
 
-The three punches give the same hyper. It costs one bar.
+It is hyper 1 of the style, and it costs one bar.
 
 ## 4. Data sketch
 
@@ -310,7 +310,7 @@ The throw is half of the game of this style. The guard stops the hits, and the t
 | Cancels | `none` |
 | Meter | `0` |
 
-PROPOSED: it does 330 damage before the scale, and 245 alone with it. The hyper of the brawler does 374 before the scale (measured in the core).
+PROPOSED: it does 330 damage alone. The hyper of the brawler does 289 (measured in the core).
 Only the hyper grab of the grappler starts sooner, in 3 ticks. So this hyper punishes a mistake at close range.
 The hit stop of the class `hyper` is 16 ticks for each hit. Seven hits add 1.9 s.
 PROPOSED: the whole move takes 208 ticks, or 3.5 s, with the freeze. Before task 0622 it had 9 hits and took 248 ticks.
@@ -399,10 +399,10 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 ### Combo 2: the needle into the hyper
 
 - Start: 0.6 m from the dummy, with one bar or the refill meter.
-- Inputs: `MP, MK, HP, QCF + HP, QCF QCF + LP`
-- Moves: `sliver-claw`, `veil-kick`, `eclipse-palm`, `night-needle-h`, `longest-night-l` (7 hits)
-- Result (PROPOSED): `11` hits and `329` damage with the damage scale. The sum before the scale is `535`.
-- Each hit: `45, 50, 67, 28, 28, 24, 20, 16, 12, 12, 27`.
+- Inputs: `MP, MK, HP, QCF + HP, QCF + LP and MP`
+- Moves: `sliver-claw`, `veil-kick`, `eclipse-palm`, `night-needle-h`, `longest-night` (7 hits)
+- Result (PROPOSED): `11` hits and `421` damage with the damage scale. The sum before the scale is `535`.
+- Each hit: `45, 50, 67, 28, 28, 28, 28, 28, 28, 28, 63`.
 - Why it connects: the hit stun of Eclipse palm is 21, and the heavy needle starts in 11.
 - The hyper cancels the needle in the frames 12 to 20, after the needle hits. It starts in 6.
 
