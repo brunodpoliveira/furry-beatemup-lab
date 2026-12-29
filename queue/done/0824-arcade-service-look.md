@@ -23,6 +23,8 @@ owns:
   - src/shell/hook.ts
   - src/shell/view.ts
   - src/shell/effects.ts
+  - src/shell/feel.ts
+  - tests/shell-feel.test.ts
   - src/shell/look/fx-shapes.ts
   - src/shell/look/hyper-back.ts
   - tests/arcade*.test.ts
@@ -100,5 +102,21 @@ The acceptance items, from the design text:
 - The record has the parts `play`, `game` and `keys`. Add one part for the look: the dot (1, 2 or 3), the poses on twos (on or off) and the large flashes (on or off). An old record with no look part gives the default values, and it loses nothing.
 - An option in the address (`dot=`, `twos=`) wins over the stored value, as the other options do.
 - Write the new rows in `docs/ARCADE.md`, in the section of GAME SETTINGS.
+- The task `0821` left the word `HITS` as a constant in `src/shell/arcade/screen-model.ts`. All words of the cabinet come from `content/arcade.json`. Move it to `words.playing` there, with its check in `src/arcade/data.ts`, and read it from the data.
+- The decision about a full flash is in `getsFlash` of `src/shell/feel.ts` since the task `0786`: a white body with a full white star. So the setting for large flashes acts there. With the setting off, no blow gets a white body or a white first drawing, and each hit keeps its small star.
+- A small repair of the flash limit comes with this task. Three hypers have 4 large flashes in one second on the real page (measured by the lead on 2026-12-29). The lead tried the repair, and each case then has 3. The patch is `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/hold-flash.patch`. Read it with `cat`, and make the same changes by hand in `feel.ts`, `effects.ts` and `look/fx-shapes.ts`:
+  - The window of the limit is 64 ticks, not 60.
+  - The hits inside a hold (`hold: true` in the event) get at most 2 flashes. The third one stays free for the slam at the end, because its launch mark and its dust are one large light change.
+  - The dust of a floor contact is the small one when its body had 3 flashes in the window. It reads `cue.small`, as the dust of a fall does.
+  - Tests: 4 strong hits with 20 ticks between them give 3 flashes, 6 hits in a hold give 2, and a slam after 3 flashes has the small dust.
+  - Proof on the page, 3 or fewer in each case: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/tools/flash-page.ts 'p1=wolf&p2=dummy&seed=1&bot=1&from=1997&ticks=100' 'p1=bear&p2=dummy&seed=1&bot=1&from=1347&ticks=80' 'p1=quad&p2=dummy&seed=1&bot=1&from=715&ticks=80'`.
+- A note of the critic of `0822`: `src/shell/arcade/screens.ts` paints the ray dots of the title again on each new tick, but their tones change only on each second tick. Paint them only when they change. Write the frame time of the title screen before and after in the report, measured with `performance.now()` round the paint call.
 
 ## Open questions
+
+## Runner report (2026-12-29T14:05:33.184Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-110242-verify-1136562 (169.8 s, 342.4 CPU s))
+- Run folder: runs/task-0824-arcade-service-look/20261229-103536
+- Time: 29.9 min. Tokens: 7.95 M.
