@@ -782,7 +782,7 @@ describe('bruiser in play: the combos (section 6 of the design)', () => {
     expectCombo(sim, late, [...chainIds, 'standing-stone-l'], [40, 45, 58, 60, 70, 66, 60], 399);
   });
 
-  it.each(LATE)('combo 2, the pillar into the hyper: 8 hits and 558 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 2, the pillar into the hyper: 8 hits and 615 damage, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
     const chain = ['ridge-kick', 'boulder-swing', 'landslip-kick'];
     sim.chain(chain, late);
@@ -791,7 +791,7 @@ describe('bruiser in play: the combos (section 6 of the design)', () => {
     sim.tick(late);
     sim.input(move('bedrock-breaker-l'));
     const hyper = Array.from({ length: 4 }, () => 'bedrock-breaker-l');
-    expectCombo(sim, late, [...chain, 'standing-stone-l', ...hyper], [75, 100, 99, 96, 56, 48, 40, 44], 558);
+    expectCombo(sim, late, [...chain, 'standing-stone-l', ...hyper], [75, 100, 99, 96, 56, 56, 56, 77], 615);
   });
 
   it.each(LATE)('combo 3, the charge in the chain: 8 hits and 393 damage, each press %i ticks late', (late) => {

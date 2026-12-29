@@ -60,7 +60,7 @@ export function applyHit(
 
   // The hit changes the way of the target, so an attacker in a follow jump does not keep to the old one.
   endFollow(attacker);
-  const { damage, scalePermille } = comboDamage(state, target, full, ctx);
+  const { damage, scalePermille } = comboDamage(state, target, move, full, ctx);
   const armor = armorOf(target, move, ctx);
   if (armor === 'move' && target.move) target.move.armorLeft -= 1;
   // An attacker that lost its move on this tick has the push of that hit. An object is not the body of its owner.
@@ -117,25 +117,31 @@ function isGuarding(f: FighterState): boolean {
   return f.grounded && (f.status === 'guard' || (f.status === 'blockstun' && isHeld(f.input, 'guard')));
 }
 
-/** Does the damage of one hit through the damage scale, and counts the hit in the combo. Returns the damage and the scale of this hit. */
-function comboDamage(state: GameState, target: FighterState, full: number, ctx: StepContext): { damage: number; scalePermille: number } {
-  const { scalePermille } = target.combo;
+/**
+ * Does the damage of one hit of `move` through the damage scale, and counts the hit in the combo. Returns the damage and the scale
+ * of this hit. A hit of a hyper counts too, but it leaves `combo.scalePermille` as it is. So all hits of one hyper read the same
+ * scale, and never less than `hyperScaleMinPermille`. Each other hit takes its scale from the hit count.
+ */
+function comboDamage(
+  state: GameState, target: FighterState, move: Move, full: number, ctx: StepContext,
+): { damage: number; scalePermille: number } {
+  const { combo } = target;
+  const isHyper = move.group === 'hyper';
+  const scalePermille = isHyper ? Math.max(combo.scalePermille, ctx.content.rules.hit.hyperScaleMinPermille) : scaleAfter(combo.hits, ctx);
   const damage = mulPermille(full, scalePermille);
   target.health = Math.max(target.health - damage, 0);
-  addToCombo(state, target, damage, ctx);
-  return { damage, scalePermille };
-}
-
-/** Counts the hit, and sets the damage part of the next hit. */
-function addToCombo(state: GameState, target: FighterState, damage: number, ctx: StepContext): void {
-  const { scaleFromHit, scaleStepPermille, scaleMinPermille } = ctx.content.rules.hit;
-  const { combo } = target;
   combo.hits += 1;
   combo.damage += damage;
   combo.lastHitTick = state.tick;
-  // The next hit is hit number `hits + 1`. Hit number `scaleFromHit` loses the first step.
-  const steps = Math.max(combo.hits + 2 - scaleFromHit, 0);
-  if (steps > 0) combo.scalePermille = Math.max(1000 - steps * scaleStepPermille, scaleMinPermille);
+  if (!isHyper) combo.scalePermille = scaleAfter(combo.hits, ctx);
+  return { damage, scalePermille };
+}
+
+/** The damage part of the hit that comes after this number of hits. Hit number `scaleFromHit` loses the first step. */
+function scaleAfter(hits: number, ctx: StepContext): number {
+  const { scaleFromHit, scaleStepPermille, scaleMinPermille } = ctx.content.rules.hit;
+  const steps = Math.max(hits + 2 - scaleFromHit, 0);
+  return Math.max(1000 - steps * scaleStepPermille, scaleMinPermille);
 }
 
 /** What a hit with no guard does to the body of the target: the end of its move, then the spike, the launch, the knockdown or the stun. */
@@ -313,7 +319,7 @@ function holdTick(state: GameState, f: FighterState, ctx: StepContext, events: G
   if (!holdHits || tick < holdHits.firstTick) return;
   const since = tick - holdHits.firstTick;
   if (since % holdHits.gapTicks !== 0 || since / holdHits.gapTicks >= holdHits.count) return;
-  const { damage, scalePermille } = comboDamage(state, f, buffedDamage(attacker, holdHits.damage, ctx), ctx);
+  const { damage, scalePermille } = comboDamage(state, f, move, buffedDamage(attacker, holdHits.damage, ctx), ctx);
   // A hit of the hold has no hit stop, so the gap between two hits is the gap of the data.
   emit(state, events, 'hit', {
     attacker: attacker.id, target: f.id, moveId: move.id, damage, scalePermille, comboHits: f.combo.hits,
@@ -415,7 +421,7 @@ function endCombo(state: GameState, f: FighterState, events: GameEvent[]): void 
 
 /**
  * After movement: the held targets go with their attackers. Then the active hit windows of strikes and rushes against the
- * hurt boxes, the grabs that their hits start, and the grabs at their first active frame.
+ * hurt boxes, the runs that a guard stops, the grabs that the hits start, and the moves of the type `grab`.
  */
 export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]): void {
   for (const f of state.fighters) followTick(state, f, ctx, events);
@@ -423,6 +429,9 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
   const found = state.fighters.flatMap((attacker) => strikeOverlaps(state, attacker, ctx));
   const grabs: StrikeOverlap[] = [];
   const firstHits: StrikeOverlap[] = [];
+  const guards: StrikeOverlap[] = [];
+  /** The moves that have a hit with no guard on this tick. */
+  const connected = new Set<ActiveMove>();
   const drains: DrainHit[] = [];
   for (const overlapNow of found) {
     const { attacker, target, move, active, index, hit } = overlapNow;
@@ -438,18 +447,25 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
     }
     active.hitLog.push({ hit: index, target: target.id });
     if (result === 'hit' && active.result !== 'hit') firstHits.push(overlapNow);
+    if (result === 'hit') connected.add(active);
+    else guards.push(overlapNow);
     raiseResult(active, result);
     // Armor keeps the status of the target, so the hold does not start.
     if (hit.grabs && result === 'hit' && !armored) grabs.push(overlapNow);
   }
   // The buff starts after all strikes, so two targets of one strike take the same damage.
   for (const { attacker, target, move } of firstHits) startBuff(state, attacker, move, 'hit', target, ctx, events);
+  // A hit on the same tick wins over a guard. A hit on the attacker took its move, so there is nothing to stop.
+  for (const { attacker, move, active } of guards) {
+    if (move.endsOnGuard && attacker.move === active && !connected.has(active)) stopOnGuard(state, attacker, move, active, ctx, events);
+  }
   // "On hit, grab" comes after all strikes: a hit on the attacker on this tick took its move, so it grabs nobody.
   for (const { attacker, target, move, active } of grabs) {
     if (attacker.move !== active || attacker.waitTicks > 0 || !move.grab) continue;
     // Two attackers can touch one target on this tick. The first one gets it, and then the target is safe.
     if (!fitsTargets(target, move.grab) || isSafe(target, 'throw', ctx)) continue;
-    dropAdvantage(events, attacker, target, move);
+    // The hold replaces the stun of the target and the rest of the move, so the `hit` of the strike has no advantage.
+    changeAdvantage(events, 'hit', attacker, move, (detail) => (detail.target === target.id ? null : detail.advantage));
     connectGrab(state, attacker, target, { move, grab: move.grab }, ctx, events, drains);
   }
   // The strikes come first: a hit on a fighter ends its grab on this tick.
@@ -457,13 +473,37 @@ export function hitsTick(state: GameState, ctx: StepContext, events: GameEvent[]
   drainTick(state, drains, ctx, events);
 }
 
-/** The hold replaces the stun of the target and the rest of the move. So the `hit` of the strike that starts it has no advantage. */
-function dropAdvantage(events: GameEvent[], attacker: FighterState, target: FighterState, move: Move): void {
+/**
+ * Ends the active frames of a move with `endsOnGuard`. The fighter stops on its last active frame, so its first recovery frame
+ * plays on the first tick after the hit stop. In the air, it keeps its fall.
+ */
+function stopOnGuard(state: GameState, attacker: FighterState, move: Move, active: ActiveMove, ctx: StepContext, events: GameEvent[]): void {
+  active.frame = move.startup + move.active;
+  // A leap that did not start does not come any more, so its landing recovery starts here. Without this, the move has no end.
+  if (move.endsOnLanding && attacker.grounded && active.landedAtFrame === 0) active.landedAtFrame = active.frame;
+  attacker.vel.x = 0;
+  endFollow(attacker);
+  // The frame stays for the hit stop, and other fighters can move then. So the log closes each hit window for each of them.
+  const isOpen = (hit: number, target: number): boolean => !active.hitLog.some((l) => l.hit === hit && l.target === target);
+  const closed = move.hits.flatMap((_, hit) => state.fighters
+    .filter((t) => t !== attacker && isOpen(hit, t.id))
+    .map((t) => ({ hit, target: t.id })));
+  // The real entries stay last: a follow jump looks for the newest one.
+  active.hitLog = [...closed, ...active.hitLog];
+  // The attacker needs only its recovery now.
+  const needs = ticksToFree(attacker, ctx);
+  changeAdvantage(events, 'guarded', attacker, move, ({ blockStun }) => (needs === null ? null : (blockStun as number) - needs));
+}
+
+/** Gives a new advantage to the events of one strike on this tick. */
+function changeAdvantage(
+  events: GameEvent[], name: 'hit' | 'guarded', attacker: FighterState, move: Move, advantageOf: (detail: GameEvent['detail']) => unknown,
+): void {
   // `events` holds the events of this tick only.
   events.forEach((e, i) => {
     const { detail } = e;
-    if (e.name !== 'hit' || detail.attacker !== attacker.id || detail.target !== target.id || detail.moveId !== move.id) return;
-    events[i] = { ...e, detail: { ...detail, advantage: null } };
+    if (e.name !== name || detail.attacker !== attacker.id || detail.moveId !== move.id) return;
+    events[i] = { ...e, detail: { ...detail, advantage: advantageOf(detail) } };
   });
 }
 
@@ -486,7 +526,7 @@ function fall(attacker: FighterState): void {
   attacker.hangTicks = 0;
 }
 
-/** A move of the type `grab` on its first active frame, with the fighter that it reaches. */
+/** A move of the type `grab` on an active frame, with the fighter that it reaches. */
 interface GrabTry {
   attacker: FighterState;
   active: ActiveMove;
@@ -495,15 +535,16 @@ interface GrabTry {
 }
 
 /**
- * Resolves the moves of the type `grab` that are on their first active frame. All targets come from the state before a grab connects.
- * So two fighters that are the target of each other both miss, and no place in `state.fighters` has an advantage.
+ * Resolves the moves of the type `grab` that are on an active frame and did not connect yet. All targets come from the state before
+ * a grab connects. So two fighters that are the target of each other both get nothing on this tick, and no place in
+ * `state.fighters` has an advantage. Each of them tries again on its next active frame. The last one gives the miss.
  */
 function grabsTick(state: GameState, ctx: StepContext, events: GameEvent[], drains: DrainHit[]): void {
   const tries = state.fighters.map((f) => grabTry(state, f, ctx)).filter((t) => t !== null);
   if (tries.length === 0) return;
   const miss = ({ attacker, hold }: GrabTry): void => emit(state, events, 'grab_missed', { attacker: attacker.id, moveId: hold.move.id });
   const clashes = tries.filter((t) => tries.some((o) => o.attacker === t.target && o.target === t.attacker));
-  clashes.forEach(miss);
+  clashes.filter(isLastTry).forEach(miss);
   const others = tries.filter((t) => !clashes.includes(t));
   for (const { attacker, active, hold, target } of others) {
     // Another grab on this tick can take the move of the attacker, or the target.
@@ -512,15 +553,24 @@ function grabsTick(state: GameState, ctx: StepContext, events: GameEvent[], drai
     raiseResult(active, 'hit');
   }
   // A fighter that a grab took on this tick has no move, so it does not miss.
-  others.filter((t) => t.attacker.move === t.active && t.active.result !== 'hit').forEach(miss);
+  others.filter((t) => t.attacker.move === t.active && t.active.result !== 'hit' && isLastTry(t)).forEach(miss);
 }
 
-/** The grab that a fighter does on this tick, or null. */
+/**
+ * True: a grab with no target on this tick is a miss. That is the last active frame. A hit that armor takes can hold the fighter on
+ * that frame for its hit stop. Then a grab with more active frames waits for the end of the hit stop, so it misses one time.
+ * A grab with one active frame does not wait: it gives a miss on each tick of that hit stop, as before the grabs with a run.
+ */
+function isLastTry({ attacker, active, hold: { move } }: GrabTry): boolean {
+  return active.frame === move.startup + move.active && (move.active === 1 || attacker.hitStop === 0);
+}
+
+/** The grab that a fighter does on this tick, or null. A grab looks on each active frame, until it connects. */
 function grabTry(state: GameState, attacker: FighterState, ctx: StepContext): GrabTry | null {
   const move = currentMove(attacker, ctx);
   const active = attacker.move;
   if (move?.type !== 'grab' || !move.grab || !active || attacker.waitTicks > 0) return null;
-  if (active.frame !== move.startup + 1 || !isActiveFrame(attacker, ctx)) return null;
+  if (active.result === 'hit' || !isActiveFrame(attacker, ctx)) return null;
   const { grab } = move;
   const { nearTmm = 0, rangeTmm = 0, depthTmm = 0 } = grab;
   const ahead = (f: FighterState): number => attacker.facing * (f.pos.x - attacker.pos.x);
@@ -557,7 +607,7 @@ function connectGrab(
   endFollow(attacker);
   target.recoilX = 0;
   if (grab.damage > 0) {
-    const { damage } = comboDamage(state, target, buffedDamage(attacker, grab.damage, ctx), ctx);
+    const { damage } = comboDamage(state, target, move, buffedDamage(attacker, grab.damage, ctx), ctx);
     if (move.drain) drains.push({ attacker, target, move, damage });
   }
   // A grab in the air makes the next fall faster, as a hit does, so a juggle ends. The strike of "on hit, grab" did it before.

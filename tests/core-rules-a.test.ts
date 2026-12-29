@@ -359,6 +359,7 @@ describe('rule 1, move armor: the content check', () => {
     ['no strength', { strengths: [] }, /strengths/],
     ['an unknown strength', { strengths: ['huge'] }, /strengths/],
     ['a strength two times', { strengths: ['heavy', 'heavy'] }, /r-brace: armor.strengths names a strength two times/],
+    ['the strength of a hyper', { strengths: ['heavy', 'hyper'] }, /^r-brace: armor.strengths has "hyper", and a hyper always interrupts a move with armor$/],
     ['an unknown field', { side: 'front' }, /side/],
   ] as const)('refuses %s', (_, change, message) => {
     expect(armorWith('r-brace', change)).toMatch(message);
@@ -423,9 +424,9 @@ describe('data shape: a grab in the group "hyper", with the targets "both"', () 
     const at = sim.untilEvent('grab_connected').time;
     expect(at - sim.one('move_started').time).toBe(crush.freezeTicks + crush.startup);
     expect(sim.untilEvent('grab_ended').detail.end).toBe('slam');
-    // The scale: 160 at 100%, then 40 at 100%, 90%, 80%, 70%, 60% and 50%.
-    expect(sim.all('hit').map((e) => e.detail.damage)).toEqual([40, 36, 32, 28, 24, 20]);
-    expect(sim.dummy.health).toBe(1000 - 160 - 180);
+    // All hits of a hyper have one scale: 160 at 100%, then 6 hits of 40 at 100%.
+    expect(sim.all('hit').map((e) => e.detail.damage)).toEqual([40, 40, 40, 40, 40, 40]);
+    expect(sim.dummy.health).toBe(1000 - 160 - 240);
     expect(sim.untilEvent('bounced').detail.fighter).toBe(DUMMY);
     expect(sim.untilEvent('move_ended')).toMatchObject({ time: at + crush.grab!.holdTicks + crush.recovery, detail: { reason: 'done' } });
     // The strength "hyper" gives no meter.

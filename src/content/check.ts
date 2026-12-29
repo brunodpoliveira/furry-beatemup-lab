@@ -47,6 +47,7 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   } else if (m.hits.length > 0) {
     at(`a ${m.type} has no hit windows: its hit data is in its type data`);
   }
+  if (m.endsOnGuard && m.type !== 'strike' && m.type !== 'rush') at('endsOnGuard is only for the types "strike" and "rush"');
   for (const [i, h] of m.hits.entries()) {
     if (h.fromFrame < firstActive || h.toFrame > lastActive) {
       at(`hits[${i}]: frames ${h.fromFrame}-${h.toFrame} are outside the active frames ${firstActive}-${lastActive}`);
@@ -63,6 +64,7 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   if (m.armor) {
     inRange('armor', m.armor.fromFrame, m.armor.toFrame, max);
     if (new Set(m.armor.strengths).size !== m.armor.strengths.length) at('armor.strengths names a strength two times');
+    if (m.armor.strengths.includes('hyper')) at('armor.strengths has "hyper", and a hyper always interrupts a move with armor');
   }
   if (m.warp) checkWarp(m, m.warp, at);
   if (m.buff) checkBuff(m, m.buff, gravity, at);
@@ -74,6 +76,7 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   }
   if (m.group === 'hyper') checkHyperCost(m, at);
   if (m.group !== 'hyper' && m.hyperKind) at('only a hyper has a hyperKind');
+  if (m.group === 'hyper' && m.hyperKind) checkHyperKind(m, m.hyperKind, at);
   if (m.group !== 'hyper' && (m.meterCost > 0 || m.freezeTicks > 0)) at('only a hyper has a meter cost or a freeze');
   if (m.stance === 'air' && !m.endsOnLanding) at('an air move ends on landing');
   if (m.stance === 'ground' && m.endsOnLanding && !m.selfMotion.some((s) => s.vy > 0)) {
@@ -88,6 +91,16 @@ function checkHyperCost({ meterCost, freezeTicks }: Move, at: (message: string) 
   const freeze = HYPER_COSTS.get(meterCost);
   if (freeze === undefined) at(`a hyper costs meter: ${[...HYPER_COSTS.keys()].join(' or ')} points, and not ${meterCost}`);
   else if (freezeTicks !== freeze) at(`a hyper with the cost ${meterCost} has a freeze of ${freeze} ticks, and not ${freezeTicks}`);
+}
+
+/** The kind fits the data. A martial hyper can have each form, so it has no rule. */
+function checkHyperKind(m: Move, kind: NonNullable<Move['hyperKind']>, at: (message: string) => void): void {
+  if ((kind === 'beam' || kind === 'grab') && m.type !== kind) at(`hyperKind "${kind}" needs the type "${kind}", and not "${m.type}"`);
+  if (kind !== 'beatdown') return;
+  if (m.type !== 'rush') at(`hyperKind "beatdown" needs the type "rush", and not "${m.type}"`);
+  if (!m.endsOnGuard) at('hyperKind "beatdown" needs endsOnGuard');
+  const first = Math.min(...m.hits.map((h) => h.fromFrame));
+  if (!m.hits.some((h) => h.fromFrame === first && h.grabs)) at('hyperKind "beatdown" needs a first hit with "grabs"');
 }
 
 function checkWarp(m: Move, { frame }: NonNullable<Move['warp']>, at: (message: string) => void): void {
@@ -183,7 +196,8 @@ function checkGrab(m: Move, g: Grab, at: (message: string) => void): void {
   if (g.attackerWaits && m.recovery < 2) at(`grab: attackerWaits needs a recovery of 2 ticks or more, and the move has ${m.recovery}`);
   if (g.attackerWaits && (m.airRecovery ?? 2) < 2) at(`grab: attackerWaits needs an airRecovery of 2 ticks or more, and the move has ${m.airRecovery}`);
   // A target that follows the attacker, or that is inside it, needs an attacker that is still there.
-  const ticksLeft = m.endsOnLanding ? 0 : m.active - 1 + m.recovery;
+  // A grab can connect on its last active frame, so only the recovery is sure.
+  const ticksLeft = m.endsOnLanding ? 0 : m.recovery;
   if ((g.pull || g.holdHits || g.hide) && !g.attackerWaits && ticksLeft < g.holdTicks) {
     at(`grab: the hold of ${g.holdTicks} ticks is longer than the move of the attacker, so it needs attackerWaits`);
   }

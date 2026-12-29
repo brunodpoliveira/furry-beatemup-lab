@@ -19,7 +19,7 @@ export function testRules(): Rules {
     easy: { special: ['mp', 'hp'], hyper: ['mk', 'hk'] },
     hit: {
       hitStop: { light: 6, medium: 9, heavy: 12, special: 9, hyper: 16 },
-      knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300,
+      knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300, hyperScaleMinPermille: 500,
       gravityStepPermille: 80, chipPermille: 100, guardPushPermille: 500, airHitSpeedY: 500,
       hang: { speedY: 250, ticks: 16, gravityPermille: 500, carryXPermille: 1000 },
       armor: { cub: [], normal: [], large: ['light', 'medium'] },
@@ -234,7 +234,7 @@ export function rosterMoves(): Move[] {
       id: 'r-brace', name: 'Roster brace', group: 'command', strength: 'heavy', input: { motion: 'none', buttons: ['mp'] }, chainStep: null,
       startup: 14, active: 4, recovery: 20, cancels: [{ into: 'command', on: ['whiff', 'hit'], fromFrame: 5, toFrame: 38 }],
       hits: [testHit({ fromFrame: 15, toFrame: 18, box: { x: 0, y: 6000, w: 12000, h: 6000, depth: 3000 }, damage: 90, hitStun: 22, push: 300 })],
-      armor: { fromFrame: 5, toFrame: 10, hits: 1, strengths: ['medium', 'heavy', 'special', 'hyper'] },
+      armor: { fromFrame: 5, toFrame: 10, hits: 1, strengths: ['medium', 'heavy', 'special'] },
     }),
     // Move armor in the air.
     testMove({
@@ -605,6 +605,43 @@ export function hyperMoves(): Move[] {
 /** The test bundle with `hyperMoves`. `more` are moves of one test. */
 export function hyperBundle(more: readonly Move[] = [], fighters?: ContentBundle['fighters']): ContentBundle {
   return testBundle({ moves: [...testMoves(), ...hyperMoves(), ...more], ...(fighters ? { fighters } : {}) });
+}
+
+/**
+ * The moves for the contact of a hyper (GDD, section 7: "The contact of a hyper"): a beatdown, a run with two hit windows, and a
+ * grab that runs. The inputs do not collide with `testMoves`.
+ */
+export function contactMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, cancels: [] } satisfies Partial<Move>;
+  return [
+    testMove({
+      ...special, id: 'k-beat', name: 'Contact beatdown', type: 'rush', group: 'hyper', strength: 'hyper', hyperKind: 'beatdown', endsOnGuard: true,
+      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, freezeTicks: 30, meterCost: 1000, startup: 8, active: 20, recovery: 30,
+      hits: [testHit({ fromFrame: 9, toFrame: 28, damage: 50, hitStun: 30, blockStun: 22, push: 0, grabs: true })],
+      selfMotion: [{ fromFrame: 9, toFrame: 28, vx: 1000, vy: 0 }],
+      grab: { damage: 0, holdTicks: 30, attackerWaits: true, holdHits: { count: 4, firstTick: 5, gapTicks: 5, damage: 40 }, throw: { vx: 500, vy: 1000 } },
+    }),
+    // The second window has the last active frame, so a guard of the first one must close it.
+    testMove({
+      ...special, id: 'k-run', name: 'Contact run', type: 'rush', endsOnGuard: true, input: { motion: 'qcf', buttons: ['mp'] }, startup: 8, active: 20, recovery: 30,
+      hits: [
+        testHit({ fromFrame: 9, toFrame: 20, damage: 50, hitStun: 30, blockStun: 22, push: 0 }),
+        testHit({ fromFrame: 21, toFrame: 28, damage: 50, hitStun: 30, blockStun: 22, push: 0 }),
+      ],
+      selfMotion: [{ fromFrame: 9, toFrame: 28, vx: 1000, vy: 0 }],
+      cancels: [{ into: 'hyper', on: ['guard'], fromFrame: 9, toFrame: 40 }],
+    }),
+    testMove({
+      ...special, id: 'k-dive', name: 'Contact dive', type: 'grab', input: { motion: 'qcf', buttons: ['mk'] }, startup: 6, active: 12, recovery: 30, hits: [],
+      selfMotion: [{ fromFrame: 7, toFrame: 18, vx: 1000, vy: 0 }],
+      grab: { rangeTmm: 8000, depthTmm: 3000, damage: 60, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 } },
+    }),
+  ];
+}
+
+/** The test bundle with `contactMoves`. `change` can change a move. */
+export function contactBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  return testBundle({ moves: [...testMoves(), ...contactMoves()].map(change), ...(fighters ? { fighters } : {}) });
 }
 
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {

@@ -598,7 +598,7 @@ describe('beamtech in play: the beam (section 5.1 of the design)', () => {
       sim.f.pos.x = 20000;
       sim.inputAt(move('prism-flood-l'), distance);
       sim.settle();
-      expect(sim.hits().map((h) => h[1])).toEqual([20, 20, 18, 16, 14, 12, 10, 8, ...Array.from({ length: 12 }, () => 6)]);
+      expect(sim.hits().map((h) => h[1])).toEqual(Array.from({ length: 20 }, () => 20));
       expect(sim.f.meter).toBe(0);
     }
   });
@@ -905,7 +905,6 @@ describe('beamtech in play: the combos (section 6 of the design)', () => {
   const START = 6000;
   const LATE = [0, 1, 2, 3];
   const times = (count: number, id: string): string[] => Array.from({ length: count }, () => id);
-  const sixes = (count: number): number[] => Array.from({ length: count }, () => 6);
 
   /** One combo, with these moves in the order of the hits, this damage of each hit and this sum. */
   function expectCombo(sim: Sim, moves: readonly string[], damage: readonly number[], sum: number): void {
@@ -928,7 +927,7 @@ describe('beamtech in play: the combos (section 6 of the design)', () => {
     expectCombo(sim, [...chainIds, ...times(3, 'lumen-lance-l')], [25, 30, 40, 44, 52, 51, 11, 8, 6], 267);
   });
 
-  it.each(LATE)('combo 2, the bolt into the hyper: 24 hits and 347 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 2, the bolt into the hyper: 24 hits and 487 damage, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
     const chain = ['arc-palm', 'coil-kick', 'halo-swing'];
     sim.chain(chain, late);
@@ -940,10 +939,10 @@ describe('beamtech in play: the combos (section 6 of the design)', () => {
     sim.untilHit('glint-bolt-h');
     sim.tick(late);
     sim.finish(move('prism-flood-l'));
-    expectCombo(sim, [...chain, 'glint-bolt-h', ...times(20, 'prism-flood-l')], [45, 55, 67, 40, 14, 12, 10, 8, ...sixes(16)], 347);
+    expectCombo(sim, [...chain, 'glint-bolt-h', ...times(20, 'prism-flood-l')], [45, 55, 67, 40, ...Array.from({ length: 20 }, () => 14)], 487);
   });
 
-  it.each(LATE)('combo 3, the pillar into the hyper: 21 hits and 261 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 3, the pillar into the hyper: 21 hits and 485 damage, each press %i ticks late', (late) => {
     const sim = new Sim().fill();
     sim.inputAt(move('beacon-pillar-m'), 21000);
     sim.untilHit('beacon-pillar-m');
@@ -951,7 +950,7 @@ describe('beamtech in play: the combos (section 6 of the design)', () => {
     for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
     sim.tick(late);
     sim.finish(move('prism-flood-l'));
-    expectCombo(sim, ['beacon-pillar-m', ...times(20, 'prism-flood-l')], [85, 20, 18, 16, 14, 12, 10, 8, ...sixes(13)], 261);
+    expectCombo(sim, ['beacon-pillar-m', ...times(20, 'prism-flood-l')], [85, ...Array.from({ length: 20 }, () => 20)], 485);
   });
 
   it.each(LATE)('the air route: 9 hits and 271 damage, with the spike and the bounce, each press %i ticks late', (late) => {

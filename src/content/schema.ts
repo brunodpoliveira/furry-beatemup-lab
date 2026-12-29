@@ -30,7 +30,7 @@ export const MOTIONS = ['none', 'forward', 'qcf', 'qcb', 'rise', 'qcf-qcf', 'cha
 /** chain: a normal of the same stance with a higher chainStep that this chain did not use. The others name a move group, or the jump. */
 export const CANCEL_TARGETS = ['chain', 'command', 'special', 'hyper', 'jump'] as const;
 export const CANCEL_CAUSES = ['hit', 'guard', 'whiff'] as const;
-/** The kinds of a hyper. A kind is a word for the design and the displays: no core rule reads it. */
+/** The kinds of a hyper. A kind is a word for the design and the displays: no core rule reads it. The content check compares it with the data. */
 export const HYPER_KINDS = ['beam', 'beatdown', 'grab', 'martial'] as const;
 
 // --- rules.json ------------------------------------------------------------------------------------------------
@@ -103,6 +103,11 @@ export const RulesSchema = z.strictObject({
     scaleFromHit: pos,
     scaleStepPermille: permille,
     scaleMinPermille: permille,
+    /**
+     * The least damage scale of a hit of a hyper. All hits of one hyper use the scale of the combo at its first hit, and they do
+     * not lower it. PROPOSED: 500.
+     */
+    hyperScaleMinPermille: int.min(1).max(1000),
     /** Added to the fall speed of a target in the air, for each hit that it takes there. */
     gravityStepPermille: permille,
     /** The part of the damage that a guarded special or hyper does. */
@@ -182,7 +187,8 @@ export const HitSchema = z.strictObject({
 export const GRAB_TARGETS = ['ground', 'air', 'both'] as const;
 
 /**
- * A grab. A move of the type "grab" looks for its target at its first active frame, and it beats the guard.
+ * A grab. A move of the type "grab" looks for its target on each active frame, until it connects, and it beats the guard. With more
+ * than one active frame and a self motion, it runs to its target.
  * A strike or a rush starts its grab with a hit window that has `grabs`: the guard stops it, and it has no reach of its own.
  * Hold tick 1 is the first tick after the grab connects. Hold tick `holdTicks` is the last one, and the end comes after it.
  */
@@ -296,6 +302,11 @@ export const MoveSchema = z.strictObject({
   meterCost: nat,
   /** The hit windows of a strike or a rush. Empty for the other types. */
   hits: z.array(HitSchema),
+  /**
+   * True: a guarded hit ends the active frames, and the recovery follows the hit stop. A hit with no guard on the same tick wins.
+   * Only for a strike or a rush. A self motion in the recovery frames still plays.
+   */
+  endsOnGuard: z.boolean().optional(),
   /** The speed of the fighter during a frame range. vx is toward the facing. A vy above 0 on the ground starts a jump arc. */
   selfMotion: z.array(z.strictObject({ fromFrame: pos, toFrame: pos, vx: int, vy: int })),
   /**
@@ -310,6 +321,7 @@ export const MoveSchema = z.strictObject({
    * The armor of the move. In this frame range, a hit of a listed strength does its damage and does not interrupt, as with the
    * armor of a body type (`rules.hit.armor`). `hits` is the number of hits that it takes in one play of the move, and the next
    * one interrupts. The armor of the body type comes first, and its hits do not count here. A guard and a grab do not read this.
+   * The content check refuses the strength "hyper": a hyper always interrupts.
    */
   armor: z.strictObject({ fromFrame: pos, toFrame: pos, hits: pos, strengths: z.array(z.enum(STRENGTHS)).min(1) }).optional(),
   /** The timed buff that the move gives to its own fighter. */

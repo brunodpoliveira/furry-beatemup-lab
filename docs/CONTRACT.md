@@ -85,9 +85,9 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `projectile_spawned` | id, owner, moveId | core: objects |
 | `projectile_ended` | id, reason (hit, guard, wall, floor, life). `floor` is only for a shot with a speed down. | core: objects |
 | `beam_started` | id, owner, moveId | core: objects |
-| `beam_ended` | id, reason (done, owner_hit) | core: objects |
+| `beam_ended` | id, reason (done, owner_hit: the owner left its move). A hit that armor takes does not end the beam. | core: objects |
 | `grab_connected` | attacker, target, moveId, hide (true: the target has no body for the hold), holdTicks. After "on hit, grab", the `hit` comes before it on the same tick. | core: hits |
-| `grab_missed` | attacker, moveId. Two fighters that grab each other on one tick both emit it. A strike or a rush with grab data does not emit it. | core: hits |
+| `grab_missed` | attacker, moveId. It comes on the last active frame, when the move took no target. For a grab with more than one active frame, it comes one time: in a hit stop on that frame, it waits for the end of the stop. A landing before that frame gives no event. Two fighters that grab each other on their last active frame both emit it. A strike or a rush with grab data does not emit it. | core: hits |
 | `grab_ended` | attacker, target, moveId, hide, end (`throw`, `slam`, `release`, `pin`, or `broken`: a hit took the move of the attacker) | core: hits |
 | `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
 | `training_setting_changed` | setting (dummy-mode, meter-mode, input-mode), value, fighter (only for `input-mode`) | core: training |
@@ -176,6 +176,23 @@ Proposal, not confirmed by Bruno (task 0720). `docs/GDD.md`, section 7, has the 
 - The content check refuses an `input.multiPressTicks` that is not less than the startup of each normal, command move and special.
 - The content check takes a hyper of 1000 points with a freeze of 30 ticks, or of 2000 points with 45 ticks.
 - The state version is 13 since this change.
+
+### The contact of a hyper
+
+Proposal, not confirmed by Bruno (task 0721). `docs/GDD.md`, section 7, has the rules ("The contact of a hyper"). No rule adds state, so the state version stays 13.
+
+- `endsOnGuard` of a move: `hitsTick` puts the attacker on its last active frame on the tick of the guard, and its x speed is 0. `move_recovery` comes `hitStop + 1` ticks after `guarded`.
+- Such a guard also adds each hit window of the move to `hitLog`, for each other fighter. So the move hits nobody in its hit stop. These entries are no hits.
+- `advantage` of that `guarded` event counts only the recovery of the attacker.
+- A leap that did not start before the guard does not come. The landing recovery then starts from the floor.
+- A move of the type `grab` looks for a target on each active frame, until it connects. It connects one time.
+- A clash of two grabs gives nothing on that tick. Each grab tries again on its next active frame.
+- `combo.scalePermille` is the scale that the next hit of a hyper reads, but not less than `hit.hyperScaleMinPermille`. A hit of a hyper does not change it.
+- Each other hit takes its scale from `combo.hits`, and then it sets `combo.scalePermille` for the hit after it.
+- `beamTick` waits while the frame of the owner is one behind the age of the beam. That is the hit stop of a hit that armor took.
+- The content check takes `endsOnGuard` for a strike or a rush only, and it refuses `hyper` in `armor.strengths` of a move.
+- The content check compares `hyperKind` with the data. `beam` and `grab` need that type. `beatdown` needs a rush with `endsOnGuard` and a first hit with `grabs`. `martial` has no rule.
+- For a grab with no `attackerWaits`, the hold must fit in the recovery, because the grab can connect on its last active frame.
 
 ## 4. Budgets
 

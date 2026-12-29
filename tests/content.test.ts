@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
-import { HYPER_KINDS, type ContentBundle } from '../src/content/schema.ts';
+import { HYPER_KINDS, type ContentBundle, type Move } from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
 import { testBundle, testFighter, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
@@ -65,7 +65,18 @@ describe('content check', () => {
   });
 
   it('takes each hyperKind in a hyper, and refuses another word and a kind on a move that is not a hyper', () => {
-    for (const hyperKind of HYPER_KINDS) expect(problemsOf({ moves: withMove('t-beam', { hyperKind }) }), hyperKind).toEqual([]);
+    // Each kind with data that fits it. `core-hyper-contact.test.ts` has the data that does not fit.
+    const rush = {
+      type: 'rush', beam: null, endsOnGuard: true, hits: [testHit({ fromFrame: 9, toFrame: 20, grabs: true })],
+      grab: { damage: 0, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 } },
+    } satisfies Partial<Move>;
+    const grab = { type: 'grab', beam: null, grab: { rangeTmm: 9000, depthTmm: 3000, damage: 50, holdTicks: 20, throw: { vx: 300, vy: 700 } } } satisfies Partial<Move>;
+    const data: Record<(typeof HYPER_KINDS)[number], Partial<Move>> = { beam: {}, beatdown: rush, grab, martial: {} };
+    const beam = testMoves().find((m) => m.id === 't-beam')!;
+    for (const hyperKind of HYPER_KINDS) {
+      const second = { ...beam, id: 't-kind', input: { motion: 'qcf-qcf', buttons: ['lk'] }, ...data[hyperKind], hyperKind } satisfies Move;
+      expect(problemsOf({ moves: [...testMoves(), second] }), hyperKind).toEqual([]);
+    }
     expect(problemsOf({ moves: withMove('t-jab', { hyperKind: 'beam' }) })).toEqual(['moves.json: t-jab: only a hyper has a hyperKind']);
     const moves = testMoves().map((m) => (m.id === 't-beam' ? { ...m, hyperKind: 'boost' } : m));
     expect(checkContent({ ...testBundle(), moves }).problems[0]?.message).toMatch(/hyperKind/);

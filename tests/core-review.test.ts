@@ -542,8 +542,17 @@ function brokenRules(state: GameState, before: GameState, events: readonly GameE
     need(f.heldMove === -1 || thrown, `heldMove in ${f.status}`);
     need((f.move !== null) === (f.status === 'move'), `the move ${f.move?.moveId} in the status ${f.status}`);
     need(f.waitTicks === 0 || (f.move !== null && state.fighters.some((t) => t.heldBy === f.id && t.status === 'thrown')), 'it waits with no target in its hold');
-    const steps = Math.max(f.combo.hits + 2 - rules.hit.scaleFromHit, 0);
-    need(f.combo.scalePermille === Math.max(1000 - steps * rules.hit.scaleStepPermille, rules.hit.scaleMinPermille), `scale ${f.combo.scalePermille} with ${f.combo.hits} hits`);
+    // Each hit sets the scale from the hit count, and a hit of a hyper leaves it as it is. A connection with damage has no `hit` event.
+    const hitsNow = events.filter(({ name, detail }) => detail.target === f.id
+      && (name === 'hit' || (name === 'grab_connected' && (real.moveById.get(detail.moveId as string)?.grab?.damage ?? 0) > 0)));
+    let counted = f.combo.hits - hitsNow.length;
+    let scale = counted > 0 ? before.fighters[f.id]!.combo.scalePermille : 1000;
+    for (const { detail } of hitsNow) {
+      counted += 1;
+      const steps = Math.max(counted + 2 - rules.hit.scaleFromHit, 0);
+      if (real.moveById.get(detail.moveId as string)?.group !== 'hyper') scale = Math.max(1000 - steps * rules.hit.scaleStepPermille, rules.hit.scaleMinPermille);
+    }
+    need(f.combo.scalePermille === scale, `scale ${f.combo.scalePermille} with ${f.combo.hits} hits, and not ${scale}`);
     // A screen freeze and a hit stop do not count: the hold does not count them.
     const paused = before.freeze > 0 || (before.fighters[f.id]?.hitStop ?? 0) > 0;
     thrownFor[f.id] = thrown ? (thrownFor[f.id] ?? 0) + (paused ? 0 : 1) : 0;

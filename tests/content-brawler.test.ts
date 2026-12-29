@@ -245,7 +245,7 @@ describe('brawler: move types', () => {
 });
 
 describe('brawler in play: the beam hyper', () => {
-  it('hits a standing target 17 times: 374 damage before the scale, and 181 with it', () => {
+  it('hits a standing target 17 times: 374 damage, because each hit of a hyper alone does its full damage', () => {
     const ctx = makeContext(bundle);
     let state = createGame({ seed: 1, playerFighter: 'fox', dummyFighter: 'dummy' }, ctx);
     const [player, dummy] = [state.fighters[PLAYER]!, state.fighters[DUMMY]!];
@@ -271,7 +271,7 @@ describe('brawler in play: the beam hyper', () => {
     const hits = events.filter((e) => e.name === 'hit');
     expect(hits).toHaveLength(17);
     expect(hits.length * (move('nine-tail-flare-l').beam?.hit.damage ?? 0)).toBe(374);
-    expect(hits.reduce((n, e) => n + Number(e.detail.damage), 0)).toBe(181);
+    expect(hits.reduce((n, e) => n + Number(e.detail.damage), 0)).toBe(374);
   });
 });
 

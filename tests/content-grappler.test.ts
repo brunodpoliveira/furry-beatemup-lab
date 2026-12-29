@@ -729,7 +729,7 @@ describe('grappler in play: a grab in the air (section 5.4 of the design)', () =
       if (y > 0) sim.lift(sim.dummy, 9000, y, 900);
       sim.settle();
       expect(sim.grabbed()).toEqual(['heartwood-crush-l']);
-      expect(sim.combos()).toEqual([[7, 340]]);
+      expect(sim.combos()).toEqual([[7, 400]]);
     }
   });
 });
@@ -799,7 +799,7 @@ describe('grappler in play: the armor (section 5.6 of the design)', () => {
     expect(sim.taken()).toEqual([[kick.id, 95, 'move']]);
     expect(sim.f.health).toBe(1200 - 95);
     expect(sim.grabbed()).toEqual(['heartwood-crush-l']);
-    expect(sim.combos()).toContainEqual([7, 340]);
+    expect(sim.combos()).toContainEqual([7, 400]);
   });
 
   it('the move armor ends before the hold: the heavy kick of a second opponent breaks it, and its jab does not', () => {
@@ -889,12 +889,12 @@ describe('grappler in play: the combos (section 6 of the design)', () => {
     expect(sim.combos()).toEqual([[2, 205]]);
   });
 
-  it.each(LATE)('combo 3, the launcher into the hyper: 8 hits and 401 damage, the button %i ticks late', (late) => {
+  it.each(LATE)('combo 3, the launcher into the hyper: 8 hits and 485 damage, the button %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
     launchThen(sim, 'heartwood-crush-l', late);
     // The connection does 160, and it has no `hit` event.
-    expect(sim.hits().map((h) => h[1])).toEqual([85, 36, 32, 28, 24, 20, 16]);
-    expect(sim.combos()).toEqual([[8, 401]]);
+    expect(sim.hits().map((h) => h[1])).toEqual([85, 40, 40, 40, 40, 40, 40]);
+    expect(sim.combos()).toEqual([[8, 485]]);
   });
 
   /** The launcher hits, and the jump cancel follows the target. */
