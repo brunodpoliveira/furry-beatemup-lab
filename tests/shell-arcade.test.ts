@@ -230,15 +230,16 @@ describe('the screens of the attract mode', () => {
   it('title: shows the title, and its background moves with the tick', () => {
     const page = title();
     expect(page.model.name).toBe('title');
-    expect(page.model.lines.filter((l) => l.id.startsWith('title')).map((l) => [l.text, l.size])).toEqual([['FUR & IRON', 5]]);
+    expect(page.model.lines.filter((l) => l.id.startsWith('title')).map((l) => [l.text, l.size, l.bold])).toEqual([['FUR &', 3, true], ['IRON', 3, true]]);
     expect(page.model.motion.scroll).toBe(0);
     expect(page.wait(7).model.motion.scroll).toBe(7);
   });
 
   it('title: the subtitle is a clear second line between the title and the maker line', () => {
     const page = title();
-    expect(page.line('subtitle')).toMatchObject({ text: 'REPRISAL', size: 3 });
-    const areas = ['title-0', 'subtitle', 'maker', 'coin'].map((id) => lineArea(page.line(id)));
+    // The name leads, so the subtitle is smaller than the name.
+    expect(page.line('subtitle')).toMatchObject({ text: 'REPRISAL', size: 2 });
+    const areas = ['title-0', 'title-1', 'subtitle', 'maker', 'coin'].map((id) => lineArea(page.line(id)));
     expect(page.model.lines).toHaveLength(areas.length);
     areas.forEach((area, i) => {
       expect(area.x0).toBeGreaterThanOrEqual(MARGIN);
@@ -249,7 +250,7 @@ describe('the screens of the attract mode', () => {
     });
   });
 
-  it.each([[17, 3], [18, 2], [25, 2], [26, 1]])('title: a subtitle of %i letters is one line at size %i', (letters, size) => {
+  it.each([[17, 2], [18, 2], [23, 2], [24, 1], [26, 1]])('title: a subtitle of %i letters is one line at size %i', (letters, size) => {
     const page = title(new Page((d) => ({ ...d, words: { ...d.words, subtitle: 'A'.repeat(letters) } })));
     expect(page.line('subtitle')).toMatchObject({ text: 'A'.repeat(letters), size });
   });
@@ -443,7 +444,7 @@ describe('the place of the texts', () => {
     const areas = lines.map((l) => ({ id: l.id, text: l.text, ...lineArea(l) }));
     areas.forEach((a, i) => {
       if (a.x0 < MARGIN || a.y0 < MARGIN || a.x1 > FRAME_WIDTH - MARGIN || a.y1 > FRAME_HEIGHT - MARGIN) found.push(`${name}: ${a.id} "${a.text}" is out of the frame`);
-      if (![...a.text].every(hasGlyph)) found.push(`${name}: ${a.id} "${a.text}" has a character with no glyph`);
+      if (![...a.text].every(lines[i]?.bold ? hasBoldGlyph : hasGlyph)) found.push(`${name}: ${a.id} "${a.text}" has a character with no glyph`);
       for (const b of areas.slice(i + 1)) {
         // One dot of space, for the shadow.
         if (a.x0 < b.x1 + 1 && b.x0 < a.x1 + 1 && a.y0 < b.y1 + 1 && b.y0 < a.y1 + 1) found.push(`${name}: ${a.id} is over ${b.id}`);
