@@ -28,6 +28,7 @@ proof:
   - pnpm fb shots --shot plane-slime 'p1=slime&p2=dummy&seed=1&skip=30' --play 'tap:KeyE wait:4'
   - pnpm fb shots --shot crouch-tentacle 'p1=tentacle&p2=dummy&seed=1&skip=30' --play 'down:ArrowDown wait:20'
   - pnpm fb shots --shot plane-tentacle 'p1=tentacle&p2=dummy&seed=1&skip=30' --play 'tap:KeyE wait:4'
+  - pnpm fb shots --shot mid-fox-1 'p1=fox&p2=dummy&seed=1&bot=1&skip=11&pause=1' --shot mid-fox-2 'p1=fox&p2=dummy&seed=1&bot=1&skip=96&pause=1' --shot mid-quad-1 'p1=quad&p2=dummy&seed=1&bot=1&skip=1112&pause=1' --shot mid-quad-2 'p1=quad&p2=dummy&seed=1&bot=1&skip=1186&pause=1' --shot mid-slime-1 'p1=slime&p2=dummy&seed=1&bot=1&skip=13&pause=1' --shot mid-slime-2 'p1=slime&p2=dummy&seed=1&bot=1&skip=139&pause=1' --shot mid-tentacle-1 'p1=tentacle&p2=dummy&seed=1&bot=1&skip=11&pause=1' --shot mid-tentacle-2 'p1=tentacle&p2=dummy&seed=1&bot=1&skip=94&pause=1'
 ---
 
 ## Goal
@@ -38,7 +39,11 @@ Bruno sees the crouch and the plane change on each body. The biped, the quadrupe
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The code of the first run is good: its verify was CLEAN, and the critic found no fault in the code. The critic failed it for one proof: no picture showed the middle tick of the tentacle plane change, and the report described the picture `t1.png` wrongly.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts c2bfb0d`. It writes the 12 files of that commit, and it names each file that has a newer change in `main`.
+- Read the report and the verdict of the first run: `builder-report.md` and `critic-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1158-shell-poses-low/20261229-174847/`.
+- Do not build the poses again. Take the pictures of item 15 with the last proof command of this task: it stops the clock on tick 7 of the plane change, one time to each side, for each body. The lead ran it with your code, and each picture showed the status `plane`. Look at each picture and describe what it shows. If a picture is on another tick in your `main`, find the new `skip` with `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bot_plane.ts fox quad slime tentacle`.
+- Then run `pnpm verify`, make the commit and write a full new report for all items.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has these poses in the tasks `25` and `26`, and the sections before it give each rule and each table.
 - The task `1117-content-crouch-box` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1117-content-crouch-box/` (the newest folder, `builder-report.md`).
 
@@ -102,10 +107,9 @@ The acceptance items:
 
 ## Open questions
 
-## Runner report (2026-12-29T21:27:02.682Z)
+## Runner report (2026-12-29T21:52:53.730Z)
 
-- Result: FAILED
-- Reason: the critic failed it: item 15 is not met: no picture shows the middle tick of the tentacle plane change, and the report wrongly says that t1.png shows the middle of the roll, but it shows the landing pose after the travel
-- Run folder: runs/task-1158-shell-poses-low/20261229-174847
-- Time: 38.3 min. Tokens: 12.11 M.
-- The branch task/1158-shell-poses-low stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-184813-verify-208428 (279.4 s, 433.5 CPU s))
+- Run folder: runs/task-1158-shell-poses-low/20261229-182839
+- Time: 24.2 min. Tokens: 4.65 M.
