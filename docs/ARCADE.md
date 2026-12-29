@@ -121,7 +121,7 @@ All words are data in `content/arcade.json`. All are capitals.
 | The maker | RFAB GAMES |
 | The system board | RF-60 BOARD |
 | The year | 2026 |
-| The title | FURRY BEAT-EM-UP, and under it WORKING TITLE |
+| The title | `FUR & IRON`, and under it `REPRISAL`. Not a placeholder: Bruno chose it (`docs/RULINGS.md`, rounds 19 and 20). |
 | The notice | (C) 2026 RFAB GAMES. ALL RIGHTS RESERVED. / ALL CHARACTERS IN THIS GAME ARE ORIGINAL. |
 | The how to play page | The stick, the six buttons, jump and guard, and three lines: chain light to heavy, launch and follow, a quarter circle for a special move. |
 
@@ -172,7 +172,7 @@ arcade -> core, content, drivers
 
 ## 14. Open for Bruno
 
-1. The title of the game, and the names of the maker and of the board.
+1. The names of the maker and of the board.
 2. The keys for START, COIN and SERVICE.
 3. The score rule and the 60 seconds of the score attack.
 4. Does the cabinet become the first page, with the training room as a mode of it?

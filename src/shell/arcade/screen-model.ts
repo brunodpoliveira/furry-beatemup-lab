@@ -10,6 +10,7 @@ import { INPUT_MODES, setupCountLeft, SPEEDS, type SetupRow } from '../../arcade
 import { clamp } from '../../core/index.ts';
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
+import { textWidth } from './pixel-font.ts';
 import {
   belowOf, bigBlock, block, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, line, MARGIN, MIDDLE, TEXT_WIDTH,
   type Box, type Color, type Line, type Look, type PageInfo,
@@ -120,9 +121,11 @@ function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeCo
   switch (screen.page) {
     case 'title': {
       const title = bigBlock('title', words.title, 48, { color: 'orange' }, 2);
+      // The subtitle is always one line, in the largest of these sizes that fits.
+      const size = [3, 2].find((s) => textWidth(words.subtitle) * s <= TEXT_WIDTH) ?? 1;
       return {
         motion: { scroll: screen.ticks },
-        lines: [...title, line('subtitle', words.subtitle, belowOf(title) + 14), line('maker', `${words.year} ${words.maker}`, 190, { color: 'dim' }), coin],
+        lines: [...title, line('subtitle', words.subtitle, belowOf(title) + 10, { size }), line('maker', `${words.year} ${words.maker}`, 190, { color: 'dim' }), coin],
       };
     }
     case 'demo':

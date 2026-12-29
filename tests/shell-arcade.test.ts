@@ -228,9 +228,28 @@ describe('the screens of the attract mode', () => {
   it('title: shows the title, and its background moves with the tick', () => {
     const page = title();
     expect(page.model.name).toBe('title');
-    expect(page.model.lines.filter((l) => l.id.startsWith('title')).map((l) => l.text).join(' ')).toBe('FURRY BEAT-EM-UP');
+    expect(page.model.lines.filter((l) => l.id.startsWith('title')).map((l) => [l.text, l.size])).toEqual([['FUR & IRON', 5]]);
     expect(page.model.motion.scroll).toBe(0);
     expect(page.wait(7).model.motion.scroll).toBe(7);
+  });
+
+  it('title: the subtitle is a clear second line between the title and the maker line', () => {
+    const page = title();
+    expect(page.line('subtitle')).toMatchObject({ text: 'REPRISAL', size: 3 });
+    const areas = ['title-0', 'subtitle', 'maker', 'coin'].map((id) => lineArea(page.line(id)));
+    expect(page.model.lines).toHaveLength(areas.length);
+    areas.forEach((area, i) => {
+      expect(area.x0).toBeGreaterThanOrEqual(MARGIN);
+      expect(area.x1).toBeLessThanOrEqual(FRAME_WIDTH - MARGIN);
+      expect(area.y1).toBeLessThanOrEqual(FRAME_HEIGHT - MARGIN);
+      // One dot of space, for the shadow.
+      expect(area.y0).toBeGreaterThan(areas[i - 1]?.y1 ?? MARGIN);
+    });
+  });
+
+  it.each([[17, 3], [18, 2], [25, 2], [26, 1]])('title: a subtitle of %i letters is one line at size %i', (letters, size) => {
+    const page = title(new Page((d) => ({ ...d, words: { ...d.words, subtitle: 'A'.repeat(letters) } })));
+    expect(page.line('subtitle')).toMatchObject({ text: 'A'.repeat(letters), size });
   });
 
   it('the coin line is the last line of each page, and it blinks 30 ticks on and 30 ticks off', () => {
