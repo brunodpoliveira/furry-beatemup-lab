@@ -1,4 +1,5 @@
 // Scenario drivers. M0 has the idle driver, M2 the structural driver of the training room, M4 the real-input driver.
+export { autoPlays, checkEasy, makeEasyDriver, MIN_AUTO_HITS, type AutoPlay } from './easy.ts';
 export { idleDriver } from './idle.ts';
 export type { Driver } from './driver.ts';
 export {

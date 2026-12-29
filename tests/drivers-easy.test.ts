@@ -1,0 +1,119 @@
+// The structural driver of the easy inputs and the check of its scenario (design task T11).
+// determinism.test.ts checks the golden hashes of the scenario.
+import { describe, expect, it } from 'vitest';
+import type { EasyPart, Style } from '../src/content/schema.ts';
+import { BUTTON_ORDER, makeContext, PLAYER, type GameEvent } from '../src/core/index.ts';
+import { autoPlays, checkEasy, findScenario, MIN_AUTO_HITS, runScenario, type RosterContent, type SimResult } from '../src/drivers/index.ts';
+import { loadContext } from '../tools/content.ts';
+
+const ctx = loadContext();
+const { content } = ctx;
+const scenario = findScenario('easy-keys');
+const first = runScenario(scenario, 1, { ctx });
+const STANCES = ['ground', 'air'] as const;
+const CHORDS = ['special', 'hyper'] as const;
+/** An id that no table has, so no event has it. */
+const OTHER = 'no-such-move';
+
+type Easy = NonNullable<Style['easy']>;
+const tables = content.styles.flatMap((s) => (s.easy ? [{ id: s.id, easy: s.easy }] : []));
+
+/** The content with a changed easy table of one style. */
+function withTable(styleId: string, change: (easy: Easy) => Easy | undefined): typeof content {
+  return { ...content, styles: content.styles.map((s) => (s.id === styleId && s.easy ? { ...s, easy: change(s.easy) } : s)) };
+}
+
+function withPart(styleId: string, stance: (typeof STANCES)[number], change: (part: EasyPart) => EasyPart): RosterContent {
+  return withTable(styleId, (easy) => ({ ...easy, [stance]: change(easy[stance]) }));
+}
+
+/** The first run with changed events. */
+function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
+  return { ...first, events: first.events.map(change).filter((e) => e !== null) };
+}
+
+describe('the easy driver', () => {
+  it('starts each entry of each table, with time left at the end', () => {
+    expect(tables).toHaveLength(content.styles.length);
+    expect(checkEasy(first, content)).toEqual([]);
+    expect(first.inputs.at(-1)?.tick ?? 0).toBeLessThan(scenario.ticks - 300);
+  });
+
+  it('presses only the two chords together, and only `lp` and the jump alone', () => {
+    const bits = (buttons: readonly string[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.findIndex((o) => o === b)), 0);
+    const { special, hyper } = content.rules.easy;
+    const held = first.inputs.flatMap(({ command: c }) => (c.kind === 'input' && c.fighter === PLAYER && c.buttons !== 0 ? [c.buttons] : []));
+    expect(new Set(held)).toEqual(new Set([bits(special), bits(hyper), bits(['lp']), bits(['jump'])]));
+  });
+
+  it('gives an auto combo with enough hits in each style', () => {
+    const plays = autoPlays(first, content);
+    expect(plays.map((p) => p.styleId)).toEqual(tables.map((t) => t.id));
+    for (const { styleId, hits, started } of plays) {
+      const { easy } = tables.find((t) => t.id === styleId)!;
+      expect(hits, styleId).toBeGreaterThanOrEqual(MIN_AUTO_HITS);
+      expect(started, styleId).toEqual({ ground: easy.ground.auto, air: easy.air.auto });
+    }
+  });
+
+  it('is structural, and it replays to the same hash', () => {
+    expect(scenario.makeDriver?.(1).structural).toBe(true);
+    expect(runScenario(scenario, 1, { ctx, replay: first.inputs }).hash).toBe(first.hash);
+  });
+});
+
+describe('the check of the easy scenario', () => {
+  it.each(tables)('$id: finds each entry of the table that did not start', ({ id, easy }) => {
+    for (const stance of STANCES) {
+      const part = easy[stance];
+      for (const chord of CHORDS) {
+        for (const slot of Object.keys(part[chord])) {
+          const changed = withPart(id, stance, (p) => ({ ...p, [chord]: { ...p[chord], [slot]: OTHER } }));
+          const failures = checkEasy(first, changed);
+          expect(failures).toContain(`${id}: ${stance}.${chord}.${slot}: ${OTHER} did not start with easy "${chord}"`);
+          // The other entries stay clean. A slot with no entry reads `neutral`, so it can fail too.
+          expect(failures.filter((f) => !f.includes(OTHER))).toEqual([]);
+        }
+      }
+      part.auto.forEach((_, i) => {
+        const failures = checkEasy(first, withPart(id, stance, (p) => ({ ...p, auto: p.auto.map((entry, k) => (k === i ? OTHER : entry)) })));
+        expect(failures).toContain(`${id}: ${stance}.auto: ${OTHER} did not start`);
+      });
+    }
+  });
+
+  it('finds a run of another table: two slots changed places', () => {
+    const { side, up } = tables[0]!.easy.ground.special;
+    const { id } = tables[0]!;
+    const changed = withTable(id, (easy) => ({ ...easy, ground: { ...easy.ground, special: { ...easy.ground.special, side: up, up: side } } }));
+    const result = runScenario(scenario, 1, { ctx: makeContext(changed) });
+    expect(checkEasy(result, changed)).toEqual([]);
+    // Both moves started with the right key, but with the wrong slot.
+    expect(checkEasy(result, content)).toEqual([
+      `${id}: ground.special.side: ${side} did not start with easy "special"`,
+      `${id}: ground.special.up: ${up} did not start with easy "special"`,
+    ]);
+  });
+
+  it.each([...CHORDS, 'auto'])('finds a start with no key `easy: %s`', (key) => {
+    const failures = checkEasy(edited((e) => (e.detail.easy === key ? { ...e, detail: { ...e.detail, easy: undefined } } : e)), content);
+    for (const { id } of tables) expect(failures.some((f) => f.startsWith(`${id}: ground.${key}`)), id).toBe(true);
+  });
+
+  it('finds a follow jump that did not come', () => {
+    const failures = checkEasy(edited((e) => (e.name === 'jumped' && e.detail.kind === 'follow' ? null : e)), content);
+    expect(failures).toEqual(tables.map(({ id }) => `${id}: ground.auto: jump did not start`));
+  });
+
+  it('finds a combo that is too short', () => {
+    const hits = MIN_AUTO_HITS - 1;
+    const failures = checkEasy(edited((e) => (e.name === 'combo_ended' ? { ...e, detail: { ...e.detail, hits } } : e)), content);
+    expect(failures).toEqual(tables.map(({ id }) => `${id}: repeated presses of lp give ${hits} hits, and not ${MIN_AUTO_HITS} or more`));
+  });
+
+  it('finds a style that no fighter played, and a content with no table', () => {
+    const { id } = tables[0]!;
+    expect(checkEasy(first, { ...content, fighters: content.fighters.filter((f) => f.styleId !== id) })).toEqual([`${id}: no fighter played it`]);
+    expect(checkEasy(first, { ...content, styles: content.styles.map((s) => ({ ...s, easy: undefined })) })).toEqual(['no style has an easy table']);
+  });
+});
