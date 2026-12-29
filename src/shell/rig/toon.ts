@@ -1,18 +1,7 @@
-// The toon material and the outline of the lab.
+// The toon material with four flat tones (`tones.ts` has the numbers), and the outline of the lab.
 
 import * as THREE from 'three';
-
-let steps: THREE.DataTexture | undefined;
-
-/** Three steps of light. All toon materials share the texture. */
-function gradient(): THREE.DataTexture {
-  if (!steps) {
-    steps = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
-    steps.minFilter = steps.magFilter = THREE.NearestFilter;
-    steps.needsUpdate = true;
-  }
-  return steps;
-}
+import { glslNumber, TONE_TABLE, tonesGlsl } from './tones.ts';
 
 /** Frees a texture of a model file on the graphics card, and its decoded picture. */
 export function freeTexture(map: THREE.Texture | null): void {
@@ -34,19 +23,31 @@ export interface ToonLook {
   setTint(tint: Tint | null): void;
 }
 
-/** A material with the texture of a model, or with one flat color. The tint comes after the light, so white is white in the shade too. */
+/** The way to the light in the frame of the camera. It is the same for each fighter: the lights of the scene do not change the tones. */
+const TO_LIGHT = new THREE.Vector3(...TONE_TABLE.light).normalize();
+
+/** Shows the flat tone in place of the light of three. The tones use the colors of the screen, and the shader uses linear colors. */
+const SHOW_TONE = `
+ vec3 toneShown = sRGBTransferOETF( vec4( clamp( diffuseColor.rgb, 0.0, 1.0 ), 1.0 ) ).rgb;
+ #ifdef USE_MAP
+  toneShown = toneBase( toneShown );
+ #endif
+ toneShown = toneOf( toneShown, dot( normal, vec3( ${TO_LIGHT.toArray().map(glslNumber).join(', ')} ) ) );
+ gl_FragColor.rgb = sRGBTransferEOTF( vec4( toneShown, 1.0 ) ).rgb;`;
+
+/** A material with the texture of a model, or with one flat color. The tint comes after the tones, so white is white in the shade too. */
 export function toonMaterial(look: { map: THREE.Texture } | { color: number }): ToonLook {
-  const material = new THREE.MeshToonMaterial({ ...look, gradientMap: gradient() });
+  const material = new THREE.MeshToonMaterial(look);
   const tintColor = { value: new THREE.Color(0xffffff) };
   const tintAmount = { value: 0 };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { tintColor, tintAmount });
-    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\n${shader.fragmentShader.replace(
+    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\n${tonesGlsl()}${shader.fragmentShader.replace(
       '#include <opaque_fragment>',
-      '#include <opaque_fragment>\n gl_FragColor.rgb = mix( gl_FragColor.rgb, tintColor, tintAmount );',
+      `#include <opaque_fragment>${SHOW_TONE}\n gl_FragColor.rgb = mix( gl_FragColor.rgb, tintColor, tintAmount );`,
     )}`;
   };
-  material.customProgramCacheKey = () => 'toon-tint';
+  material.customProgramCacheKey = () => 'toon-tones';
   return {
     material,
     setTint(tint) {
