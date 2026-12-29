@@ -1,0 +1,80 @@
+---
+id: 0725-content-hyper-beatdowns
+title: Hypers - three rush hypers become beatdowns
+owns:
+  - content/moves.json
+  - tests/content-feral.test.ts
+  - tests/content-shadow.test.ts
+  - tests/content-leech.test.ts
+  - src/shell/anim/shadow-moves.ts
+  - src/shell/anim/leech-moves.ts
+  - src/shell/anim/quad-moves.ts
+  - tests/shell-anim-shadow.test.ts
+  - tests/shell-anim-leech.test.ts
+  - tests/shell-anim-quad.test.ts
+  - src/drivers/scenarios.ts
+  - docs/GDD.md
+  - docs/styles/shadow.md
+  - docs/styles/leech.md
+  - tests/golden/hashes.json
+depends: [0724-content-hyper-slots]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/content-feral.test.ts tests/content-shadow.test.ts tests/content-leech.test.ts tests/shell-anim-shadow.test.ts tests/shell-anim-leech.test.ts tests/shell-anim-quad.test.ts
+  - pnpm fb content-check
+  - pnpm fb run training-keys-sergal --seeds 1..3
+  - pnpm fb run training-keys-wolf --seeds 1..3
+  - pnpm fb run training-keys-quad --seeds 1..3
+---
+
+## Goal
+
+Bramble frenzy, Longest night and Lean season become beatdowns: a guard stops the run, and the flurry comes only after a hit. The shadow and the leech get a hyper that is short enough for the full ground combo.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
+- The task `0724-content-hyper-slots` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0724-content-hyper-slots/` (the newest folder, `builder-report.md`).
+
+The files of this task: `content/moves.json`, `tests/content-feral.test.ts`, `tests/content-shadow.test.ts`, `tests/content-leech.test.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/leech-moves.ts`, `src/shell/anim/quad-moves.ts`, `tests/shell-anim-shadow.test.ts`, `tests/shell-anim-leech.test.ts`, `tests/shell-anim-quad.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/shadow.md`, `docs/styles/leech.md`, `tests/golden/hashes.json`.
+
+The acceptance items, from the design text:
+
+- Each of the three hypers is a rush with `endsOnGuard`, one hit with `grabs`, the hold of section 7 and the kind `beatdown`. `pnpm fb content-check` is clean.
+- A content test for each one shows a guard: `move_recovery` comes 17 ticks or less after `guarded`, and no `grab_connected` comes.
+- The same test shows a miss and a hit. A miss gives no `hit`. A hit gives the hold hits and the damage of section 7.
+- The status of each one is not longer than the ticks of section 7.11.
+- `pnpm fb run training-keys-sergal --seeds 1..3` and the same for `wolf` show the full ground combo. Their `cannot` entries for it go away.
+- `pnpm fb run training-keys-quad --seeds 1..3` is clean.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- The change to three planes later reads your data. Give each new hit box its true height from the floor. Give each new grab and each new hold its `pull` data, as each grab of the content has it.
+- Bruno wrote on 2026-12-28: each fighter has access to three hypers. Some are beatdowns (a rush that stops when it does not connect or when the enemy guards, and a flurry after a hit), some are grabs, some are large beams, and some are martial hypers. He also wrote that he cannot start a hyper by hand.
+- Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
+- Bruno described the beatdown in his own words: the rush stops if it does not connect or the enemy guards, and a hit starts a flurry of attacks. Prove each of the three cases for each of the three hypers.
+- The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
+
+## Open questions

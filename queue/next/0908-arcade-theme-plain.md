@@ -1,0 +1,80 @@
+---
+id: 0908-arcade-theme-plain
+title: Themes - a game starts from the plain content of its switches
+owns:
+  - src/arcade/*.ts
+  - src/shell/arcade/main.ts
+  - src/shell/main.ts
+  - src/shell/move-list.ts
+  - tools/arcade.ts
+  - tools/fb.ts
+  - tests/arcade*.test.ts
+  - tests/shell-arcade*.test.ts
+  - tests/tools-arcade.test.ts
+  - tests/shell-move-list.test.ts
+  - docs/ARCADE.md
+  - docs/GDD.md
+depends: [0901-content-theme-plain, 0903-arcade-theme-settings, 0905-shell-theme-switch, 0795-arcade-custom-context]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/tools-arcade.test.ts tests/shell-move-list.test.ts
+  - pnpm fb arcade --seeds 1..5
+---
+
+## Goal
+
+A game starts from the plain content of its switches. So a size theme that is off changes no box in that game.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/themes/THEMES.md`. Its part "Tasks" has this task as `9`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `tools/arcade.ts`, `tools/fb.ts`.
+- The task `0901-content-theme-plain` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0901-content-theme-plain/` (the newest folder, `builder-report.md`).
+- The task `0903-arcade-theme-settings` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0903-arcade-theme-settings/` (the newest folder, `builder-report.md`).
+- The task `0905-shell-theme-switch` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0905-shell-theme-switch/` (the newest folder, `builder-report.md`).
+- The task `0795-arcade-custom-context` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0795-arcade-custom-context/` (the newest folder, `builder-report.md`).
+
+The files of this task: `src/arcade/*.ts`, `src/shell/arcade/main.ts`, `src/shell/main.ts`, `src/shell/move-list.ts`, `tools/arcade.ts`, `tools/fb.ts`, `tests/arcade*.test.ts`, `tests/shell-arcade*.test.ts`, `tests/tools-arcade.test.ts`, `tests/shell-move-list.test.ts`, `docs/ARCADE.md`, `docs/GDD.md`.
+
+The acceptance items, from the design text:
+
+1. The cabinet makes the core context of a game from `plainContent`. The list of the groups comes from the result of `effectiveData`.
+2. The switches change in the service menu only. So the content of a game does not change while the game runs.
+3. The training page does the same with its stored record and with the option `plain`.
+4. With each group on, the content is the content of before. No golden hash changes.
+5. A test with a sample move that has `plain`: the group off gives another state hash. Two runs with the same switches give the same hash.
+6. The command `pnpm fb arcade` gets the option `--plain` with a list of groups. The stored inputs of the run name the groups.
+7. Each cabinet run does its own replay. The replay of a run with a group off gives the same final hash, and a tool test proves it.
+8. The move list shows the data of the form that the game uses.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- The six limits of the design text (section 1) bind this task. Limit 1: each fighter is an adult, and the body type `small` is a short adult with adult proportions. Limit 2: a theme shows in rules, poses, sizes, materials and effects, with no nudity and no sex act. Limit 3: a grab, a hold or an ailment is combat between fighters, and nothing frames it as sexual violence. Limit 4: no real person, and no real animal in a sexual frame. No theme is about a race or an ethnic group. Limit 5: each text has plain, neutral words, with no erotic text and no explicit detail. Limit 6: leave out a part that cannot meet these limits, and say so in the report.
+- The design text is long. Read section 1 and these parts: section 7.3. Read the notes at the start of the part "Tasks" too. Where another part of the design text and this task differ, this task is right.
+- The design text has the facts of 2026-12-28 at 20:00. Many tasks merge before this one, so the code of your `main` can differ from the text. Read the code first, and trust the code when the two differ. Name each fact that you found stale in the report.
+- A content that does not use the new key gives the same game as before. So each golden hash stays, if the task text does not say that the state changes. CLAUDE.md, rule 6, is for each hash that changes: the hash and the reason go into the same commit.
+- Facts of this task that can be stale: How the cabinet makes its core context. On 2026-12-28, each page makes one context at its start, and the arcade tool makes one for a run. The build mode task 0795 adds a context that holds custom fighters. Read its report first.
+
+## Open questions

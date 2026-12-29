@@ -514,3 +514,36 @@ Lead notes:
 
 - So each plane task gets the marker `merge: authorized`. Its branch goes to `main` when the builder, the critic and verify pass.
 
+## Round 25 — the new specials in the easy mode (2026-12-28)
+
+In the easy mode, MP + HP with a direction starts a special. Its four places are full in each style, and the new packs add one to four specials to each style. The lead gave three ways to start the new ones, with the keys of the layout `arrows`: (a) `S` + `X` with a direction, (b) only the motion of the manual mode, (c) a new move replaces an old special. The lead recommended (a). Bruno wrote at about 22:34:
+
+> choice for the new specials: a
+
+| Point | Status |
+|---|---|
+| The second pair of buttons | CANON. In the easy mode, MP + MK (`S` + `X`) with a direction starts a new special. The old pair MP + HP keeps the old specials. |
+| Which new special has which direction | PROPOSED. The design text gives a table for each style. |
+
+## Round 26 — the crouch guard and the place of the launcher (2026-12-28)
+
+The design of the planes gave two questions, each with the ways (a), (b) and (c). The lead recommended (a) for each one. Bruno wrote at about 22:37:
+
+> 1: a, 2: 1
+
+| Question | Status |
+|---|---|
+| 1. What beats a crouch guard? | CANON: (a). An attack from the air beats the crouch guard, and the stand guard stops it. The game gets no slow overhead on the ground. |
+| 2. Where are the launcher and the sweep of each style? | CANON: (a). The launcher stays on forward + HP, and the sweep stays on forward + HK. The six crouch normals of each style are new moves. |
+
+- The lead reads the `1` of the second answer as the first way, (a), and says so to Bruno.
+- Each name and each number of the crouch normals is still a proposal.
+
+## Round 27 — the commit of the work so far (2026-12-28)
+
+The lead asked for the merge of two repairs (0690 and 0691), and for one commit and push of this file. Bruno wrote at about 23:52:
+
+> commit + push everything so far
+
+- This covers the finished work: this file, the task files of the queue, and the merge of the finished repair `0690-core-follow-beside`.
+- The repair `0691-core-turn-first` did not start yet. So it has no merge marker, and the lead asks for its merge when it is ready.

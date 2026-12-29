@@ -1,0 +1,76 @@
+---
+id: 0947-content-devour-theme
+title: Themes - each devour of the ooze names the group SWALLOW
+owns:
+  - content/moves.json
+  - tests/content-ooze.test.ts
+  - tests/content*.test.ts
+  - src/drivers/scenarios.ts
+  - tests/drivers-styles.test.ts
+  - tests/shell-move-list.test.ts
+  - tests/golden/hashes.json
+  - docs/GDD.md
+depends: [0900-content-theme-keys, 0914-core-struggle-rule, 0726-content-hypers-a, 0729-shell-hyper-poses-a, 0746-content-ooze-moves]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/content-ooze.test.ts tests/drivers-styles.test.ts tests/shell-move-list.test.ts
+  - pnpm fb content-check
+  - pnpm fb run training-keys-slime --seeds 1..20
+---
+
+## Goal
+
+Each devour of the ooze names the group SWALLOW. Its target has a part in the hold: the struggle.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/themes/THEMES.md`. Its part "Tasks" has this task as `48`, and the sections before it give each rule and each table.
+- The task `0900-content-theme-keys` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0900-content-theme-keys/` (the newest folder, `builder-report.md`).
+- The task `0914-core-struggle-rule` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0914-core-struggle-rule/` (the newest folder, `builder-report.md`).
+- The task `0726-content-hypers-a` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0726-content-hypers-a/` (the newest folder, `builder-report.md`).
+- The task `0729-shell-hyper-poses-a` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0729-shell-hyper-poses-a/` (the newest folder, `builder-report.md`).
+- The task `0746-content-ooze-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/` (the newest folder, `builder-report.md`).
+
+The files of this task: `content/moves.json`, `tests/content-ooze.test.ts`, `tests/content*.test.ts`, `src/drivers/scenarios.ts`, `tests/drivers-styles.test.ts`, `tests/shell-move-list.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`.
+
+The acceptance items, from the design text:
+
+1. The records of `gulp-lunge`, the throw `swallow-whole` and the hyper `sinkhole-feast` get `theme` with the value `swallow`.
+2. The four records that are not a hyper get `struggle` with 4 ticks for each press and 500 permille. A hyper has no struggle.
+3. No other data changes. With a dummy that stands, each hold time stays.
+4. The report names each golden hash that changes, with the cause. Each one is in the commit (rule 6).
+5. `pnpm fb content-check` passes, and `training-keys-slime` is CLEAN with the seeds 1 to 20.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- The change to three planes later reads your data. Give each new hit box its true height from the floor. Give each new grab and each new hold its `pull` data, as each grab of the content has it.
+- The six limits of the design text (section 1) bind this task. Limit 1: each fighter is an adult, and the body type `small` is a short adult with adult proportions. Limit 2: a theme shows in rules, poses, sizes, materials and effects, with no nudity and no sex act. Limit 3: a grab, a hold or an ailment is combat between fighters, and nothing frames it as sexual violence. Limit 4: no real person, and no real animal in a sexual frame. No theme is about a race or an ethnic group. Limit 5: each text has plain, neutral words, with no erotic text and no explicit detail. Limit 6: leave out a part that cannot meet these limits, and say so in the report.
+- The design text is long. Read section 1 and these parts: the cards C06 and C08 in section 5.3, and section 7.3. Read the notes at the start of the part "Tasks" too. Where another part of the design text and this task differ, this task is right.
+- The design text has the facts of 2026-12-28 at 20:00. Many tasks merge before this one, so the code of your `main` can differ from the text. Read the code first, and trust the code when the two differ. Name each fact that you found stale in the report.
+- A new move in a style, or a new rule value on a move, changes golden hashes. CLAUDE.md, rule 6: update each changed hash with `pnpm fb hashes --write` in the same commit. Write the reason in the commit message. Name each scenario with a new hash in the report.
+- The rulings, round 23 (canon): enemies use these moves on the player, with the struggle rule. So write each rule for both sides: no rule of the task reads the index of the player.
+- Facts of this task that can be stale: The ids of the devours. The hyper `sinkhole-feast` is a design of the hyper pack: read its id in `main`.
+
+## Open questions

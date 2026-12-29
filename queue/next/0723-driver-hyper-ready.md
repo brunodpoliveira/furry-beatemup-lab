@@ -1,0 +1,70 @@
+---
+id: 0723-driver-hyper-ready
+title: Hypers - the drivers and the bots know the new hyper rules
+owns:
+  - src/drivers/combos.ts
+  - src/drivers/keys.ts
+  - src/drivers/training.ts
+  - src/drivers/holds.ts
+  - src/drivers/signature.ts
+  - tests/drivers-keys.test.ts
+  - tests/drivers-training.test.ts
+  - tests/drivers-holds.test.ts
+  - tests/golden/hashes.json
+depends: [0722-core-hyper-series]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/drivers-keys.test.ts tests/drivers-training.test.ts tests/drivers-holds.test.ts
+  - pnpm fb run training-keys --seeds 1..3
+  - pnpm fb run roster --seeds 1..5
+---
+
+## Goal
+
+The drivers can read a series, a hold after a hit, a run that a guard stops, a volley and three hypers in one style. They get this before the content uses it, and each proof uses test content.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `4`, and the sections before it give each rule and each table.
+- The task `0722-core-hyper-series` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0722-core-hyper-series/` (the newest folder, `builder-report.md`).
+
+The files of this task: `src/drivers/combos.ts`, `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/holds.ts`, `src/drivers/signature.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`, `tests/drivers-holds.test.ts`, `tests/golden/hashes.json`.
+
+The acceptance items, from the design text:
+
+- A move with `onlyFrom: 'link'` is no solo move. The proof of a head reads its parts in order.
+- A test compares `fullTicks` with the real ticks of one series, one beatdown and one grab with a run. The number is never less than the real ticks.
+- `comboHypers` leaves out the grabs and the parts. The combo takes the first hyper that fits under the cap.
+- The key driver starts a hyper with a pair from a free status and after a normal. The first button comes 0, 1 and 2 ticks early.
+- The guard proof accepts the short form of a move with `endsOnGuard`.
+- `STATUS_CAP`, `QUIET_CAP` and `WAIT_CAP` are the same.
+- `pnpm fb run training-keys --seeds 1..3` and `pnpm fb run roster --seeds 1..5` are clean.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
+- The caps `STATUS_CAP`, `QUIET_CAP` and `WAIT_CAP` do not change. They are limits of the judge, and only Bruno changes them.
+
+## Open questions

@@ -1,0 +1,82 @@
+---
+id: 1138-core-easy-low
+title: Lanes - the second auto list of the easy mode
+owns:
+  - src/content/schema.ts
+  - src/content/check.ts
+  - src/core/easy.ts
+  - src/drivers/easy.ts
+  - tests/helpers/bundle.ts
+  - tests/core-easy-auto.test.ts
+  - tests/content-easy.test.ts
+  - tests/content-easy-tables.test.ts
+  - tests/drivers-easy.test.ts
+  - docs/styles/EASY.md
+depends: [1136-driver-crouch-normals]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/core-easy-auto.test.ts tests/content-easy.test.ts tests/content-easy-tables.test.ts tests/drivers-easy.test.ts
+  - pnpm fb content-check
+  - pnpm fb run easy-keys --seeds 1..3
+---
+
+## Goal
+
+The easy mode gets a second auto list for a start with Down, `autoLow`. The rules are A4 to A8 of section 12.2. No style has the list yet.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `39`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `tests/helpers/bundle.ts`.
+- The task `1136-driver-crouch-normals` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1136-driver-crouch-normals/` (the newest folder, `builder-report.md`).
+
+The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/easy.ts`, `src/drivers/easy.ts`, `tests/helpers/bundle.ts`, `tests/core-easy-auto.test.ts`, `tests/content-easy.test.ts`, `tests/content-easy-tables.test.ts`, `tests/drivers-easy.test.ts`, `docs/styles/EASY.md`.
+
+The acceptance items, from the design text:
+
+1. The ground part of an easy table gets the optional list `autoLow` of move ids.
+2. The easy rules 5, 6 and 7 of the check apply to `autoLow`. One new rule: no move is in `auto` and in `autoLow` together.
+3. The auto step reads the list that has the move that plays. So the first move decides the list.
+4. A core test with a test style: Down held, and four presses of one button give the four entries of `autoLow`.
+5. The stick does not matter after the first move: the same test with the stick free after the first press gives the same four entries.
+6. With no Down at the first press, the presses go through `auto` as before. Each old test of the auto list passes with no change.
+7. The easy bot plays the `autoLow` of each style that has one: it holds Down for the first press. The check of its scenario wants each entry to start.
+8. The test of the easy tables plays each `autoLow` from its three distances, as it plays each `auto`.
+9. The text of the easy inputs gets the new rule and a section about the list.
+10. No style of the content has the list after this task. No golden hash changes.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for this change on 2026-12-28 (rulings ledger, round 18), and he answered five questions about it on the same day (round 24). Section 1.2 of the design text has his words and each canon point.
+- Bruno answered the two questions of the design text with the first way, (a) (round 26 of the ledger). An attack from the air beats the crouch guard. The launcher stays on forward + HP, and the sweep stays on forward + HK. Each other rule and each number of the design text is a proposal that Bruno did not confirm. The part "Questions for Bruno" also has a list of open points. This task builds the choice that each open point names.
+- Read the notes at the start of the part "Tasks" of the design text: they are for each task. The table "The facts that can be stale" names each fact that you must take from your `main`.
+- The design text is from 2026-12-28, and about 200 tasks merge before the first task of its list. When a fact of the text is not true in your `main`, use the fact of your `main`, and say the difference in the report.
+- Use our own terms: plane, plane change, band, reach, wide move, level, high hit, overhead, stand guard, crouch guard, low body, crouch normal, shove. Known games have rules of this kind. Take no term, no name, no pose and no effect of another game.
+- The slot `down` of the easy tables stays as it is. This task adds only the list for a start with Down.
+- No style has the list after this task. The pack of each style adds the list of that style with its six moves.
+- The task `0736-content-easy-special2` of the queue changes the easy table before this task. Read the schema of your `main` first.
+- This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
+- The easy mode has three chords on that day: MP + HP, MK + HK and MP + MK (round 25 of the rulings, the task `0737-core-easy-special2`). Each rule of the design text about an easy chord covers the three. With Down, the chord MP + MK replaces the crouch normal of MP or of MK. In a cancel, MP waits 3 ticks for HP or for MK.
+
+## Open questions

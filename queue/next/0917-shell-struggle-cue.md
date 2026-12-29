@@ -1,0 +1,81 @@
+---
+id: 0917-shell-struggle-cue
+title: Themes - the struggle on the screen
+owns:
+  - src/shell/effects.ts
+  - src/shell/look/fx-shapes.ts
+  - src/shell/feel.ts
+  - src/shell/hud.ts
+  - src/shell/view.ts
+  - src/shell/sound-cues.ts
+  - src/shell/arcade/screen-model.ts
+  - tests/shell-effects.test.ts
+  - tests/shell-feel.test.ts
+  - tests/shell-hud.test.ts
+  - tests/shell-sound.test.ts
+  - tests/shell-arcade.test.ts
+depends: [0915-core-dummy-struggle, 0916-content-winding-sheet, 0816-shell-fx-styles, 0821-arcade-hud-bars]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/shell-effects.test.ts tests/shell-feel.test.ts tests/shell-hud.test.ts tests/shell-sound.test.ts tests/shell-arcade.test.ts
+  - pnpm fb shots --shot stand 'p1=sergal&p2=dummy&seed=1&skip=30&pause=1'
+---
+
+## Goal
+
+A struggle shows on the screen. Each press shakes the holder, a bar gets shorter, and an early end is a burst.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/themes/THEMES.md`. Its part "Tasks" has this task as `18`, and the sections before it give each rule and each table.
+- The task `0915-core-dummy-struggle` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0915-core-dummy-struggle/` (the newest folder, `builder-report.md`).
+- The task `0916-content-winding-sheet` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0916-content-winding-sheet/` (the newest folder, `builder-report.md`).
+- The task `0816-shell-fx-styles` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0816-shell-fx-styles/` (the newest folder, `builder-report.md`).
+- The task `0821-arcade-hud-bars` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0821-arcade-hud-bars/` (the newest folder, `builder-report.md`).
+
+The files of this task: `src/shell/effects.ts`, `src/shell/look/fx-shapes.ts`, `src/shell/feel.ts`, `src/shell/hud.ts`, `src/shell/view.ts`, `src/shell/sound-cues.ts`, `src/shell/arcade/screen-model.ts`, `tests/shell-effects.test.ts`, `tests/shell-feel.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-sound.test.ts`, `tests/shell-arcade.test.ts`.
+
+The acceptance items, from the design text:
+
+1. Each event `hold_struggled` shakes the holder one time and makes one small spark at the hold point.
+2. A bar under the two fighters shows the part of the hold time that is left. It shows only for a hold with `struggle`.
+3. A hold that ends before the time of its data ends with a burst of sparks between the two bodies. A sound cue plays.
+4. The cue is a fight cue. No theme switch turns it off.
+5. Two pictures with Winding Sheet on a dummy in the mode `struggle`. They show the bar in the hold, and the burst at the early end.
+6. Tests: the bar value follows the event, and the burst comes only at an early end.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- The six limits of the design text (section 1) bind this task. Limit 1: each fighter is an adult, and the body type `small` is a short adult with adult proportions. Limit 2: a theme shows in rules, poses, sizes, materials and effects, with no nudity and no sex act. Limit 3: a grab, a hold or an ailment is combat between fighters, and nothing frames it as sexual violence. Limit 4: no real person, and no real animal in a sexual frame. No theme is about a race or an ethnic group. Limit 5: each text has plain, neutral words, with no erotic text and no explicit detail. Limit 6: leave out a part that cannot meet these limits, and say so in the report.
+- The design text is long. Read section 1 and these parts: rule N4 in section 5.1, and card C08 in section 5.3. Read the notes at the start of the part "Tasks" too. Where another part of the design text and this task differ, this task is right.
+- This task has one more test for each picture, each pose and each sound. A person who does not know the theme sees a cartoon attack and no more.
+- The operating word of Bruno for the whole game is "high-energy" (round 15). When two ways obey the rules of the design text, take the louder one: larger shapes, stronger poses, harder contrast.
+- The design text has the facts of 2026-12-28 at 20:00. Many tasks merge before this one, so the code of your `main` can differ from the text. Read the code first, and trust the code when the two differ. Name each fact that you found stale in the report.
+- This task changes only what the shell draws and plays. The core, the rules of the content and the drivers stay the same. So no golden hash changes. If one changes, stop and find the cause.
+- For a picture of one moment, find its tick in the `events.jsonl` of `pnpm fb run <scenario> --seed 1`. Then use `bot=1` with `skip=<tick>` and `pause=1`, or `--play` steps with the keys of the input. Make the picture of the plain form at the same tick with the option `plain`.
+- The rulings, round 23 (canon): enemies use these moves on the player, with the struggle rule. So write each rule for both sides: no rule of the task reads the index of the player.
+- Facts of this task that can be stale: The key of the dummy mode on the training page, and the files of the effects after the look pack.
+
+## Open questions

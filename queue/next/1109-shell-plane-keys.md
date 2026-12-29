@@ -1,0 +1,70 @@
+---
+id: 1109-shell-plane-keys
+title: Lanes - the key line and the page proof of the plane keys
+owns:
+  - src/shell/hud.ts
+  - src/shell/main.ts
+  - tests/shell-hud.test.ts
+depends: [1108-core-plane-hits]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/shell-hud.test.ts
+  - pnpm fb shots --shot plane-front 'p1=fox&p2=dummy&seed=1&skip=30' --play 'tap:KeyE wait:40'
+  - pnpm fb shots --shot plane-back 'p1=fox&p2=dummy&seed=1&skip=30' --play 'tap:KeyE wait:40 tap:KeyQ wait:40 tap:KeyQ wait:40'
+---
+
+## Goal
+
+The training page names the two plane keys, and a real key press changes the plane on the page.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `10`, and the sections before it give each rule and each table.
+- The task `1108-core-plane-hits` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1108-core-plane-hits/` (the newest folder, `builder-report.md`).
+
+The files of this task: `src/shell/hud.ts`, `src/shell/main.ts`, `tests/shell-hud.test.ts`.
+
+The acceptance items, from the design text:
+
+1. The key line of the training page has the text `plane Q E`. The text comes from the layout of the page.
+2. With the layout `classic`, the key line names the same two keys.
+3. With a custom layout, the key line names the keys of that layout, if your `main` has custom layouts on this page.
+4. On the page, a tap of `KeyE` moves the fox to the front plane. Two taps of `KeyQ` then move it to the back plane.
+5. Pictures: the fox on the front plane, and the fox on the back plane.
+6. In each picture, the feet of the fox are on another floor line than the feet of the dummy. The report says it for each one.
+7. No golden hash changes.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for this change on 2026-12-28 (rulings ledger, round 18), and he answered five questions about it on the same day (round 24). Section 1.2 of the design text has his words and each canon point.
+- Bruno answered the two questions of the design text with the first way, (a) (round 26 of the ledger). An attack from the air beats the crouch guard. The launcher stays on forward + HP, and the sweep stays on forward + HK. Each other rule and each number of the design text is a proposal that Bruno did not confirm. The part "Questions for Bruno" also has a list of open points. This task builds the choice that each open point names.
+- Read the notes at the start of the part "Tasks" of the design text: they are for each task. The table "The facts that can be stale" names each fact that you must take from your `main`.
+- The design text is from 2026-12-28, and about 200 tasks merge before the first task of its list. When a fact of the text is not true in your `main`, use the fact of your `main`, and say the difference in the report.
+- Use our own terms: plane, plane change, band, reach, wide move, level, high hit, overhead, stand guard, crouch guard, low body, crouch normal, shove. Known games have rules of this kind. Take no term, no name, no pose and no effect of another game.
+- This task changes only the shell. The core, the content and the drivers stay the same.
+- Take each picture with `pnpm fb shots`. A wait of a play step is not exact, so look at the picture and change the wait until the picture shows the moment that the item names.
+- The proof commands use the keys of the layout `arrows`: the arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `KeyQ` and `KeyE` for the planes, and the two bracket keys for the dummy. If the keys of your `main` are different, use its keys and say it in the report.
+- This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
+
+## Open questions

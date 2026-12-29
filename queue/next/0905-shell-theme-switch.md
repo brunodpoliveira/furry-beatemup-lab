@@ -1,0 +1,78 @@
+---
+id: 0905-shell-theme-switch
+title: Themes - the shell reads the switches, and the look table
+owns:
+  - src/shell/anim/theme-looks.ts
+  - tests/shell-theme-looks.test.ts
+  - src/shell/main.ts
+  - src/shell/arcade/main.ts
+  - src/shell/view.ts
+  - src/shell/hook.ts
+  - tests/shell-input.test.ts
+  - docs/CONTRACT.md
+depends: [0900-content-theme-keys, 0903-arcade-theme-settings, 0713-shell-training-settings, 0812-shell-look-pixels]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec vitest run tests/shell-theme-looks.test.ts tests/shell-input.test.ts
+  - pnpm fb shots --shot stand 'p1=fox&p2=dummy&seed=1&skip=30&pause=1&plain=all'
+---
+
+## Goal
+
+The shell knows which theme groups are on. One pure table gives each theme move its look for the group on and for the group off.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/themes/THEMES.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `src/shell/hook.ts`, `docs/CONTRACT.md`.
+- The task `0900-content-theme-keys` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0900-content-theme-keys/` (the newest folder, `builder-report.md`).
+- The task `0903-arcade-theme-settings` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0903-arcade-theme-settings/` (the newest folder, `builder-report.md`).
+- The task `0713-shell-training-settings` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0713-shell-training-settings/` (the newest folder, `builder-report.md`).
+- The task `0812-shell-look-pixels` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0812-shell-look-pixels/` (the newest folder, `builder-report.md`).
+
+The files of this task: `src/shell/anim/theme-looks.ts` (new), `tests/shell-theme-looks.test.ts` (new), `src/shell/main.ts`, `src/shell/arcade/main.ts`, `src/shell/view.ts`, `src/shell/hook.ts`, `tests/shell-input.test.ts`, `docs/CONTRACT.md`.
+
+The acceptance items, from the design text:
+
+1. The new module exports the type `ThemeLook`: the screen word and its event, the theme form and the plain form.
+2. `lookOf(move, switches)` returns the theme form when the group of the move is on. It returns the plain form when the group is off.
+3. The table has no entry after this task. A test uses sample entries.
+4. Each page gets the nine switches from the settings code: the result of `effectiveData` with its stored record.
+5. A new URL option: `plain=size,holds` turns these groups off for one page load. `plain=all` turns each group off. The option puts its keys in `locked`.
+6. An unknown group id in the option gives an error text on the page, as a wrong fighter id does.
+7. The core does not read a switch. So no golden hash changes.
+8. `docs/CONTRACT.md`, section 7, gets the option and the new file.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- The six limits of the design text (section 1) bind this task. Limit 1: each fighter is an adult, and the body type `small` is a short adult with adult proportions. Limit 2: a theme shows in rules, poses, sizes, materials and effects, with no nudity and no sex act. Limit 3: a grab, a hold or an ailment is combat between fighters, and nothing frames it as sexual violence. Limit 4: no real person, and no real animal in a sexual frame. No theme is about a race or an ethnic group. Limit 5: each text has plain, neutral words, with no erotic text and no explicit detail. Limit 6: leave out a part that cannot meet these limits, and say so in the report.
+- The design text is long. Read section 1 and these parts: the sections 7.2 and 7.3. Read the notes at the start of the part "Tasks" too. Where another part of the design text and this task differ, this task is right.
+- The design text has the facts of 2026-12-28 at 20:00. Many tasks merge before this one, so the code of your `main` can differ from the text. Read the code first, and trust the code when the two differ. Name each fact that you found stale in the report.
+- This task changes only what the shell draws and plays. The core, the rules of the content and the drivers stay the same. So no golden hash changes. If one changes, stop and find the cause.
+- The look table and the pose table of the themes are pure modules in the folder of the clips. A module with `three` or with the DOM goes into the folder of the look modules. A table of the shell can have a move id as its key. A rule of the core cannot.
+- The contract doc needs a row for each new shell file, each new event and each new URL option. This task has that doc in its list for these rows only.
+- Facts of this task that can be stale: The URL options of the page hook, the settings store of the training page, and how each page starts.
+
+## Open questions

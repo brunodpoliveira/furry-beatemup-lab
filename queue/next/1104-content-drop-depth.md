@@ -1,0 +1,77 @@
+---
+id: 1104-content-drop-depth
+title: Lanes - the data loses each depth length
+owns:
+  - tools/planes-data.ts
+  - src/content/schema.ts
+  - src/content/check.ts
+  - content/*.json
+  - tests/helpers/bundle.ts
+  - tests/*.test.ts
+depends: [1103-core-reach-geometry]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec tsx tools/planes-data.ts drop
+  - pnpm fb content-check
+  - pnpm fb run training-keys --seeds 1..3
+  - pnpm fb run roster --seeds 1..3
+---
+
+## Goal
+
+The data loses each depth length: the `depth` of a box, the `depthTmm` of a grab and the `depth` of a body box.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `tools/planes-data.ts`, `src/content/schema.ts`, `src/content/check.ts`, `tests/helpers/bundle.ts`.
+- The task `1103-core-reach-geometry` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1103-core-reach-geometry/` (the newest folder, `builder-report.md`).
+
+The files of this task: `tools/planes-data.ts`, `src/content/schema.ts`, `src/content/check.ts`, `content/*.json`, `tests/helpers/bundle.ts`, `tests/*.test.ts`.
+
+The acceptance items, from the design text:
+
+1. The script has the mode `drop` of section 6.2. It removes the three fields from each content file.
+2. It removes the same fields from the test helper and from each box in the test files.
+3. The schemas refuse the three fields. The depth of the room stays in the rules.
+4. The check of a grab asks for `rangeTmm`. Its texts do not name `depthTmm`.
+5. The report has the counts of your `main`. For 2026-12-28: 329 boxes, 27 grabs and 51 body boxes of 17 fighters.
+6. A test that expected the depth number of a move now expects the `reach` of that box.
+7. A test with no other subject than a depth number goes away. The report names each one.
+8. No file under the source folder reads the depth of a box or of a grab. The report has the search command and its 0 lines.
+9. If a file outside your list reads one of the fields, the build breaks. Then name the file under LEAD-REQUESTS.
+10. No golden hash changes. `pnpm fb content-check` passes.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for this change on 2026-12-28 (rulings ledger, round 18), and he answered five questions about it on the same day (round 24). Section 1.2 of the design text has his words and each canon point.
+- Bruno answered the two questions of the design text with the first way, (a) (round 26 of the ledger). An attack from the air beats the crouch guard. The launcher stays on forward + HP, and the sweep stays on forward + HK. Each other rule and each number of the design text is a proposal that Bruno did not confirm. The part "Questions for Bruno" also has a list of open points. This task builds the choice that each open point names.
+- Read the notes at the start of the part "Tasks" of the design text: they are for each task. The table "The facts that can be stale" names each fact that you must take from your `main`.
+- The design text is from 2026-12-28, and about 200 tasks merge before the first task of its list. When a fact of the text is not true in your `main`, use the fact of your `main`, and say the difference in the report.
+- Use our own terms: plane, plane change, band, reach, wide move, level, high hit, overhead, stand guard, crouch guard, low body, crouch normal, shove. Known games have rules of this kind. Take no term, no name, no pose and no effect of another game.
+- The data script is the one way to change these values. Do not change a value of the data by hand. A critic runs the same mode on the commit before yours, and it compares the result with your commit.
+- The shadow of a fighter can read the depth of a body box. If it does, the build names the file. That file is then a request for the lead, because the look pack owns the shadow.
+- This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
+
+## Open questions

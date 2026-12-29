@@ -1,0 +1,75 @@
+---
+id: 1005-content-recipe-body-build
+title: Themes - the body build in the recipe
+owns:
+  - src/content/recipe.ts
+  - src/content/schema.ts
+  - src/content/check.ts
+  - content/creator.json
+  - src/arcade/creator-data.ts
+  - tests/content*.test.ts
+  - tests/arcade*.test.ts
+  - docs/GDD.md
+  - docs/ARCADE.md
+depends: [0809-shell-zones-models, 0792-content-recipe-build, 0793-arcade-creator-data]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm fb content-check
+  - pnpm fb arcade --seeds 1..5
+---
+
+## Goal
+
+A recipe of the build mode can name a body build: LEAN, ATHLETIC, STRONG, HEAVY or STOUT. The build changes the look only.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/themes/THEMES.md`. Its part "Tasks" has this task as `106`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `src/content/recipe.ts`, `src/content/schema.ts`, `src/content/check.ts`.
+- The task `0809-shell-zones-models` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0809-shell-zones-models/` (the newest folder, `builder-report.md`).
+- The task `0792-content-recipe-build` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0792-content-recipe-build/` (the newest folder, `builder-report.md`).
+- The task `0793-arcade-creator-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0793-arcade-creator-data/` (the newest folder, `builder-report.md`).
+
+The files of this task: `src/content/recipe.ts`, `src/content/schema.ts`, `src/content/check.ts`, `content/creator.json`, `src/arcade/creator-data.ts`, `tests/content*.test.ts`, `tests/arcade*.test.ts`, `docs/GDD.md`, `docs/ARCADE.md`.
+
+The acceptance items, from the design text:
+
+1. The recipe gets one optional field, `bodyBuild`, with the values `lean`, `athletic`, `strong`, `heavy` and `stout`. With no field, the value is `athletic`.
+2. The creator data gets the list of the five values.
+3. The recipe text gets one more optional part at its end. A text with no such part reads as `athletic`.
+4. A fighter of the roster can have the same key.
+5. The core does not read the field: the boxes come from the body type (pillar 2 of the GDD). So no golden hash changes.
+6. Tests: the recipe text reads and writes with the field and with no field. A wrong value gives a message.
+7. `pnpm fb content-check` passes. The two docs get the field, as a proposal.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- The six limits of the design text (section 1) bind this task. Limit 1: each fighter is an adult, and the body type `small` is a short adult with adult proportions. Limit 2: a theme shows in rules, poses, sizes, materials and effects, with no nudity and no sex act. Limit 3: a grab, a hold or an ailment is combat between fighters, and nothing frames it as sexual violence. Limit 4: no real person, and no real animal in a sexual frame. No theme is about a race or an ethnic group. Limit 5: each text has plain, neutral words, with no erotic text and no explicit detail. Limit 6: leave out a part that cannot meet these limits, and say so in the report.
+- The design text is long. Read section 1 and these parts: section 7.1. Read the notes at the start of the part "Tasks" too. Where another part of the design text and this task differ, this task is right.
+- The design text has the facts of 2026-12-28 at 20:00. Many tasks merge before this one, so the code of your `main` can differ from the text. Read the code first, and trust the code when the two differ. Name each fact that you found stale in the report.
+- A content that does not use the new key gives the same game as before. So each golden hash stays, if the task text does not say that the state changes. CLAUDE.md, rule 6, is for each hash that changes: the hash and the reason go into the same commit.
+- Facts of this task that can be stale: The recipe of the build mode. Its design gives a recipe the fields `name`, `bodyPlan`, `species`, `bodyType`, `styleId` and `colors`, and a text such as `biped.wolf.large.brawler.9.6.0`. It says that the recipe can take one more optional field. It has no share code.
+
+## Open questions

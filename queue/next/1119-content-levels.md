@@ -1,0 +1,79 @@
+---
+id: 1119-content-levels
+title: Lanes - a script gives each hit its level
+owns:
+  - tools/planes-data.ts
+  - src/content/schema.ts
+  - src/content/check.ts
+  - content/moves.json
+  - tests/helpers/bundle.ts
+  - tests/*.test.ts
+depends: [1118-core-crouch]
+merge: authorized
+timeout_min: 120
+proof:
+  - pnpm verify
+  - pnpm exec tsx tools/planes-data.ts level
+  - pnpm fb content-check
+  - pnpm fb run training-keys --seed 1
+---
+
+## Goal
+
+Each hit of the data gets a level by one rule of the script: `high`, `mid`, `low` or `over`. No rule of the core reads it yet.
+
+## Acceptance
+
+Start:
+
+- Start from `main`. Apply no patch.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `20`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `tools/planes-data.ts`, `src/content/schema.ts`, `src/content/check.ts`, `tests/helpers/bundle.ts`.
+- The task `1118-core-crouch` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1118-core-crouch/` (the newest folder, `builder-report.md`).
+
+The files of this task: `tools/planes-data.ts`, `src/content/schema.ts`, `src/content/check.ts`, `content/moves.json`, `tests/helpers/bundle.ts`, `tests/*.test.ts`.
+
+The acceptance items, from the design text:
+
+1. The hit of a window, of a projectile and of a beam has the field `level`, with the values `high`, `mid`, `low` and `over`.
+2. The script has the mode `level` of section 6.2. It gives each hit its level by the five rules of section 8.4.
+3. The script writes a hit that has no level. With `--all` it writes each hit again. So a value that a designer set by hand stays.
+4. After the script, the field is necessary in the schema. The test helper gives `mid` to a hit that a test builds with no level.
+5. The report has the counts of your `main`. For 2026-12-28: 329 boxes, with 18 `high`, 227 `mid`, 30 `low` and 54 `over`.
+6. For 2026-12-28, no move has two levels. The report has the list of the `low` moves of your `main`, as the table of section 8.4.
+7. The check refuses `high` on a hit with its low edge under 5000, and on a hit of an air move.
+8. The check refuses `low` on a hit with its top edge above 10000. It refuses a move with a `low` hit and an `over` hit together.
+9. A test runs the five rules on each move of the content. Each result is equal to the level of the data. The test has a list for a level that a designer set by hand, and the list is empty.
+10. A second run of the script changes no file. The diff of the data has only the new field.
+11. No golden hash changes. `pnpm fb content-check` passes.
+
+## Notes
+
+- This task has the merge marker of Bruno (2026-12-28): its branch goes to `main` when the builder, the critic and verify pass.
+- Each rule and each value of the design text is a proposal that Bruno did not confirm. Write "Proposal, not confirmed by Bruno" at the top of each new section of a doc.
+- Change only the files of the list `owns`. If the task needs one more file, write it under LEAD-REQUESTS and do not change it.
+- An old test in a file of `owns` can fail because of your change. Repair that test so that it still tests its own rule, and say the change in the report.
+- Never weaken an old test, and never change a golden hash that the task does not name.
+- The game is original (CLAUDE.md, "Originality"). Copy no name, pose, effect or sound of another game.
+- A move is data, and each rule of the core is general (CLAUDE.md, rule 8): no move id, style id or fighter id in a rule. A table of the shell (poses, looks, sounds) can have such an id as its key.
+- Keep the tests fast: no new test runs longer than 5 seconds on a PC with a load of 5.
+- This PC always has other jobs. If verify is DIRTY only for its time or its CPU budget, write each number and the load (`cat /proc/loadavg`) in the report, wait 2 minutes and run verify one more time. Never change a limit, a budget or a time.
+- If a test fails only with "Test timed out" at a high load, run it one more time. It is not a fault of the code.
+- The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
+- `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
+- Look at each picture before you describe it. Name the run folder of each picture in the report.
+- `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
+- Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
+- The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
+- Bruno asked for this change on 2026-12-28 (rulings ledger, round 18), and he answered five questions about it on the same day (round 24). Section 1.2 of the design text has his words and each canon point.
+- Bruno answered the two questions of the design text with the first way, (a) (round 26 of the ledger). An attack from the air beats the crouch guard. The launcher stays on forward + HP, and the sweep stays on forward + HK. Each other rule and each number of the design text is a proposal that Bruno did not confirm. The part "Questions for Bruno" also has a list of open points. This task builds the choice that each open point names.
+- Read the notes at the start of the part "Tasks" of the design text: they are for each task. The table "The facts that can be stale" names each fact that you must take from your `main`.
+- The design text is from 2026-12-28, and about 200 tasks merge before the first task of its list. When a fact of the text is not true in your `main`, use the fact of your `main`, and say the difference in the report.
+- Use our own terms: plane, plane change, band, reach, wide move, level, high hit, overhead, stand guard, crouch guard, low body, crouch normal, shove. Known games have rules of this kind. Take no term, no name, no pose and no effect of another game.
+- The data script is the one way to change these values. Do not change a value of the data by hand. A critic runs the same mode on the commit before yours, and it compares the result with your commit.
+- The level is data only in this task. No rule of the core reads it, so the game plays as before. Task 1121 has each rule that reads it.
+- The counts of the design text are for the content of 2026-12-28. The hypers pack, the theme pack and the gunslinger of the queue add moves before this task, so your counts are larger. Give the two sets of counts in the report.
+- A projectile of an air move gets `mid`, and a hit window of an air move gets `over`. Read the five rules of section 8.4 of the design text in their order.
+- This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
+
+## Open questions
