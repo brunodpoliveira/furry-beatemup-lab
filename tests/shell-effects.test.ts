@@ -79,6 +79,17 @@ describe('the drawings of an effect', () => {
     }
   });
 
+  it('gives a hit with no flash a star with all its bands from the first drawing, for each strength', () => {
+    for (const strength of STRENGTHS) {
+      const { light, strong } = SPARK_TONES[strength];
+      const parts = fxParts('hit', cueOf('hit', { strength, small: true }), 0);
+      expect(new Set(parts.map((p) => p.color))).toEqual(new Set([FX_WHITE, light, strong]));
+      const white = parts.filter((p) => p.color === FX_WHITE).reduce((sum, p) => sum + area(p), 0);
+      expect(white).toBeLessThan(0.5 * allArea(parts));
+    }
+    expect(fxSize({ repeat: false, armor: false, small: true })).toBeCloseTo(0.6);
+  });
+
   it('has a white core over a light tone over a strong tone', () => {
     for (const [kind, { light, strong }] of [['hit', SPARK_TONES.heavy], ['guarded', GUARD_TONES], ['dust', DUST_TONES]] as const) {
       const parts = fxParts(kind, cueOf(kind), 2);
@@ -237,6 +248,21 @@ describe('the size and the side of a spark', () => {
       expect(left.left).toBeCloseTo(-right.right);
       expect(left.right).toBeCloseTo(-right.left);
     }
+  });
+
+  it('makes only the dust of a fall smaller, and it grows more slowly', () => {
+    const [cue] = feelCues([event('landed', { fighter: PLAYER })], game(), new Map(), ctx);
+    if (!cue) throw new Error('no cue');
+    const growth = (kind: FeelCue['kind']): number[] => {
+      const heights = Array.from({ length: FX_TICKS.dust / 2 }, (_, d) => Math.max(...fxParts('dust', { ...cue, kind }, 2 * d).map((p) => p.scaleX)));
+      return heights.map((h) => h / Math.max(...heights));
+    };
+    for (const kind of ['land', 'jump', 'dash', 'bounce'] as const) {
+      expect(dustOf([{ ...cue, kind, power: 400 }])[0]?.size, kind).toBeCloseTo(0.9);
+      expect(growth(kind)[0], kind).toBeCloseTo(0.6);
+    }
+    expect(dustOf([{ ...cue, kind: 'fall', power: 400 }])[0]?.size).toBeCloseTo(0.7);
+    expect(growth('fall')[0]).toBeCloseTo(0.45);
   });
 
   it('sends the streaks of a guard back to the attacker, and the dust of a dash behind the body', () => {

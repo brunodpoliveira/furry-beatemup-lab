@@ -38,7 +38,7 @@ export interface FxPart {
 
 export type FxKind = 'hit' | 'guarded' | 'dust';
 /** What the shapes read from a cue. */
-export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'> & Partial<Pick<FeelCue, 'moveId' | 'beam'>>;
+export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'> & Partial<Pick<FeelCue, 'moveId' | 'beam' | 'small'>>;
 
 // --- the tables -------------------------------------------------------------------------------------------------
 
@@ -79,7 +79,7 @@ export const GUARD_SIZES: Readonly<Record<Strength, number>> = { light: 0.5, med
 const REPEAT_STREAKS = 3;
 /** The streaks and the chips of the hits of a beam keep their paths for this many ticks. Then they get new ones. */
 const STEADY_TICKS = 12;
-/** The size of one more hit of a beam. The first hit has 1. */
+/** The size of one more hit of a beam, and of each other hit with no flash. A hit with a flash has 1. */
 const REPEAT_SIZE = 0.6;
 /** The plate of one more guard gets this part of its size, in addition to `REPEAT_SIZE`. */
 const GUARD_REPEAT = 0.8;
@@ -90,7 +90,10 @@ const SPARK_BANDS = [[1, 0.74, 0.46], [1, 0.66, 0.3], [0.78, 0.42, 0.14], [0.5, 
 const SPARK_WAY = [0, 0.3, 0.6, 0.82, 1] as const;
 /** The width and the height of the mark of a guard in each drawing, and the way of its streaks. */
 const GUARD_DRAWINGS = [[1.35, 1.1, 0], [1, 1, 0.35], [0.9, 0.92, 0.6], [0.65, 0.75, 0.8], [0.4, 0.5, 0.92], [0.2, 0.25, 1]] as const;
+/** The size of the lumps of dust in each drawing. */
 const DUST_GROWTH = [0.6, 0.88, 1, 1, 0.9, 0.74, 0.55, 0.35, 0.16] as const;
+/** The same for a fall. It starts small: after a hit, a large light cloud at once is one more flash (rule L17). */
+const FALL_GROWTH = [0.45, 0.72, 0.88, 1, 0.96, 0.8, 0.6, 0.38, 0.16] as const;
 
 /** The life of each effect in ticks. */
 export const FX_TICKS: Readonly<Record<FxKind, number>> = {
@@ -182,7 +185,10 @@ function pick<T>(list: readonly T[], i: number): T {
   return found;
 }
 
-/** The spark of a blow to the right. The first drawing of a new blow is one white shape. */
+/** A blow with no white first drawing. `feel.ts` decides it for each blow (`FeelCue.small`). A record with no decision goes by `repeat`. */
+const isSmall = ({ repeat, small = repeat }: Pick<FxCue, 'repeat' | 'small'>): boolean => small;
+
+/** The spark of a blow to the right. The first drawing of a blow with a flash is one white shape. */
 function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
   const strength = cue.strength ?? 'medium';
   const { radius: full, streaks } = SPARK_SIZES[strength];
@@ -190,11 +196,11 @@ function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
   const { core: coreTone = FX_WHITE, rim = FX_WHITE } = tones;
   const seed = cue.tick + cue.fighter * 2;
   // A beam hits each 3 ticks. A white drawing for each of these hits is a fast flicker, so only its first hit has one (rule L17).
-  if (drawing === 0 && !cue.repeat) return sized(pick(FLASHES[strength], seed), coreTone, LAYER.core, Math.min(full, FLASH_RADIUS));
+  if (drawing === 0 && !isSmall(cue)) return sized(pick(FLASHES[strength], seed), coreTone, LAYER.core, Math.min(full, FLASH_RADIUS));
   // After that drawing, all hits of a beam have one star with one size and one angle, so it burns while the beam hits. A new star
   // each 3 ticks gives a flicker above the limit of rule L17, and so does a first star that gets small over the core of the beam.
-  const steady = cue.repeat || cue.beam === true;
-  const radius = full * (steady && !cue.repeat ? REPEAT_SIZE : 1);
+  const steady = cue.beam === true || (cue.repeat && isSmall(cue));
+  const radius = full * (steady && !isSmall(cue) ? REPEAT_SIZE : 1);
   const step = Math.max(0, drawing - 1);
   const [strong, light, core] = SPARK_BANDS[step] ?? [0, 0, 0];
   const way = SPARK_WAY[step] ?? 1;
@@ -229,8 +235,8 @@ function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
 /** The mark of a guard for a blow to the right: a cold plate, and streaks that go back to the attacker. */
 function guardDrawing(cue: FxCue, drawing: number): FxPart[] {
   // In a beam, only the first guard has the wide first drawing. Then all plates have one size, as the stars do (rule L17).
-  const first = drawing === 0 && !cue.repeat;
-  const radius = GUARD_SIZES[cue.strength ?? 'medium'] * (cue.repeat ? GUARD_REPEAT : cue.beam && !first ? GUARD_REPEAT * REPEAT_SIZE : 1);
+  const first = drawing === 0 && !isSmall(cue);
+  const radius = GUARD_SIZES[cue.strength ?? 'medium'] * (isSmall(cue) ? GUARD_REPEAT : cue.beam && !first ? GUARD_REPEAT * REPEAT_SIZE : 1);
   const [wide, high, way] = pick(GUARD_DRAWINGS, cue.beam && !first ? Math.max(1, drawing) : drawing);
   const band = (size: number, color: number, layer: number): FxPart =>
     part(PLATE, color, layer, { x: -0.06 * radius * wide * (1 - size), scaleX: radius * wide * size, scaleY: radius * high * size });
@@ -246,7 +252,7 @@ function guardDrawing(cue: FxCue, drawing: number): FxPart[] {
 function dustDrawing(cue: FxCue, drawing: number): FxPart[] {
   const t = drawing / (DUST_GROWTH.length - 1);
   const out = 1 - (1 - t) * (1 - t); // Fast at the start, then slow.
-  const growth = pick(DUST_GROWTH, drawing);
+  const growth = pick(cue.kind === 'fall' ? FALL_GROWTH : DUST_GROWTH, drawing);
   const dash = cue.kind === 'dash' ? cue.dir : 0;
   return DUST_PLACES.flatMap(([along, up, size], i) => {
     const outline = pick(LUMPS, i + cue.tick);
@@ -273,9 +279,10 @@ export function fxParts(kind: FxKind, cue: FxCue, age: number): readonly FxPart[
   return cue.dir === -1 ? parts.map(mirror) : parts;
 }
 
-/** The size of the spark or of the mark of one hit. One more hit of a beam is smaller, and so is a hit that armor takes. */
-export function fxSize({ repeat, armor }: Pick<FeelCue, 'repeat' | 'armor'>): number {
-  return repeat ? REPEAT_SIZE : armor ? 0.75 : 1;
+/** The size of the spark or of the mark of one hit. A hit with no flash is smaller, and so is a hit that armor takes. */
+export function fxSize(cue: Pick<FeelCue, 'repeat' | 'armor'> & Partial<Pick<FeelCue, 'small'>>): number {
+  if (cue.armor) return cue.repeat ? REPEAT_SIZE : 0.75;
+  return isSmall(cue) ? REPEAT_SIZE : 1;
 }
 
 // --- the tables of the other effects ----------------------------------------------------------------------------

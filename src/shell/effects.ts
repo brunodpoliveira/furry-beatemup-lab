@@ -89,9 +89,12 @@ function beforeBeam({ at, kind, strength }: FeelCue, size: number, nearX: number
 /** The cues that send dust up from the floor. */
 const DUST: ReadonlySet<CueKind> = new Set<CueKind>(['land', 'fall', 'bounce', 'jump', 'dash']);
 
-/** The dust clouds of the cues of one tick. */
+/** The dust clouds of the cues of one tick. The cloud of a fall comes with a hit, so it is smaller: no large light flash (rule L17). */
 export function dustOf(cues: readonly FeelCue[]): Effect[] {
-  return cues.filter((c) => DUST.has(c.kind)).map((cue) => ({ kind: 'dust', at: cue.at, size: 0.5 + cue.power / 1000, bornTick: cue.tick, cue }));
+  return cues.filter((c) => DUST.has(c.kind)).map((cue) => {
+    const size = 0.5 + (cue.kind === 'fall' ? 0.5 : 1) * (cue.power / 1000);
+    return { kind: 'dust', at: cue.at, size, bornTick: cue.tick, cue };
+  });
 }
 
 /**

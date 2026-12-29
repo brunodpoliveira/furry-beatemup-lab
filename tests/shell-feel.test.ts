@@ -7,9 +7,10 @@ import { createGame, DUMMY, hashState, PLAYER, step, type GameEvent, type GameSt
 import { findScenario, runScenario } from '../src/drivers/index.ts';
 import { dustOf, effectsOf } from '../src/shell/effects.ts';
 import {
-  bodyFeel, CAMERA_FOV, CAMERA_STEP, createFeel, feelCues, FLINCH_TICKS, hitPower, MAX_SHAKE_TICKS, nearBy, shakeAt, shakeSize, shakeTicks,
+  bodyFeel, CAMERA_FOV, CAMERA_STEP, createFeel, feelCues, FLASH_LIMIT, FLINCH_TICKS, hitPower, MAX_SHAKE_TICKS, nearBy, shakeAt, shakeSize, shakeTicks,
   trackProjectiles, type CameraPose, type CueKind, type FeelCue,
 } from '../src/shell/feel.ts';
+import { FX_WHITE, fxParts, fxSize } from '../src/shell/look/fx-shapes.ts';
 import {
   DEFAULT_HUE, HYPER_BACK_GLSL, hyperPattern, hyperTone, luminance, MAIN_HUES, PATTERN_TONES, patternTones, shownHue,
 } from '../src/shell/look/hyper-back.ts';
@@ -200,13 +201,129 @@ describe('the body that takes the hit', () => {
     }
   });
 
-  it('keeps the flash of each blow of a chain: only a beam has the longer wait', () => {
-    const first = one([hit('jab', 30)]);
+  it('keeps the flash of each strong blow of a chain: a beam has a longer wait', () => {
+    const first = one([hit('roundhouse', 95)]);
     expect(first.beam).toBe(false);
-    expect(cuesOf([hit('jab', 30)], game(114), [first])[0]?.flashTicks).toBe(first.flashTicks);
+    expect(cuesOf([hit('roundhouse', 95)], game(114), [first])[0]?.flashTicks).toBe(first.flashTicks);
     const beam = one([hit('nine-tail-flare-l', 22)]);
     expect(beam.beam).toBe(true);
     expect(cuesOf([hit('nine-tail-flare-l', 22)], game(114), [beam])[0]?.flashTicks).toBe(0);
+  });
+});
+
+describe('the flash limit of one body (rule L17)', () => {
+  interface Frame {
+    readonly cue: FeelCue | undefined;
+    readonly white: boolean;
+    /** The move of the picture and of the body from their places at rest. */
+    readonly picture: { readonly x: number; readonly y: number };
+    readonly body: number;
+  }
+
+  /** Plays the blows with the real feel, one tick after the other. Tick 0 has the first blow. */
+  function playBlows(blows: ReadonlyMap<number, GameEvent>, ticks: number, percent = 100): Frame[] {
+    const feel = createFeel(ctx, game(100), percent);
+    const rest = feel.camera().look;
+    return Array.from({ length: ticks }, (_, t) => {
+      const event = blows.get(t);
+      const [cue] = feel.note(event ? [event] : [], game(101 + t));
+      const { flash, shakeX } = feel.body(DUMMY);
+      const { look } = feel.camera();
+      return { cue, white: flash === 'hit', picture: { x: look.x - rest.x, y: look.y - rest.y }, body: shakeX };
+    });
+  }
+  const every = (gap: number, events: readonly GameEvent[]): Map<number, GameEvent> => new Map(events.map((e, i) => [i * gap, e]));
+  const whiteStar = (cue: FeelCue): boolean => {
+    const parts = fxParts('hit', cue, 0);
+    return parts.length === 1 && parts[0]?.color === FX_WHITE;
+  };
+  /** For each blow: true for a full flash. The body and the star always agree. */
+  function fullFlashes(frames: readonly Frame[]): boolean[] {
+    return frames.flatMap(({ cue, white }) => {
+      if (!cue) return [];
+      expect(whiteStar(cue)).toBe(white);
+      expect(fxSize(cue)).toBeCloseTo(white ? 1 : 0.6);
+      return [white];
+    });
+  }
+
+  it('gives four strong hits with 18 ticks between them at most 3 full flashes, and the first hit has one', () => {
+    for (const moveId of ['roundhouse', 'rising-fang-h']) {
+      const full = fullFlashes(playBlows(every(18, Array.from({ length: 4 }, () => hit(moveId, 95))), 72));
+      expect(full, moveId).toEqual([true, true, true, false]);
+    }
+  });
+
+  it('gives the full flashes of a chain of light, medium, heavy and launcher to the strong hits', () => {
+    const chain = [hit('jab', 30), hit('cross', 55), hit('roundhouse', 95), hit('sky-upper', 80)];
+    expect(chain.map((e) => ctx.moveById.get(String(e.detail.moveId))?.strength)).toEqual(['light', 'medium', 'heavy', 'heavy']);
+    expect(fullFlashes(playBlows(every(12, chain), 60))).toEqual([true, false, true, true]);
+  });
+
+  it('makes one decision for each hit of the bramble frenzy: the white body, the white first drawing and the full star, or none of them', () => {
+    const id = 'bramble-frenzy-l';
+    const holdHits = ctx.moveById.get(id)?.grab?.holdHits;
+    if (!holdHits) throw new Error('no hits in the hold');
+    const times = [0, ...Array.from({ length: holdHits.count }, (_, i) => holdHits.firstTick + i * holdHits.gapTicks)];
+    const frames = playBlows(new Map(times.map((t) => [t, hit(id, 30, 0)])), 60);
+    expect(fullFlashes(frames)).toEqual([true, false, false, true, false, false, true, false]);
+    const cues = frames.flatMap(({ cue }) => (cue ? [cue] : []));
+    expect(cues.filter((c) => c.repeat && c.flashTicks > 0)).toHaveLength(2);
+    /** The size of the largest band as the page draws it: the size of the effect counts too. */
+    const drawn = (cue: FeelCue): number => fxSize(cue) * Math.max(...fxParts('hit', cue, 2).filter((p) => p.layer > 0).map((p) => p.scaleX));
+    const [first] = cues;
+    if (!first) throw new Error('no cue');
+    for (const cue of cues) {
+      const flash = cue.flashTicks > 0;
+      expect(drawn(cue)).toBeCloseTo((flash ? 1 : 0.6) * drawn(first));
+      // A repeat with a flash has the star of a new blow, with all its streaks.
+      if (flash) expect(fxParts('hit', cue, 2)).toEqual(fxParts('hit', { ...cue, repeat: false }, 2));
+    }
+  });
+
+  it('gives the later flashes of a beam to the body only', () => {
+    const frames = playBlows(every(3, Array.from({ length: 17 }, () => hit('nine-tail-flare-l', 22, 16))), 60);
+    const flashes = frames.flatMap(({ cue }) => (cue && cue.flashTicks > 0 ? [cue] : []));
+    expect(flashes.length).toBeGreaterThan(1);
+    expect(flashes.map(whiteStar)).toEqual(flashes.map((_, i) => i === 0));
+    expect(flashes.map(fxSize)).toEqual(flashes.map((_, i) => (i === 0 ? 1 : 0.6)));
+  });
+
+  it('never gives more than 3 full flashes in 60 ticks, at any gap and with any strength', () => {
+    const moves = ['jab', 'cross', 'roundhouse', 'rising-fang-h'];
+    for (let gap = 1; gap <= 45; gap += 2) {
+      const frames = playBlows(every(gap, Array.from({ length: Math.ceil(200 / gap) }, (_, i) => hit(moves[(i * i + i) % 4] ?? 'jab', 50))), 200);
+      const starts = frames.flatMap(({ cue }, t) => (cue && cue.flashTicks > 0 ? [t] : []));
+      expect(starts[0]).toBe(0);
+      for (const from of starts) expect(starts.filter((t) => t >= from && t < from + 60).length, `gap ${gap}`).toBeLessThanOrEqual(FLASH_LIMIT.most);
+    }
+    expect(FLASH_LIMIT).toMatchObject({ window: 60, most: 3 });
+  });
+
+  it('moves the picture and the body one time in a beam of 17 hits, and they come back slowly', () => {
+    const beam = every(3, Array.from({ length: 17 }, () => hit('nine-tail-flare-l', 22, 16)));
+    const last = 16 * 3;
+    const frames = playBlows(beam, 90);
+    /** How often a path turns back: one move out and one move back is one turn. */
+    const turns = (path: readonly number[]): number => {
+      const ways = path.map((x, i) => Math.sign(Math.round((x - (path[i - 1] ?? 0)) * 1e6))).filter((way) => way !== 0);
+      return ways.filter((way, i) => i > 0 && way !== ways[i - 1]).length;
+    };
+    const [picture, body] = [frames.map((f) => f.picture.x), frames.map((f) => f.body)];
+    for (const path of [picture, body]) {
+      expect(path.every((x) => x >= -1e-9)).toBe(true);
+      expect(turns(path)).toBe(1);
+      expect(path.at(-1)).toBeCloseTo(0);
+    }
+    expect(frames.every((f) => Math.abs(f.picture.y) < 1e-9)).toBe(true);
+    expect(picture[0]).toBeGreaterThan(0.05);
+    expect(picture[8]).toBeGreaterThan(0.02);
+    for (const x of body.slice(0, last)) expect(x).toBeCloseTo(0.04);
+    // A hit of a strike still shakes to both sides.
+    expect(turns(playBlows(every(1, [hit('roundhouse', 95, 12)]), 30).map((f) => f.picture.x))).toBeGreaterThan(2);
+    for (const f of playBlows(beam, 90, 0)) {
+      for (const move of [f.picture.x, f.picture.y, f.body]) expect(move).toBeCloseTo(0, 9);
+    }
   });
 });
 

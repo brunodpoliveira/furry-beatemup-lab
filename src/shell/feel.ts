@@ -39,6 +39,8 @@ export interface FeelCue {
   readonly strength: Strength | null;
   /** The ticks that the body stays white or tinted. 0: no flash. */
   readonly flashTicks: number;
+  /** The star of this blow has no white first drawing, and it is smaller: a blow with no flash, and each later hit of a beam. */
+  readonly small: boolean;
   /** The ticks of the hit stop. The body shakes in them. */
   readonly stopTicks: number;
   /** One more hit of the same move, soon after the last one. A beam gives many. It is a rumble, not a new blow. */
@@ -53,10 +55,21 @@ export interface FeelCue {
 
 /** No shake is longer than this. */
 export const MAX_SHAKE_TICKS = 20;
-/** A second hit of the same move in fewer ticks than this is a repeat, and it gives no new flash. */
+/** A second hit of the same move in fewer ticks than this is a repeat. */
 export const REPEAT_TICKS = 12;
-/** The body in a beam gets no new flash for this time. So it becomes white at most 3 times in each second (rule L17). */
-const BEAM_FLASH_TICKS = 20;
+/**
+ * The flash limit of one body (rule L17), in ticks. Proposal, not confirmed by Bruno. A body gets at most `most` flashes in each
+ * `window`. A blow gets a flash only when the last one is as old as its gap: the strong hits get the flashes of a fast combo.
+ */
+export const FLASH_LIMIT = {
+  window: 60,
+  most: 3,
+  /** For a hit, by its strength. */
+  gap: { light: 40, medium: 40, heavy: 12, special: 12, hyper: 12 } satisfies Readonly<Record<Strength, number>>,
+  /** For one more hit or guard of the same beam. */
+  beamGap: 20,
+  guardGap: 12,
+} as const;
 
 /** The damage adds at most `DAMAGE_PART`. It is less than one step of this table, so a stronger move is always stronger. */
 const BASE_POWER: Readonly<Record<Strength, number>> = { light: 150, medium: 320, heavy: 500, special: 670, hyper: 840 };
@@ -66,6 +79,12 @@ const FLASH: Readonly<Record<Strength, number>> = { light: 2, medium: 3, heavy: 
 const GUARD_FLASH = 3;
 /** An armored hit has this part of the power of a normal hit. */
 const ARMOR_PART = 0.6;
+/** The body in a beam leans away from it by this much in metres. */
+const BEAM_LEAN = 0.04;
+/** The lean holds for this many ticks after each hit. It is longer than the time between two hits of a beam. */
+const BEAM_HOLD_TICKS = 8;
+/** Then the body comes back in this many ticks. */
+const BEAM_BACK_TICKS = 6;
 /** The time of the flinch of an armored body in ticks, and its size in metres for a power of 0 and of 1000. */
 export const FLINCH_TICKS = 8;
 const FLINCH_SIZE = [0.05, 0.12] as const;
@@ -164,6 +183,17 @@ function sendOf(events: readonly GameEvent[], target: number, move: Move): 'laun
   return hits.some((h) => h?.launch) ? 'launch' : null;
 }
 
+/** True when a new blow gives its body a flash. `recent` holds the cues of at least the last `FLASH_LIMIT.window` ticks. */
+function getsFlash(move: Move, target: number, guarded: boolean, tick: number, recent: readonly FeelCue[]): boolean {
+  const { window, most, gap, beamGap, guardGap } = FLASH_LIMIT;
+  const flashes = recent.filter((c) => c.fighter === target && c.flashTicks > 0 && tick - c.tick < window);
+  if (flashes.length >= most) return false;
+  const inBeam = move.beam !== null && recent.some((c) => c.fighter === target && c.moveId === move.id && (c.kind === 'hit' || c.kind === 'guard'));
+  const wait = inBeam ? beamGap : guarded ? guardGap : gap[move.strength];
+  // The tint of a guard is no white flash, so only a blow of the same move waits for it.
+  return !flashes.some((c) => (c.kind === 'hit' || c.moveId === move.id) && tick - c.tick < wait);
+}
+
 /**
  * The cues that start on this tick. `state` is the state after the tick. `before` is `trackProjectiles` of the state before it.
  * `recent` holds the cues of the last ticks. It tells a new blow from one more hit of a beam.
@@ -173,7 +203,7 @@ export function feelCues(
 ): FeelCue[] {
   const cues: FeelCue[] = [];
   const tracks = withSpawned(before, events, state, ctx);
-  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false, beam: false, armor: false, armorLeft: null } as const;
+  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, small: false, stopTicks: 0, repeat: false, beam: false, armor: false, armorLeft: null } as const;
   for (const { name, detail } of events) {
     const move = ctx.moveById.get(String(detail.moveId));
     if (name === 'hit' || name === 'guarded') {
@@ -187,15 +217,18 @@ export function feelCues(
       const full = hitPower(strength, Number(guarded ? detail.chip : detail.damage), guarded);
       const power = armor ? Math.round(full * ARMOR_PART) : full;
       const same = recent.filter((c) => c.moveId === move.id && c.fighter === target.id && (c.kind === 'hit' || c.kind === 'guard'));
-      const flashGap = move.beam ? BEAM_FLASH_TICKS : REPEAT_TICKS;
+      const flash = !armor && getsFlash(move, target.id, guarded, state.tick, [...recent, ...cues]);
+      const repeat = same.some((c) => state.tick - c.tick < REPEAT_TICKS);
       const cue: FeelCue = {
         kind: guarded ? 'guard' : 'hit', tick: state.tick, ticks: shakeTicks(power),
         at: contactPoint(attacker, target, move, tracks, ctx), fighter: target.id, power,
         dir: target.pos.x === attacker.pos.x ? attacker.facing : target.pos.x > attacker.pos.x ? 1 : -1,
         moveId: move.id, strength,
-        flashTicks: armor || same.some((c) => c.flashTicks > 0 && state.tick - c.tick < flashGap) ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
+        flashTicks: !flash ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
+        // The star of a beam burns with one size, so only the body gets the later flashes.
+        small: !flash || (move.beam !== null && repeat),
         stopTicks: Number(detail.hitStop),
-        repeat: same.some((c) => state.tick - c.tick < REPEAT_TICKS),
+        repeat,
         beam: move.beam !== null,
         armor, armorLeft: moveArmor ? Number(detail.armorLeft) : null,
       };
@@ -261,8 +294,13 @@ export function shakeAt(cues: readonly FeelCue[], tick: number, percent = 100): 
     const age = ageOf(c, tick, c.ticks);
     if (age === null) continue;
     const size = (shakeSize(c.power) * (c.repeat ? 0.5 : 1) * (1 - age / c.ticks) * percent) / 100;
-    if (size <= most) continue;
+    // A beam moves the picture one time, and the picture comes back slowly. A new move for each hit makes it vibrate.
+    if (size <= most || (c.beam && c.repeat)) continue;
     most = size;
+    if (c.beam) {
+      best = { x: size * (c.dir || 1), y: 0 };
+      continue;
+    }
     // The first move goes with the blow. Two different speeds keep the path from being a line.
     best = { x: size * Math.cos(age * 1.9) * (c.dir || 1), y: size * 0.6 * Math.sin(age * 2.6 + 0.8) };
   }
@@ -285,6 +323,14 @@ export function bodyFeel(cues: readonly FeelCue[], fighter: number, tick: number
   let shakeX = 0;
   for (const c of cues) {
     if (c.fighter !== fighter || (c.kind !== 'hit' && c.kind !== 'guard')) continue;
+    if (c.beam) {
+      // The body leans away from the beam, and it stays there until the hits end.
+      const held = ageOf(c, tick, BEAM_HOLD_TICKS + BEAM_BACK_TICKS);
+      const lean = held === null ? 0 : BEAM_LEAN * Math.min(1, (BEAM_HOLD_TICKS + BEAM_BACK_TICKS - held) / BEAM_BACK_TICKS);
+      if (held !== null) shakeX = ((c.dir || 1) * lean * percent) / 100;
+      if (ageOf(c, tick, c.flashTicks) !== null) flash = c.kind;
+      continue;
+    }
     if (c.armor) {
       // One lean away from the blow, and back. A normal hit shakes the body to both sides.
       const leaned = ageOf(c, tick, FLINCH_TICKS);
@@ -427,8 +473,8 @@ function stepRig(rig: Rig, goal: Aim, shake: Shake, tilt: { sin: number; cos: nu
 
 // --- the whole feel of the page --------------------------------------------------------------------------------
 
-/** Longer than each time in this module. An older cue changes nothing. */
-const KEEP_TICKS = 40;
+/** The longest time in this module: a flash counts for the flash limit. An older cue changes nothing. */
+const KEEP_TICKS = FLASH_LIMIT.window;
 
 export interface Feel {
   /** Takes the events of one tick, and the state after it. Call it one time for each tick. Gives the new cues. */
