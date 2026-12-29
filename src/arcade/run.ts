@@ -2,7 +2,7 @@
 
 import { hashState } from '../core/index.ts';
 import { createCabinet, stepCabinet } from './cabinet.ts';
-import { firstRecord, type CoinMode } from './data.ts';
+import { firstRecord, setupTicks, type CoinMode } from './data.ts';
 import { makeDemoPilot } from './pilot.ts';
 import { makeCabinetPlayer } from './player.ts';
 import { effectiveContext } from './readout.ts';
@@ -55,9 +55,10 @@ export interface ArcadeRun {
 
 /** The longest time of a good run: the full power-on, and for each game the attract loop and each phase to its limit. The data of `ctx` has the settings. */
 export function tickLimit(ctx: ArcadeContext, games: number): number {
-  const { powerOn, attract, select, game, initials } = ctx.data;
+  const { powerOn, attract, select, play, game, initials } = ctx.data;
   const loop = attract.pages.reduce((sum, page) => sum + page.ticks, 0);
-  const oneGame = loop + selectCount(ctx) * select.countTicks + game.ticks + game.timeUpTicks + game.gameoverTicks + initials.ticks;
+  const setup = play.setup ? setupTicks(ctx.data) : 0;
+  const oneGame = loop + selectCount(ctx) * select.countTicks + setup + game.ticks + game.timeUpTicks + game.gameoverTicks + initials.ticks;
   return powerOn.logoTicks + powerOn.selftestTicks + powerOn.noticeTicks + games * oneGame;
 }
 

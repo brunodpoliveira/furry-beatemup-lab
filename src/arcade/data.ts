@@ -17,6 +17,8 @@ export const SETTING_ROWS = [
   'input-mode', 'game-speed', 'mode-select', 'turbo-ticks', 'turbo2-ticks', 'game-time', 'opponent', 'opponent-action', 'meter-at-start',
   'meter-mode', 'factory-settings',
 ] as const;
+/** The rows of the setup step after the fighter pick. */
+export const SETUP_ROWS = ['mode', 'speed'] as const;
 export const LAYOUT_IDS = ['arrows', 'classic', 'custom'] as const;
 export const STICK_INPUTS = ['up', 'down', 'left', 'right'] as const;
 /** The inputs of a key layout, in their order on a page. */
@@ -75,6 +77,8 @@ const WordsSchema =z.strictObject({
   }),
   /** `page` shows when the roster has more than one page. */
   select: z.strictObject({ title: word, count: word, page: word }),
+  /** The words of the choices are those of GAME SETTINGS. */
+  setup: z.strictObject({ title: word, count: word, help: word, rows: rowsOf(SETUP_ROWS) }),
   playing: z.strictObject({ score: word, time: word, best: word, timeUp: word }),
   gameover: z.strictObject({ title: word, score: word }),
   initials: z.strictObject({ title: word, rank: word, score: word }),
@@ -149,6 +153,7 @@ export const ArcadeSchema = z.strictObject({
     speed: z.enum(SPEEDS),
     /** True: the player picks the input mode and the speed before each game, while a count goes down from `setupCountFrom`. */
     setup: z.boolean(),
+    /** One count has `select.countTicks` ticks. */
     setupCountFrom: pos,
     /** The ticks of the game in one real second. */
     speeds: z.strictObject({ normal: z.literal(TICK_HZ), turbo: pos, turbo2: pos }),
@@ -191,6 +196,7 @@ export type InputMode = (typeof INPUT_MODES)[number];
 export type SpeedId = (typeof SPEEDS)[number];
 export type SelftestRow = (typeof SELFTEST_ROWS)[number];
 export type ServiceRow = (typeof SERVICE_ROWS)[number];
+export type SetupRow = (typeof SETUP_ROWS)[number];
 export type SettingRow = (typeof SETTING_ROWS)[number];
 export type ScoreRow = Readonly<z.infer<typeof ScoreRowSchema>>;
 export type Counts = Readonly<z.infer<typeof CountsSchema>>;
@@ -262,6 +268,16 @@ export function checkArcade(raw: unknown, content: Pick<ContentBundle, 'fighters
 export function checkStored(raw: unknown, data: ArcadeData): Checked<StoredRecord> {
   const result = storedSchema(data).safeParse(raw);
   return result.success ? { value: result.data, problems: [] } : { value: null, problems: [z.prettifyError(result.error)] };
+}
+
+/** The longest time of the setup step. */
+export function setupTicks({ play, select }: Pick<ArcadeData, 'play' | 'select'>): number {
+  return play.setupCountFrom * select.countTicks;
+}
+
+/** The count of the setup step after this number of its ticks. */
+export function setupCountLeft(ticks: number, { play, select }: Pick<ArcadeData, 'play' | 'select'>): number {
+  return play.setupCountFrom - Math.floor(ticks / select.countTicks);
 }
 
 /** The record of a new cabinet. */

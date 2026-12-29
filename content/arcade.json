@@ -121,6 +121,15 @@
       ]
     },
     "select": { "title": "SELECT YOUR FIGHTER", "count": "TIME", "page": "PAGE {page}/{pages}" },
+    "setup": {
+      "title": "SET UP YOUR GAME",
+      "count": "TIME",
+      "help": "STICK - CHANGE   ATTACK - START",
+      "rows": [
+        { "id": "mode", "label": "MODE" },
+        { "id": "speed", "label": "SPEED" }
+      ]
+    },
     "playing": { "score": "SCORE", "time": "TIME", "best": "BEST", "timeUp": "TIME UP" },
     "gameover": { "title": "GAME OVER", "score": "SCORE" },
     "initials": { "title": "ENTER YOUR NAME", "rank": "RANK", "score": "SCORE" },

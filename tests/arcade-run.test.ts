@@ -158,7 +158,7 @@ describe('the run', () => {
   });
 
   it('has a tick limit above the time of a good run', () => {
-    expect(tickLimit(full, 2)).toBe(630 + 2 * (2640 + selectCount(full) * 60 + 3720 + 240 + 1800));
+    expect(tickLimit(full, 2)).toBe(630 + 2 * (2640 + selectCount(full) * 60 + 600 + 3720 + 240 + 1800));
     expect(free.ticks).toBeLessThan(tickLimit(ctx, 2));
   });
 
@@ -219,7 +219,7 @@ describe('the checks', () => {
 
   it('order: find a phase that cannot come after the one before it', () => {
     const trail = free.trail.filter((entry) => entry !== 'playing');
-    expect(checkOrder({ ...free, trail, state: { ...free.state, trail } }, ctx)).toContain('order: gameover came after select');
+    expect(checkOrder({ ...free, trail, state: { ...free.state, trail } }, ctx)).toContain('order: gameover came after setup');
   });
 
   it('order: find a run that does not start with the logo', () => {

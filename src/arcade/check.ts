@@ -1,14 +1,14 @@
 // The checks of one arcade run (docs/ARCADE.md, section 18). Each check gives a list of problems. An empty list is a good run.
 
 import { rankOf } from './cabinet.ts';
-import { firstRecord, type ArcadeData, type AttractPage, type Counts, type ScoreRow } from './data.ts';
+import { firstRecord, setupTicks, type ArcadeData, type AttractPage, type Counts, type ScoreRow } from './data.ts';
 import { CREDIT_USE_TICKS } from './player.ts';
 import { effectiveContext } from './readout.ts';
 import { selectCount } from './roster.ts';
 import { replayArcade, trailEntryOf, type ArcadeRun } from './run.ts';
-import type { ArcadeContext, CabinetEventDetails, CabinetEventName, TrailEntry } from './types.ts';
+import type { ArcadeContext, CabinetEventDetails, CabinetEventName, GameChoice, TrailEntry } from './types.ts';
 
-export interface PlayedGame {
+export interface PlayedGame extends GameChoice {
   readonly fighterId: string;
   readonly score: number;
   /** From 1, or 0 when the score is not in the table. */
@@ -24,21 +24,22 @@ function details<N extends CabinetEventName>(run: ArcadeRun, name: N): CabinetEv
 /** The finished games of a run, in their order. */
 export function gamesOf(run: ArcadeRun): PlayedGame[] {
   const out: PlayedGame[] = [];
-  let fighterId = '';
+  let started: CabinetEventDetails['game_started'] = { fighterId: '', inputMode: 'manual', speed: 'normal' };
   for (const event of run.events) {
-    if (event.name === 'game_started') fighterId = event.detail.fighterId;
-    if (event.name === 'game_finished') out.push({ fighterId, ...event.detail });
+    if (event.name === 'game_started') started = event.detail;
+    if (event.name === 'game_finished') out.push({ ...started, ...event.detail });
   }
   return out;
 }
 
-/** What can come after each entry of the trail: the table of section 3. A credit takes each page of the attract mode to the title. */
+/** What can come after each entry of the trail: the table of section 3. A credit takes each page of the attract mode to the title. `data` has the settings of the run. */
 function legalNext(entry: TrailEntry, paid: boolean, data: ArcadeData): readonly TrailEntry[] {
   switch (entry) {
     case 'logo': return ['selftest', 'title'];
     case 'selftest': return ['notice', 'title'];
     case 'notice': return ['title'];
-    case 'select': return ['playing'];
+    case 'select': return [data.play.setup ? 'setup' : 'playing'];
+    case 'setup': return ['playing'];
     case 'playing': return ['gameover'];
     case 'gameover': return ['initials', 'title'];
     case 'initials': return ['scores'];
@@ -55,7 +56,8 @@ function isPaidRun(run: ArcadeRun, data: ArcadeData): boolean {
   return (data.coins.modes.find((m) => m.id === run.coinMode)?.coinsPerCredit ?? 0) > 0;
 }
 
-export const checkOrder: Check = (run, { data }) => {
+export const checkOrder: Check = (run, ctx) => {
+  const { data } = effectiveContext(run, ctx);
   const problems: string[] = [];
   if (run.trail[0] !== 'logo') problems.push(`order: the run starts with ${run.trail[0]}, and not with logo`);
   for (const [i, to] of run.trail.entries()) {
@@ -74,6 +76,7 @@ function phaseLimit(entry: TrailEntry, paid: boolean, ctx: ArcadeContext): numbe
     case 'selftest': return data.powerOn.selftestTicks;
     case 'notice': return data.powerOn.noticeTicks;
     case 'select': return selectCount(ctx) * data.select.countTicks;
+    case 'setup': return setupTicks(data);
     case 'playing': return data.game.ticks + data.game.timeUpTicks;
     case 'gameover': return data.game.gameoverTicks;
     case 'initials': return data.initials.ticks;

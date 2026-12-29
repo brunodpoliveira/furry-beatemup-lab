@@ -5,11 +5,12 @@ import {
   countLeft, effectiveContext, secondsLeft,
   type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetState, type KeyRules, type SettingKey,
 } from '../../arcade/index.ts';
+import { setupCountLeft } from '../../arcade/data.ts';
 import { TICK_HZ, type StepContext } from '../../core/index.ts';
 import { DEFAULT_LAYOUT, LAYOUTS, RESERVED_KEYS } from '../input.ts';
 import { SOUND_NAMES, type Layer } from '../sound-cues.ts';
 
-export const CABINET_SOUNDS = ['coin', 'start', 'cursor', 'take', 'count', 'clock', 'time-up', 'game-over', 'letter', 'row-ok'] as const;
+export const CABINET_SOUNDS = ['coin', 'start', 'cursor', 'take', 'count', 'clock', 'time-up', 'game-over', 'letter', 'row-ok', 'refused'] as const;
 export type CabinetSoundName = (typeof CABINET_SOUNDS)[number];
 
 const KEY_RULES: KeyRules = { presets: LAYOUTS, defaultLayout: DEFAULT_LAYOUT, reserved: RESERVED_KEYS };
@@ -24,7 +25,7 @@ export function makeArcadeContext(
   return { data, core, sounds: [...gameSounds, ...CABINET_SOUNDS], keys: KEY_RULES, locked };
 }
 
-/** The last counts of the select screen that have a sound. */
+/** The last counts of the select screen and of the setup step that have a sound. */
 export const LOUD_COUNTS = 5;
 /** The last seconds of the game that have a sound. */
 export const LOUD_SECONDS = 10;
@@ -32,10 +33,15 @@ export const LOUD_SECONDS = 10;
 function eventSound(event: CabinetEvent): CabinetSoundName | null {
   switch (event.name) {
     case 'coin_in': return 'coin';
-    case 'cursor_moved': return 'cursor';
-    case 'fighter_taken': return 'take';
-    // The sound test plays its own sound.
-    case 'service_row': return event.detail.row === 'sound-test' ? null : 'take';
+    case 'cursor_moved':
+    case 'setup_changed': return 'cursor';
+    // With no setup step, the two events come on one tick and give one sound.
+    case 'fighter_taken':
+    case 'game_started': return 'take';
+    case 'service_row':
+      // The sound test plays its own sound.
+      if (event.detail.row === 'sound-test') return null;
+      return event.detail.value === 'refused' ? 'refused' : 'take';
     case 'initial_taken': return 'letter';
     case 'selftest_row': return 'row-ok';
     case 'time_up': return 'time-up';
@@ -56,6 +62,7 @@ export function cabinetSounds(events: readonly CabinetEvent[], state: CabinetSta
   }
   const { screen } = state;
   if (screen.phase === 'select' && screen.ticks % data.select.countTicks === 0 && countLeft(screen, ctx) <= LOUD_COUNTS) names.add('count');
+  if (screen.phase === 'setup' && screen.ticks % data.select.countTicks === 0 && setupCountLeft(screen.ticks, data) <= LOUD_COUNTS) names.add('count');
   if (screen.phase === 'playing' && !screen.timeUp && (data.game.ticks - screen.ticks) % TICK_HZ === 0 && secondsLeft(screen, data) <= LOUD_SECONDS) {
     names.add('clock');
   }
@@ -107,4 +114,9 @@ export const CABINET_RECIPES: Readonly<Record<CabinetSoundName, readonly Tone[]>
     { source: 'square', from: 784, to: 784, peak: 0.15, delay: 0.06, attack: 0.001, decay: 0.12 },
   ],
   'row-ok': [{ source: 'sine', from: 1050, to: 1050, peak: 0.3, attack: 0.002, decay: 0.09 }],
+  // A short, low buzz that goes down.
+  refused: [
+    { source: 'square', from: 139, to: 104, peak: 0.16, attack: 0.002, decay: 0.13 },
+    { source: 'triangle', from: 69, to: 52, peak: 0.45, attack: 0.002, decay: 0.15 },
+  ],
 };

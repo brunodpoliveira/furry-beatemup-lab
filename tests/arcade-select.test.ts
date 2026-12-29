@@ -112,7 +112,7 @@ describe('the count', () => {
     const p = new Select(contextOf(17)).press(RIGHT, DOWN);
     p.hold({}, 30 * 60 - 1 - p.screen.ticks);
     expect(p.screen.cursor).toBe(6);
-    expect(p.hold({}).state.screen).toMatchObject({ phase: 'playing', fighterId: idOf(6) });
+    expect(p.hold({}).state.screen).toMatchObject({ phase: 'setup', fighterId: idOf(6) });
   });
 });
 
