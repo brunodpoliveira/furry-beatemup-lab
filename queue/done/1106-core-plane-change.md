@@ -9,8 +9,8 @@ owns:
   - tests/core-plane-limits.test.ts
   - tests/*.test.ts
   - docs/CONTRACT.md
-depends: [1105-core-plane-buttons]
-merge: authorized
+depends:
+  - 1105-core-plane-buttons
 timeout_min: 120
 proof:
   - pnpm verify
@@ -19,6 +19,8 @@ proof:
   - pnpm fb run training-keys --seed 1
   - pnpm fb shots --shot plane-front 'p1=fox&p2=dummy&seed=1&skip=30' --play 'tap:KeyE wait:40'
   - pnpm fb shots --shot plane-back 'p1=fox&p2=dummy&seed=1&skip=30' --play 'tap:KeyE wait:40 tap:KeyQ wait:40 tap:KeyQ wait:40'
+merge: authorized
+requeued: 1
 ---
 
 ## Goal
@@ -29,7 +31,11 @@ A free fighter changes its plane with one of the two buttons: 3 ticks of startup
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The PC had too little memory, and the first run stopped in its last `pnpm verify`, after its pictures. No verify result and no report are there.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts d6fa8a0`. It writes the 6 files of the commit `d6fa8a0`, and it names each file that has a newer change in `main`.
+- Then read `git show d6fa8a0` and compare it with each acceptance item. Finish what is missing. Do not design the finished parts again.
+- Then run each proof command again, and write the full report. The old pictures are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1106-core-plane-change/shots/`.
+- Start from `main`. The command above is the one way to bring the old work back.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as the two tasks `7` and `8`, and the sections before it give each rule and each table.
 - The task `1105-core-plane-buttons` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1105-core-plane-buttons/` (the newest folder, `builder-report.md`).
 
@@ -115,3 +121,10 @@ Part 3 (the page proof, from task 10 of the design text):
 - For this task only, the lead gives you `docs/CONTRACT.md`. The task `1101-core-plane-contract` wrote "core, not yet" in the column "Emitted by" for the events that no code sends yet. Your task sends `plane_change_started`, `plane_changed`, `plane_change_ended` and `plane_change_refused`: write the module there. Also add a row or a word for each new file of `src/core/` that this task makes.
 
 ## Open questions
+
+## Runner report (2026-12-29T19:03:45.106Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-155951-verify-70807 (233.3 s, 366.0 CPU s))
+- Run folder: runs/task-1106-core-plane-change/20261229-154427
+- Time: 19.3 min. Tokens: 2.56 M.
