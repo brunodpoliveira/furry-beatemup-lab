@@ -579,6 +579,34 @@ export function circleBundle(fighters?: ContentBundle['fighters']): ContentBundl
   return testBundle({ moves: [...testMoves(), ...circleMoves()], ...(fighters ? { fighters } : {}) });
 }
 
+/**
+ * The hypers with one QCF and two buttons (GDD, section 7: "The input of a hyper"), and the moves that their tests need.
+ * `h-quick` is a special that is short, and `h-poke` is a normal that cancels into a special and not into a hyper.
+ */
+export function hyperMoves(): Move[] {
+  const hyper = { group: 'hyper', strength: 'hyper', chainStep: null, cancels: [], freezeTicks: 30, meterCost: 1000 } satisfies Partial<Move>;
+  const special = { group: 'special', strength: 'special', chainStep: null } satisfies Partial<Move>;
+  return [
+    testMove({ ...hyper, id: 'h-strike', name: 'Hyper strike', hyperKind: 'martial', input: { motion: 'qcf', buttons: ['lp', 'mp'] } }),
+    testMove({
+      ...hyper, id: 'h-grab', name: 'Hyper grab', hyperKind: 'grab', type: 'grab', input: { motion: 'qcf', buttons: ['lk', 'mk'] }, active: 1, hits: [],
+      grab: { rangeTmm: 9000, depthTmm: 3000, damage: 100, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 } },
+    }),
+    testMove({ ...hyper, id: 'h-strong', name: 'Hyper strong', input: { motion: 'qcf', buttons: ['hp', 'hk'] }, freezeTicks: 45, meterCost: 2000 }),
+    testMove({ ...special, id: 'h-palm', name: 'Hyper palm', input: { motion: 'qcf', buttons: ['mp'] }, cancels: [] }),
+    testMove({ ...special, id: 'h-quick', name: 'Hyper quick', input: { motion: 'qcf', buttons: ['hk'] }, cancels: [] }),
+    testMove({
+      id: 'h-poke', name: 'Hyper poke', input: { motion: 'none', buttons: ['hk'] }, chainStep: 6,
+      cancels: [{ into: 'special', on: ['hit'], fromFrame: 5, toFrame: 14 }],
+    }),
+  ];
+}
+
+/** The test bundle with `hyperMoves`. `more` are moves of one test. */
+export function hyperBundle(more: readonly Move[] = [], fighters?: ContentBundle['fighters']): ContentBundle {
+  return testBundle({ moves: [...testMoves(), ...hyperMoves(), ...more], ...(fighters ? { fighters } : {}) });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }

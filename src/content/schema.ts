@@ -30,6 +30,8 @@ export const MOTIONS = ['none', 'forward', 'qcf', 'qcb', 'rise', 'qcf-qcf', 'cha
 /** chain: a normal of the same stance with a higher chainStep that this chain did not use. The others name a move group, or the jump. */
 export const CANCEL_TARGETS = ['chain', 'command', 'special', 'hyper', 'jump'] as const;
 export const CANCEL_CAUSES = ['hit', 'guard', 'whiff'] as const;
+/** The kinds of a hyper. A kind is a word for the design and the displays: no core rule reads it. */
+export const HYPER_KINDS = ['beam', 'beatdown', 'grab', 'martial'] as const;
 
 // --- rules.json ------------------------------------------------------------------------------------------------
 
@@ -83,7 +85,7 @@ export const RulesSchema = z.strictObject({
     historySize: pos,
     /**
      * The other buttons of a move with two or more buttons can come this number of ticks after the first one.
-     * Then the move replaces the normal of the first button. 0: all the buttons must come on the same tick.
+     * Then the move replaces the normal, the command move or the special of the first button. 0: all the buttons must come on the same tick.
      */
     multiPressTicks: nat,
   }),
@@ -266,6 +268,8 @@ export const MoveSchema = z.strictObject({
   name: z.string().min(1),
   type: z.enum(MOVE_TYPES),
   group: z.enum(MOVE_GROUPS),
+  /** The kind of a hyper, for the move list, the bots and the build mode. Only for the group "hyper". */
+  hyperKind: z.enum(HYPER_KINDS).optional(),
   /** The class for hit stop and meter gain. */
   strength: z.enum(STRENGTHS),
   stance: z.enum(['ground', 'air']),
@@ -288,6 +292,7 @@ export const MoveSchema = z.strictObject({
   airRecovery: nat.optional(),
   /** The screen freeze before the first frame. Only a hyper has one. */
   freezeTicks: nat,
+  /** The points of a hyper. `HYPER_COSTS` in check.ts has the costs, each with its freeze. */
   meterCost: nat,
   /** The hit windows of a strike or a rush. Empty for the other types. */
   hits: z.array(HitSchema),

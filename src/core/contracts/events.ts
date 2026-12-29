@@ -20,6 +20,7 @@ export const EVENT_NAMES = [
   'move_recovery',
   'move_ended',
   'freeze_started',
+  'meter_short',
   'warped',
   'buff_started',
   'buff_ended',

@@ -160,7 +160,7 @@ describe('the hold of a grab', () => {
     if (!player || !dummy) throw new Error('no fighters');
     dummy.pos.x = player.pos.x + 9000;
     player.status = 'move';
-    player.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    player.move = { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     const states: GameState[] = [];
     const events: GameEvent[] = [];
     for (let i = 0; i < 200 && state.fighters[PLAYER]?.status === 'move'; i++) {

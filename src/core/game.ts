@@ -39,6 +39,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     hitStop: 0,
     health: def.health,
     meter: 0,
+    meterShortTick: -1,
     move: null,
     moveFromRun: 0,
     waitTicks: 0,
@@ -68,7 +69,7 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
   player.inputMode = config.playerInputMode ?? 'manual';
   player.meter = clamp(config.playerMeter ?? 0, 0, bars * barPoints);
   return {
-    version: 12,
+    version: 13,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),
@@ -90,7 +91,9 @@ function copyFighter(f: FighterState): FighterState {
     ...f,
     pos: { ...f.pos },
     vel: { ...f.vel },
-    move: move === null ? null : { ...move, hitLog: move.hitLog.map((h) => ({ ...h })) },
+    move: move === null ? null : {
+      ...move, hitLog: move.hitLog.map((h) => ({ ...h })), buttons: move.buttons.slice(), openGroups: move.openGroups.slice(),
+    },
     buff: buff === null ? null : { ...buff },
     chainUsed: f.chainUsed.slice(),
     combo: { ...f.combo },

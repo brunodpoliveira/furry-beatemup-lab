@@ -584,7 +584,7 @@ describe('bruiser in play: the armor (sections 5.1 and 5.2 of the design)', () =
     // The kick is on its last startup frame.
     const kick = move('roundhouse');
     Object.assign(sim.dummy, {
-      status: 'move', statusTicks: kick.startup, move: { moveId: kick.id, frame: kick.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
+      status: 'move', statusTicks: kick.startup, move: { moveId: kick.id, frame: kick.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
     });
     sim.dummy.pos.x = sim.f.pos.x + 12000;
     sim.settle();

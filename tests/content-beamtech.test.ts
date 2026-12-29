@@ -481,7 +481,7 @@ class Sim {
   strikeNow(m: Move): void {
     Object.assign(this.dummy, {
       control: 'player', status: 'move', statusTicks: m.startup,
-      move: { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
+      move: { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
     });
   }
 }

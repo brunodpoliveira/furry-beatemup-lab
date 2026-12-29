@@ -89,7 +89,7 @@ class Sim {
     const m = this.ctx.moveById.get(moveId)!;
     Object.assign(f, {
       status: 'move', statusTicks: m.startup,
-      move: { moveId, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
+      move: { moveId, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
     });
   }
 

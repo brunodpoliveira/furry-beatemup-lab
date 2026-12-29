@@ -49,7 +49,7 @@ function gapsOf(m: Move, attackerId: string, targetId: string, distance: number)
   dummy.pos.x = player.pos.x + player.facing * distance;
   dummy.pos.z = player.pos.z;
   Object.assign(player, {
-    status: 'move', statusTicks: m.startup, move: { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
+    status: 'move', statusTicks: m.startup, move: { moveId: m.id, frame: m.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
   });
   const { holdTicks = 0, pull } = m.grab ?? {};
   const gaps: number[] = [];
