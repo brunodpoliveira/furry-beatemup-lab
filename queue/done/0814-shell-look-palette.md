@@ -28,7 +28,11 @@ A pure module finds at most 8 base colors in the texture of a model, and the mat
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The first run made the complete work, its verify is CLEAN, and five of the six items pass. Item 6 was open, because the load of the PC made some samples longer than 50 ms.
+- Start from `main`, and bring back the seven files of the first run. They are in the commit `6b60050` of this repo: `git show 6b60050:<path>` gives the text of a file. Write each file with the same text. Do not design the work again.
+- Then check that `git diff 6b60050 -- src/shell/rig/palette.ts src/shell/rig/toon.ts src/shell/rig/mesh-file.ts src/shell/rig/model.ts src/shell/view.ts tests/shell-rig-palette.test.ts tests/shell-rig-outline.test.ts` is empty. If `main` has a newer change in one of these files, keep that change too, and say so in the report.
+- Item 6 is about the work of the main thread, not about the wait for the processor. The lead wrote a tool for it, and the limit stays 50 ms. Run it in the folder of your worktree: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/tools/palette-time.ts`. It takes about 20 s, and it reads the 18 model files. On the code of the first run it gave `PASS: the longest of 54 first calls is 39.7 ms (dragon), the limit is 50 ms`. Put your result in the report.
+- The report of the first run is `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0814-shell-look-palette/20261229-042822/builder-report.md`, and its pictures are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0814-shell-look-palette/shots/`. The lead looked at the 16 models with both color sets, and they are good. They show the same code, so name them in the report, and make only the pictures of the proof lines again.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/LOOK.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
 - The task `0811-shell-look-outline` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0811-shell-look-outline/` (the newest folder, `builder-report.md`).
 - The task `0812-shell-look-pixels` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0812-shell-look-pixels/` (the newest folder, `builder-report.md`).
@@ -88,3 +92,10 @@ The acceptance items, from the design text:
 - Run folder: runs/task-0814-shell-look-palette/20261229-042822
 - Time: 40.3 min. Tokens: 8.68 M.
 - The branch task/0814-shell-look-palette stays for review.
+
+## Runner report (2026-12-29T09:02:09.914Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-055856-verify-947083 (193.2 s, 362.7 CPU s))
+- Run folder: runs/task-0814-shell-look-palette/20261229-054724
+- Time: 14.8 min. Tokens: 3.31 M.
