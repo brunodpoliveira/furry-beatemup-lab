@@ -82,3 +82,10 @@ The acceptance items, from the design text:
 - The setting is in `src/shell/look/settings.ts`, as the dot of task `0812`. It also has an option in the address, `twos=0`, on the two pages. Read how `0812` added `dot=`: `src/shell/hook.ts` reads it, and `tests/shell-input.test.ts` compares all options.
 
 ## Open questions
+
+## Runner report (2026-12-29T13:35:35.499Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-103219-verify-1112958 (196.2 s, 353.0 CPU s))
+- Run folder: runs/task-0823-shell-anim-twos/20261229-100531
+- Time: 30.1 min. Tokens: 6.77 M.
