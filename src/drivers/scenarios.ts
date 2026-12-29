@@ -166,8 +166,8 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: 'easy-keys',
     description: 'Task 0711: the easy mode of each style. Each chord with each stick slot, and repeated presses of lp for the auto lists.',
-    // The script takes about 12,800 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
-    ticks: 225 * TICK_HZ,
+    // The script takes about 14,900 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+    ticks: 260 * TICK_HZ,
     driver: makeEasyDriver(1),
     makeDriver: makeEasyDriver,
     check: (result) => checkEasy(result, rosterContent()),

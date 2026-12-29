@@ -38,6 +38,11 @@ describe('the training driver', () => {
     expect(result.inputs.at(-1)?.tick ?? 0).toBeLessThanOrEqual(scenario.ticks - 300);
   });
 
+  // On these seeds the combo has a slow shot. The motion of the hyper came too early for it, and the hyper did not start.
+  it.each([9, 13, 14, 17, 19])('does the ground combo with a shot with seed %i', (seed) => {
+    expect(scenario.check?.(run(seed)) ?? ['no check']).toEqual([]);
+  });
+
   it.each(scenario.goldenSeeds ?? GOLDEN_SEEDS)('matches the stored golden hash of seed %i', (seed) => {
     expect(resultOf(seed).hash).toBe(stored[`${scenario.name}@${seed}`]);
   });

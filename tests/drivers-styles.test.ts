@@ -9,7 +9,7 @@ import {
 } from '../src/drivers/index.ts';
 import { cancelTicks, chainEnds, comboHypers, comboTicks, fullFormFits, fullTicks, linkSpecials, shortForm } from '../src/drivers/combos.ts';
 import { GROUND_COMBO, SHORT_HYPER } from '../src/drivers/holds.ts';
-import { checkStuck, STATUS_CAP } from '../src/drivers/keys.ts';
+import { checkStuck, checkTurns, STATUS_CAP } from '../src/drivers/keys.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
 import type { Move } from '../src/content/schema.ts';
@@ -105,6 +105,26 @@ describe('the key driver with a new style', () => {
     const events = result.events.filter((e) => !(e.name === 'grab_connected' && e.detail.moveId === lost));
     const { cannot = [] } = findScenario('training-keys-bear');
     expect(checkTrainingKeys({ ...result, events }, movesOf('bear'), cannot)).toContain(`${lost}: no hold`);
+  });
+
+  it('does the full turn of a grab with the guard button, and with no guard button in the startup of a jump', () => {
+    const { result } = play('bear');
+    const moves = movesOf('bear');
+    expect(checkTurns(result, moves)).toEqual([]);
+    const startup = result.events.find((e) => e.name === 'status_changed' && e.detail.fighter === PLAYER && e.detail.from === 'jumpstart' && e.detail.to === 'move')!;
+    const start = result.events.find((e) => e.name === 'move_started' && e.time === startup.time)!;
+    expect(moves.find((m) => m.id === start.detail.moveId)).toMatchObject({ type: 'grab', input: { motion: 'full' } });
+    const noFree = 'no grab came from a full turn with no guard button and the button 3 ticks after Up';
+    // A jump after the grab, or another time between Up and the button, is a failure.
+    const jumped: GameEvent = { time: start.time, name: 'jumped', detail: { fighter: PLAYER, vx: 0, kind: 'ground' } };
+    expect(checkTurns({ ...result, events: result.events.flatMap((e) => (e === start ? [e, jumped] : [e])) }, moves)).toEqual([noFree]);
+    const inputs = result.inputs.map((i) => (i.command.kind === 'input' && i.command.z === -1 && i.tick === start.time - 3 ? { ...i, tick: i.tick + 1 } : i));
+    expect(checkTurns({ ...result, inputs }, moves)).toEqual([noFree]);
+    // With no guard button in the whole run, the first way is missing.
+    const free = result.inputs.map((i) => (i.command.kind === 'input' ? { ...i, command: { ...i.command, buttons: 0 } } : i));
+    expect(checkTurns({ ...result, inputs: free }, moves)).toEqual(['no grab came from a full turn with the guard button']);
+    // A style with no such grab owes nothing.
+    expect(checkTurns({ events: [], inputs: [] }, movesOf('fox'))).toEqual([]);
   });
 });
 

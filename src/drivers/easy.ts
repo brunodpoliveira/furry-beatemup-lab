@@ -18,6 +18,8 @@ const AUTO_BUTTON: Button = 'lp';
 export const MIN_AUTO_HITS = 4;
 /** The longest time of the repeated presses. The longest one of the seeds 1 to 10 takes 234 ticks. */
 const AUTO_CAP = 600;
+/** The chord of the slot `up` on the ground comes this many ticks after the push to Up: on its tick, or in the startup of the jump. */
+const UP_LATE = [0, 3] as const;
 
 const CHORDS = ['special', 'hyper'] as const;
 const STANCES = ['ground', 'air'] as const;
@@ -40,6 +42,11 @@ function entryOf(part: EasyPart, chord: Chord, slot: EasySlot): string | undefin
   return part[chord][slot] ?? part[chord].neutral;
 }
 
+/** The ticks between the stick and the chord that a slot needs. Null: one case, and its ticks do not count. */
+function latesOf(stance: Stance, slot: EasySlot): readonly (number | null)[] {
+  return stance === 'ground' && slot === 'up' ? UP_LATE : [null];
+}
+
 // --- the driver -------------------------------------------------------------------------------------------------
 
 class EasyBot extends TrainingBot {
@@ -59,7 +66,7 @@ class EasyBot extends TrainingBot {
       ];
       const chords = STANCES.flatMap((stance) => CHORDS.flatMap((chord) => EASY_SLOTS
         .filter((slot) => entryOf(easy[stance], chord, slot) !== undefined)
-        .map((slot) => () => this.chordPart(stance, chord, slot))));
+        .flatMap((slot) => latesOf(stance, slot).map((late) => () => this.chordPart(stance, chord, slot, late ?? 0)))));
       for (const part of this.shuffle([...chords, () => this.autoPart()])) {
         yield* this.reset();
         yield* part();
@@ -69,19 +76,21 @@ class EasyBot extends TrainingBot {
   }
 
   /**
-   * The two buttons and the stick go down on the same tick, so the stick alone starts nothing.
-   * With the slot `up`, the guard button goes down too. No bot pushes Up without it outside a flight, and the slot does not read it.
+   * The two buttons go down `late` ticks after the stick. With 0, the stick alone starts nothing. With more, the slot is `up`, and the
+   * chord comes in the startup of the jump.
+   * In the air, the guard button goes down with the slot `up`, so the push gives no air jump. The slot does not read that button.
    */
-  private *chordPart(stance: Stance, chord: Chord, slot: EasySlot): Script {
+  private *chordPart(stance: Stance, chord: Chord, slot: EasySlot, late: number): Script {
     if (stance === 'air') {
       yield* this.press(['jump']);
-      yield* this.until(() => this.player.status === 'air');
+      yield* this.untilAir();
       yield* this.wait(this.int(2, 12));
     }
     const x = slot === 'side' ? this.pick<Sign>([-1, 1]) : 0;
     const z = slot === 'up' ? -1 : slot === 'down' ? 1 : 0;
     const buttons = this.ctx.content.rules.easy[chord];
-    yield* this.hold(x, z, slot === 'up' ? [...buttons, 'guard'] : buttons, this.int(1, 2));
+    if (late > 0) yield* this.hold(x, z, [], late);
+    yield* this.hold(x, z, slot === 'up' && stance === 'air' ? [...buttons, 'guard'] : buttons, this.int(1, 2));
     yield* this.hold(0, 0, []);
   }
 
@@ -164,26 +173,43 @@ export function autoPlays(result: SimResult, content: RosterContent): AutoPlay[]
   return easyStyles(content).map((s) => autoPlay(s, eventsOf(result, s.fighter)));
 }
 
+interface ChordPress {
+  readonly chord: Chord;
+  readonly slot: EasySlot;
+  /** The ticks since the push to Up, or null when the stick is not at Up. */
+  readonly late: number | null;
+}
+
 /** The ticks at which the player pressed the two buttons of a chord together, with the chord and the slot of the stick. */
-function chordPresses(result: SimResult, content: RosterContent): Map<number, { chord: Chord; slot: EasySlot }> {
-  const presses = new Map<number, { chord: Chord; slot: EasySlot }>();
+function chordPresses(result: SimResult, content: RosterContent): Map<number, ChordPress> {
+  const presses = new Map<number, ChordPress>();
   let before = 0;
+  let up: number | null = null;
   for (const { tick, command } of result.inputs) {
     if (command.kind !== 'input' || command.fighter !== PLAYER) continue;
     const { x, z, buttons } = command;
     const added = buttons & ~before;
     before = buttons;
+    up = z < 0 ? up ?? tick : null;
     for (const chord of CHORDS) {
       if (!content.rules.easy[chord].every((b) => (added & (1 << BUTTON_ORDER.indexOf(b))) !== 0)) continue;
-      presses.set(tick, { chord, slot: x !== 0 ? 'side' : z < 0 ? 'up' : z > 0 ? 'down' : 'neutral' });
+      presses.set(tick, { chord, slot: x !== 0 ? 'side' : z < 0 ? 'up' : z > 0 ? 'down' : 'neutral', late: up === null ? null : tick - up });
     }
   }
   return presses;
 }
 
+/** True: the player jumps from the ground after event `i`, before the next reset by command. */
+function jumpsAfter(events: readonly GameEvent[], i: number): boolean {
+  const next = events.slice(i).find(({ name, detail }) => (name === 'training_reset' && detail.cause === 'command')
+    || (name === 'jumped' && detail.fighter === PLAYER && detail.kind === 'ground'));
+  return next?.name === 'jumped';
+}
+
 /**
  * The failures of one finished run. Each entry of each table must start: a special and a hyper on the tick of its chord, with its slot
- * and with its `easy` key, and the auto entries as `entryStarted` says. Repeated presses must give `MIN_AUTO_HITS` hits.
+ * and with its `easy` key, and the auto entries as `entryStarted` says. The slot `up` on the ground must start its move for each time
+ * of `UP_LATE`, and no jump comes. Repeated presses must give `MIN_AUTO_HITS` hits.
  */
 export function checkEasy(result: SimResult, content: RosterContent): string[] {
   const failures: string[] = [];
@@ -203,12 +229,15 @@ export function checkEasy(result: SimResult, content: RosterContent): string[] {
         for (const slot of EASY_SLOTS) {
           const moveId = entryOf(part, chord, slot);
           if (moveId === undefined) continue;
-          const started = events.some(({ name, time, detail }) => {
-            const press = presses.get(time);
-            return name === 'move_started' && detail.fighter === PLAYER && detail.moveId === moveId && detail.easy === chord
-              && press?.chord === chord && press.slot === slot;
-          });
-          if (!started) failures.push(`${s.style.id}: ${stance}.${chord}.${slot}: ${moveId} did not start with easy "${chord}"`);
+          for (const late of latesOf(stance, slot)) {
+            const started = events.some(({ name, time, detail }, i) => {
+              const press = presses.get(time);
+              return name === 'move_started' && detail.fighter === PLAYER && detail.moveId === moveId && detail.easy === chord
+                && press?.chord === chord && press.slot === slot && (late === null || (press.late === late && !jumpsAfter(events, i)));
+            });
+            const when = late === null ? '' : `, ${late} ticks after Up`;
+            if (!started) failures.push(`${s.style.id}: ${stance}.${chord}.${slot}: ${moveId} did not start with easy "${chord}"${when}`);
+          }
         }
       }
       for (const entry of part.auto) {

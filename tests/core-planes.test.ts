@@ -75,8 +75,8 @@ describe('the names of the plane change', () => {
     expect(NEW_STATUSES.filter((status) => isFree({ ...f, status }))).toEqual(['crouch']);
   });
 
-  it('has a jump startup of 0 in the rules, and permits 0 to 10', () => {
-    expect(real.content.rules.movement.jumpStartTicks).toBe(0);
+  it('has a jump startup of 4 in the rules, and permits 0 to 10', () => {
+    expect(real.content.rules.movement.jumpStartTicks).toBe(4);
     const accepts = (jumpStartTicks: number): boolean => {
       const rules = testRules();
       return RulesSchema.safeParse({ ...rules, movement: { ...rules.movement, jumpStartTicks } }).success;
@@ -84,13 +84,14 @@ describe('the names of the plane change', () => {
     expect([-1, 0, 4, 10, 11, 1.5].filter(accepts)).toEqual([0, 4, 10]);
   });
 
-  it('has a new value in 700 ticks of the scenario training only in a plane change or a crouch of the player: no rule sets another one yet', () => {
+  it('has a new value in 700 ticks of the scenario training only in a plane change, a crouch or a jump startup of the player: no rule sets another one yet', () => {
     const scenario = SCENARIOS.find((s) => s.name === 'training');
     if (!scenario) throw new Error('no scenario training');
     const faults: string[] = [];
     let states = 0;
     let changing = 0;
     let crouching = 0;
+    let starting = 0;
     const check = (state: GameState): void => {
       states += 1;
       for (const f of state.fighters) {
@@ -100,7 +101,10 @@ describe('the names of the plane change', () => {
         // The bot has Down in its motions.
         const crouches = f.id === PLAYER && f.status === 'crouch' && f.grounded && f.input.held.z === 1;
         if (crouches) crouching += 1;
-        if ((NEW_STATUSES.includes(f.status) && !changes && !crouches) || (f.planeTo !== -1) !== changes || f.shoveTicks !== 0 || f.combo.shoves !== 0) {
+        // The bot jumps. The startup is on the ground.
+        const starts = f.id === PLAYER && f.status === 'jumpstart' && f.grounded;
+        if (starts) starting += 1;
+        if ((NEW_STATUSES.includes(f.status) && !changes && !crouches && !starts) || (f.planeTo !== -1) !== changes || f.shoveTicks !== 0 || f.combo.shoves !== 0) {
           faults.push(`tick ${state.tick}: fighter ${f.id} has ${f.status}, ${f.planeTo}, ${f.shoveTicks}, ${f.combo.shoves}`);
         }
       }
@@ -121,9 +125,11 @@ describe('the names of the plane change', () => {
     check(result.finalState);
     expect(faults).toEqual([]);
     expect(states).toBe(701);
-    // The run has a whole plane change, a crouch and a fight, so the check is not empty.
+    // The run has a whole plane change, a crouch, whole jump startups and a fight, so the check is not empty.
     expect(changing).toBeGreaterThanOrEqual(17);
     expect(crouching).toBeGreaterThan(0);
+    expect(starting).toBeGreaterThan(0);
+    expect(starting % real.content.rules.movement.jumpStartTicks).toBe(0);
     expect(result.events.some((e) => e.name === 'hit')).toBe(true);
   });
 });

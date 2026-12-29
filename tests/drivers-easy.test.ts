@@ -39,14 +39,25 @@ describe('the easy driver', () => {
     expect(first.inputs.at(-1)?.tick ?? 0).toBeLessThan(scenario.ticks - 300);
   });
 
-  it('presses only the two chords together, and only `lp` and the jump alone, and it adds the guard to a chord with Up', () => {
+  it('presses only the two chords together, and only `lp` and the jump alone. With Up it presses a chord with and with no guard, and Up alone', () => {
     const bits = (buttons: readonly string[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.findIndex((o) => o === b)), 0);
     const { special, hyper } = content.rules.easy;
     const held = (up: boolean): Set<number> => new Set(first.inputs.flatMap(({ command: c }) =>
-      (c.kind === 'input' && c.fighter === PLAYER && c.buttons !== 0 && (c.z === -1) === up ? [c.buttons] : [])));
+      (c.kind === 'input' && c.fighter === PLAYER && (c.buttons !== 0 || up) && (c.z === -1) === up ? [c.buttons] : [])));
     expect(held(false)).toEqual(new Set([bits(special), bits(hyper), bits(['lp']), bits(['jump'])]));
-    const withUp = tables.flatMap(({ easy }) => STANCES.flatMap((stance) => CHORDS.filter((chord) => easy[stance][chord].neutral ?? easy[stance][chord].up)));
-    expect(held(true)).toEqual(new Set(withUp.map((chord) => bits([...content.rules.easy[chord], 'guard']))));
+    const withUp = (stance: (typeof STANCES)[number]): (typeof CHORDS)[number][] =>
+      tables.flatMap(({ easy }) => CHORDS.filter((chord) => easy[stance][chord].neutral ?? easy[stance][chord].up));
+    // On the ground, Up comes 3 ticks before the chord in one case. In the air, the guard stops the air jump.
+    expect(held(true)).toEqual(new Set([
+      0, ...withUp('ground').map((chord) => bits(content.rules.easy[chord])), ...withUp('air').map((chord) => bits([...content.rules.easy[chord], 'guard'])),
+    ]));
+  });
+
+  it('starts the slot `up` on the ground on the tick of the stick and 3 ticks after it, and no jump comes', () => {
+    const ups = first.events.filter((e) => e.name === 'status_changed' && e.detail.fighter === PLAYER && e.detail.from === 'jumpstart');
+    // One late chord for each chord of each style. Each other startup is the jump before a part in the air.
+    expect(ups.filter((e) => e.detail.to === 'move')).toHaveLength(tables.length * CHORDS.length);
+    expect(new Set(ups.map((e) => e.detail.to))).toEqual(new Set(['move', 'air']));
   });
 
   it('gives an auto combo with enough hits in each style', () => {
@@ -73,7 +84,8 @@ describe('the check of the easy scenario', () => {
         for (const slot of Object.keys(part[chord])) {
           const changed = withPart(id, stance, (p) => ({ ...p, [chord]: { ...p[chord], [slot]: OTHER } }));
           const failures = checkEasy(first, changed);
-          expect(failures).toContain(`${id}: ${stance}.${chord}.${slot}: ${OTHER} did not start with easy "${chord}"`);
+          const cases = stance === 'ground' && slot === 'up' ? [', 0 ticks after Up', ', 3 ticks after Up'] : [''];
+          for (const when of cases) expect(failures).toContain(`${id}: ${stance}.${chord}.${slot}: ${OTHER} did not start with easy "${chord}"${when}`);
           // The other entries stay clean. A slot with no entry reads `neutral`, so it can fail too.
           expect(failures.filter((f) => !f.includes(OTHER))).toEqual([]);
         }
@@ -94,8 +106,18 @@ describe('the check of the easy scenario', () => {
     // Both moves started with the right key, but with the wrong slot.
     expect(checkEasy(result, content)).toEqual([
       `${id}: ground.special.side: ${side} did not start with easy "special"`,
-      `${id}: ground.special.up: ${up} did not start with easy "special"`,
+      `${id}: ground.special.up: ${up} did not start with easy "special", 0 ticks after Up`,
+      `${id}: ground.special.up: ${up} did not start with easy "special", 3 ticks after Up`,
     ]);
+  });
+
+  it('finds a slot `up` with a jump after its chord', () => {
+    const { id, easy } = tables[0]!;
+    // The run gets a jump right after each start of this move.
+    const events = first.events.flatMap((e) => (e.name === 'move_started' && e.detail.moveId === easy.ground.special.up
+      ? [e, { time: e.time, name: 'jumped' as const, detail: { fighter: PLAYER, vx: 0, kind: 'ground' } }] : [e]));
+    expect(checkEasy({ ...first, events }, content)).toEqual([0, 3].map((late) =>
+      `${id}: ground.special.up: ${easy.ground.special.up} did not start with easy "special", ${late} ticks after Up`));
   });
 
   it.each([...CHORDS, 'auto'])('finds a start with no key `easy: %s`', (key) => {

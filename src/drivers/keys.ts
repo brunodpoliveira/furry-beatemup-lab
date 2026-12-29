@@ -1,6 +1,6 @@
 // The real-input driver of the training room (milestone M4) and the check of its scenario.
 // It plays with fingers: for each tick it gives the keys that are down. The key layout of the shell makes the commands.
-// It looks at the state of now for the distance and for the end of a move, as a player looks at the picture.
+// It looks at the state of now for the distance, for the end of a move and for the end of a jump startup, as a player looks at the picture.
 // It does not react inside a combo. It plays the rhythm that the frame data gives, as a player learns it.
 // Two exceptions: after the double jump it looks at the height of the body to choose its normal. After a spike it waits in the
 // bounce until the body comes down to the height of its hit.
@@ -54,6 +54,8 @@ const RHYTHM: Range = [-4, 1];
 export const AIR_RHYTHM: Range = [-4, 3];
 /** The button of an air move with no combo comes this many ticks before the landing of the jump. */
 const BEFORE_LANDING: Range = [14, 20];
+/** The button of a full turn with no guard comes this many ticks after the push to Up, so it is in the startup of the jump. */
+const TURN_LATE = 3;
 /** A button that comes on its tick. The player waits for this one moment. */
 const EXACT: Range = [0, 0];
 /** The button after a bounce comes this many ticks after the player sees that the hit can reach the body. */
@@ -161,6 +163,11 @@ const MOTION_PLANS: Readonly<Record<Motion, MotionPlan>> = {
   // Fingers that roll over the four keys pass the diagonals.
   full: { steps: [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]], lock: true },
 };
+/**
+ * The full turn with no guard button, up to its last step. The step forward turns the fighter back to its target.
+ * The last step is Up, from forward at once: a diagonal with Up would start the jump too soon.
+ */
+const FREE_TURN: MotionPlan['steps'] = [[-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0]];
 
 class TrainingFingers implements KeyPlayer {
   private readonly rng: RngState;
@@ -206,6 +213,7 @@ class TrainingFingers implements KeyPlayer {
       ...this.moves().map((m) => () => this.soloPart(m)),
       ...this.leftMoves().map((m) => () => this.leftPart(m)),
       ...(can.throw ? [() => this.guardThrowPart()] : []),
+      ...this.turnParts(),
       ...(this.combosFirst ? [] : combos),
       ...this.moves().filter((m) => seriesOf(m, this.allMoves()).some(needsGuard)).map((m) => () => this.guardedPart(m)),
       ...this.signatureParts(),
@@ -307,6 +315,23 @@ class TrainingFingers implements KeyPlayer {
     // The turn is a tap. The motion must not make a double tap with it.
     yield* this.rest(dashTapTicks + this.int(1, 4));
     yield* this.solo(m);
+  }
+
+  /** One of the grabs with a full turn, with no guard button. A style with no such grab has no part. */
+  private turnParts(): (() => Script)[] {
+    const turns = this.moves().filter(isTurnGrab);
+    return turns.length > 0 ? [() => this.freeTurnPart(this.pick(turns))] : [];
+  }
+
+  /** The turn ends at Up, so the startup of a jump starts. The button comes in it, and the grab takes the place of the jump. */
+  private *freeTurnPart(m: Move): Script {
+    yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
+    yield* this.walkTo(this.startDistance(m));
+    const forward = this.player.facing;
+    for (const [x, z] of FREE_TURN) yield* this.hold((x * forward || 0) as Sign, z, [], this.int(...QUICK_TAP));
+    yield* this.hold(0, -1, [], TURN_LATE);
+    yield* this.hold(0, -1, m.input.buttons, this.int(...QUICK_TAP));
+    yield* this.rest(1);
   }
 
   /** The throw beats the guard. */
@@ -628,8 +653,11 @@ class TrainingFingers implements KeyPlayer {
       // The press comes near the end of the jump, so a low move touches the dummy, and early enough for the active frames.
       const { jumpSpeedY, gravity } = movementOf(this.player, this.ctx);
       const airTicks = Math.floor((2 * jumpSpeedY) / gravity);
-      const press = this.state.tick + this.int(airTicks - BEFORE_LANDING[1], airTicks - Math.max(BEFORE_LANDING[0], m.startup + 1 + LANDING_ROOM));
+      const wait = this.int(airTicks - BEFORE_LANDING[1], airTicks - Math.max(BEFORE_LANDING[0], m.startup + 1 + LANDING_ROOM));
       yield* this.tap(['jump']);
+      yield* this.untilAir();
+      // The time counts from the tick on which the fighter left the ground.
+      const press = this.state.tick - this.player.statusTicks + wait;
       if (m.input.motion !== 'none') {
         // The motion of a special comes before that tick, so its button is in time too.
         yield* this.input(m, press, EXACT);
@@ -647,7 +675,11 @@ class TrainingFingers implements KeyPlayer {
     const waits = this.state.training.dummyMode === 'jump';
     const rises = (): boolean => !this.dummy.grounded && this.dummy.vel.y > 0 && this.dummy.statusTicks <= 2;
     for (let i = 0; waits && i < WAIT_CAP && !rises(); i++) yield RELEASED;
-    if (m.stance === 'air') yield* this.tap(['jump'], QUICK_TAP);
+    if (m.stance === 'air') {
+      yield* this.tap(['jump'], QUICK_TAP);
+      // In the startup, the same input starts a move of the ground.
+      yield* this.untilAir();
+    }
     yield* this.input(m, this.state.tick);
     yield* this.settle();
     yield* this.tapTraining('Digit1');
@@ -728,6 +760,11 @@ class TrainingFingers implements KeyPlayer {
     yield* this.hold(x, z, buttons, MIN_HOLD_TICKS);
     const frame = keysDown(x, z, buttons);
     for (let i = 0; i < WAIT_CAP && !done(); i++) yield frame;
+  }
+
+  /** Until the fighter is in the air after a jump press. The rules have the ticks of the jump startup, so no script counts them. */
+  private *untilAir(): Script {
+    for (let i = 0; i < WAIT_CAP && this.player.status !== 'air'; i++) yield RELEASED;
   }
 
   private *rest(ticks: number): Script {
@@ -905,6 +942,11 @@ function takesAirOnly(m: Move): boolean {
   return m.type === 'grab' && m.grab?.targets === 'air';
 }
 
+/** True: a grab from the ground with the full turn. */
+function isTurnGrab(m: Move): boolean {
+  return m.type === 'grab' && m.stance === 'ground' && m.input.motion === 'full';
+}
+
 function hasSpike(m: Move): boolean {
   return m.hits.some((h) => h.spike);
 }
@@ -964,6 +1006,7 @@ export function checkTrainingKeys(result: SimResult, moves: readonly Move[], can
     ...checkAirCombo(result.events, moves, cannot),
     ...checkHolds(result.events, moves, cannot),
     ...checkFacings(result.events, moves),
+    ...checkTurns(result, moves),
     ...checkFrameData(result.events, moves),
     ...checkStuck(result),
   ];
@@ -1023,6 +1066,44 @@ function checkFacings(events: readonly GameEvent[], moves: readonly Move[]): str
   return [...motions].flatMap((motion) => sides
     .filter(([side]) => !seen.has(`${motion} ${side}`))
     .map(([, side]) => `no hit with the motion ${motion} and the fighter facing ${side}`));
+}
+
+/**
+ * The two ways of the full turn, for a style that has a grab with it. With the guard button held, the grab connects. With no guard
+ * button, the button comes `TURN_LATE` ticks after the push to Up. Then the grab connects too, and no jump comes before the next reset.
+ */
+export function checkTurns({ events, inputs }: Pick<SimResult, 'events' | 'inputs'>, moves: readonly Move[]): string[] {
+  const turns = new Set(moves.filter(isTurnGrab).map((m) => m.id));
+  if (turns.size === 0) return [];
+  let guarded = false;
+  let free = false;
+  for (const [i, { name, time, detail }] of events.entries()) {
+    if (name !== 'move_started' || detail.fighter !== PLAYER || !turns.has(String(detail.moveId))) continue;
+    const after = events.slice(i + 1);
+    const end = after.findIndex((e) => e.name === 'training_reset' && e.detail.cause === 'command');
+    const part = end < 0 ? after : after.slice(0, end);
+    if (!part.some((e) => e.name === 'grab_connected' && e.detail.moveId === detail.moveId)) continue;
+    const { guard, upTicks } = heldAt(inputs, time);
+    if (guard) guarded = true;
+    else if (upTicks === TURN_LATE && !part.some((e) => e.name === 'jumped' && e.detail.fighter === PLAYER)) free = true;
+  }
+  return [
+    ...(guarded ? [] : ['no grab came from a full turn with the guard button']),
+    ...(free ? [] : [`no grab came from a full turn with no guard button and the button ${TURN_LATE} ticks after Up`]),
+  ];
+}
+
+/** The guard button of the player at a tick, and the ticks since its push to Up. Null: the stick is not at Up. */
+function heldAt(inputs: SimResult['inputs'], at: number): { guard: boolean; upTicks: number | null } {
+  let guard = false;
+  let up: number | null = null;
+  for (const { tick, command } of inputs) {
+    if (tick > at) break;
+    if (command.kind !== 'input' || command.fighter !== PLAYER) continue;
+    guard = (command.buttons & buttonMask(['guard'])) !== 0;
+    up = command.z === -1 ? up ?? tick : null;
+  }
+  return { guard, upTicks: up === null ? null : at - up };
 }
 
 type Phase = 'startup' | 'active' | 'recovery' | 'airRecovery';
