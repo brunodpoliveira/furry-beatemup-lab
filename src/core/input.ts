@@ -2,10 +2,11 @@
 // The signatures are part of the M2 contract.
 
 import type { Button, Motion } from '../content/schema.ts';
+import { flightOf } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import {
   BUTTON_ORDER,
-  type Command, type Facing, type FighterInput, type FighterState, type GameState, type InputSample, type Sign, type StepContext,
+  type ButtonPress, type Command, type Facing, type FighterInput, type FighterState, type GameState, type InputSample, type Sign, type StepContext,
 } from './contracts/types.ts';
 
 type InputCommand = Extract<Command, { kind: 'input' }>;
@@ -57,7 +58,12 @@ function trimHistory(input: FighterInput, size: number): void {
   if (input.history.length > size) input.history.splice(0, input.history.length - size);
 }
 
-/** The `input` command: the new held state of a fighter. Adds a history sample and one press for each new button. */
+/**
+ * The `input` command: the new held state of a fighter. Adds a history sample and one press for each new button.
+ * A push of the stick to Up is a press of the jump button too. It makes no press while the guard button is held, so a full turn
+ * with the guard button gives no jump. It also makes none in a flight, where the stick moves the fighter up and down.
+ * The button and the push on one tick make one press.
+ */
 export function inputCommand(state: GameState, f: FighterState, command: InputCommand, ctx: StepContext, _events: GameEvent[]): void {
   const { x, z, buttons } = command;
   const { input } = f;
@@ -68,16 +74,30 @@ export function inputCommand(state: GameState, f: FighterState, command: InputCo
   input.history.push({ x, z, buttons, tick: state.tick, fwd: relativeX(x, f.facing), stopTicks });
   trimHistory(input, ctx.content.rules.input.historySize);
   const added = buttons & ~before.buttons;
+  const upJump = z === -1 && before.z !== -1 && !isHeld(input, 'guard') && !flightOf(f, ctx);
   BUTTON_ORDER.forEach((button, bit) => {
-    if (added & (1 << bit)) input.presses.push({ button, tick: state.tick, used: false, stopTicks });
+    if (added & (1 << bit) || (upJump && button === 'jump')) input.presses.push({ button, tick: state.tick, used: false, stopTicks });
   });
 }
 
-/** Each tick: drop the presses with an age above `rules.input.bufferTicks`, and keep the history at `historySize`. */
+/**
+ * Each tick: drop the presses with an age above `rules.input.bufferTicks`, and keep the history at `historySize`.
+ * The jump press of a push to Up stays while the stick stays at Up, until a jump uses it.
+ */
 export function inputTick(state: GameState, f: FighterState, ctx: StepContext, _events: GameEvent[]): void {
   const { bufferTicks, historySize } = ctx.content.rules.input;
-  f.input.presses = f.input.presses.filter((p) => ageOf(p, f.input, state.tick) <= bufferTicks);
+  f.input.presses = f.input.presses.filter((p) => ageOf(p, f.input, state.tick) <= bufferTicks || isUpHeldSince(p, f.input));
   trimHistory(f.input, historySize);
+}
+
+/** True: this unused jump press came with the push to Up that the stick still holds. A press of the button in that hold is not one. */
+function isUpHeldSince(press: ButtonPress, input: FighterInput): boolean {
+  if (press.used || press.button !== 'jump' || input.held.z !== -1) return false;
+  const start = input.history.findLastIndex((s) => s.z !== -1) + 1;
+  const first = input.history[start];
+  if (!first) return false;
+  // In a long hold with many button presses, the sample of the push can leave the history. Then the press is older than each sample.
+  return press.tick === first.tick || (start === 0 && press.tick < first.tick);
 }
 
 /** Counts one stop tick: the fighter is in a hit stop, or the game is in a freeze, so `moveSelect` does not run for it. */

@@ -63,6 +63,7 @@ describe('walk and facing', () => {
   ] as [FighterStatus, Sign, Sign, Button[]][])('%s: the stick at x %i and z %i keeps the depth', (status, x, z, buttons) => {
     const sim = setup();
     const start = { ...sim.f.pos };
+    hold(sim, x, z, 'guard'); // The guard button is down at the push of the stick, so Up gives no jump.
     hold(sim, x, z, ...buttons);
     for (let i = 1; i <= 20; i++) {
       tick(sim);
@@ -73,6 +74,7 @@ describe('walk and facing', () => {
   it('walks in x at the speed of the rules, and stops', () => {
     const sim = setup();
     const start = { ...sim.f.pos };
+    hold(sim, 1, -1, 'guard'); // The guard button is down at the push of the stick, so Up gives no jump.
     hold(sim, 1, -1);
     tick(sim, 10);
     expect(sim.f.pos).toEqual({ x: start.x + 4000, y: 0, z: start.z });

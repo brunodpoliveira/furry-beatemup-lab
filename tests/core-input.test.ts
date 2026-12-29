@@ -91,6 +91,19 @@ describe('inputCommand', () => {
     ]);
   });
 
+  it('adds one jump press for a push to Up, and none while the guard button is held', () => {
+    const { state, f } = setup();
+    send(state, f, 0, -1);
+    state.tick = 1;
+    send(state, f, 1, -1);
+    expect(f.input.presses).toEqual([{ button: 'jump', tick: 0, used: false, stopTicks: 0 }]);
+    state.tick = 2;
+    send(state, f, 1, 0, 'guard');
+    state.tick = 3;
+    send(state, f, 1, -1, 'guard');
+    expect(freshPresses(f.input)).toEqual(['jump', 'guard']);
+  });
+
   it('keeps the last historySize samples', () => {
     const { state, f } = setup();
     const total = rules.historySize + 5;

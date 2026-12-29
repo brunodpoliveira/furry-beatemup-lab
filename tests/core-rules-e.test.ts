@@ -68,11 +68,14 @@ class Sim {
     this.tick(ticks, [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask(buttons) }]);
   }
 
-  /** Each place for `ticks` ticks, then the button with the last place held. The button comes `ticks` ticks after that place. */
-  turn(places: readonly Place[], button: Button, options: { ticks?: number; lock?: boolean } = {}): void {
-    const { ticks = 2, lock = true } = options;
+  /**
+   * Each place for `ticks` ticks, then the button with the last place held. The button comes `ticks` ticks after that place.
+   * With `onPush`, it comes on the tick of the last place. A free fighter with no GRD jumps from a push to Up, and a button on that tick wins.
+   */
+  turn(places: readonly Place[], button: Button, options: { ticks?: number; lock?: boolean; onPush?: boolean } = {}): void {
+    const { ticks = 2, lock = true, onPush = false } = options;
     const held: Button[] = lock ? ['guard'] : [];
-    for (const place of places) this.hold(place, held, ticks);
+    for (const place of onPush ? places.slice(0, -1) : places) this.hold(place, held, ticks);
     this.hold(places.at(-1)!, [...held, button]);
     this.hold([0, 0]);
   }
@@ -205,21 +208,31 @@ describe('rule 2: the circle motion', () => {
   });
 
   describe.each([true, false])('test 6: a turn through the eight directions, with GRD %s', (lock) => {
+    /** With no GRD, a free fighter jumps from Up in the turn. So the turn comes in a freeze, and the move starts after it. */
+    const play = (places: readonly Place[], ticks: number): Sim => {
+      const sim = new Sim();
+      if (!lock) sim.state.freeze = places.length * ticks + 2; // The turn, its button and the release.
+      sim.turn(places, 'mk', { lock, ticks });
+      expect(sim.state.freeze).toBe(0);
+      if (!lock) {
+        expect(sim.read()).toEqual([]);
+        sim.tick();
+      }
+      expect(sim.all('jumped')).toEqual([]);
+      return sim;
+    };
+
     it.each(NAMES)('from %s, each way', (name) => {
       const start = EIGHT.indexOf(MAIN[NAMES.indexOf(name)]!);
       for (const list of [EIGHT, [...EIGHT].reverse()]) {
-        const sim = new Sim();
-        sim.turn(from(list, list.indexOf(EIGHT[start]!)), 'mk', { lock });
-        expect(sim.read()).toEqual(WHIRL);
+        expect(play(from(list, list.indexOf(EIGHT[start]!)), 2).read()).toEqual(WHIRL);
       }
     });
 
     // A faster turn from a back diagonal with GRD goes back two times in `dashTapTicks`. That is a back dash (GDD, section 5).
     it.each([1, 3, 5, 7])('from the diagonal %i with 3 ticks for each place, each way', (start) => {
       for (const list of [EIGHT, [...EIGHT].reverse()]) {
-        const sim = new Sim();
-        sim.turn(from(list, list.indexOf(EIGHT[start]!)), 'mk', { lock, ticks: 3 });
-        expect(sim.read()).toEqual(WHIRL);
+        expect(play(from(list, list.indexOf(EIGHT[start]!)), 3).read()).toEqual(WHIRL);
       }
     });
   });
@@ -246,7 +259,7 @@ describe('rule 2, the edge cases', () => {
     ['left, down, right, up', [LEFT, DOWN, RIGHT, UP], 1],
   ] as const)('facing: with no GRD, %s goes toward the last side of the turn', (_, places, side) => {
     const sim = new Sim({ gap: 9000 });
-    sim.turn(places, 'mp', { lock: false });
+    sim.turn(places, 'mp', { lock: false, onPush: true });
     expect(sim.read()).toEqual(DROP);
     expect(sim.f.facing).toBe(side);
     sim.tick(20);
@@ -310,8 +323,7 @@ describe('rule 2, the edge cases', () => {
     sim.hold(DOWN, [], 8);
     expect(sim.all('hit').map((e) => [e.detail.target, e.detail.armor])).toEqual([[PLAYER, true]]);
     sim.hold(RIGHT, [], 2);
-    sim.hold(UP, [], 2);
-    sim.hold(UP, ['mp']);
+    sim.hold(UP, ['mp']); // The button comes with the push to Up, or the fighter jumps.
     expect(sim.read()).toEqual(DROP);
   });
 
@@ -385,7 +397,7 @@ describe('determinism', () => {
       const sim = new Sim({ gap: 9000 });
       sim.turn(EIGHT, 'mp');
       sim.until(() => sim.f.status === 'neutral' && sim.dummy.status === 'neutral', 'two free fighters');
-      sim.turn([LEFT, DOWN, RIGHT, UP], 'mk', { lock: false });
+      sim.turn([LEFT, DOWN, RIGHT, UP], 'mk', { lock: false, onPush: true });
       sim.tick(60);
       return sim;
     };
