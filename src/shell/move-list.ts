@@ -4,7 +4,7 @@
 
 import { BUTTONS, EASY_SLOTS, type Button, type EasySlot, type Motion, type Move, type MoveGroup } from '../content/schema.ts';
 import type { StepContext } from '../core/index.ts';
-import { keyNames, PADMAP, type KeyLayout } from './input.ts';
+import { keyNames, padButtonName, type KeyLayout } from './input.ts';
 
 /** What a player calls the move. `beatdown` and `martial` are only for a hyper. */
 export type MoveKind =
@@ -137,7 +137,7 @@ const namesFrom = (nameOf: (button: Button) => string): ButtonNames =>
 
 export const layoutNames = (layout: KeyLayout): ButtonNames => namesFrom((b) => keyNames(layout, b));
 
-export const PAD_NAMES: ButtonNames = namesFrom((b) => PADMAP.find((p) => p.target === b)?.name ?? '?');
+export const PAD_NAMES: ButtonNames = namesFrom(padButtonName);
 
 /** The motions of a fighter that looks to the right. The brackets mean a hold. */
 const MOTION_TEXT: Readonly<Record<Motion, string>> = {

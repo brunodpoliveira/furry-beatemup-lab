@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { PLANE_BUTTONS } from '../src/content/schema.ts';
 import { createGamepadReader, type PadSource } from '../src/shell/gamepad.ts';
 import { FIGHTER_KEYS, fighterKeyCommand, trainingKeyCommand } from '../src/drivers/index.ts';
 import { fighterErrors, parseShellOptions } from '../src/shell/hook.ts';
@@ -107,19 +106,23 @@ function record(down: readonly number[] = [], axes: readonly number[] = [0, 0, 0
 const NONE: InputState = { x: 0, z: 0, buttons: 0 };
 
 describe('the gamepad mapping', () => {
-  it('has one button for each stick direction and each game button', () => {
+  it('has one button for each stick direction and each game button, but the guard is a chord', () => {
     const targets = PADMAP.map((p) => p.target);
     expect(new Set(targets).size).toBe(targets.length);
     expect(new Set(PADMAP.map((p) => p.index)).size).toBe(PADMAP.length);
-    // The task `1115-shell-plane-pad` gives the two plane buttons a place on the controller. Then this filter goes away.
-    const planes: readonly string[] = PLANE_BUTTONS;
-    expect(new Set(targets)).toEqual(new Set(Object.values(KEYMAP).filter((target) => !planes.includes(target))));
+    expect(targets).not.toContain('guard');
+    expect(new Set([...targets, 'guard'])).toEqual(new Set(Object.values(KEYMAP)));
   });
 
   it.each([
-    [2, 'lp'], [3, 'mp'], [5, 'hp'], [0, 'lk'], [1, 'mk'], [7, 'hk'], [4, 'jump'], [6, 'guard'],
+    [2, 'lp'], [3, 'mp'], [6, 'hp'], [0, 'lk'], [1, 'mk'], [7, 'hk'], [10, 'jump'], [4, 'plane-back'], [5, 'plane-front'],
   ] as const)('maps the pad button %i to %s', (index, button) => {
     expect(inputFromGamepad(record([index]))).toEqual({ x: 0, z: 0, buttons: buttonBit(button) });
+  });
+
+  it('gives the guard and no plane for the two shoulder buttons together', () => {
+    expect(inputFromGamepad(record([4, 5]))).toEqual({ x: 0, z: 0, buttons: buttonBit('guard') });
+    expect(inputFromGamepad(record([4, 5, 3, 13]))).toEqual({ x: 0, z: 1, buttons: buttonBit('guard') | buttonBit('mp') });
   });
 
   it('gives the stick from the D-pad', () => {
@@ -139,7 +142,7 @@ describe('the gamepad mapping', () => {
   });
 
   it('ignores the right stick and the buttons with no game function', () => {
-    expect(inputFromGamepad(record([8, 9, 10, 11, 16], [0, 0, 1, -1]))).toEqual(NONE);
+    expect(inputFromGamepad(record([8, 9, 11, 16],[0, 0, 1, -1]))).toEqual(NONE);
   });
 
   it('gives no input for a record with no axes and no buttons', () => {
@@ -147,13 +150,14 @@ describe('the gamepad mapping', () => {
   });
 
   it('shows the layout of the map as text', () => {
-    expect(gamepadLayoutText()).toBe('move left stick or D-pad   punch X Y RB   kick A B RT\njump LB   guard + lock LT');
+    expect(gamepadLayoutText()).toBe('move left stick or D-pad   punch X Y LT   kick A B RT\n'
+      + 'jump up or LS   crouch down   plane LB RB   guard + lock LB+RB');
   });
 });
 
 describe('the keyboard and the gamepad together', () => {
   it('joins the buttons with OR', () => {
-    const joined = joinInputs(inputFromKeys(new Set(['KeyU'])), inputFromGamepad(record([2, 6])));
+    const joined = joinInputs(inputFromKeys(new Set(['KeyU'])), inputFromGamepad(record([2, 4, 5])));
     expect(joined.buttons).toBe(buttonBit('lp') | buttonBit('guard'));
   });
 

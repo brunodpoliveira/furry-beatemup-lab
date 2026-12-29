@@ -103,7 +103,7 @@ describe('the rows', () => {
   it('have the names of the controller, and the mirror of each arrow when the fighter looks to the left', () => {
     const pad = pageInfo(LAYOUTS.arrows, true);
     const wanted: [InputMode, PageInfo, 1 | -1, string, string][] = [
-      ['manual', pad, 1, '↓↘→ X/Y/RB', 'X A Y B RB RT'], ['easy', pad, 1, 'Y+RB', 'PRESS X AGAIN AND AGAIN'],
+      ['manual', pad, 1, '↓↘→ X/Y/LT', 'X A Y B LT RT'], ['easy', pad, 1, 'Y+LT', 'PRESS X AGAIN AND AGAIN'],
       ['manual', ARROWS, -1, '↓↙← A/S/D', 'A Z S X D C'],
     ];
     for (const [mode, info, facing, fire, last] of wanted) {
