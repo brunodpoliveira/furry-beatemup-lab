@@ -9,7 +9,7 @@ import type { GameEvent } from './events.ts';
 export const TICK_HZ = 60;
 
 /** The button of bit i in a button mask. The same order as BUTTONS in the content schema. */
-export const BUTTON_ORDER: readonly Button[] = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'jump', 'guard'];
+export const BUTTON_ORDER: readonly Button[] = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'jump', 'guard', 'plane-back', 'plane-front'];
 /** The six attack buttons, in the order of the chain series (GDD, section 7). */
 export const ATTACK_BUTTONS: readonly Button[] = ['lp', 'lk', 'mp', 'mk', 'hp', 'hk'];
 

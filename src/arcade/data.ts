@@ -62,7 +62,7 @@ const CountsSchema = z.strictObject({
   bestScore: nat,
 });
 
-/** The same schema for each name of a list, for example for each of the eight game buttons. */
+/** The same schema for each name of a list, for example for each of the game buttons. */
 function each<const K extends string, T extends z.ZodType>(names: readonly K[], schema: T): Record<K, T> {
   return Object.fromEntries(names.map((name) => [name, schema])) as Record<K, T>;
 }

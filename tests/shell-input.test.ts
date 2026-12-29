@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLANE_BUTTONS } from '../src/content/schema.ts';
 import { createGamepadReader, type PadSource } from '../src/shell/gamepad.ts';
 import { FIGHTER_KEYS, fighterKeyCommand, trainingKeyCommand } from '../src/drivers/index.ts';
 import { fighterErrors, parseShellOptions } from '../src/shell/hook.ts';
@@ -28,7 +29,15 @@ describe('the keyboard mapping', () => {
   });
 
   it('ignores a key that is not in the layout', () => {
-    expect(inputFromKeys(new Set(['KeyQ', 'F5']))).toEqual({ x: 0, z: 0, buttons: 0 });
+    expect(inputFromKeys(new Set(['KeyT', 'F5']))).toEqual({ x: 0, z: 0, buttons: 0 });
+  });
+
+  it.each(Object.entries(LAYOUTS))('gives only bit 8 for Q alone and only bit 9 for E alone in the layout %s', (_, layout) => {
+    expect(inputFromKeys(new Set(['KeyQ']), layout)).toEqual({ x: 0, z: 0, buttons: 1 << 8 });
+    expect(inputFromKeys(new Set(['KeyE']), layout)).toEqual({ x: 0, z: 0, buttons: 1 << 9 });
+    expect([buttonBit('plane-back'), buttonBit('plane-front')]).toEqual([1 << 8, 1 << 9]);
+    expect(['KeyQ', 'KeyE'].filter((code) => RESERVED_KEYS.has(code))).toEqual([]);
+    expect(layout.Space).toBe('jump');
   });
 
   it('makes a command only when the held input changes', () => {
@@ -48,8 +57,8 @@ describe('the key layouts', () => {
     expect(nextLayout('classic')).toBe('arrows');
   });
 
-  it.each(Object.entries(LAYOUTS))('%s has 12 keys, one for each input, and no reserved key', (_, layout) => {
-    expect(Object.keys(layout)).toHaveLength(12);
+  it.each(Object.entries(LAYOUTS))('%s has 14 keys, one for each input, and no reserved key', (_, layout) => {
+    expect(Object.keys(layout)).toHaveLength(14);
     expect(Object.values(layout).sort()).toEqual(inputs);
     expect(Object.keys(layout).filter((code) => RESERVED_KEYS.has(code))).toEqual([]);
   });
@@ -58,6 +67,7 @@ describe('the key layouts', () => {
     expect(LAYOUTS.arrows).toEqual({
       ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
       KeyA: 'lp', KeyS: 'mp', KeyD: 'hp', KeyZ: 'lk', KeyX: 'mk', KeyC: 'hk', Space: 'jump', ShiftLeft: 'guard',
+      KeyQ: 'plane-back', KeyE: 'plane-front',
     });
   });
 
@@ -101,7 +111,9 @@ describe('the gamepad mapping', () => {
     const targets = PADMAP.map((p) => p.target);
     expect(new Set(targets).size).toBe(targets.length);
     expect(new Set(PADMAP.map((p) => p.index)).size).toBe(PADMAP.length);
-    expect(new Set(targets)).toEqual(new Set(Object.values(KEYMAP)));
+    // The task `1115-shell-plane-pad` gives the two plane buttons a place on the controller. Then this filter goes away.
+    const planes: readonly string[] = PLANE_BUTTONS;
+    expect(new Set(targets)).toEqual(new Set(Object.values(KEYMAP).filter((target) => !planes.includes(target))));
   });
 
   it.each([

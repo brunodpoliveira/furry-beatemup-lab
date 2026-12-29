@@ -2,7 +2,7 @@
 // Repeated presses of one attack button go through the auto list of the style. A step opens no new cancel.
 
 import { describe, expect, it } from 'vitest';
-import type { Button, CancelCause, Move, Style } from '../src/content/schema.ts';
+import { PLANE_BUTTONS, type Button, type CancelCause, type Move, type Style } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, pushBox, step,
   type Command, type FighterState, type GameEvent, type GameState, type InputMode, type StepContext,
@@ -289,5 +289,15 @@ describe('the presses of a step', () => {
     sim.press('guard');
     sim.tick(3);
     expect(sim.started()).toEqual([]);
+  });
+
+  it.each(PLANE_BUTTONS)('the button %s gives no step, and an attack button after it still gives one', (button) => {
+    const sim = new Sim('fox');
+    sim.force(move(auto[0]), move(auto[0]).cancels[0]!.fromFrame, 'hit');
+    sim.press(button);
+    sim.tick(3);
+    expect(sim.started()).toEqual([]);
+    sim.press(button, 'lp');
+    expect(sim.all('move_started')).toEqual([{ fighter: PLAYER, moveId: auto[1], cancelOf: auto[0], easy: 'auto' }]);
   });
 });

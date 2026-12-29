@@ -91,6 +91,13 @@ describe('the input history display', () => {
     ]);
   });
 
+  it('names the two plane buttons PLB and PLF', () => {
+    const room = new Room(20000);
+    room.hold(0, 0, ['plane-back']);
+    room.hold(0, 0, ['plane-front']);
+    expect(room.model.inputs.map((row) => row.buttons)).toEqual(['PLF', 'PLB']);
+  });
+
   it('shows the last 20 entries and caps a long hold', () => {
     const room = new Room(20000);
     for (let i = 0; i < 15; i++) {
@@ -356,10 +363,15 @@ describe('the names of the fighters', () => {
   });
 
   it.each([
-    ['arrows', 'move ↑ ← ↓ →   punch A S D   kick Z X C   jump SPACE   guard + lock SHIFT   0 next key layout'],
-    ['classic', 'move W A S D   punch U I O   kick J K L   jump SPACE   guard + lock SHIFT   0 next key layout'],
+    ['arrows', 'move ↑ ← ↓ →   punch A S D   kick Z X C   jump SPACE   guard + lock SHIFT   plane Q E   0 next key layout'],
+    ['classic', 'move W A S D   punch U I O   kick J K L   jump SPACE   guard + lock SHIFT   plane Q E   0 next key layout'],
   ] as const)('names each key of the layout %s, and the key that changes the layout', (id, text) => {
     expect(keyLines(true, 'Bracken', 'Dollop', LAYOUTS[id])).toContain(text);
+  });
+
+  it('names the plane keys of a custom layout', () => {
+    const { KeyQ: _back, KeyE: _front, ...others } = LAYOUTS.arrows;
+    expect(keyLines(true, 'Bracken', 'Dollop', { ...others, KeyF: 'plane-back', KeyT: 'plane-front' })).toContain('   plane F T   ');
   });
 
   it('names the keys of the input mode, of the speed and of the move list in the key line', () => {

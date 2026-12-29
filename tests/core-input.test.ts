@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Button, Motion } from '../src/content/schema.ts';
+import { BUTTONS, type Button, type Motion } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, freshPresses, inputCommand, inputTick, isHeld, motionDone, PLAYER, step, usePresses,
   type Facing, type FighterState, type GameState, type Sign,
@@ -101,6 +101,38 @@ describe('inputCommand', () => {
     expect(f.input.history.length).toBe(rules.historySize);
     expect(f.input.history[0]?.tick).toBe(5);
     expect(f.input.history.at(-1)?.tick).toBe(total - 1);
+  });
+});
+
+describe('the bits of a button mask', () => {
+  it('has the two plane buttons as bit 8 and bit 9, in the two lists', () => {
+    expect(BUTTON_ORDER).toEqual(BUTTONS);
+    expect(BUTTON_ORDER).toHaveLength(10);
+    expect([BUTTON_ORDER[8], BUTTON_ORDER[9]]).toEqual(['plane-back', 'plane-front']);
+  });
+
+  it('reads each mask of an old run as before', () => {
+    const old: readonly Button[] = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'jump', 'guard'];
+    for (let buttons = 0; buttons < 1 << old.length; buttons++) {
+      const { state, f } = setup();
+      inputCommand(state, f, { kind: 'input', fighter: PLAYER, x: 0, z: 0, buttons }, ctx, []);
+      const wanted = old.filter((_, bit) => (buttons & (1 << bit)) !== 0);
+      expect(freshPresses(f.input), `mask ${buttons}`).toEqual(wanted);
+      expect(BUTTON_ORDER.filter((b) => isHeld(f.input, b)), `mask ${buttons}`).toEqual(wanted);
+    }
+  });
+
+  it.each([[8, 'plane-back'], [9, 'plane-front']] as const)('gives one press for bit %i, and drops it after the buffer ticks', (bit, button) => {
+    let state = createGame({ seed: 1 }, ctx);
+    const presses = () => state.fighters[PLAYER]?.input.presses;
+    state = step(state, [{ kind: 'input', fighter: PLAYER, x: 0, z: 0, buttons: 1 << bit }], ctx).state;
+    const press = { button, tick: 0, used: false, stopTicks: 0 };
+    for (let i = 0; i < rules.bufferTicks; i++) {
+      expect(presses(), `tick ${i}`).toEqual([press]);
+      state = step(state, [], ctx).state;
+    }
+    expect(presses()).toEqual([press]);
+    expect(step(state, [], ctx).state.fighters[PLAYER]?.input.presses).toEqual([]);
   });
 });
 

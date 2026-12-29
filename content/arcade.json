@@ -102,7 +102,10 @@
       "stick": "STICK",
       "start": "START",
       "coin": "COIN",
-      "buttons": { "lp": "LP", "mp": "MP", "hp": "HP", "lk": "LK", "mk": "MK", "hk": "HK", "jump": "JUMP", "guard": "GUARD" }
+      "buttons": {
+        "lp": "LP", "mp": "MP", "hp": "HP", "lk": "LK", "mk": "MK", "hk": "HK", "jump": "JUMP", "guard": "GUARD",
+        "plane-back": "PLANE BACK", "plane-front": "PLANE FRONT"
+      }
     },
     "howto": {
       "title": "HOW TO PLAY",

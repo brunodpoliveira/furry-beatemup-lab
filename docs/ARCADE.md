@@ -384,7 +384,7 @@ The top level:
 |---|---|
 | COIN MODE | The three modes. A mark and the gold color show the mode of now. |
 | BOOKKEEPING | The six counts with their names. The play time is hours, minutes and seconds: `01:02:03`. |
-| INPUT TEST | The stick as a cross with a knob, the eight game buttons, START and COIN. Each one is orange while it is held. |
+| INPUT TEST | The stick as a cross with a knob, the ten game buttons, START and COIN. Each one is orange while it is held. |
 | SOUND TEST | The sounds of the game and then the sounds of the cabinet, with their numbers. The last one that played stands large over the list. Section 20 has the list and its pages. |
 | SCREEN TEST | Eight full colours, a grid of 8 x 6 square cells, and the size of the frame in pixels. |
 | CLEAR DATA | What goes away. The first press shows ARE YOU SURE, and the second press shows DONE. |
@@ -556,7 +556,9 @@ The rules:
 - `checkSettings` gives the empty record for another version and for a value that is not an object.
 - It checks each of the four parts alone. A bad value empties its part, and the other parts stay.
 - A number must be one of the choices in the data file. The opponent must be a fighter of the content.
-- A custom layout has 12 inputs, 12 different keys and no reserved key. The layout `custom` needs a custom layout.
+- A custom layout has 14 inputs, 14 different keys and no reserved key. The layout `custom` needs a custom layout.
+- PROPOSED (task 1105): a stored custom layout with no plane button is from before those buttons. It gets `KeyQ` for `plane-back` and `KeyE` for `plane-front`, and its 12 keys stay.
+- PROPOSED (task 1105): if the player uses one of those two keys, that plane button gets the first free key of `KeyF`, `KeyT`, `KeyG`, `KeyH` and `KeyY`. If all five are in use, it gets the first free letter that is not reserved.
 - `effectiveData(data, settings, locked)` gives the arcade data with each choice in its place. A setting of `locked` keeps the value of the data. A URL option locks its setting: for example, `playticks` locks `game.ticks`.
 - `withKey(layout, input, code, reservedKeys)` gives a key to an input. If another input has that key, the two inputs change keys. For a reserved key, it gives `null`.
 - `load` gives the empty record when the store has no text, bad JSON or no permission.
@@ -701,7 +703,7 @@ The page gives a new key to an input. The browser keeps the choice, and the two 
 The rows:
 
 - The first row is LAYOUT: ARROWS, CLASSIC or CUSTOM.
-- Each other row is one input with the name of its key. The order is UP, DOWN, LEFT, RIGHT, LP, MP, HP, LK, MK, HK, JUMP, GUARD.
+- Each other row is one input with the name of its key. The order is UP, DOWN, LEFT, RIGHT, LP, MP, HP, LK, MK, HK, JUMP, GUARD, PLANE BACK, PLANE FRONT.
 - The rows come from the list `LAYOUT_INPUTS` in `src/arcade/data.ts`. A new input gets its row with no change of the page.
 - The words are data, in `words.service.remap` of `content/arcade.json`. The names of the buttons are those of the input test.
 - The page shows the keys of the keyboard, also while a controller plays. A controller has no remap.

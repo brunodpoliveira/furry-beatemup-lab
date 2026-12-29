@@ -10,7 +10,7 @@ import { loadArcadeContext } from '../tools/arcade.ts';
 
 const { data, core } = loadArcadeContext();
 const rules: SettingsRules = { data, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS };
-const custom: CustomLayout = withKey(LAYOUTS.arrows, 'lp', 'KeyQ', RESERVED_KEYS)!;
+const custom: CustomLayout = withKey(LAYOUTS.arrows, 'lp', 'KeyT', RESERVED_KEYS)!;
 
 const full: SettingsRecord = {
   version: 1,
@@ -110,22 +110,31 @@ describe('checkSettings', () => {
   });
 });
 
+/** A layout as a page stored it before the two plane buttons. */
+const oldLayout = (layout: Readonly<Record<string, string>>): Record<string, string> =>
+  Object.fromEntries(Object.entries(layout).filter(([, input]) => !input.startsWith('plane-')));
+
 describe('the check of a custom layout', () => {
   const keysWith = (layout: Record<string, string>): SettingsRecord['keys'] =>
     checkSettings({ ...full, keys: { layout: 'arrows', custom: layout } }, rules).keys;
   const without = (code: string): Record<string, string> => Object.fromEntries(Object.entries(custom).filter(([key]) => key !== code));
 
-  it('takes 12 inputs with 12 different keys', () => {
+  it('takes 14 inputs with 14 different keys', () => {
+    expect(Object.keys(custom)).toHaveLength(14);
     expect(keysWith(custom)).toEqual({ layout: 'arrows', custom });
   });
 
   it.each([
-    ['11 inputs', without('KeyQ')],
+    ['13 inputs', without('KeyT')],
+    ['13 inputs, with one plane button', without('KeyQ')],
+    ['11 inputs and no plane button', oldLayout(without('KeyT'))],
+    ['an old layout with an input two times', { ...oldLayout(without('KeyT')), KeyW: 'up' }],
+    ['an old layout with a reserved key', { ...oldLayout(without('KeyT')), Enter: 'lp' }],
     ['an input with two keys', { ...custom, KeyW: 'up' }],
-    ['12 keys with an input two times and one input missing', { ...without('KeyQ'), KeyW: 'up' }],
-    ['a reserved key', { ...without('KeyQ'), Enter: 'lp' }],
-    ['a key with no code', { ...without('KeyQ'), '': 'lp' }],
-    ['an unknown input', { ...without('KeyQ'), KeyQ: 'start' }],
+    ['14 keys with an input two times and one input missing', { ...without('KeyT'), KeyW: 'up' }],
+    ['a reserved key', { ...without('KeyT'), Enter: 'lp' }],
+    ['a key with no code', { ...without('KeyT'), '': 'lp' }],
+    ['an unknown input', { ...without('KeyT'), KeyT: 'start' }],
   ])('refuses %s', (_, layout) => {
     expect(keysWith(layout)).toEqual(EMPTY_SETTINGS.keys);
   });
@@ -133,12 +142,43 @@ describe('the check of a custom layout', () => {
   it('refuses the choice `custom` with no custom layout', () => {
     expect(checkSettings({ ...full, keys: { layout: 'custom', custom: null } }, rules)).toEqual({ ...full, keys: EMPTY_SETTINGS.keys });
   });
+
+  describe('of a stored layout with the 12 inputs from before the plane buttons', () => {
+    /** The 12 old inputs, with these keys in the place of the first keys of `arrows`. */
+    const oldWith = (...codes: string[]): Record<string, string> =>
+      Object.fromEntries(Object.entries(oldLayout(LAYOUTS.arrows)).map(([code, input], i) => [codes[i] ?? code, input]));
+    const spare = ['KeyF', 'KeyT', 'KeyG', 'KeyH', 'KeyY'];
+
+    it.each(Object.entries(LAYOUTS))('gives the two keys of the preset %s when they are free', (_, preset) => {
+      const old = oldLayout(preset);
+      expect(Object.keys(old)).toHaveLength(12);
+      expect(keysWith(old)).toEqual({ layout: 'arrows', custom: preset });
+    });
+
+    it.each([
+      ['KeyQ', ['KeyQ'], 'KeyF', 'KeyE'],
+      ['KeyE', ['KeyE'], 'KeyQ', 'KeyF'],
+      ['the two keys', ['KeyQ', 'KeyE'], 'KeyF', 'KeyT'],
+      ['the two keys and some spare keys', ['KeyQ', 'KeyE', 'KeyF', 'KeyG'], 'KeyT', 'KeyH'],
+      ['the two keys and each spare key', ['KeyQ', 'KeyE', ...spare], 'KeyA', 'KeyD'],
+    ])('gives the first free key, and changes no key of the player: %s in use', (_, used, back, front) => {
+      const old = oldWith(...used);
+      expect(Object.keys(old)).toHaveLength(12);
+      expect(keysWith(old)).toEqual({ layout: 'arrows', custom: { ...old, [back]: 'plane-back', [front]: 'plane-front' } });
+    });
+
+    it('stays the choice of the player, and a second load changes nothing', () => {
+      const first = checkSettings({ ...full, keys: { layout: 'custom', custom: oldWith('KeyQ') } }, rules);
+      expect(first.keys.layout).toBe('custom');
+      expect(checkSettings(JSON.parse(JSON.stringify(first)), rules)).toEqual(first);
+    });
+  });
 });
 
 describe('withKey', () => {
   it('gives a free key to the input, and the old key is free', () => {
     const { KeyA: _, ...others } = LAYOUTS.arrows;
-    expect(withKey(LAYOUTS.arrows, 'lp', 'KeyQ', RESERVED_KEYS)).toEqual({ ...others, KeyQ: 'lp' });
+    expect(withKey(LAYOUTS.arrows, 'lp', 'KeyT', RESERVED_KEYS)).toEqual({ ...others, KeyT: 'lp' });
   });
 
   it('changes the keys of two inputs when the key is taken', () => {
@@ -153,8 +193,8 @@ describe('withKey', () => {
     for (const code of [...RESERVED_KEYS, '', 'Unidentified']) expect(withKey(LAYOUTS.arrows, 'lp', code, RESERVED_KEYS)).toBeNull();
   });
 
-  it('gives a layout with 12 different keys after each change', () => {
-    const codes = [...Object.keys(LAYOUTS.arrows), ...Object.keys(LAYOUTS.classic), 'KeyQ', 'KeyE', 'Numpad4', 'ShiftRight', 'Enter', 'KeyP'];
+  it('gives a layout with 14 different keys after each change', () => {
+    const codes = [...Object.keys(LAYOUTS.arrows), ...Object.keys(LAYOUTS.classic), 'KeyT', 'KeyY', 'Numpad4', 'ShiftRight', 'Enter', 'KeyP'];
     const rng = createRng(1);
     let layout: CustomLayout = LAYOUTS.classic;
     for (let i = 0; i < 200; i++) {

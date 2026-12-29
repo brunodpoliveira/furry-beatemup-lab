@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
-import { HYPER_KINDS, type ContentBundle, type Move } from '../src/content/schema.ts';
+import { HYPER_KINDS, PLANE_BUTTONS, type ContentBundle, type Move } from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
 import { testBundle, testFighter, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
@@ -47,6 +47,29 @@ describe('content check', () => {
   it('refuses type data that does not fit the type', () => {
     expect(problemsOf({ moves: withMove('t-shot', { projectile: null }) }).join(' ')).toMatch(/"projectile" data/);
     expect(problemsOf({ moves: withMove('t-jab', { hits: [] }) }).join(' ')).toMatch(/needs at least one hit window/);
+  });
+
+  it('takes one plane button in the input of a move only with exactly one attack button', () => {
+    const withButtons = (...buttons: Move['input']['buttons']): string[] => problemsOf({ moves: withMove('t-jab', { input: { motion: 'none', buttons } }) });
+    const needsOne = 'moves.json: t-jab: a plane button in input.buttons needs exactly one attack button with it';
+    const onlyOne = 'moves.json: t-jab: input.buttons has the two plane buttons, and a move can have only one of them';
+    for (const plane of PLANE_BUTTONS) {
+      expect(withButtons(plane, 'mp')).toEqual([]);
+      expect(withButtons('mp', plane)).toEqual([]);
+      expect(withButtons(plane)).toEqual([needsOne]);
+      expect(withButtons(plane, 'lp', 'mp')).toEqual([needsOne]);
+      expect(withButtons(plane, 'guard')).toContain(needsOne);
+    }
+    expect(withButtons(...PLANE_BUTTONS)).toEqual([onlyOne]);
+    expect(withButtons(...PLANE_BUTTONS, 'mp')).toEqual([onlyOne]);
+    for (const button of ['jump', 'guard'] as const) expect(withButtons('mp', button)).toEqual(['moves.json: t-jab: a move does not use the jump button or the guard button']);
+  });
+
+  it('has no plane button in the content yet, and refuses one in a chord of the easy input', () => {
+    const planes: readonly string[] = PLANE_BUTTONS;
+    expect(loadAndCheckContent().bundle?.moves.filter((m) => m.input.buttons.some((b) => planes.includes(b)))).toEqual([]);
+    const { easy, ...rules } = testRules();
+    expect(problemsOf({ rules: { ...rules, easy: { ...easy, special: ['mp', 'plane-back'] } } }).join(' ')).toMatch(/easy rule 8: easy.special needs two different attack buttons/);
   });
 
   it('refuses a hyper with no cost, and a cost on a move that is not a hyper', () => {

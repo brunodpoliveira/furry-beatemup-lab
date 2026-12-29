@@ -3,7 +3,7 @@
 // The chords are data of the rules, and the moves are data of the style.
 
 import type { Button, EasyPart, EasySlot, Move } from '../content/schema.ts';
-import type { FighterState, GameState, InputState, StepContext } from './contracts/types.ts';
+import { ATTACK_BUTTONS, type FighterState, type GameState, type InputState, type StepContext } from './contracts/types.ts';
 import { freshPresses } from './input.ts';
 
 const CHORDS = ['special', 'hyper'] as const;
@@ -77,6 +77,6 @@ export function autoStep(state: GameState, f: FighterState, ctx: StepContext): {
   const entry = at < 0 ? undefined : auto[at + 1];
   if (entry === undefined) return undefined;
   const waiting = waitingButtons(state, f, ctx);
-  const button = freshPresses(f.input).find((b) => b !== 'jump' && b !== 'guard' && !waiting.includes(b));
+  const button = freshPresses(f.input).find((b) => ATTACK_BUTTONS.includes(b) && !waiting.includes(b));
   return button && { entry, button };
 }

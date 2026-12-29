@@ -255,27 +255,35 @@ describe('the page of the cabinet', () => {
     browser.tap(...TO_LP, 'KeyA');
     expect([browser.text('value-lp'), browser.text('prompt')]).toEqual(['A', 'PRESS A KEY']);
     // The repeats of the held key and the other keys of the same tick do not count.
-    browser.send('keydown', 'KeyQ');
+    browser.send('keydown', 'KeyT');
     browser.send('keydown', 'KeyW');
     for (let i = 0; i < 5; i++) {
       browser.frame();
-      browser.send('keydown', 'KeyQ', true);
+      browser.send('keydown', 'KeyT', true);
     }
-    browser.send('keyup', 'KeyQ');
+    browser.send('keyup', 'KeyT');
     browser.send('keyup', 'KeyW');
     browser.frame();
-    expect([browser.text('value-layout'), browser.text('value-lp'), browser.text('value-mp'), browser.model.cursor]).toEqual(['CUSTOM', 'Q', 'S', 6]);
+    expect([browser.text('value-layout'), browser.text('value-lp'), browser.text('value-mp'), browser.model.cursor]).toEqual(['CUSTOM', 'T', 'S', 6]);
     const { KeyA: _, ...others } = LAYOUTS.arrows;
-    const keys = { layout: 'custom', custom: { ...others, KeyQ: 'lp' } };
+    const keys = { layout: 'custom', custom: { ...others, KeyT: 'lp' } };
     expect(browser.stored).toEqual({ ...EMPTY_SETTINGS, keys });
-    // The first F2 stops the wait. KeyQ takes the fighter, and KeyA does not.
+    // The first F2 stops the wait. KeyT takes the fighter, and KeyA does not.
     const { model } = browser.tap('F2', 'F2', 'F2', 'Enter', 'Enter', 'KeyA');
     expect(model.name).toBe('select');
-    expect(browser.tap('KeyQ').model.name).toBe('setup');
+    expect(browser.tap('KeyT').model.name).toBe('setup');
     expect((await browser.load('?sound=0')).tap('Enter', 'Enter', 'KeyA').model.name).toBe('select');
-    expect(browser.tap('KeyQ').model.name).toBe('setup');
+    expect(browser.tap('KeyT').model.name).toBe('setup');
     expect(browser.tap('KeyA').model.name).toBe('setup');
-    expect(browser.tap('KeyQ').model.name).toBe('playing');
+    expect(browser.tap('KeyT').model.name).toBe('playing');
+  });
+
+  it('gives free keys to the two plane buttons of a stored layout with 12 inputs, and shows them on the page CONTROLS', async () => {
+    const { KeyQ: _back, KeyE: _front, KeyA: _lp, KeyS: _mp, ...others } = LAYOUTS.arrows;
+    browser.put({ keys: { layout: 'custom', custom: { ...others, KeyQ: 'lp', KeyE: 'mp' } } });
+    await browser.load('?sound=0');
+    browser.tap('Enter', 'F2', 'ArrowDown', 'ArrowDown', 'KeyQ');
+    expect(['value-layout', 'value-lp', 'value-mp', 'value-plane-back', 'value-plane-front'].map((id) => browser.text(id))).toEqual(['CUSTOM', 'Q', 'E', 'F', 'T']);
   });
 
   it('starts the game with the choices of the setup step, and does not save them', async () => {
@@ -330,10 +338,10 @@ describe('the page of the cabinet', () => {
     };
     stepWith('KeyA');
     expect(browser.text('prompt')).toBe('PRESS A KEY');
-    stepWith('KeyQ');
-    expect([browser.text('value-lp'), browser.text('prompt')]).toEqual(['Q', 'PRESS A KEY']);
-    browser.tap('KeyP', 'KeyE');
-    expect(browser.text('value-mp')).toBe('E');
+    stepWith('KeyT');
+    expect([browser.text('value-lp'), browser.text('prompt')]).toEqual(['T', 'PRESS A KEY']);
+    browser.tap('KeyP', 'KeyY');
+    expect(browser.text('value-mp')).toBe('Y');
   });
 
   it('reads and writes no storage with `store=0`', async () => {

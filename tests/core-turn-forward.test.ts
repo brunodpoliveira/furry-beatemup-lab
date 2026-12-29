@@ -1,6 +1,6 @@
 // The stick press that turns a fighter reads as forward (GDD, section 5, "Facing"). The tests play the real content through `step`.
 import { describe, expect, it } from 'vitest';
-import type { Button, Motion, Move } from '../src/content/schema.ts';
+import { PLANE_BUTTONS, type Button, type Motion, type Move } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, flightOf, hashState, PLAYER, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type InputSample, type Sign,
@@ -318,6 +318,22 @@ describe('an attack press with the stick on the other side', () => {
     for (const look of LOOKS) {
       const sim = new Sim(styleId, look).hold(BEHIND, ['guard', NORMAL_BUTTON], 1);
       expect([sim.started, sim.turns, sim.f.facing]).toEqual([[normalOf(styleId).id], [], look]);
+    }
+  });
+
+  it.each(PLANE_BUTTONS)('a press of %s is no attack press: the fighter turns in its movement, as with no press', (button) => {
+    for (const look of LOOKS) {
+      // The guard button goes up on the tick of the turn. The movement ends the guard first, and a turn before a move comes before that.
+      const eventsWith = (buttons: readonly Button[]): string[] => {
+        const sim = new Sim('brawler', look).hold(REST, ['guard']);
+        const before = sim.events.length;
+        sim.hold(BEHIND, buttons, 1);
+        expect([sim.turns, sim.f.facing]).toEqual([[-1], -look]);
+        return sim.events.slice(before).map((e) => e.name);
+      };
+      expect(eventsWith([])).toEqual(['status_changed', 'facing_changed']);
+      expect(eventsWith([button])).toEqual(eventsWith([]));
+      expect(eventsWith([NORMAL_BUTTON])[0]).toBe('facing_changed');
     }
   });
 

@@ -15,6 +15,7 @@ export const KEYMAP: KeyLayout = {
   KeyU: 'lp', KeyI: 'mp', KeyO: 'hp',
   KeyJ: 'lk', KeyK: 'mk', KeyL: 'hk',
   Space: 'jump', ShiftLeft: 'guard',
+  KeyQ: 'plane-back', KeyE: 'plane-front',
 };
 
 export type PresetId = 'arrows' | 'classic';
@@ -26,6 +27,7 @@ export const LAYOUTS: Readonly<Record<PresetId, KeyLayout>> = {
     KeyA: 'lp', KeyS: 'mp', KeyD: 'hp',
     KeyZ: 'lk', KeyX: 'mk', KeyC: 'hk',
     Space: 'jump', ShiftLeft: 'guard',
+    KeyQ: 'plane-back', KeyE: 'plane-front',
   },
   classic: KEYMAP,
 };
@@ -99,7 +101,10 @@ export interface GamepadRecord {
 /** A stick axis counts from this value. Below it, the axis is 0. */
 export const STICK_DEAD_ZONE = 0.5;
 
-/** The gamepad layout of GDD section 4, by the button index of the standard mapping. The names are the Xbox names. */
+/**
+ * The gamepad layout of GDD section 4, by the button index of the standard mapping. The names are the Xbox names.
+ * The two plane buttons have no place here before the task `1115-shell-plane-pad`.
+ */
 export const PADMAP: readonly { readonly index: number; readonly name: string; readonly target: StickKey | Button }[] = [
   { index: 2, name: 'X', target: 'lp' }, { index: 3, name: 'Y', target: 'mp' }, { index: 5, name: 'RB', target: 'hp' },
   { index: 0, name: 'A', target: 'lk' }, { index: 1, name: 'B', target: 'mk' }, { index: 7, name: 'RT', target: 'hk' },

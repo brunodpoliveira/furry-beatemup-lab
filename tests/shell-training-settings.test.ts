@@ -15,8 +15,8 @@ const { value: data } = checkArcade(JSON.parse(readFileSync('content/arcade.json
 if (!data) throw new Error('content/arcade.json is DIRTY');
 const { bars, barPoints } = ctx.content.rules.meter;
 
-/** The layout `arrows` with Q for the light punch. */
-const custom: CustomLayout = Object.fromEntries(Object.entries(LAYOUTS.arrows).map(([code, input]) => [code === 'KeyA' ? 'KeyQ' : code, input]));
+/** The layout `arrows` with T for the light punch. */
+const custom: CustomLayout = Object.fromEntries(Object.entries(LAYOUTS.arrows).map(([code, input]) => [code === 'KeyA' ? 'KeyT' : code, input]));
 const stored: SettingsRecord = {
   version: 1,
   keys: { layout: 'classic', custom },
@@ -85,7 +85,7 @@ describe('the key 0', () => {
   it('gives the keys of the layout', () => {
     expect(layoutKeys('arrows', custom)).toBe(LAYOUTS.arrows);
     expect(layoutKeys('classic', custom)).toBe(LAYOUTS.classic);
-    expect(inputFromKeys(new Set(['KeyQ']), layoutKeys('custom', custom)).buttons).toBe(buttonBit('lp'));
+    expect(inputFromKeys(new Set(['KeyT']), layoutKeys('custom', custom)).buttons).toBe(buttonBit('lp'));
   });
 });
 
