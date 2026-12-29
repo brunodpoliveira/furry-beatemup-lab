@@ -7,7 +7,7 @@ import {
   type Command, type DummyPlace, type FighterState, type GameState, type StepContext, type Vec3,
 } from './contracts/types.ts';
 import { emit, reject } from './emit.ts';
-import { startJump } from './movement.ts';
+import { endFollow, startJump } from './movement.ts';
 import { isFree, setStatus } from './status.ts';
 
 type TrainingCommand = Exclude<Command, { kind: 'noop' } | { kind: 'input' }>;
@@ -93,6 +93,7 @@ function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events
     f.moveFromRun = 0;
     f.waitTicks = 0;
     f.hangTicks = 0;
+    endFollow(f);
     f.airJumpsUsed = 0;
     f.airDashesUsed = 0;
     f.airDashTicks = 0;

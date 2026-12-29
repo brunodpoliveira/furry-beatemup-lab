@@ -174,6 +174,16 @@ export interface FighterState {
   waitTicks: number;
   /** Ticks left of the hang after an air hit: the fall uses `rules.hit.hang.gravityPermille`. 0: no hang. */
   hangTicks: number;
+  /**
+   * The rule that keeps the fighter beside the target of its follow jump (GDD, section 5). `startFollowJump` sets the three
+   * values one time, and `endFollow` sets them to 0: no rule.
+   * This one is the ticks until the fighter is `followJump.gapTmm` or less from its target. Then it takes `followSpeedX`.
+   */
+  followTicks: number;
+  /** The x speed of the target at the start of the jump. */
+  followSpeedX: number;
+  /** The x where the fighter stops, because the target stops then: at a wall, or where it lands. */
+  followStopX: number;
   /** The jumps in the air since the last time on the ground. `rules.movement.airJumps` is the limit. */
   airJumpsUsed: number;
   /** The dashes in the air since the last time on the ground. `movement.airDash.max` of the fighter is the limit. */
@@ -232,7 +242,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 11;
+  version: 12;
   seed: number;
   tick: number;
   rng: RngState;

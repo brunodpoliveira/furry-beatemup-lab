@@ -127,13 +127,22 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 Bruno chose both rules on 2026-12-27.
 
 - A jump cancel from a move that launched its target on this hit is a follow jump. It is higher and faster than a normal jump.
-- The follow jump needs no stick. The core sets its speed one time, at its start. Nothing steers the fighter after that.
-- The speed comes from the arc of the target. After 10 ticks, the fighter is 0.35 m from the target and 0.2 m under it.
+- The follow jump needs no stick. The core sets its speeds one time, at its start. The stick does not steer the fighter after that.
+- The first speed comes from the arc of the target. After 10 ticks, the fighter is 0.35 m from the target and 0.2 m under it.
 - The rules limit the speed: up from 1,250 to 1,900, and at most 1,200 along the stage (tenths of a millimetre for each tick). A normal jump has 1,188 and 400.
 - When the target is on the ground again, the cancel gives a normal jump.
 - The double jump needs a new press and a free fighter in the air. An air normal can also cancel into it, on hit.
 - A follow jump counts as the jump from the ground, so one double jump is left. The landing gives the double jump back.
 - Each jump starts a new air chain.
+
+**Proposal, not confirmed by Bruno** (task 0690): the fighter stays beside its target.
+
+- From the tick on which the fighter is 0.35 m or less from its target along the stage, it has the x speed of the target.
+- The fighter stops along the stage when the target stops there: at a wall, or where the target lands. So it does not pass the target.
+- The core computes this way one time, at the start of the jump. A later change of the target does not change it.
+- Each of these ends the rule: a hit that the fighter makes in the air, a spike, a dash in the air, a double jump, a flight, a landing, a hit on the fighter and a reset of the room.
+- A grab, a warp and a move with its own speed along the stage also end it, because they set the way of the fighter.
+- A hit that the armor of the fighter takes does not end it. The fighter goes on with what it does.
 
 The values are in `movement` of `content/rules.json`: `airJumps` and `followJump`. With `airJumps` 0 or `followJump.ticks` 0, that rule is off.
 

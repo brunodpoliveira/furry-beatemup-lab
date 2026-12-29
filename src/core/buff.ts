@@ -7,6 +7,7 @@ import type { FighterState, GameState, StepContext } from './contracts/types.ts'
 import { emit } from './emit.ts';
 import { mulPermille } from './geometry.ts';
 import { freshPresses, usePresses } from './input.ts';
+import { endFollow } from './movement.ts';
 
 function buffOf(f: FighterState, ctx: StepContext): Buff | undefined {
   return f.buff ? ctx.content.moves[f.buff.move]?.buff : undefined;
@@ -52,6 +53,7 @@ export function startBuff(
   if (!buff.flight) return;
   f.vel = { x: 0, y: 0, z: 0 };
   f.hangTicks = 0;
+  endFollow(f);
   // Only a new press ends the flight, so a press from before it does not count.
   usePresses(f.input, ['jump']);
 }

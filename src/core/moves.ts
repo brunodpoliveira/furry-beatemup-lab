@@ -9,7 +9,7 @@ import { isRunning, movementOf } from './context.ts';
 import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
-import { canAirJump, endAirDash, keepInRoom, motionOn, startAirJump, startFollowJump, startJump } from './movement.ts';
+import { canAirJump, endAirDash, endFollow, keepInRoom, motionOn, startAirJump, startFollowJump, startJump } from './movement.ts';
 import { spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -260,6 +260,7 @@ function warp(state: GameState, f: FighterState, { x, y, turn }: NonNullable<Mov
   f.vel = { x: 0, y: 0, z: 0 };
   f.recoilX = 0;
   f.hangTicks = 0;
+  endFollow(f);
   keepInRoom(f, ctx);
   emit(state, events, 'warped', { fighter: f.id, moveId: f.move?.moveId, from, to: { ...f.pos } });
   if (!turn) return;
@@ -271,6 +272,7 @@ function warp(state: GameState, f: FighterState, { x, y, turn }: NonNullable<Mov
 function selfMotion(f: FighterState, m: Move, frame: number): void {
   const range = motionOn(m, frame);
   if (range) {
+    endFollow(f); // The move gives the speed now.
     f.vel.x = f.facing * range.vx || 0; // Never -0.
     if (frame === range.fromFrame && range.vy !== 0) {
       f.vel.y = range.vy;

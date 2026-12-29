@@ -210,6 +210,28 @@ Repeated presses of one attack button play the auto list. This section applies o
 - When two attack buttons have a new press, the step uses the older press. A chord button that waits (section 5) does not count.
 - The word `jump` gives the jump of the `jump` cancel. After a launch, it is the follow jump. In the air, it is an air jump.
 
+### The slowest press speed
+
+Task 0690 measured this on 2026-12-28, with one press of `lp` each N ticks from the contact of the bodies. The dummy stood in the middle of the room.
+
+| Style | Slowest: one press each | Presses in a second | Hits of the combo |
+|---|---|---|---|
+| brawler | 18 ticks | 3.3 | 11 |
+| feral | 18 ticks | 3.3 | 13 |
+| ooze | 19 ticks | 3.2 | 11 |
+| tendril | 19 ticks | 3.2 | 11 |
+| bruiser | 21 ticks | 2.9 | 11 |
+| grappler | 20 ticks | 3.0 | 11 |
+| shadow | 18 ticks | 3.3 | 11 |
+| beamtech | 19 ticks | 3.2 | 11 |
+| leech | 18 ticks | 3.3 | 11 |
+
+- Each N from 2 ticks to the number of the table plays the full ground list and the full air list.
+- With a slower press, the combo has fewer hits. For most speeds, only the first normal hits.
+- In the follow jump, the fighter stays beside its target (`docs/GDD.md`, section 5). So it looks at the dummy after its landing.
+
+`tests/core-follow-jump.test.ts` plays each style with 7 press speeds from 8 to 18 ticks, to the two sides.
+
 ### When no step starts
 
 - Each other rule comes first: a manual input, a chord and the jump button.
