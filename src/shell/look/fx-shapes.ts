@@ -52,15 +52,15 @@ export const GUARD_TONES: Tones = { light: 0x4ae3ff, strong: 0x1c48e0 };
 export const DUST_TONES: Tones = { light: 0xffdb9a, strong: 0xc47a3c };
 
 /**
- * The size of a spark. `radius` is half of its height in metres. The picture is 5.9 m high now, so a heavy spark has 27 percent.
- * With fighters at 40 percent of the picture height, the picture is 4.25 m high, and a heavy spark has 38 percent.
+ * The size of a spark. `radius` is half of its height in metres. At the start of a fight, the picture is 4.25 m high (`VIEW` in
+ * `feel.ts`), so a heavy spark has 30 percent. With its streaks, it stays below 40 percent.
  */
 export const SPARK_SIZES: Readonly<Record<Strength, { readonly radius: number; readonly rays: number; readonly streaks: number }>> = {
-  light: { radius: 0.55, rays: 7, streaks: 4 },
-  medium: { radius: 0.68, rays: 9, streaks: 5 },
-  heavy: { radius: 0.8, rays: 11, streaks: 7 },
-  special: { radius: 0.88, rays: 12, streaks: 8 },
-  hyper: { radius: 0.96, rays: 14, streaks: 9 },
+  light: { radius: 0.44, rays: 7, streaks: 4 },
+  medium: { radius: 0.54, rays: 9, streaks: 5 },
+  heavy: { radius: 0.64, rays: 11, streaks: 7 },
+  special: { radius: 0.7, rays: 12, streaks: 8 },
+  hyper: { radius: 0.77, rays: 14, streaks: 9 },
 };
 /**
  * Half of the largest height of the white first drawing, in metres. It keeps the flash a small part of the picture (rule L17),

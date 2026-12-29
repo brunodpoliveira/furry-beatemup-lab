@@ -296,8 +296,8 @@ const isReset = (s: Shown): boolean => s.events.some((e) => e.name === 'training
 const isBlow = (s: Shown): boolean => s.events.some((e) => e.name === 'hit' || e.name === 'guarded');
 
 /** The place of a point in the picture: -1 is the bottom or the left edge, 1 is the top or the right edge. */
-function onScreen({ eye, look }: CameraPose, x: number, y: number, z: number): THREE.Vector3 {
-  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 200);
+function onScreen({ eye, look }: CameraPose, x: number, y: number, z: number, aspect = 16 / 9): THREE.Vector3 {
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, aspect, 0.1, 200);
   camera.position.set(eye.x, eye.y, eye.z);
   camera.lookAt(look.x, look.y, look.z);
   camera.updateMatrixWorld(true);
@@ -375,6 +375,85 @@ describe('the camera', () => {
 
   it('reads the state and never writes it', () => {
     expect(hashState(normal.at(-1)?.state ?? game())).toBe(botRun.hash);
+  });
+});
+
+describe('the framing of a fight', () => {
+  /** The cabinet page and the training room. */
+  const ASPECTS = [4 / 3, 16 / 9];
+  const { lengthTmm, depthTmm } = ctx.content.rules.room;
+  /** The two fighters at two places along the stage, at one depth. */
+  const placed = (left: number, right: number, z = depthTmm / 2): GameState => {
+    const state = game();
+    state.fighters.forEach((f, i) => (f.pos = { x: i === PLAYER ? left : right, y: 0, z }));
+    return state;
+  };
+  /** The largest distance of a drawn body from the middle of the picture. 1 is the edge. An arm or a tail goes out 0.6 m. */
+  const widest = (camera: CameraPose, state: GameState, aspect: number): number => Math.max(...state.fighters.flatMap((f) =>
+    [-0.6, 0.6].map((dx) => Math.abs(onScreen(camera, f.pos.x * M + dx, 1, f.pos.z * M, aspect).x))));
+
+  it('gives a body of 1.7 m 38 to 42 percent of the picture height at the start of a fight', () => {
+    const state = createGame({ seed: 1 }, ctx);
+    const camera = createFeel(ctx, state).camera();
+    for (const { pos } of state.fighters) {
+      const [head, feet] = [1.7, 0].map((y) => onScreen(camera, pos.x * M, y, pos.z * M).y);
+      const part = ((head ?? 0) - (feet ?? 0)) / 2;
+      expect(part).toBeGreaterThan(0.38);
+      expect(part).toBeLessThan(0.42);
+    }
+  });
+
+  it('keeps the head of a standing fighter below the life bars, and the feet above the low panel', () => {
+    // The bars of the look study end at 86 px of 720. The low panel starts at 578 px.
+    for (const { id, bodyType } of ctx.content.fighters) {
+      const state = createGame({ seed: 1, playerFighter: id }, ctx);
+      const camera = createFeel(ctx, state).camera();
+      const pos = state.fighters[PLAYER]?.pos ?? { x: 0, y: 0, z: 0 };
+      const head = (HEAD * ctx.content.rules.bodyScalePermille[bodyType]) / 1000;
+      expect(onScreen(camera, pos.x * M, head, pos.z * M).y, id).toBeLessThan(1 - (2 * 86) / 720);
+      expect(onScreen(camera, pos.x * M, 0, pos.z * M).y, id).toBeGreaterThan(1 - (2 * 578) / 720);
+    }
+  });
+
+  it('shows two fighters at the two walls, at each depth', () => {
+    for (const z of [0, depthTmm / 2, depthTmm]) {
+      const state = placed(0, lengthTmm, z);
+      const camera = createFeel(ctx, state).camera();
+      for (const aspect of ASPECTS) expect(widest(camera, state, aspect), `z ${z}`).toBeLessThan(1);
+      for (const { pos } of state.fighters) {
+        expect(onScreen(camera, pos.x * M, HEAD, z * M).y).toBeLessThan(1);
+        expect(onScreen(camera, pos.x * M, 0, z * M).y).toBeGreaterThan(-1);
+      }
+    }
+  });
+
+  it('goes back in time when the two fighters walk to the walls, and comes near again', () => {
+    let state = placed(50000, 70000);
+    const feel = createFeel(ctx, state);
+    const distance = (): number => feel.camera().eye.z - feel.camera().look.z;
+    const start = distance();
+    const speed = ctx.content.rules.movement.walkSpeedX;
+    const walk = (way: 1 | -1, ticks: number): void => {
+      for (let i = 0; i < ticks; i++) {
+        state = structuredClone(state);
+        state.tick++;
+        state.fighters.forEach((f, side) => {
+          f.vel.x = side === PLAYER ? -way * speed : way * speed;
+          f.pos.x += f.vel.x;
+        });
+        feel.note([], state);
+        expect(widest(feel.camera(), state, 4 / 3), `tick ${i}`).toBeLessThan(1);
+      }
+    };
+    walk(1, 125);
+    expect(distance()).toBeGreaterThan(2 * start);
+    walk(-1, 125);
+    for (let i = 0; i < 60; i++) {
+      state.fighters.forEach((f) => (f.vel.x = 0));
+      state.tick++;
+      feel.note([], state);
+    }
+    expect(distance()).toBeCloseTo(start, 1);
   });
 });
 
