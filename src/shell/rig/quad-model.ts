@@ -7,10 +7,7 @@ import { bindQuad, isTailBone, placeBones, QUAD_BONES, type QuadBind } from './q
 import { QUAD_STAND } from './quad-poses.ts';
 import { sampleQuad, type QuadSample } from './quad-sampler.ts';
 import type { Body } from './skeleton.ts';
-import { freeTexture, outlineMaterial, type ToonLook } from './toon.ts';
-
-/** The width of the outline in units of the mesh geometry (the lab value). */
-const OUTLINE = 0.004;
+import { freeTexture, type ToonLook } from './toon.ts';
 
 export interface QuadLook {
   readonly body: Body;
@@ -63,7 +60,7 @@ export function quadSource(source: THREE.BufferGeometry, map: THREE.Texture | nu
   geometry.setAttribute('position', new THREE.BufferAttribute(points, 3));
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(bind.weights.index, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(bind.weights.weight, 4));
-  const parts: SkinParts = { geometry, boneNames: QUAD_BONES, rest: bind.rest, map, outline: outlineMaterial(OUTLINE) };
+  const parts: SkinParts = { geometry, boneNames: QUAD_BONES, rest: bind.rest, map };
   return {
     create: (look) => createQuad(parts, bind, look),
     dispose() {

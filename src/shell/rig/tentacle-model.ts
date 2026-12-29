@@ -8,10 +8,7 @@ import { bindCore, bindTentacle, placeCore, placeTentacle, thickEndIsUp, type Pa
 import { TENTACLE_STAND } from './tentacle-poses.ts';
 import { sampleTentacle, type TentacleSample } from './tentacle-sampler.ts';
 import { CHAIN_NAMES, tentacleHeight } from './tentacle-skeleton.ts';
-import { freeTexture, outlineMaterial, type ToonLook } from './toon.ts';
-
-/** The width of the outline in units of the mesh geometry. */
-const OUTLINE = 0.008;
+import { freeTexture, type ToonLook } from './toon.ts';
 
 export interface TentacleLook {
   readonly body: Body;
@@ -39,7 +36,7 @@ function partOf(geometry: THREE.BufferGeometry, bind: PartBind, name: string, lo
   geometry.setAttribute('position', new THREE.BufferAttribute(bind.points, 3));
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(bind.index, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(bind.weight, 4));
-  return { geometry, boneNames: bind.rest.map((_, k) => `${name}${k}`), rest: bind.rest, outline: outlineMaterial(OUTLINE), ...look };
+  return { geometry, boneNames: bind.rest.map((_, k) => `${name}${k}`), rest: bind.rest, ...look };
 }
 
 /**
