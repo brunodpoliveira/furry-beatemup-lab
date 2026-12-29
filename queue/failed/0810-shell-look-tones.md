@@ -52,7 +52,7 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Read `nvidia-smi`, wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -71,3 +71,11 @@ The acceptance items, from the design text:
 - The design text says 16 models. Your `main` can have more fighters. Take a picture of each fighter id of `content/fighters.json`.
 
 ## Open questions
+
+## Runner report (2026-12-29T05:29:31.518Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: partial
+- Run folder: runs/task-0810-shell-look-tones/20261229-020437
+- Time: 24.9 min. Tokens: 3.60 M.
+- The branch task/0810-shell-look-tones stays for review.
