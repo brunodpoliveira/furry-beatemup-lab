@@ -2,15 +2,13 @@
 // Pure: a caller reads the store and gives the raw value. `null` means the value of content/arcade.json.
 
 import { z } from 'zod';
-import { BUTTONS } from '../content/schema.ts';
 import type { DummyMode, MeterMode } from '../core/index.ts';
 import {
-  INPUT_MODES, METER_MODES, OPPONENT_MODES, SPEEDS, type ArcadeData, type InputMode, type SettingRow, type SpeedId,
+  INPUT_MODES, LAYOUT_IDS, LAYOUT_INPUTS, METER_MODES, OPPONENT_MODES, SPEEDS,
+  type ArcadeData, type InputMode, type SettingRow, type SpeedId,
 } from './data.ts';
 
-export const LAYOUT_IDS = ['arrows', 'classic', 'custom'] as const;
-/** The 12 inputs of a key layout, in their order on a page. */
-export const LAYOUT_INPUTS = ['up', 'down', 'left', 'right', ...BUTTONS] as const;
+export { LAYOUT_IDS, LAYOUT_INPUTS };
 
 export type LayoutId = (typeof LAYOUT_IDS)[number];
 export type LayoutInput = (typeof LAYOUT_INPUTS)[number];
@@ -55,8 +53,8 @@ export interface SettingsRules {
   readonly reservedKeys: ReadonlySet<string>;
 }
 
-/** The shape of a key code. A browser gives an empty code for a key that it does not know. */
-const CODE = /^[A-Za-z0-9]+$/;
+/** The shape of a key code. A browser gives an empty code or `Unidentified` for a key that it does not know. */
+const CODE = /^(?!Unidentified$)[A-Za-z0-9]+$/;
 
 const HeadSchema = z.looseObject({ version: z.literal(1) });
 
@@ -171,4 +169,22 @@ export function withKey(layout: CustomLayout, input: LayoutInput, code: string, 
     if (key === old) return [code, target];
     return [key === code ? old : key, target];
   }));
+}
+
+type Keys = SettingsRecord['keys'];
+
+/** The layout after this one, or the one before. `custom` comes only when the player has a custom layout. */
+export function layoutAfter(now: LayoutId, { custom }: Keys, move: -1 | 1): LayoutId {
+  const ids = LAYOUT_IDS.filter((id) => id !== 'custom' || custom !== null);
+  return ids[(ids.indexOf(now) + move + ids.length) % ids.length] ?? now;
+}
+
+/**
+ * The keys of the settings after the player gives a key to an input. `layout` is the layout of now, and the custom layout starts as its copy.
+ * The key that the input has already changes nothing, so it gives the same object. Null: a layout cannot have the key.
+ */
+export function remapKeys(keys: Keys, layout: CustomLayout, input: LayoutInput, code: string, reservedKeys: ReadonlySet<string>): Keys | null {
+  if (layout[code] === input) return keys;
+  const custom = withKey(layout, input, code, reservedKeys);
+  return custom && { layout: 'custom', custom };
 }

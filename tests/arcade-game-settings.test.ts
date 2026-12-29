@@ -15,7 +15,7 @@ const { data, core } = ctx;
 const FIGHTERS = core.content.fighters.map((f) => f.id);
 
 type Input = Partial<CabinetInput>;
-const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
 const START: Input = { start: true };
 const SERVICE: Input = { service: true };
 const TAKE: Input = { buttons: buttonBit('lp') };

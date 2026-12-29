@@ -7,10 +7,11 @@ import {
   type Command, type GameEvent, type GameState,
 } from '../core/index.ts';
 import { checkStored, firstRecord, type AttractPage, type Counts, type ServiceRow, type StoredRecord } from './data.ts';
-import { effectiveContext, holdsTitle, isPaid } from './readout.ts';
+import { effectiveContext, holdsTitle, isPaid, layoutOf } from './readout.ts';
 import { moveCursor, rosterOf, selectCount } from './roster.ts';
 import {
-  EMPTY_SETTINGS, factorySettings, ROW_SETTINGS, withChoice, type ChoiceRow, type SettingsPart, type SettingsRecord,
+  EMPTY_SETTINGS, factorySettings, LAYOUT_INPUTS, layoutAfter, remapKeys, ROW_SETTINGS, withChoice,
+  type ChoiceRow, type LayoutInput, type SettingsPart, type SettingsRecord,
 } from './settings.ts';
 import type {
   ArcadeContext, CabinetEvent, CabinetEventDetails, CabinetEventName, CabinetInput, CabinetState, CabinetStep, Screen, ScreenOf, TrailEntry,
@@ -86,15 +87,21 @@ export function changedParts(before: SettingsRecord, now: SettingsRecord): Setti
   return SETTINGS_PARTS.filter((part) => before[part] !== now[part]);
 }
 
-function pressesOf({ held }: CabinetState, input: CabinetInput): Presses {
+function pressesOf({ held, screen }: CabinetState, input: CabinetInput): Presses {
+  const stale = isStale(screen, input);
   return {
-    x: input.x === held.x ? 0 : input.x,
-    z: input.z === held.z ? 0 : input.z,
-    attack: (input.buttons & ~held.buttons & ATTACK_MASK) !== 0,
+    x: stale || input.x === held.x ? 0 : input.x,
+    z: stale || input.z === held.z ? 0 : input.z,
+    attack: !stale && (input.buttons & ~held.buttons & ATTACK_MASK) !== 0,
     start: input.start && !held.start,
     coin: input.coin && !held.coin,
     service: input.service && !held.service,
   };
+}
+
+/** True: the layout changed, and the player still holds an input. START, COIN and SERVICE have fixed keys, so they do not count. */
+function isStale(screen: Screen, { x, z, buttons }: CabinetInput): boolean {
+  return screen.phase === 'service' && screen.stale && (x !== 0 || z !== 0 || buttons !== 0);
 }
 
 function screenStep(t: Tick, screen: Screen): void {
@@ -252,7 +259,9 @@ function showPage(t: Tick, page: AttractPage): void {
 
 function attractStep(t: Tick, screen: ScreenOf<'attract'>): void {
   const { press, ctx, next } = t;
-  if (press.service) return enter(t, { phase: 'service', ticks: 0, cursor: 0, open: null, row: 0, clear: 'idle', sound: null });
+  if (press.service) {
+    return enter(t, { phase: 'service', ticks: 0, cursor: 0, open: null, row: 0, clear: 'idle', sound: null, remap: 'idle', stale: false });
+  }
   if (press.start && payGame(t)) {
     const first = modelFight(at(rosterOf(ctx), 0), ctx);
     return enter(t, { phase: 'select', ticks: 0, cursor: 0, fight: first });
@@ -403,13 +412,16 @@ function enterName(t: Tick, name: string, { rank, score, fighterId }: ScreenOf<'
 
 function serviceStep(t: Tick, before: ScreenOf<'service'>): void {
   const { press } = t;
-  let screen = { ...before, ticks: before.ticks + 1 };
+  let screen: ScreenOf<'service'> = { ...before, ticks: before.ticks + 1, stale: isStale(before, t.input) };
+  if (screen.remap !== 'idle') return waitStep(t, screen);
   if (press.service) {
     if (!screen.open) return powerOn(t);
     emit(t, 'service_row', { row: screen.open, value: 'closed' });
     screen = { ...screen, open: null, clear: 'idle' };
   } else if (screen.open === 'game-settings') {
     return settingsStep(t, screen);
+  } else if (screen.open === 'controls') {
+    return controlsStep(t, screen);
   } else if (!screen.open) {
     const { rows } = t.ctx.data.words.service;
     if (press.z !== 0) {
@@ -498,4 +510,60 @@ function takeFactory(t: Tick, screen: ScreenOf<'service'>): void {
   if (clear === 'cleared') t.next.settings = factorySettings(t.next.settings);
   t.next.screen = { ...screen, clear };
   emit(t, 'service_row', { row: 'factory-settings', value: clear });
+}
+
+/** The page CONTROLS while it waits for no key. An attack button on an input starts the wait. */
+function controlsStep(t: Tick, before: ScreenOf<'service'>): void {
+  const { press, next, ctx } = t;
+  let screen = before;
+  if (press.z !== 0 && press.x === 0) {
+    screen = { ...screen, row: around(screen.row, press.z, LAYOUT_INPUTS.length + 1) };
+    emit(t, 'cursor_moved', { where: 'controls', index: screen.row });
+  }
+  next.screen = screen;
+  if (screen.row > 0) {
+    if (!press.attack) return;
+    next.screen = { ...screen, remap: 'wait' };
+    emit(t, 'service_row', { row: inputOf(screen), value: 'wait' });
+  } else if (press.x !== 0 || press.attack) {
+    const { keys } = next.settings;
+    const layout = layoutAfter(keys.layout ?? ctx.keys.defaultLayout, keys, press.x || 1);
+    next.settings = { ...next.settings, keys: { ...keys, layout } };
+    next.screen = { ...screen, stale: true };
+    emit(t, 'service_row', { row: 'layout', value: layout });
+  }
+}
+
+function inputOf({ row }: ScreenOf<'service'>): LayoutInput {
+  return at(LAYOUT_INPUTS, row - 1);
+}
+
+/**
+ * The page CONTROLS while it waits for a key. It reads only SERVICE and the raw key, and no press of the stick or of a button.
+ * A raw key cannot be a false press, so it also counts while the player still holds the key before it.
+ */
+function waitStep(t: Tick, screen: ScreenOf<'service'>): void {
+  const { next, ctx, input: { key } } = t;
+  const input = inputOf(screen);
+  next.screen = screen;
+  if (t.press.service) {
+    next.screen = { ...screen, remap: 'idle' };
+    emit(t, 'service_row', { row: input, value: 'stopped' });
+    return;
+  }
+  if (key === null) return;
+  const { settings } = next;
+  const keys = remapKeys(settings.keys, layoutOf(next, ctx), input, key, ctx.keys.reserved);
+  if (!keys) {
+    next.screen = { ...screen, remap: 'refused' };
+    emit(t, 'service_row', { row: input, value: 'refused' });
+    return;
+  }
+  emit(t, 'service_row', { row: input, value: key });
+  const changed = keys !== settings.keys;
+  if (changed) next.settings = { ...settings, keys };
+  const last = screen.row === LAYOUT_INPUTS.length;
+  const row = last ? screen.row : screen.row + 1;
+  next.screen = { ...screen, row, remap: last ? 'idle' : 'wait', stale: screen.stale || changed };
+  if (!last) emit(t, 'cursor_moved', { where: 'controls', index: row });
 }

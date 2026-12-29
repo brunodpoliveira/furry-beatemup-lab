@@ -3,7 +3,7 @@
 
 import type { Command, GameEvent, GameState, InputState, StepContext } from '../core/index.ts';
 import type { ArcadeData, AttractPage, CoinMode, SelftestRow, ServiceRow, SettingRow, SpeedId, StoredRecord } from './data.ts';
-import type { CustomLayout, LayoutId, SettingKey, SettingsPart, SettingsRecord } from './settings.ts';
+import type { CustomLayout, LayoutId, LayoutInput, SettingKey, SettingsPart, SettingsRecord } from './settings.ts';
 
 /** What the player holds on one tick. The cabinet finds a new press itself. */
 export interface HeldInput extends InputState {
@@ -15,6 +15,8 @@ export interface HeldInput extends InputState {
 export interface CabinetInput extends Readonly<HeldInput> {
   /** The commands of the demo bot for this tick. The cabinet reads them only while a demo plays. */
   readonly demo: readonly Command[];
+  /** The code of a key that went down on this tick, or null. The cabinet reads it only while the page CONTROLS waits for a key. */
+  readonly key: string | null;
 }
 
 /** The service rows that open a page. */
@@ -52,12 +54,16 @@ export type Screen =
     readonly phase: 'service'; readonly ticks: number; readonly cursor: number;
     /** The open page, or null at the top level. */
     readonly open: ServicePage | null;
-    /** The index of the row under the cursor of the page GAME SETTINGS. */
+    /** The index of the row under the cursor of the page GAME SETTINGS or CONTROLS. On CONTROLS, the row 0 is LAYOUT, and the inputs follow. */
     readonly row: number;
     /** CLEAR DATA and FACTORY SETTINGS: `confirm` waits for the second press. */
     readonly clear: 'idle' | 'confirm' | 'cleared';
     /** The last sound of the sound test, or null. */
     readonly sound: string | null;
+    /** CONTROLS: `wait` waits for the new key of the row. `refused` waits too, after a key that a layout cannot have. */
+    readonly remap: 'idle' | 'wait' | 'refused';
+    /** True: the layout changed. The cabinet reads no press of the stick and of the buttons until the player releases all of them. */
+    readonly stale: boolean;
   };
 
 export type Phase = Screen['phase'];
@@ -92,7 +98,7 @@ export interface CabinetEventDetails {
   selftest_row: { row: SelftestRow; text: string };
   coin_in: { coins: number; credits: number; halves: number };
   credit_used: { credits: number };
-  cursor_moved: { where: 'select' | 'service' | 'settings' | 'initials'; index: number };
+  cursor_moved: { where: 'select' | 'service' | 'settings' | 'controls' | 'initials'; index: number };
   fighter_taken: { fighterId: string };
   demo_started: { fighterId: string; seed: number };
   game_started: { fighterId: string };
@@ -100,8 +106,14 @@ export interface CabinetEventDetails {
   game_finished: { score: number; rank: number };
   initial_taken: { index: number; letter: string };
   table_changed: { rank: number; name: string; score: number };
-  /** A row of the menu or of the page GAME SETTINGS. For a setting, `value` is the new choice as a text. */
-  service_row: { row: ServiceRow | SettingRow; value: CoinMode | 'open' | 'closed' | 'confirm' | 'cleared' | 'power-on' | (string & {}) };
+  /**
+   * A row of the menu, of the page GAME SETTINGS or of the page CONTROLS. For a setting, `value` is the new choice as a text.
+   * For an input, it is `wait`, `stopped`, `refused` or the code of the new key.
+   */
+  service_row: {
+    row: ServiceRow | SettingRow | 'layout' | LayoutInput;
+    value: CoinMode | 'open' | 'closed' | 'confirm' | 'cleared' | 'power-on' | 'wait' | 'stopped' | 'refused' | (string & {});
+  };
   sound_test: { name: string };
   /** One event for each part that changed. `settings` is the full record. */
   settings_changed: { part: SettingsPart; settings: SettingsRecord };

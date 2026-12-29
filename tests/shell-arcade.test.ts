@@ -9,7 +9,7 @@ import { DUMMY, makeContext, PLAYER } from '../src/core/index.ts';
 import { createCabinetSound } from '../src/shell/arcade/cabinet-sound.ts';
 import { CABINET_RECIPES, CABINET_SOUNDS, cabinetSounds, makeArcadeContext, type CabinetSoundName } from '../src/shell/arcade/cabinet-sounds.ts';
 import { fighterFeel, onlyPlayer } from '../src/shell/arcade/fighter-view.ts';
-import { CABINET_KEYMAP, cabinetInput, isCabinetKey } from '../src/shell/arcade/keys.ts';
+import { CABINET_KEYMAP, cabinetInput, createKeyFeed, isCabinetKey } from '../src/shell/arcade/keys.ts';
 import { parseArcadeOptions, withOptions } from '../src/shell/arcade/options.ts';
 import { createCabinetPad } from '../src/shell/arcade/pad.ts';
 import { hasGlyph, textPath, textWidth, wrapText } from '../src/shell/arcade/pixel-font.ts';
@@ -27,7 +27,7 @@ const checked = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8
 if (!checked.value) throw new Error(checked.problems.join('\n'));
 const data: ArcadeData = checked.value;
 
-const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
 type Input = Partial<CabinetInput>;
 const START: Input = { start: true };
 const COIN: Input = { coin: true };
@@ -112,7 +112,7 @@ describe('the keys of the cabinet', () => {
   });
 
   it('gives nothing for no key and for an unknown key', () => {
-    const { demo: _, ...nothing } = NOTHING;
+    const { demo: _, key: _key, ...nothing } = NOTHING;
     expect(cabinetInput(new Set())).toEqual(nothing);
     expect(cabinetInput(new Set(['KeyZ']))).toEqual(nothing);
   });
@@ -146,6 +146,23 @@ describe('the keys of the cabinet', () => {
 
   it.each(Object.entries(LAYOUTS))('the layout %s has no key of a button of the cabinet', (_, layout) => {
     expect(Object.keys(CABINET_KEYMAP).filter((code) => layout[code] !== undefined)).toEqual([]);
+  });
+
+  it('feeds the first new key of a tick one time, and no repeat of a held key', () => {
+    const feed = createKeyFeed();
+    const down = (code: string, repeat = false): void => feed.down({ code, repeat });
+    expect(feed.take()).toBeNull();
+    down('KeyQ');
+    down('KeyW');
+    expect([feed.take(), feed.take()]).toEqual(['KeyQ', null]);
+    down('KeyQ', true);
+    expect(feed.take()).toBeNull();
+    down('KeyQ', true);
+    down('KeyE');
+    expect(feed.take()).toBe('KeyE');
+    down('KeyT');
+    feed.clear();
+    expect(feed.take()).toBeNull();
   });
 
   it('reads START and COIN of a controller, and not a button that was down before', () => {

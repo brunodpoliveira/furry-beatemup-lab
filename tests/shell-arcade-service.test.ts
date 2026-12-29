@@ -26,7 +26,7 @@ const ctx = makeArcadeContext(data, core);
 const ROWS = data.words.service.rows.map((r) => r.id);
 
 type Input = Partial<CabinetInput>;
-const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
 const TAKE: Input = { buttons: buttonBit('lp') };
 const SERVICE: Input = { service: true };
 const DOWN: Input = { z: 1 };
@@ -443,7 +443,7 @@ describe('the controller buttons', () => {
   it('START of the controller opens the select screen, and COIN counts', () => {
     const { press } = reader();
     let state = createCabinet(ctx);
-    for (const down of [[9], [], [8], [], [9]]) state = stepCabinet(state, { ...cabinetInput(new Set(), press(...down)), demo: [] }, ctx).state;
+    for (const down of [[9], [], [8], [], [9]]) state = stepCabinet(state, { ...cabinetInput(new Set(), press(...down)), demo: [], key: null }, ctx).state;
     expect(state.screen.phase).toBe('select');
     expect(state.record.counts.coinsIn).toBe(1);
   });

@@ -95,7 +95,7 @@ The service button opens it from the attract mode. Stick up and down move the cu
 |---|---|
 | COIN MODE | Changes the coin mode: FREE PLAY, 1 COIN 1 CREDIT, 2 COINS 1 CREDIT. |
 | GAME SETTINGS | Opens the page of the game settings (section 23). |
-| CONTROLS | Shows the keys of now (section 23). |
+| CONTROLS | Opens the page that changes the keys (section 24). |
 | BOOKKEEPING | Shows the counts: coins in, credits used, games started, games finished, play time, best score. |
 | INPUT TEST | Shows the stick, each button, START and COIN, live. |
 | SOUND TEST | An attack button plays the next sound of the game or of the cabinet, and shows its name (section 20). |
@@ -135,7 +135,7 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `selftest_row` | row, text |
 | `coin_in` | coins, credits, halves |
 | `credit_used` | credits (left) |
-| `cursor_moved` | where (select, service, settings, initials), index. `settings` is the page GAME SETTINGS. |
+| `cursor_moved` | where (select, service, settings, controls, initials), index. `settings` is the page GAME SETTINGS, and `controls` is the page CONTROLS. |
 | `fighter_taken` | fighterId |
 | `demo_started` | fighterId, seed |
 | `game_started` | fighterId |
@@ -143,7 +143,7 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `game_finished` | score, rank (1 to 5, or 0 when the score is not in the table) |
 | `initial_taken` | index, letter |
 | `table_changed` | rank, name, score |
-| `service_row` | row, value. The row is one of the menu or one of the page GAME SETTINGS. |
+| `service_row` | row, value. The row is one of the menu, of the page GAME SETTINGS or of the page CONTROLS. |
 | `sound_test` | name |
 | `settings_changed` | part (`keys`, `play` or `game`), settings (the full settings record). Section 22 has its rules. |
 | `data_changed` | data (the full stored record) |
@@ -216,7 +216,7 @@ Service menu and stored data:
 - PROPOSED: the cursor goes round the ends, as on the select screen.
 - PROPOSED: COIN MODE, SOUND TEST and CLEAR DATA act on their row. BOOKKEEPING, INPUT TEST and SCREEN TEST open a page, and only the service button closes it.
 - PROPOSED: the first press on CLEAR DATA asks for the second one. A move of the cursor takes the question away. The coin mode stays.
-- PROPOSED: `value` of `service_row` is the coin mode, the sound name, `open`, `closed`, `confirm`, `cleared` or `power-on`. For a game setting, it is the new choice as a text.
+- PROPOSED: `value` of `service_row` is the coin mode, the sound name, `open`, `closed`, `confirm`, `cleared` or `power-on`. For a game setting, it is the new choice as a text. Section 24 has the values of the page CONTROLS.
 - PROPOSED: the best score of the bookkeeping is the best score of a finished game. The play screen shows the best score of the table.
 - PROPOSED: the play time counts the ticks of the finished games.
 - PROPOSED: `data_changed` comes at most one time on a tick, as the last event.
@@ -236,7 +236,7 @@ The files in `src/shell/arcade/`:
 | `screen-parts.ts` | The texts and the shapes of a screen record, and their places. Pure. |
 | `screen-model.ts` | The record of what each screen shows. Pure. |
 | `service-model.ts` | The records of the service menu. Pure. |
-| `controls-model.ts` | The stick and the buttons as shapes, for the input test, CONTROLS and the how to play page. Pure. |
+| `controls-model.ts` | The stick and the buttons as shapes, for the input test and the how to play page. Pure. |
 | `loop-speed.ts` | The ticks of the cabinet in one real second. Pure. |
 | `pixel-font.ts` | Our own letters of 5 x 7 dots. Pure. |
 | `screens.ts` | Draws the record with DOM elements. The style sheet is in `arcade.html`. |
@@ -301,7 +301,7 @@ The top level:
 
 - PROPOSED: the nine rows stand on the left, with a cursor. The last line says which button does what. Section 23 has the two rows of task 0715.
 - PROPOSED: COIN MODE, SOUND TEST and CLEAR DATA act on their row, so they open no page. Their screen is a panel to the right of the list. It shows while the cursor is on the row.
-- PROPOSED: BOOKKEEPING, INPUT TEST, SCREEN TEST and CONTROLS fill the picture. Their last line is `SERVICE - BACK`.
+- PROPOSED: BOOKKEEPING, INPUT TEST and SCREEN TEST fill the picture. Their last line is `SERVICE - BACK`. The sections 23 and 24 have the two other pages.
 
 | Row | What its screen shows |
 |---|---|
@@ -445,7 +445,7 @@ The pages:
 The record holds the values that the player changed. So a change of a setting needs no rebuild.
 
 - The training room reads the record since task 0713, and its keys save a part of it.
-- The cabinet reads the record since task 0714 (section 22). Its page GAME SETTINGS changes the parts `play` and `game` since task 0715 (section 23).
+- The cabinet reads the record since task 0714 (section 22). Its page GAME SETTINGS changes the parts `play` and `game` since task 0715 (section 23). Its page CONTROLS changes the part `keys` since task 0716 (section 24).
 
 The files:
 
@@ -521,7 +521,7 @@ The state and the context:
 The rules:
 
 - When a step changes a part of the settings, the cabinet emits one `settings_changed` for that part. It comes before `data_changed`.
-- The page GAME SETTINGS changes the parts `play` and `game` (section 23). No input of the cabinet changes the part `keys` yet.
+- The page GAME SETTINGS changes the parts `play` and `game` (section 23). The page CONTROLS changes the part `keys` (section 24).
 - The game uses `game.opponent`. The demo and the select screen use `demo.opponent`, so a setting never changes them.
 - CLEAR DATA and a power-on keep the settings.
 
@@ -585,4 +585,59 @@ The speed of the page:
 - `loopTicks` in `src/shell/arcade/loop-speed.ts` gives the ticks of the game speed while the clock of a game counts. In each other case, it gives 60.
 - The clock of the game counts ticks. So a game of 60 seconds takes 50 real seconds at 72 ticks.
 
-The page CONTROLS shows the keys of now, as HOW TO PLAY does. The change of a key comes with a later task.
+Section 24 has the page CONTROLS.
+
+## 24. The page CONTROLS
+
+**Proposal, not confirmed by Bruno.** Task 0716 built it, 2026-12-28.
+
+The page gives a new key to an input. The browser keeps the choice, and the two pages of the game play with it.
+
+The rows:
+
+- The first row is LAYOUT: ARROWS, CLASSIC or CUSTOM.
+- Each other row is one input with the name of its key. The order is UP, DOWN, LEFT, RIGHT, LP, MP, HP, LK, MK, HK, JUMP, GUARD.
+- The rows come from the list `LAYOUT_INPUTS` in `src/arcade/data.ts`. A new input gets its row with no change of the page.
+- The words are data, in `words.service.remap` of `content/arcade.json`. The names of the buttons are those of the input test.
+- The page shows the keys of the keyboard, also while a controller plays. A controller has no remap.
+
+The rules of the remap:
+
+1. Each input has one key, and one key has one input.
+2. An attack button on an input starts the wait for a key. The row shows PRESS A KEY.
+3. The next key that goes down becomes the key of that input.
+4. If another input has that key, the two inputs change keys.
+5. A reserved key changes nothing. The row shows USE ANOTHER KEY, and the page still waits.
+6. Then the cursor goes to the next input, and the page waits again. After the last input, the wait stops.
+7. SERVICE stops the wait. The next SERVICE closes the page.
+8. The first new key makes the layout `custom`. The custom layout starts as a copy of the layout of now.
+9. The row LAYOUT goes round `arrows`, `classic` and `custom`. A preset never changes, and the custom layout stays in the store.
+
+More decisions, each PROPOSED:
+
+- On the row LAYOUT, stick right or an attack button gives the next layout. Stick left gives the layout before.
+- The row LAYOUT shows `custom` only when the player has a custom layout. The training room does the same.
+- A new key on a preset makes a new custom layout, so it replaces an old one. To change the old one, put CUSTOM in the row LAYOUT first.
+- If the player gives an input the key that it has already, the cursor goes on and the layout does not change.
+- A key with no code, or with the code `Unidentified`, counts as a reserved key.
+
+The input `key`:
+
+- `CabinetInput.key` is the code of a key that went down on this tick, or `null`. The cabinet reads it only during the wait.
+- A stored input of a run keeps `key`. It counts on its own tick only, as the demo commands do.
+- `createKeyFeed` in `src/shell/arcade/keys.ts` gives the first new key of a tick. It ignores the other new keys of the tick and each repeat of a held key.
+- During the wait, P, N and V are refused keys and do nothing more. While the clock stands, they keep their use, so P can start the clock again.
+- `pnpm fb shots` presses P before each picture. So a picture of the wait shows USE ANOTHER KEY. For PRESS A KEY, stop the clock with `down:KeyP up:KeyP` first, and start the wait with N steps.
+
+The rule of the release:
+
+- After each change of the layout, the cabinet reads no press of the stick and the buttons until the player releases all of them. The field `stale` of the screen says so.
+- So a key that changes its input during a press gives no false press.
+- SERVICE has a fixed key, so it always counts.
+- The wait reads keys and not inputs. So a fast hand can press the next key before it releases the last one.
+
+The events:
+
+- `cursor_moved` with `controls` has the index of the row. The row 0 is LAYOUT.
+- `service_row` has the row `layout` with the new layout, or the name of the input. For an input, the value is `wait`, `stopped`, `refused` or the code of the new key.
+- `settings_changed` with the part `keys` follows each change, and the page saves it at once.

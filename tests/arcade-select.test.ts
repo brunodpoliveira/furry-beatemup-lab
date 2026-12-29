@@ -28,7 +28,7 @@ function contextOf(count: number, change: Partial<ArcadeData['select']> = {}): A
   return makeArcadeContext({ ...raw, select: { ...raw.select, grid: GRID, ...change } }, makeContext(testBundle({ fighters })));
 }
 
-const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [] };
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
 
 /** A cabinet on its select screen. */
 class Select {
@@ -248,7 +248,7 @@ describe('the way of the bot player', () => {
       const cursors: number[] = [];
       let taken: string | null = null;
       while (taken === null && state.screen.phase === 'select') {
-        const result = stepCabinet(state, { ...player.next(state), demo: [] }, ctx);
+        const result = stepCabinet(state, { ...player.next(state), demo: [], key: null }, ctx);
         state = result.state;
         for (const event of result.events) {
           if (event.name === 'cursor_moved') cursors.push(event.detail.index);

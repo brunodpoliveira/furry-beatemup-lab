@@ -170,6 +170,15 @@
         "time": "{seconds} SECONDS",
         "meter": "{bars} OF {most} BARS"
       },
+      "remap": {
+        "layout": "LAYOUT",
+        "layouts": { "arrows": "ARROWS", "classic": "CLASSIC", "custom": "CUSTOM" },
+        "stick": { "up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT" },
+        "help": "STICK - MOVE   ATTACK - CHANGE   SERVICE - BACK",
+        "wait": "PRESS A KEY",
+        "refused": "USE ANOTHER KEY",
+        "stop": "SERVICE - STOP"
+      },
       "counts": {
         "coinsIn": "COINS IN",
         "creditsUsed": "CREDITS USED",

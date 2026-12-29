@@ -28,3 +28,29 @@ export function cabinetInput(codes: ReadonlySet<string>, pad: InputState & Cabin
   const down = (button: CabinetButton): boolean => pad[button] || [...codes].some((code) => CABINET_KEYMAP[code] === button);
   return { ...joinInputs(inputFromKeys(codes, layout), pad), start: down('start'), coin: down('coin'), service: down('service') };
 }
+
+/** The new keys of the page, for the page CONTROLS of the service menu. */
+export interface KeyFeed {
+  /** A `keydown` of the browser. A held key gives more of them, with `repeat`. */
+  down(event: { readonly code: string; readonly repeat: boolean }): void;
+  /** The first new key since the last call, or null. Call it one time for each tick. The other new keys of that time do not count. */
+  take(): string | null;
+  clear(): void;
+}
+
+export function createKeyFeed(): KeyFeed {
+  let first: string | null = null;
+  return {
+    down({ code, repeat }) {
+      if (!repeat) first ??= code;
+    },
+    take() {
+      const key = first;
+      first = null;
+      return key;
+    },
+    clear() {
+      first = null;
+    },
+  };
+}
