@@ -20,6 +20,19 @@ proof:
 
 A fast combo is loud and safe. The strong hits get the large white flash, and at most 3 large flashes come in one second (rule L17). A beam pushes the picture one time and holds it. It does not make the picture vibrate.
 
+## This is the second run
+
+The first run did almost all of the work. Its commit is `5f28458` (the lead keeps it as `refs/lead/0786-first`). The critic failed it for one point. Do this:
+
+1. Bring the five files back from that commit: `git show 5f28458:<path>` gives each file. The files are `src/shell/feel.ts`, `src/shell/effects.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-feel.test.ts` and `tests/shell-effects.test.ts`. Then `git diff 5f28458 -- <the five files>` is empty.
+2. Repair the open point. In a fast series of one move, for example the bramble frenzy of the quad with a hit each 5 ticks, a hit gets a white body 15 ticks after the last flash. But its star is small and has no white first drawing, because the flag `repeat` wins over the flash decision in `isSmall` and in `fxSize`.
+   - One decision counts for one blow. A blow with a flash has the white body and the full star with its white first drawing, also when `repeat` is true. A blow with no flash has the small star, and the body keeps its tones.
+   - A beam is the one exception. Its star burns with one size and one angle (task `0785`), and only the body gets the later flashes.
+3. Add a test for that series: for each hit of the bramble frenzy, the body flash, the white first drawing and the full size are all there, or none of them is there. The test has at least one hit with `repeat` that gets a flash.
+4. The smaller dust is for a fall only. The dust of a landing, a jump, a dash and a bounce has the size and the growth of `main`, if the five cases of the tool still pass. If a case does not pass, keep the smaller dust and write the number in the report.
+5. Run the tool on its five cases again. Each case has 3 large flashes or fewer.
+6. Change nothing else. The report says what is new in this run.
+
 ## Acceptance
 
 Start:

@@ -2,9 +2,6 @@
 id: 0767-shell-skin-hare
 title: Gunslinger - the colors of the hare on the rabbit mesh
 owns:
-  - art/species/recolor_texture.py
-  - art/species/hare/hare.glb
-  - art/species/README.md
   - src/shell/rig/skins.ts
   - content/fighters.json
   - tests/shell-skins.test.ts
@@ -28,10 +25,10 @@ Start:
 
 - Start from `main`. Apply no patch.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
-- For this task only, the lead gives you these lead-only paths: `art/species/recolor_texture.py`, `art/species/hare/hare.glb`, `art/species/README.md`.
+- The lead made the art part of this task, because your shell refuses `python3`. The file `art/species/hare/hare.glb`, the script `art/species/recolor_texture.py` and the text in `art/species/README.md` are in `main`. Do not change them. The items 1 to 5 below are complete.
 - The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `art/species/recolor_texture.py` (new), `art/species/hare/hare.glb` (new), `art/species/README.md`, `src/shell/rig/skins.ts`, `content/fighters.json`, `tests/shell-skins.test.ts`.
+The files of this task: `src/shell/rig/skins.ts`, `content/fighters.json`, `tests/shell-skins.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -58,13 +55,15 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
 - This task spends no RFab token and makes no call to a paid service. Paid art needs the word of Bruno for each job.
-- Read `art/species/rabbit/rabbit.glb` and do not change it.
+- Read `art/species/rabbit/rabbit.glb` and `art/species/hare/hare.glb`, and do not change them.
+- The lead looked at the hare in the game: bold rust-red fur, slate shorts, white hands and white feet. The values of the script are in `art/species/README.md`.
 
 ## Open questions

@@ -41,7 +41,7 @@ The files of this task: `src/shell/arcade/screens.ts`, `src/shell/arcade/screen-
 The acceptance items, from the design text:
 
 1. The title has 1 to 3 lines and one subtitle line. A test: titles of 1, 2 and 3 words fit, with 4 to 14 letters in a line.
-2. The words come from `content/arcade.json`. The working title stays until Bruno chooses.
+2. The words come from `content/arcade.json`. The title is `FUR & IRON` with the subtitle `REPRISAL` (in `main` since task `0719`).
 3. The title picture has the four dark shapes, the earth and the city of section 5.5, as flat shapes.
 4. The rays obey L17. A test checks one point for 60 ticks.
 5. Pictures of the cabinet: the title (tick 700), the select screen, the end screen.
@@ -61,7 +61,8 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -75,7 +76,6 @@ The acceptance items, from the design text:
 - A tick number of the design text is from the `main` of 2026-12-28 at 17:00. Other tasks change the bot, so the same moment can have another tick in your `main`. Find it in the `events.jsonl` of `pnpm fb run training --seed 1`, and give each new number in the report.
 - Each new file of the shell needs a row in `docs/CONTRACT.md`, section 7. That file is lead-only: write the request under LEAD-REQUESTS.
 - Rule L17 of the design text is a safety rule for a player who is sensitive to light: a large part of the screen changes between light and dark at most 3 times in one second. Obey it in each effect of this task, and prove it with a test where the task draws a large flash.
-- The title of the game is not chosen. The cabinet keeps the working title until Bruno chooses. A design room proposes titles in the folder `runs/design/story/` of the main folder: use none of them in this task.
 - The plot of Bruno (`docs/RULINGS.md`, rounds 13 and 14): four mercenaries, Bishop Blackfire, a city, a grave. Section 5.5 of the design text has the title picture: four dark shapes, the earth and the city, as flat shapes.
 - `content/arcade.json` is content: run `pnpm fb content-check` after a change. Change only the words and the fields that this task needs.
 - Other tasks change the same cabinet files. Keep each screen and each test of them.

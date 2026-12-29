@@ -11,6 +11,7 @@ Each folder holds the game copy of one model. A 3D service made the 12 species m
 | `<id>/<id>.id` | The id of the model on the 3D service (RFab 3D Studio). |
 | `strip_glb.py` | Makes a game copy from a file of the service. |
 | `tail_fix.mjs` | Binds the tail of a biped to the Hips bone. |
+| `recolor_texture.py` | Gives a game copy other colors, so two fighters can share one mesh. |
 
 ## The models
 
@@ -23,6 +24,7 @@ Each folder holds the game copy of one model. A 3D service made the 12 species m
 | `bear` | biped | 23 bones with Mixamo names | none |
 | `tiger` | biped | 23 bones with Mixamo names | tail weights |
 | `rabbit` | biped | 23 bones with Mixamo names | none |
+| `hare` | biped | 23 bones with Mixamo names | the mesh of the rabbit with new colors |
 | `quad-wolf` | quad | none, the game binds the mesh | none |
 | `quad-panther` | quad | none, the game binds the mesh | none |
 | `slime-cat` | slime | none, the game binds the mesh | none |
@@ -61,6 +63,7 @@ Step 2, `shrink_texture.py`: the base color texture becomes 2048 dots wide.
 - The tool decodes the picture and encodes it again as JPEG with quality 92. The mesh bytes stay equal.
 - The command: `python3 -I shrink_texture.py IN.glb OUT.glb 2048`.
 - A game copy is 0.5 MB to 1.0 MB after the two steps. The 18 files are 12.2 MB together.
+- The file of the hare is one more game copy with 0.85 MB. The next section tells how the lead made it.
 
 ## The local changes
 
@@ -72,6 +75,17 @@ Step 2, `shrink_texture.py`: the base color texture becomes 2048 dots wide.
 - A sweep with the 209 key poses of the game selected each value: it has the fewest poses with a mesh edge that is more than 4 times longer.
 - The protogen is the weakest model in motion. Its tail fur joins the legs in the mesh, so 29 of the 209 key poses keep such an edge.
 - The back of the kraken arm had a fault in its texture. A paint tool corrected the base color picture of the arm file.
+
+## The new colors of the hare
+
+Proposal, not confirmed by Bruno. The hare has the mesh and the bones of the rabbit. Its fur is red-brown and its clothes are slate grey.
+
+- `recolor_texture.py` moves ranges of hue in the base color picture. The soft shade stays, and a white dot stays white.
+- A dot on the line between two ranges takes a mix of the two new colors.
+- The mesh bytes stay equal, and the picture keeps its 2048 dots. The file is 3.6 percent larger than the file of the rabbit.
+- The fur changes from `#ba9873` to `#993f2f`, and the clothes change from `#749ab7` to `#464f5c`.
+- The command: `python3 -I recolor_texture.py rabbit/rabbit.glb hare/hare.glb fur:21-55:9,0.70,0.60 clothes:190-235:216,0.24,0.36`.
+- The hare has no `.id` file, because the 3D service did not make it.
 
 ## The source files
 

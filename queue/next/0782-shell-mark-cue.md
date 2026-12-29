@@ -10,12 +10,14 @@ owns:
   - tests/shell-feel.test.ts
   - tests/shell-hud.test.ts
   - tests/shell-sound.test.ts
+  - src/shell/look/fx-shapes.ts
+  - tests/shell-effects.test.ts
 depends: [0781-content-tendril-mark]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-feel.test.ts tests/shell-hud.test.ts tests/shell-sound.test.ts
+  - pnpm exec vitest run tests/shell-feel.test.ts tests/shell-hud.test.ts tests/shell-sound.test.ts tests/shell-effects.test.ts
   - pnpm fb shots --shot stand 'p1=tentacle&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
 ---
 
@@ -31,7 +33,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/tendril-2.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
 - The task `0781-content-tendril-mark` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0781-content-tendril-mark/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/effects.ts`, `src/shell/feel.ts`, `src/shell/hud.ts`, `src/shell/sound-cues.ts`, `tests/shell-feel.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-sound.test.ts`.
+The files of this task: `src/shell/view.ts`, `src/shell/effects.ts`, `src/shell/feel.ts`, `src/shell/hud.ts`, `src/shell/sound-cues.ts`, `tests/shell-feel.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-sound.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -56,11 +58,13 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- In task 0715, three CLEAN runs had a picture with a scene that is cut or 2 times too large. The cause is not known. If you see it, make the picture again and say so in the report.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
 
 ## Open questions
