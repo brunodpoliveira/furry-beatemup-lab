@@ -39,7 +39,7 @@ function pair(state: GameState): [FighterState, FighterState] {
 }
 const [base] = pair(newGame());
 
-const activeMove = (move: Move, frame: number): FighterState['move'] => ({ moveId: move.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 });
+const activeMove = (move: Move, frame: number): FighterState['move'] => ({ moveId: move.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] });
 
 /** The fighter on a frame of a move. It is in the air when the move needs it. */
 function inMove(move: Move, frame: number): FighterState {

@@ -69,6 +69,7 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `move_recovery` | fighter, moveId, frame (the first recovery frame). A landing in the air recovery of a move starts the landing recovery. Then this event comes a second time for that move. | core: moves |
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
+| `meter_short` | fighter, moveId, meter, cost. The input of this hyper is complete, and only the meter is too low. One input gives one event. A `move_started` of another move can follow on the same tick. | core: moves |
 | `warped` | fighter, moveId, from (x, y, z), to (x, y, z). `to` is the place after the walls and before the push of two bodies. With a turn, `facing_changed` follows on the same tick. | core: moves |
 | `buff_started` | fighter, moveId (the move that gives the buff), ticks, style (the id of the style that the borrow stores, or null for each other buff). A borrow from a style that lends nothing does not start, so no event comes. | core: moves, hits, objects |
 | `buff_ended` | fighter, moveId, reason (`time`, `replaced`: a new buff takes its place, and `buff_started` follows. Only a buff with flight has the other three: `hit`, also for a grab, `landing`: `landed` follows, `input`: a new press of the jump button). A `training_reset` with the cause `command` takes a buff away with no event. | core: buff, movement, hits |
@@ -162,6 +163,19 @@ Proposal, not confirmed by Bruno (task 0690). `docs/GDD.md`, section 5, has the 
 - `followStopX` is the x where the fighter stops, because the target stops then: at a wall, or where it lands.
 - Code that gives a fighter in the air a new way along the stage calls `endFollow` of `src/core/movement.ts`.
 - The state version is 12 since this change.
+
+### The second button of a move
+
+Proposal, not confirmed by Bruno (task 0720). `docs/GDD.md`, section 7, has the rule ("The input of a hyper").
+
+- `ActiveMove` has two new lists. `startMove` sets them, and nothing changes them after that.
+- `openGroups` has the groups that could start on the tick when the move started. A start from a free status opens each group. A start by a cancel opens the groups that the move before could cancel into on that tick.
+- `openGroups` has `throw` only after a start from a free status. A move that replaces another move keeps the list of that move.
+- `buttons` has the buttons of the input that started the move. For a lent move and for an easy input, they are not the buttons in the data of the move.
+- `FighterState.meterShortTick` is the tick of the newest press that a `meter_short` event told about. It is -1 at the start and after a `training-reset`.
+- The content check refuses an `input.multiPressTicks` that is not less than the startup of each normal, command move and special.
+- The content check takes a hyper of 1000 points with a freeze of 30 ticks, or of 2000 points with 45 ticks.
+- The state version is 13 since this change.
 
 ## 4. Budgets
 

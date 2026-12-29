@@ -776,7 +776,7 @@ describe('grappler in play: the armor (section 5.6 of the design)', () => {
   /** This opponent plays its heavy kick, and the kick is on its last startup frame. */
   function readyKick(f: FighterState): void {
     Object.assign(f, {
-      status: 'move', statusTicks: kick.startup, move: { moveId: kick.id, frame: kick.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 },
+      status: 'move', statusTicks: kick.startup, move: { moveId: kick.id, frame: kick.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
     });
   }
 

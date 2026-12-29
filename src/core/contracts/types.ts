@@ -2,7 +2,7 @@
 // M2 contract, 2026-12-27: the training room (GDD draft 0.2).
 // Units: lengths are integer tenths of a millimetre, speeds are tenths of a millimetre for each tick, times are ticks.
 
-import type { BodyType, Button, ContentBundle, FighterDef, FighterMovement, Move, Style } from '../../content/schema.ts';
+import type { BodyType, Button, ContentBundle, FighterDef, FighterMovement, Move, MoveGroup, Style } from '../../content/schema.ts';
 import type { GameEvent } from './events.ts';
 
 /** The core runs at a fixed 60 ticks for each second. One tick is one frame of frame data. */
@@ -118,6 +118,16 @@ export interface ActiveMove {
   landedAtFrame: number;
   /** The hits that the armor of this move can still take. It starts at `armor.hits` of the move, or at 0 for a move with no armor. */
   armorLeft: number;
+  /**
+   * The buttons of the input that started this move. For a lent move and for an easy input, they are not the buttons in the data
+   * of the move. A move with more buttons needs all of them.
+   */
+  buttons: Button[];
+  /**
+   * The groups that could start on the tick when this move started. A move with more buttons replaces this one only into these
+   * groups. A start from a free status opens each group. After a cancel, `normal` and `throw` are never open.
+   */
+  openGroups: MoveGroup[];
 }
 
 /** The timed buff that a fighter has now. Its effects are in the data of the move that gave it (`MoveSchema.buff`). */
@@ -171,6 +181,8 @@ export interface FighterState {
   hitStop: number;
   health: number;
   meter: number;
+  /** The tick of the newest press that a `meter_short` event told about, or -1. */
+  meterShortTick: number;
   move: ActiveMove | null;
   /** 1: the move of now, or the first move before its cancels, started from a run. */
   moveFromRun: 0 | 1;
@@ -246,7 +258,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 12;
+  version: 13;
   seed: number;
   tick: number;
   rng: RngState;

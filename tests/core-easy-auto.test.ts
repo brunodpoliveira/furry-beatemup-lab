@@ -91,10 +91,10 @@ class Sim {
       expect(this.f).toMatchObject({ status: 'air', grounded: false });
     }
     this.f.status = 'move';
-    // A cancel does not start the status again. So this is no move that just started.
     this.f.statusTicks = 100;
     this.f.chainUsed = [m.id];
-    this.f.move = { moveId: m.id, frame, result, hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    // With no open group, no other move replaces this one.
+    this.f.move = { moveId: m.id, frame, result, hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
   }
 
   all(name: GameEvent['name']): GameEvent['detail'][] {

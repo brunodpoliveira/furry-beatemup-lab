@@ -512,12 +512,37 @@ Each step in a chain can be used one time for each combo on the ground and one t
 | Rule | Proposal |
 |---|---|
 | Input buffer | A button press stays valid for 6 ticks. A move that is not possible now starts at the first possible tick inside that time. PROPOSED: the ticks in which the fighter is in a hit stop, or the game is in a freeze, do not use the 6 ticks. So a press in the hit stop of a hit starts the next move of the chain when the hit stop ends. The core chooses the move at that first free tick, from the stick moves until then. |
-| Two-button window | The second button of a two-button move can come up to 3 ticks after the first one. The move then replaces the normal of the first button, if that normal started from a free state and is in its startup with no hit. |
+| Two-button window | The second button of a two-button move can come up to 3 ticks after the first one. The move then replaces the move of the first button, if that move is in its startup with no hit. The throw replaces only a normal from a free state. PROPOSED: each other two-button move also replaces a command move or a special (see "The input of a hyper"). |
 | Motion window | Each step of a motion must come within 10 ticks of the step before it. The button must come within 10 ticks of the last step. PROPOSED: the player can hold the first direction for any time. The 10 ticks to the second step start when the stick leaves the first direction. A button press does not end that hold. A hold of a later direction gives no more time. The charge has its own rule. PROPOSED: the ticks of a hit stop of the fighter and of a freeze do not count for the time from the last step to the button. They count for the time from step to step, for the hold of a charge, for a double tap and for the two-button window. |
 | Motions | Quarter circle forward (QCF), quarter circle back (QCB), rising motion (forward, down, down-forward), double QCF, double tap |
 | Charge | Hold back for 40 ticks, then forward and a button. The player holds GRD too, because back alone turns the fighter. The brawler does not use it. The bruiser does (section 21). |
 | Priority | Hyper, then special, then command normal, then normal. With two buttons on one tick, the throw input wins. |
 | Strength | The button of a special gives its strength: light is fast and short, heavy is slow and strong. |
+
+### The input of a hyper
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0720).
+
+A hyper can need one quarter circle forward and two buttons together. No move of the game has this input yet. The hypers of now keep the double QCF and one punch, until their data changes.
+
+| Slot | Input | Cost | Freeze |
+|---|---|---|---|
+| Hyper 1 | QCF, then LP and MP | 1 bar | 30 ticks |
+| Hyper 2 | QCF, then LK and MK | 1 bar | 30 ticks |
+| Hyper 3 | QCF, then HP and HK | 2 bars | 45 ticks |
+
+**The second button.** Two fingers do not come down on the same tick. The first button alone starts a special. When the second button comes 1 to 3 ticks later, the hyper replaces that special.
+
+- The old move can be a normal, a command move or a special. A hyper and a throw are never replaced.
+- The old move is in its startup and has no result. The two moves have the same stance.
+- The new move needs each button that started the old move, and more. For a lent move, the button of the player counts.
+- After a cancel, the new move starts only if the move before the cancel could cancel into its group on that tick.
+- After a cancel, a grab, a throw, a normal and a move of the run replace nothing.
+- The two buttons of the easy mode keep their own rule (`docs/styles/EASY.md`, section 5).
+
+**Too little meter.** When the input of a hyper is complete and only the meter is too low, the core emits `meter_short`. One input gives one event. The special of the first button still starts.
+
+**The kind.** A hyper can have a word in `hyperKind`: `beam`, `beatdown`, `grab` or `martial`. No rule of the core reads it.
 
 ### The circle motion
 

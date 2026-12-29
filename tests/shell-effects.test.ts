@@ -565,7 +565,7 @@ describe('the room in a hyper', () => {
     const state = createGame({ seed: 1 }, ctx);
     const f = state.fighters[PLAYER];
     if (!f) throw new Error('no player');
-    f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     const feel = createFeel(ctx, state);
     const seen = (): boolean[] => [20, 0].flatMap((freeze) => {
       state.freeze = freeze;
@@ -583,7 +583,7 @@ describe('the room in a hyper', () => {
     const draw = (owner: number | null, dummyFighter: string, freeze: number): void => {
       const state = createGame({ seed: 1, dummyFighter }, ctx);
       const f = owner === null ? undefined : state.fighters[owner];
-      if (f) f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+      if (f) f.move = { moveId: 'nine-tail-flare-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
       state.freeze = freeze;
       view.draw(state, createFeel(ctx, state));
       expect([room.visible, back.visible]).toEqual([owner === null, owner !== null]);

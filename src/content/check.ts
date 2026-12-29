@@ -21,6 +21,9 @@ export interface ContentResult {
 /** The fighter ids that the training room needs (GDD, sections 3 and 9). */
 export const REQUIRED_FIGHTERS = ['fox', 'dummy'] as const;
 
+/** The cost of a hyper in points, and the ticks of its freeze. PROPOSED: each value. */
+const HYPER_COSTS: ReadonlyMap<number, number> = new Map([[1000, 30], [2000, 45]]);
+
 function checkMove(m: Move, gravity: number, at: (message: string) => void): void {
   const total = m.startup + m.active + m.recovery;
   const firstActive = m.startup + 1;
@@ -69,7 +72,8 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
     if (c.into === 'chain' && m.group !== 'normal') at(`cancels[${i}]: only a normal can cancel into the chain`);
   }
-  if (m.group === 'hyper' && m.meterCost === 0) at('a hyper costs meter');
+  if (m.group === 'hyper') checkHyperCost(m, at);
+  if (m.group !== 'hyper' && m.hyperKind) at('only a hyper has a hyperKind');
   if (m.group !== 'hyper' && (m.meterCost > 0 || m.freezeTicks > 0)) at('only a hyper has a meter cost or a freeze');
   if (m.stance === 'air' && !m.endsOnLanding) at('an air move ends on landing');
   if (m.stance === 'ground' && m.endsOnLanding && !m.selfMotion.some((s) => s.vy > 0)) {
@@ -78,6 +82,12 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
   if (m.group === 'throw' && m.type !== 'grab') at('the group "throw" needs the type "grab"');
   if (new Set(m.input.buttons).size !== m.input.buttons.length) at('input.buttons names a button two times');
   if (m.input.buttons.includes('jump') || m.input.buttons.includes('guard')) at('a move uses attack buttons only');
+}
+
+function checkHyperCost({ meterCost, freezeTicks }: Move, at: (message: string) => void): void {
+  const freeze = HYPER_COSTS.get(meterCost);
+  if (freeze === undefined) at(`a hyper costs meter: ${[...HYPER_COSTS.keys()].join(' or ')} points, and not ${meterCost}`);
+  else if (freezeTicks !== freeze) at(`a hyper with the cost ${meterCost} has a freeze of ${freeze} ticks, and not ${freezeTicks}`);
 }
 
 function checkWarp(m: Move, { frame }: NonNullable<Move['warp']>, at: (message: string) => void): void {
@@ -411,10 +421,10 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
     if (followJump.minSpeedY <= jumpSpeedY) atRules('movement.followJump.minSpeedY must be more than movement.jumpSpeedY');
     if (followJump.maxSpeedY < followJump.minSpeedY) atRules('movement.followJump.maxSpeedY must not be less than minSpeedY');
   }
-  // Then a normal that a move with more buttons replaces never had an active frame.
+  // Then a move that a move with more buttons replaces never had an active frame.
   for (const m of bundle.moves) {
-    if (m.group === 'normal' && r.input.multiPressTicks >= m.startup) {
-      atRules(`input.multiPressTicks must be less than the startup of each normal: "${m.id}" has ${m.startup}`);
+    if (['normal', 'command', 'special'].includes(m.group) && r.input.multiPressTicks >= m.startup) {
+      atRules(`input.multiPressTicks must be less than the startup of each ${m.group}: "${m.id}" has ${m.startup}`);
     }
   }
 

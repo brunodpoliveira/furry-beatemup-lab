@@ -137,7 +137,7 @@ class Sim {
   /** The fighter is on the last startup frame of this move. Its first active frame plays on the next tick. */
   ready(moveId: string, f = this.dummy): this {
     const frame = this.ctx.moveById.get(moveId)!.startup;
-    Object.assign(f, { status: 'move', statusTicks: frame, move: { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 } });
+    Object.assign(f, { status: 'move', statusTicks: frame, move: { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] } });
     return this;
   }
 

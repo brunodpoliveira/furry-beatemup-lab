@@ -100,7 +100,7 @@ class Sim {
   /** The dummy is on the last startup frame of this move. Its first active frame plays on the next tick. */
   ready(moveId: string): void {
     const frame = this.ctx.moveById.get(moveId)!.startup;
-    Object.assign(this.dummy, { status: 'move', statusTicks: frame, move: { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 } });
+    Object.assign(this.dummy, { status: 'move', statusTicks: frame, move: { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] } });
   }
 
   /** The first active frame of this move of the dummy plays with this frame of the move of the player. */

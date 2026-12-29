@@ -668,7 +668,7 @@ describe('the pattern of a hyper', () => {
     const player = state.fighters[PLAYER];
     if (!player) throw new Error('no player');
     player.status = 'move';
-    player.move = { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    player.move = { moveId, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     state.freeze = freeze;
     return state;
   }
@@ -710,7 +710,7 @@ describe('the pattern of a hyper', () => {
     const state = playing('nine-tail-flare-l', 30, 20);
     const dummy = state.fighters[DUMMY];
     if (!dummy) throw new Error('no dummy');
-    dummy.move = { moveId: 'longest-night-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    dummy.move = { moveId: 'longest-night-l', frame: 1, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     expect(hyperPattern(state, ctx)).toEqual({ kind: 'rays', fighter: DUMMY, tick: 10 });
   });
 });

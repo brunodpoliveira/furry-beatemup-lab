@@ -1,7 +1,7 @@
 // Moves: selection from inputs, the frame counter, self motion, cancels and the chain rule (GDD, section 7).
 // The signatures are part of the M2 contract.
 
-import type { Button, CancelTarget, Move } from '../content/schema.ts';
+import type { Button, CancelTarget, Move, MoveGroup } from '../content/schema.ts';
 import { moveToStart, startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { FighterState, GameState, StepContext } from './contracts/types.ts';
@@ -13,11 +13,23 @@ import { canAirJump, endAirDash, endFollow, keepInRoom, motionOn, startAirJump, 
 import { spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
+/** Each group. A start from a free status opens all of them. */
+const ALL_GROUPS: readonly MoveGroup[] = ['normal', 'command', 'special', 'hyper', 'throw'];
+/** The groups that a cancel rule can name. */
+const CANCEL_GROUPS = ['command', 'special', 'hyper'] as const;
+
+/** A move of the style, and the input that asks for it. */
+interface Choice {
+  readonly move: Move;
+  readonly way: InputWay;
+}
+
 /**
  * Starts a move from the fresh presses of a fighter, when a rule permits it:
  * the fighter is free, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
- * or the move replaces a normal that just started from one of its buttons (`canReplace`).
+ * or the move replaces a move that just started from one of its buttons (`canReplace`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
+ * When only the meter is too low for a hyper, `meter_short` tells it, and a move with a lower priority can start.
  * While a borrow runs, the input of a move with borrow data starts a lent move (`moveToStart`). The buttons, the motion and the
  * place in the priority are those of the input. All the other conditions are those of the move that starts.
  * In the input mode `easy`, a move also starts from its easy input (easy.ts). Its other conditions stay.
@@ -30,10 +42,11 @@ export function moveSelect(state: GameState, f: FighterState, launched: readonly
   // A fighter that waits for its hold cannot cancel.
   if (fresh.length === 0 || f.waitTicks > 0) return;
   if (turnsFirst(f, fresh)) turn(state, f, events);
-  const next = findStart(state, f, fresh, ctx);
+  const { next, short } = findStart(state, f, fresh, ctx);
+  if (short) tellMeterShort(state, f, short, ctx, events);
   if (next) {
-    if (canReplace(f, next.move, next.way, ctx)) dropReplaced(state, f, ctx, events);
-    startMove(state, f, moveToStart(f, next.move, ctx), next.way, ctx, events);
+    const openGroups = canReplace(f, next.move, next.way, ctx) ? dropReplaced(state, f, ctx, events) : openGroupsOf(f, ctx);
+    startMove(state, f, moveToStart(f, next.move, ctx), next.way, openGroups, ctx, events);
   } else if (fresh.includes('jump') && canCancelIntoJump(f, ctx)) {
     cancelIntoJump(state, f, launched, 'jump', ctx, events);
   } else {
@@ -61,30 +74,51 @@ function startAutoStep(
   }
   const m = ctx.moveById.get(auto.entry);
   const way: InputWay = { input: { motion: 'none', buttons: [auto.button] }, easy: 'auto' };
-  if (m && canStart(state, f, m, way, fresh, ctx)) startMove(state, f, moveToStart(f, m, ctx), way, ctx, events);
+  if (m && canStart(state, f, m, way, fresh, ctx) && canPay(f, m, ctx)) {
+    startMove(state, f, moveToStart(f, m, ctx), way, openGroupsOf(f, ctx), ctx, events);
+  }
 }
 
-/** The first move of the style, in the order of the priority, that can start now, with the input that starts it. */
-function findStart(state: GameState, f: FighterState, fresh: readonly Button[], ctx: StepContext): { move: Move; way: InputWay } | undefined {
+/**
+ * `next` is the first move of the style, in the order of the priority, that can start now, with the input that starts it.
+ * `short` is the first move before it that could start with more meter.
+ */
+function findStart(state: GameState, f: FighterState, fresh: readonly Button[], ctx: StepContext): { next?: Choice; short?: Choice } {
   const easy = easyWays(f, ctx);
   const waiting = waitingButtons(state, f, ctx);
+  let short: Choice | undefined;
   for (const move of ctx.movesByStyle.get(f.styleId) ?? []) {
     const waits = (move.group === 'normal' || move.group === 'command') && move.input.buttons.some((b) => waiting.includes(b));
     const manual: InputWay = { input: move.input, easy: null };
-    if (!waits && canStart(state, f, move, manual, fresh, ctx)) return { move, way: manual };
-    const way = easy.get(move.id);
-    if (way && canStart(state, f, move, way, fresh, ctx)) return { move, way };
+    for (const way of [waits ? undefined : manual, easy.get(move.id)]) {
+      if (!way || !canStart(state, f, move, way, fresh, ctx)) continue;
+      if (canPay(f, move, ctx)) return { next: { move, way }, ...(short ? { short } : {}) };
+      short ??= { move, way };
+    }
   }
-  return undefined;
+  return short ? { short } : {};
 }
 
-/** True: the fresh presses give this input of `m`, and a rule permits the start now. */
+/** True: the fighter has the meter for the move that the input of `m` starts now. */
+function canPay(f: FighterState, m: Move, ctx: StepContext): boolean {
+  return f.meter >= moveToStart(f, m, ctx).meterCost;
+}
+
+/** Emits `meter_short` one time for each input. The buffer keeps a press for some ticks, so a new event needs a newer press. */
+function tellMeterShort(state: GameState, f: FighterState, { move, way }: Choice, ctx: StepContext, events: GameEvent[]): void {
+  const pressed = f.input.presses.findLast((p) => way.input.buttons.includes(p.button))?.tick ?? -1;
+  if (pressed <= f.meterShortTick) return;
+  f.meterShortTick = pressed;
+  const { id, meterCost } = moveToStart(f, move, ctx);
+  emit(state, events, 'meter_short', { fighter: f.id, moveId: id, meter: f.meter, cost: meterCost });
+}
+
+/** True: the fresh presses give this input of `m`, and a rule permits the start now. The caller checks the meter (`canPay`). */
 function canStart(state: GameState, f: FighterState, m: Move, way: InputWay, fresh: readonly Button[], ctx: StepContext): boolean {
   if ((m.stance === 'ground') !== f.grounded || !buttonsToPress(f, m, way, ctx).every((b) => fresh.includes(b))) return false;
   const starts = moveToStart(f, m, ctx);
   return (starts.stance === 'ground') === f.grounded
-    && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && canReplace(f, m, way, ctx)))
-    && f.meter >= starts.meterCost
+    && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && startedFree(f) && canReplace(f, m, way, ctx)))
     && hasObjectLeft(state, f, starts)
     && (isFree(f) || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
     && motionDone(f.input, way.input.motion, state.tick, ctx);
@@ -126,41 +160,66 @@ function launchedTarget(f: FighterState, launched: readonly FighterState[], ctx:
 }
 
 /**
- * The window for the second button (GDD, section 7). True: the normal that plays started from a free status at most
- * `input.multiPressTicks` ticks ago, it is in its startup with no result, and the input of `target` needs its buttons and more.
- * The caller checks that the other buttons are fresh. The normal used its own button, so that one is not fresh.
- * An easy input also replaces a command move, because the stick of its slot can start one with the first button.
+ * The window for the second button (GDD, section 7). True: the move that plays started at most `input.multiPressTicks` ticks ago,
+ * it is in its startup with no result, the input of `target` needs its buttons and more, and the groups of the two moves fit.
+ * The caller checks that the other buttons are fresh. The move used its own buttons, so they are not fresh.
  */
 function canReplace(f: FighterState, target: Move, { input, easy }: InputWay, ctx: StepContext): boolean {
   const { move } = f;
   const from = currentMove(f, ctx);
   if (!move || !from || f.status !== 'move') return false;
-  if (from.group !== 'normal' && !(easy !== null && from.group === 'command')) return false;
   return target.stance === from.stance
-    && input.buttons.length > from.input.buttons.length
-    && from.input.buttons.every((b) => input.buttons.includes(b))
+    && input.buttons.length > move.buttons.length
+    && move.buttons.every((b) => input.buttons.includes(b))
     && move.frame <= ctx.content.rules.input.multiPressTicks
     && move.frame <= from.startup
     && move.result === 'whiff'
-    // A cancel does not start the status again, so after it `statusTicks` is more than the frame.
-    && f.statusTicks === move.frame;
+    && move.openGroups.includes(target.group)
+    && replacesGroup(f, from, target, easy !== null, ctx);
+}
+
+/**
+ * True: `target` can replace a move of the group of `from`. A manual input replaces a normal, a command move or a special.
+ * After a cancel, it starts no move of the type "grab", as a cancel does. A throw replaces only a normal.
+ * An easy input replaces a normal or a command move that started from a free status (docs/styles/EASY.md, section 5).
+ */
+function replacesGroup(f: FighterState, from: Move, target: Move, easy: boolean, ctx: StepContext): boolean {
+  const free = startedFree(f);
+  if (target.group === 'throw') return free && from.group === 'normal';
+  if (easy) return free && (from.group === 'normal' || from.group === 'command');
+  if (!free && moveToStart(f, target, ctx).type === 'grab') return false;
+  return from.group === 'normal' || from.group === 'command' || from.group === 'special';
+}
+
+/** True: the move that plays started from a free status and not from a cancel. A move that replaces another keeps the answer. */
+function startedFree(f: FighterState): boolean {
+  return f.move?.openGroups.includes('throw') ?? false;
+}
+
+/** The groups that can start now: each one for a free fighter, or else the groups that the move that plays can cancel into. */
+function openGroupsOf(f: FighterState, ctx: StepContext): MoveGroup[] {
+  return f.move ? CANCEL_GROUPS.filter((group) => hasCancel(f, group, ctx)) : [...ALL_GROUPS];
 }
 
 /** The buttons that must be fresh to start `target` with this input now. */
 function buttonsToPress(f: FighterState, target: Move, way: InputWay, ctx: StepContext): readonly Button[] {
-  const used = canReplace(f, target, way, ctx) ? (currentMove(f, ctx)?.input.buttons ?? []) : [];
+  const used = canReplace(f, target, way, ctx) ? (f.move?.buttons ?? []) : [];
   return way.input.buttons.filter((b) => !used.includes(b));
 }
 
-/** Ends the normal or the command move that another move replaces, and takes back its place in the chain and its speed. */
-function dropReplaced(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
+/**
+ * Ends the move that another move replaces, and takes back its place in the chain and its speed.
+ * It gives the open groups of that move. The new move keeps them.
+ */
+function dropReplaced(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): MoveGroup[] {
   const from = currentMove(f, ctx);
-  if (!from || !f.move) return;
-  const { frame } = f.move;
+  if (!from || !f.move) return [];
+  const { frame, openGroups } = f.move;
   endMove(state, f, 'replace', events);
   f.chainUsed = f.chainUsed.filter((id) => id !== from.id);
   // `startMove` stops a fighter on the ground. In the air, the speed of the jump stays when the normal did not change it.
   if (from.selfMotion.some((s) => s.fromFrame <= frame)) f.vel = { x: 0, y: 0, z: 0 };
+  return openGroups;
 }
 
 /** False: the fighter has `projectile.max` objects of this move in the room. */
@@ -195,10 +254,13 @@ function isNextInChain(f: FighterState, target: Move, ctx: StepContext): boolean
 }
 
 /** `input` is what the player gave. For a lent move and for an easy input, it is not the input of `m`. */
-function startMove(state: GameState, f: FighterState, m: Move, { input, easy }: InputWay, ctx: StepContext, events: GameEvent[]): void {
+function startMove(
+  state: GameState, f: FighterState, m: Move, { input, easy }: InputWay, openGroups: MoveGroup[], ctx: StepContext, events: GameEvent[],
+): void {
   const cancelOf = f.move?.moveId ?? null;
   if (f.move) endMove(state, f, 'cancel', events);
-  else if (f.grounded) f.chainUsed = [];
+  // After a replace, the status is still "move", and the chain before the old move counts.
+  else if (f.grounded && f.status !== 'move') f.chainUsed = [];
   if (m.group === 'normal') f.chainUsed.push(m.id);
 
   usePresses(f.input, input.buttons);
@@ -206,7 +268,9 @@ function startMove(state: GameState, f: FighterState, m: Move, { input, easy }: 
   // A cancel and a replace keep the status "move", so the start of the first move counts.
   if (f.status !== 'move') f.moveFromRun = isRunning(f, ctx) ? 1 : 0;
   setStatus(state, f, 'move', 0, events);
-  f.move = { moveId: m.id, frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: m.armor?.hits ?? 0 };
+  f.move = {
+    moveId: m.id, frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: m.armor?.hits ?? 0, buttons: [...input.buttons], openGroups,
+  };
   // movementTick runs before the first moveTick, so the speed of the walk or the dash stops here.
   if (f.grounded) f.vel = { x: 0, y: 0, z: 0 };
   if (m.meterCost > 0) {

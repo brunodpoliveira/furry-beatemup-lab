@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
-import type { ContentBundle } from '../src/content/schema.ts';
+import { HYPER_KINDS, type ContentBundle } from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
 import { testBundle, testFighter, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
@@ -54,6 +54,23 @@ describe('content check', () => {
     expect(problemsOf({ moves: withMove('t-jab', { meterCost: 500 }) }).join(' ')).toMatch(/only a hyper/);
   });
 
+  it('takes a hyper of 1000 points with a freeze of 30 ticks or of 2000 points with 45 ticks, and refuses each other pair', () => {
+    const withCost = (meterCost: number, freezeTicks: number): string[] => problemsOf({ moves: withMove('t-beam', { meterCost, freezeTicks }) });
+    expect(withCost(1000, 30)).toEqual([]);
+    expect(withCost(2000, 45)).toEqual([]);
+    expect(withCost(1500, 30)).toEqual(['moves.json: t-beam: a hyper costs meter: 1000 or 2000 points, and not 1500']);
+    expect(withCost(3000, 45)).toEqual(['moves.json: t-beam: a hyper costs meter: 1000 or 2000 points, and not 3000']);
+    expect(withCost(1000, 45)).toEqual(['moves.json: t-beam: a hyper with the cost 1000 has a freeze of 30 ticks, and not 45']);
+    expect(withCost(2000, 30)).toEqual(['moves.json: t-beam: a hyper with the cost 2000 has a freeze of 45 ticks, and not 30']);
+  });
+
+  it('takes each hyperKind in a hyper, and refuses another word and a kind on a move that is not a hyper', () => {
+    for (const hyperKind of HYPER_KINDS) expect(problemsOf({ moves: withMove('t-beam', { hyperKind }) }), hyperKind).toEqual([]);
+    expect(problemsOf({ moves: withMove('t-jab', { hyperKind: 'beam' }) })).toEqual(['moves.json: t-jab: only a hyper has a hyperKind']);
+    const moves = testMoves().map((m) => (m.id === 't-beam' ? { ...m, hyperKind: 'boost' } : m));
+    expect(checkContent({ ...testBundle(), moves }).problems[0]?.message).toMatch(/hyperKind/);
+  });
+
   it('refuses two moves of a style with the same input', () => {
     const moves = [...testMoves(), testMove({ id: 't-jab-2' })];
     expect(problemsOf({ moves }).join(' ')).toMatch(/have the same input/);
@@ -77,6 +94,15 @@ describe('content check', () => {
     // The startup of the jab is 4.
     expect(problemsOf(withWindow(4)).join(' ')).toMatch(/rules.json: input.multiPressTicks must be less than the startup of each normal: "t-jab" has 4/);
     expect(problemsOf(withWindow(5)).join(' ')).toMatch(/"t-jab" has 4/);
+  });
+
+  it('refuses a window for the second button that is not less than the startup of each command move and special', () => {
+    // The window of the test rules is 3. A hyper and a throw can start faster, because no move replaces them.
+    const problem = (id: string, group: string): string => `rules.json: input.multiPressTicks must be less than the startup of each ${group}: "${id}" has 3`;
+    expect(problemsOf({ moves: withMove('t-upper', { startup: 3, active: 10 }) })).toEqual([problem('t-upper', 'command')]);
+    expect(problemsOf({ moves: withMove('t-spin', { startup: 3, active: 12 }) })).toEqual([problem('t-spin', 'special')]);
+    expect(problemsOf({ moves: withMove('t-throw', { startup: 3 }) })).toEqual([]);
+    expect(problemsOf({ moves: withMove('t-beam', { startup: 3 }) })).toEqual([]);
   });
 
   it('refuses a follow jump that is not higher than a normal jump, and takes one that is off', () => {

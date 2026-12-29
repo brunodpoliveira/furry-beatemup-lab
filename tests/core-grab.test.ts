@@ -160,7 +160,7 @@ describe('a grab', () => {
     const sim = new Sim();
     sim.press('lp', 'lk');
     sim.dummy.status = 'move';
-    sim.dummy.move = { moveId: 't-hook', frame: 20, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    sim.dummy.move = { moveId: 't-hook', frame: 20, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     sim.tick(GRAB_TICK);
     expect(sim.all('move_ended').map((e) => e.detail)).toEqual([{ fighter: DUMMY, moveId: 't-hook', frames: 25, reason: 'hit' }]);
     expect(sim.dummy).toMatchObject({ status: 'thrown', move: null });
@@ -244,7 +244,7 @@ describe('a grab with no target', () => {
     const safe = testMove({ id: 't-safe', startup: 30, hits: [], safe: [{ fromFrame: 1, toFrame: 20, against }] });
     const sim = new Sim({ context: withMoves(safe) });
     sim.dummy.status = 'move';
-    sim.dummy.move = { moveId: 't-safe', frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0 };
+    sim.dummy.move = { moveId: 't-safe', frame: 0, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
     sim.toss();
     if (connects) sim.one('grab_connected');
     else sim.expectMiss();
