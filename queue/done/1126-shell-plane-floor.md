@@ -87,3 +87,10 @@ The acceptance items, from the design text:
 - The lead took two pictures on 2026-12-29 with the camera of `main`. The floor goes from line 455 to line 570 of a picture with 720 lines. The feet of the fox are at about line 560 at the front edge and at about line 460 at the back edge. So each band has about 38 lines, and the text panel at the bottom starts at line 575. The camera needs no change. The stones of the floor have three light tones: look at the picture and make sure that a person sees the three bands at first sight, also with the stones. Bruno looks for the three lanes, so a band that a person must search for is a fault.
 
 ## Open questions
+
+## Runner report (2026-12-29T19:25:29.187Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-162325-verify-100738 (123.7 s, 329.8 CPU s))
+- Run folder: runs/task-1126-shell-plane-floor/20261229-160347
+- Time: 21.7 min. Tokens: 4.78 M.
