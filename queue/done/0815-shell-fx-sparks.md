@@ -6,13 +6,14 @@ owns:
   - src/shell/look/fx-shapes.ts
   - tests/shell-effects.test.ts
 depends: []
-merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
   - pnpm exec vitest run tests/shell-effects.test.ts
-  - pnpm fb shots --shot light 'p1=fox&p2=dummy&seed=1&skip=40&pause=1' --play 'down:ArrowRight wait:40 up:ArrowRight tap:KeyA wait:4'
+  - pnpm fb shots --shot light 'p1=fox&p2=dummy&seed=1&skip=40' --play 'down:ArrowRight wait:40 up:ArrowRight tap:KeyA wait:4'
   - pnpm fb shots --shot bot 'p1=fox&p2=dummy&seed=1&bot=1&skip=3029&pause=1'
+merge: authorized
+requeued: 1
 ---
 
 ## Goal
@@ -23,7 +24,10 @@ The spark of a hit, the mark of a guard and the dust are large flat shapes in th
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The first run made the complete work, and its verify is CLEAN. It failed only because a proof line of the lead was wrong: `pause=1` stops the clock, so a `wait` step never ends. The line is correct now.
+- Start from `main`, and bring back the three files of the first run. They are in the commit `083ae1d` of this repo: `git show 083ae1d:src/shell/look/fx-shapes.ts`, `git show 083ae1d:src/shell/effects.ts` and `git show 083ae1d:tests/shell-effects.test.ts`. Write each file with the same text. Do not design the work again.
+- Its report is `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0815-shell-fx-sparks/20261229-022935/builder-report.md`, and its pictures are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0815-shell-fx-sparks/shots/`. They show the same code, so name them in the report. Check that `git diff 083ae1d -- src/shell/effects.ts src/shell/look tests/shell-effects.test.ts` is empty, and then run the proofs again.
+- No good picture shows the sparks of a beam yet: the picture `beam` of the first run is 2 times too large. Take that one again.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/look/LOOK.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
 
 The files of this task: `src/shell/effects.ts`, `src/shell/look/fx-shapes.ts` (new), `tests/shell-effects.test.ts` (new).
@@ -53,7 +57,8 @@ The acceptance items, from the design text:
 - The folder `runs/` of your worktree is empty at the start. Each run folder that you make is in your worktree, and the lead keeps a copy of each picture folder.
 - `pnpm fb shots` takes the browser lock: wait for it. The waits of `--play` are in ticks and are not exact. The tool stops the clock for the picture, so do not send the pause key.
 - All shots of one `pnpm fb shots` run share the stored settings of the page. A tap of `0`, `7` or `8` in one shot changes the start of each later shot of that run. Put such a shot last, or give it a run of its own.
-- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Read `nvidia-smi`, wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- The graphics card of this PC has 2 GB, and other programs use it. A run of pictures can fail with `A WebGL context could not be created`. A CLEAN run can also have an empty picture of one color, or a scene that is cut or 2 times too large. This is not a fault of your code. Wait 2 minutes, make the picture again, and say so in the report. Never accept such a picture as a proof.
+- While other programs use the graphics card, the page draws on the processor. Then one picture run takes up to 2 minutes, and one frame can have 10 ticks. So the steps of `--play` are less exact. For an exact tick, use `bot=1` with `skip=N` and `pause=1`.
 - Look at each picture before you describe it. Name the run folder of each picture in the report.
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
@@ -73,10 +78,9 @@ The acceptance items, from the design text:
 
 ## Open questions
 
-## Runner report (2026-12-29T06:01:59.350Z)
+## Runner report (2026-12-29T08:28:09.854Z)
 
-- Result: FAILED
-- Reason: proof failed: "pnpm fb shots --shot light 'p1=fox&p2=dummy&seed=1&skip=40&pause=1' --play 'down:ArrowRight wait:40 up:ArrowRight tap:KeyA wait:4'" (exit 1), see proof-3.log
-- Run folder: runs/task-0815-shell-fx-sparks/20261229-022935
-- Time: 32.4 min. Tokens: 4.31 M.
-- The branch task/0815-shell-fx-sparks stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-052437-verify-931658 (211.2 s, 364.7 CPU s))
+- Run folder: runs/task-0815-shell-fx-sparks/20261229-050841
+- Time: 19.5 min. Tokens: 3.19 M.
