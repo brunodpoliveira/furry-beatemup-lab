@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  checkArcade, createCabinet, firstRecord, playTime, stepCabinet,
-  type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState, type ServiceRow, type StoredRecord,
+  checkArcade, createCabinet, effectiveData, EMPTY_SETTINGS, firstRecord, playTime, ROW_SETTINGS, stepCabinet, withChoice,
+  type ArcadeContext, type ArcadeData, type CabinetEvent, type CabinetInput, type CabinetState, type ServiceRow, type SettingsRules, type StoredRecord,
 } from '../src/arcade/index.ts';
 import { BUTTONS } from '../src/content/schema.ts';
 import { CABINET_SOUNDS, cabinetSounds, makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
@@ -15,6 +15,7 @@ import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.
 import { BAR_COLORS, FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type Box, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
 import { buttonBit, KEYMAP, LAYOUTS, type KeyLayout, type PresetId } from '../src/shell/input.ts';
+import { createSettingsStore, type SettingsStore } from '../src/shell/settings-store.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
 import { loadContext } from '../tools/content.ts';
 
@@ -446,6 +447,46 @@ describe('the controller buttons', () => {
     for (const down of [[9], [], [8], [], [9]]) state = stepCabinet(state, { ...cabinetInput(new Set(), press(...down)), demo: [], key: null }, ctx).state;
     expect(state.screen.phase).toBe('select');
     expect(state.record.counts.coinsIn).toBe(1);
+  });
+});
+
+describe('the look settings of GAME SETTINGS', () => {
+  const rules: SettingsRules = { data, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: ctx.keys.reserved };
+  /** The settings in a store that lives in memory. */
+  function memory(text: string | null = null): { store: SettingsStore; read: () => unknown } {
+    let kept = text;
+    const store = createSettingsStore(() => ({ getItem: () => kept, setItem: (_, next) => { kept = next; } }), rules);
+    return { store, read: () => JSON.parse(kept ?? 'null') as unknown };
+  }
+
+  it.each([
+    { row: 'dot-size', key: 'dot', values: [1, 2, 3], first: 2 },
+    { row: 'poses-on-twos', key: 'twos', values: [true, false], first: true },
+    { row: 'large-flashes', key: 'flashes', values: [true, false], first: true },
+  ] as const)('$row has its values and its default, and the storage gives each value back', ({ row, key, values, first }) => {
+    expect(ROW_SETTINGS[row].choices(data, [])).toEqual(values);
+    expect(data.look[key]).toBe(first);
+    expect(effectiveData(data, memory().store.load()).look[key]).toBe(first);
+    for (const value of values) {
+      const { store, read } = memory();
+      store.savePart('look', withChoice(EMPTY_SETTINGS, row, value).look);
+      expect(read()).toEqual({ ...EMPTY_SETTINGS, look: { dot: null, twos: null, flashes: null, [key]: value } });
+      expect(effectiveData(data, store.load()).look).toEqual({ ...data.look, [key]: value });
+    }
+  });
+
+  it('adds the look to a stored record that has none, and the record loses nothing', () => {
+    const old = {
+      version: 1, keys: { layout: 'classic', custom: null },
+      play: { inputMode: 'manual', speed: 'turbo', setup: false, turboTicks: 75, turbo2Ticks: 96 },
+      game: { ticks: 1800, opponent: 'fox', opponentMode: 'jump', meterBars: 3, meterMode: 'refill' },
+    };
+    const { store, read } = memory(JSON.stringify(old));
+    expect(store.load()).toEqual(old);
+    expect(effectiveData(data, store.load()).look).toEqual(data.look);
+    const look = { dot: 3, twos: null, flashes: false } as const;
+    store.savePart('look', look);
+    expect(read()).toEqual({ ...old, look });
   });
 });
 

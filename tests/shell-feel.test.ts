@@ -221,8 +221,8 @@ describe('the flash limit of one body (rule L17)', () => {
   }
 
   /** Plays the blows with the real feel, one tick after the other. Tick 0 has the first blow. */
-  function playBlows(blows: ReadonlyMap<number, GameEvent>, ticks: number, percent = 100): Frame[] {
-    const feel = createFeel(ctx, game(100), percent);
+  function playBlows(blows: ReadonlyMap<number, GameEvent>, ticks: number, percent = 100, flashes = true): Frame[] {
+    const feel = createFeel(ctx, game(100), percent, flashes);
     const rest = feel.camera().look;
     return Array.from({ length: ticks }, (_, t) => {
       const event = blows.get(t);
@@ -252,6 +252,56 @@ describe('the flash limit of one body (rule L17)', () => {
       const full = fullFlashes(playBlows(every(18, Array.from({ length: 4 }, () => hit(moveId, 95))), 72));
       expect(full, moveId).toEqual([true, true, true, false]);
     }
+  });
+
+  it('gives four strong hits with 20 ticks between them 3 full flashes: the fourth one is in the same second', () => {
+    expect(fullFlashes(playBlows(every(20, Array.from({ length: 4 }, () => hit('roundhouse', 95))), 80))).toEqual([true, true, true, false]);
+  });
+
+  /** One hit in the hold of a grab, as the core gives it. */
+  const holdHit = (moveId: string): GameEvent => event('hit', { ...hit(moveId, 30, 0).detail, hold: true });
+
+  it('gives six hits in a hold 2 full flashes, and the blow at the end of the hold can have the third one', () => {
+    const blows = every(8, Array.from({ length: 6 }, () => holdHit('roundhouse')));
+    const full = fullFlashes(playBlows(new Map([...blows, [48, hit('rising-fang-h', 95)]]), 60));
+    expect(full.slice(0, 6).filter(Boolean)).toHaveLength(2);
+    expect(full[0]).toBe(true);
+    expect(full[6]).toBe(true);
+  });
+
+  it('gives the dust of a slam its small cloud when the body had 3 flashes, and its large cloud with fewer or after the window', () => {
+    const dust = (count: number, wait: number): FeelCue | undefined => {
+      const blows = every(18, Array.from({ length: count }, () => hit('roundhouse', 95)));
+      const at = (count - 1) * 18 + wait;
+      return playBlows(new Map([...blows, [at, event('bounced', { fighter: DUMMY, by: PLAYER, speed: 1500 })]]), at + 1).at(-1)?.cue;
+    };
+    expect(dust(3, 6)).toMatchObject({ kind: 'bounce', small: true });
+    expect(dust(2, 6)).toMatchObject({ kind: 'bounce', small: false });
+    // The first of the three flashes leaves the window 64 ticks after its start.
+    expect([27, 28].map((wait) => dust(3, wait)?.small)).toEqual([true, false]);
+  });
+
+  it('gives no flash with the large flashes off: no white body, no guard tint, no white first drawing, and each hit keeps its small star', () => {
+    const blows = [hit('roundhouse', 95), guarded('hook', 0), hit('rising-fang-h', 130), hit('nine-tail-flare-l', 22, 16), holdHit('roundhouse')];
+    const feel = createFeel(ctx, game(100), 100, false);
+    let count = 0;
+    for (let t = 0; t < 20 * blows.length; t++) {
+      const blow = t % 20 === 0 ? blows[t / 20] : undefined;
+      const events = blow ? [blow] : [];
+      const state = game(101 + t);
+      const [cue] = feel.note(events, state);
+      expect(feel.body(DUMMY).flash).toBeNull();
+      if (!cue) continue;
+      count += 1;
+      const kind = cue.kind === 'guard' ? 'guarded' : 'hit';
+      expect(cue).toMatchObject({ flashTicks: 0, small: true });
+      expect(fxSize(cue)).toBeCloseTo(0.6);
+      expect(fxParts(kind, cue, 0).length).toBeGreaterThan(1);
+      expect(whiteStar(cue)).toBe(false);
+    }
+    expect(count).toBe(blows.length);
+    // The picture still shakes: the setting is for the light and not for the power.
+    expect(playBlows(every(1, [hit('roundhouse', 95)]), 3, 100, false).some((f) => Math.abs(f.picture.x) > 0.02)).toBe(true);
   });
 
   it('gives the full flashes of a chain of light, medium, heavy and launcher to the strong hits', () => {
@@ -289,15 +339,15 @@ describe('the flash limit of one body (rule L17)', () => {
     expect(flashes.map(fxSize)).toEqual(flashes.map((_, i) => (i === 0 ? 1 : 0.6)));
   });
 
-  it('never gives more than 3 full flashes in 60 ticks, at any gap and with any strength', () => {
+  it('never gives more than 3 full flashes in 64 ticks, at any gap and with any strength', () => {
     const moves = ['jab', 'cross', 'roundhouse', 'rising-fang-h'];
     for (let gap = 1; gap <= 45; gap += 2) {
       const frames = playBlows(every(gap, Array.from({ length: Math.ceil(200 / gap) }, (_, i) => hit(moves[(i * i + i) % 4] ?? 'jab', 50))), 200);
       const starts = frames.flatMap(({ cue }, t) => (cue && cue.flashTicks > 0 ? [t] : []));
       expect(starts[0]).toBe(0);
-      for (const from of starts) expect(starts.filter((t) => t >= from && t < from + 60).length, `gap ${gap}`).toBeLessThanOrEqual(FLASH_LIMIT.most);
+      for (const from of starts) expect(starts.filter((t) => t >= from && t < from + 64).length, `gap ${gap}`).toBeLessThanOrEqual(FLASH_LIMIT.most);
     }
-    expect(FLASH_LIMIT).toMatchObject({ window: 60, most: 3 });
+    expect(FLASH_LIMIT).toMatchObject({ window: 64, most: 3, holdMost: 2 });
   });
 
   it('moves the picture and the body one time in a beam of 17 hits, and they come back slowly', () => {

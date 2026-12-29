@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Arcade from '../src/arcade/index.ts';
 import type { ScreenModel } from '../src/shell/arcade/screen-model.ts';
+import type * as Feel from '../src/shell/feel.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 
 const { EMPTY_SETTINGS } = await vi.importActual<typeof Arcade>('../src/arcade/index.ts');
@@ -12,9 +13,29 @@ const shared = vi.hoisted(() => ({
   drawn: null as unknown,
   /** The parts that the next step of the cabinet changes, for a test that does not go through the service menu. */
   change: null as object | null,
+  /** The look that the view got: at its start, and with each change. */
+  looks: [] as unknown[],
+  /** For each picture of a fight: true when the player shows the pose of an older tick. */
+  held: [] as boolean[],
+  /** The setting of the large flashes in the feel of the last fight. */
+  flashes: null as unknown,
 }));
 
-vi.mock('../src/shell/view.ts', () => ({ createView: () => ({ scene: {}, draw: () => undefined, resize: () => undefined }) }));
+vi.mock('../src/shell/view.ts', () => ({
+  createView: (_canvas: unknown, _ctx: unknown, { look, poses }: { look: unknown; poses?: { shown(state: object, id: number): unknown } }) => {
+    shared.looks = [look];
+    const draw = (state: object): void => { shared.held.push(poses?.shown(state, 0) !== state); };
+    return { scene: {}, draw, resize: () => undefined, setLook: (next: unknown) => { shared.looks.push(next); } };
+  },
+}));
+vi.mock('../src/shell/feel.ts', async (load) => {
+  const real = await load<typeof Feel>();
+  const createFeel: typeof real.createFeel = (...args) => {
+    shared.flashes = args[3];
+    return real.createFeel(...args);
+  };
+  return { ...real, createFeel };
+});
 vi.mock('../src/shell/effects.ts', () => ({ createEffects: () => ({ draw: () => undefined, note: () => undefined }) }));
 vi.mock('../src/shell/arcade/screens.ts', () => ({ createScreens: () => ({ draw: (model: unknown) => { shared.drawn = model; } }) }));
 vi.mock('../src/arcade/index.ts', async (load) => {
@@ -144,6 +165,49 @@ describe('the page of the cabinet', () => {
     expect(browser.stored).toEqual({ ...EMPTY_SETTINGS, keys: classic, game });
     expect(browser.tap('F2', 'F2', 'Enter', 'Enter', 'Enter', 'Enter').text('time')).toBe('30');
     expect((await browser.load('?sound=0')).tap('Enter', 'Enter', 'Enter', 'Enter').text('time')).toBe('30');
+  });
+
+  /** From the power-on to the page GAME SETTINGS, with the cursor on DOT SIZE, in the layout `arrows`. */
+  const TO_DOT = ['Enter', 'F2', 'ArrowDown', 'KeyA', ...Array<string>(10).fill('ArrowDown')];
+  const START_LOOK = { dot: 2, twos: true, flashes: true };
+  /** Goes to a game. `flashes`: the setting of its feel. `held`: one of 20 pictures shows the pose of an older tick. */
+  function fightNow(...first: string[]): { flashes: unknown; held: boolean } {
+    browser.tap(...first, 'Enter', 'Enter', 'Enter', 'Enter');
+    expect(browser.model.name).toBe('playing');
+    shared.held = [];
+    for (let i = 0; i < 20; i++) browser.frame();
+    expect(shared.held).toHaveLength(20);
+    return { flashes: shared.flashes, held: shared.held.some(Boolean) };
+  }
+
+  it('saves each change of the look at once, shows it with no new load, and has it after one', async () => {
+    await browser.load('?sound=0');
+    expect(shared.looks).toEqual([START_LOOK]);
+    browser.tap(...TO_DOT, 'ArrowLeft', 'ArrowDown', 'ArrowLeft', 'ArrowDown', 'ArrowLeft');
+    expect(['dot-size', 'poses-on-twos', 'large-flashes'].map((id) => browser.text(`value-${id}`))).toEqual(['1', 'OFF', 'OFF']);
+    const chosen = { dot: 1, twos: false, flashes: false };
+    expect(shared.looks).toEqual([START_LOOK, { ...START_LOOK, dot: 1 }, { ...chosen, flashes: true }, chosen]);
+    expect(browser.stored).toEqual({ ...EMPTY_SETTINGS, look: chosen });
+    expect(fightNow('F2', 'F2')).toEqual({ flashes: false, held: false });
+    await browser.load('?sound=0');
+    expect(shared.looks).toEqual([chosen]);
+    expect(fightNow()).toEqual({ flashes: false, held: false });
+  });
+
+  it('plays with the poses on twos and with the large flashes by default', async () => {
+    await browser.load('?sound=0');
+    expect(fightNow()).toEqual({ flashes: true, held: true });
+  });
+
+  it('keeps the look of the address: it wins against the store, and the rows do not change it', async () => {
+    browser.put({ look: { dot: 1, twos: false, flashes: false } });
+    const before = browser.stored;
+    await browser.load('?sound=0&dot=3&twos=1&flashes=1');
+    expect(shared.looks).toEqual([{ dot: 3, twos: true, flashes: true }]);
+    browser.tap(...TO_DOT, 'ArrowLeft', 'ArrowDown', 'ArrowLeft', 'ArrowDown', 'ArrowLeft');
+    expect(browser.text('value-dot-size')).toBe('3');
+    expect(shared.looks).toHaveLength(1);
+    expect(browser.stored).toEqual(before);
   });
 
   it('steps the game at the chosen speed, and the menus at 60 ticks in one second', async () => {

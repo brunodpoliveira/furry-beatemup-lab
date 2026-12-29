@@ -18,7 +18,7 @@ import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
 import { flameParts, shotParts } from './look/fx-shapes.ts';
 import { drawingTick, HYPER_BACK_SHADERS, hyperPattern, PATTERN_TONES, patternTones, shownHue, type HyperPattern } from './look/hyper-back.ts';
-import { dotGrid } from './look/settings.ts';
+import { dotGrid, LOOK, lookWith, type LookSettings } from './look/settings.ts';
 import { buildStage } from './look/stage.ts';
 import { CITY_COLORS, CITY_TONES, SHADOW } from './look/stage-table.ts';
 import { createModelStore } from './rig/model-store.ts';
@@ -72,6 +72,8 @@ export interface View {
   /** Covers this size, in pixels of the style sheet. It also sets the size of the canvas, so measure the parent of the canvas. */
   resize(width: number, height: number): void;
   setBoxes(on: boolean): void;
+  /** Changes the look at once. Only the smooth edges of a dot of 1 wait for the next load of the page. */
+  setLook(look: ViewLook): void;
   /** The group of a fighter, at its `pos` plus the shake of a hit. It holds the model, or the greybox body. */
   fighterGroup(id: number): THREE.Group | undefined;
   /** True while a fighter of the last `draw` waits for its model. */
@@ -79,8 +81,13 @@ export interface View {
   readonly scene: THREE.Scene;
 }
 
+/** The settings that the view reads. The page gives the poses on twos to its pose clock. */
+export type ViewLook = Pick<LookSettings, 'dot' | 'flashes'>;
+
 export interface ViewOptions {
   readonly boxes: boolean;
+  /** The look at the start. With none, it comes from the address and from `LOOK`. */
+  readonly look?: ViewLook;
   /** Selects the pose of each body. The page notes each tick, because one frame can have more than one. With no clock, each tick has a new pose. */
   readonly poses?: Pick<PoseClock, 'shown'>;
   /** Loads the model of a row of the skins table. A test gives its own. */
@@ -304,9 +311,13 @@ function activeHitBoxes(f: FighterState, ctx: StepContext): WorldBox[] {
 }
 
 export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options: ViewOptions): View {
-  const { greybox, dot } = parseShellOptions(window.location.search);
-  // Smooth edges only for the smallest dot. Each larger dot has a hard edge.
-  const renderer = options.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: dot === 1 });
+  const urlOptions = parseShellOptions(window.location.search);
+  const { greybox } = urlOptions;
+  let look: ViewLook = options.look ?? lookWith(LOOK, urlOptions);
+  /** The size of the last `resize`. */
+  let shownSize: { readonly width: number; readonly height: number } | null = null;
+  // Smooth edges only for the smallest dot. Each larger dot has a hard edge. A canvas cannot change this later.
+  const renderer = options.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: look.dot === 1 });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(greybox ? 0x14161c : CITY_COLORS.skyHigh);
   setStageTones(greybox ? null : CITY_TONES);
@@ -497,28 +508,36 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     }
 
     // The camera stays at the side, a little above the floor. `feel.ts` moves it one time for each tick.
-    const { eye, look } = feel.camera();
+    const { eye, look: aim } = feel.camera();
     camera.position.set(eye.x, eye.y, eye.z);
-    camera.lookAt(look.x, look.y, look.z);
-    drawBack(state, hyperPattern(state, ctx));
+    camera.lookAt(aim.x, aim.y, aim.z);
+    drawBack(state, hyperPattern(state, ctx, look.flashes));
     renderer.render(scene, camera);
+  }
+
+  function resize(width: number, height: number): void {
+    shownSize = { width, height };
+    // The canvas has one pixel for each dot, and the browser shows it larger with hard edges.
+    const ratio = window.devicePixelRatio;
+    const { columns, rows, pixels } = dotGrid(width * ratio, height * ratio, look.dot);
+    renderer.setSize(columns, rows, false);
+    setOutlineLines(rows);
+    // The minimum closes the gap at the edge of a page whose size is not a whole number.
+    Object.assign(canvas.style, {
+      width: `${(columns * pixels) / ratio}px`, height: `${(rows * pixels) / ratio}px`,
+      minWidth: '100%', minHeight: '100%', imageRendering: 'pixelated',
+    });
+    camera.aspect = columns / rows;
+    camera.updateProjectionMatrix();
   }
 
   return {
     draw,
-    resize(width, height) {
-      // The canvas has one pixel for each dot, and the browser shows it larger with hard edges.
-      const ratio = window.devicePixelRatio;
-      const { columns, rows, pixels } = dotGrid(width * ratio, height * ratio, dot);
-      renderer.setSize(columns, rows, false);
-      setOutlineLines(rows);
-      // The minimum closes the gap at the edge of a page whose size is not a whole number.
-      Object.assign(canvas.style, {
-        width: `${(columns * pixels) / ratio}px`, height: `${(rows * pixels) / ratio}px`,
-        minWidth: '100%', minHeight: '100%', imageRendering: 'pixelated',
-      });
-      camera.aspect = columns / rows;
-      camera.updateProjectionMatrix();
+    resize,
+    setLook(next) {
+      const newDot = next.dot !== look.dot;
+      look = next;
+      if (newDot && shownSize) resize(shownSize.width, shownSize.height);
     },
     setBoxes(on) {
       boxesOn = on;

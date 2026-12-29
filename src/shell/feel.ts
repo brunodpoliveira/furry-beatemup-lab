@@ -39,7 +39,10 @@ export interface FeelCue {
   readonly strength: Strength | null;
   /** The ticks that the body stays white or tinted. 0: no flash. */
   readonly flashTicks: number;
-  /** The star of this blow has no white first drawing, and it is smaller: a blow with no flash, and each later hit of a beam. */
+  /**
+   * The star of this blow has no white first drawing, and it is smaller: a blow with no flash, and each later hit of a beam.
+   * For a cue of the floor: its dust is the small cloud.
+   */
   readonly small: boolean;
   /** The ticks of the hit stop. The body shakes in them. */
   readonly stopTicks: number;
@@ -62,8 +65,10 @@ export const REPEAT_TICKS = 12;
  * `window`. A blow gets a flash only when the last one is as old as its gap: the strong hits get the flashes of a fast combo.
  */
 export const FLASH_LIMIT = {
-  window: 60,
+  window: 64,
   most: 3,
+  /** For the hits in a hold. The last flash stays free for the slam at its end: its launch mark and its dust are one large light change. */
+  holdMost: 2,
   /** For a hit, by its strength. */
   gap: { light: 40, medium: 40, heavy: 12, special: 12, hyper: 12 } satisfies Readonly<Record<Strength, number>>,
   /** For one more hit or guard of the same beam. */
@@ -183,11 +188,16 @@ function sendOf(events: readonly GameEvent[], target: number, move: Move): 'laun
   return hits.some((h) => h?.launch) ? 'launch' : null;
 }
 
-/** True when a new blow gives its body a flash. `recent` holds the cues of at least the last `FLASH_LIMIT.window` ticks. */
-function getsFlash(move: Move, target: number, guarded: boolean, tick: number, recent: readonly FeelCue[]): boolean {
-  const { window, most, gap, beamGap, guardGap } = FLASH_LIMIT;
-  const flashes = recent.filter((c) => c.fighter === target && c.flashTicks > 0 && tick - c.tick < window);
-  if (flashes.length >= most) return false;
+/** The flashes of a body in the window of the flash limit. `recent` holds the cues of at least the last `FLASH_LIMIT.window` ticks. */
+function flashesOf(target: number, tick: number, recent: readonly FeelCue[]): readonly FeelCue[] {
+  return recent.filter((c) => c.fighter === target && c.flashTicks > 0 && tick - c.tick < FLASH_LIMIT.window);
+}
+
+/** True when a new blow gives its body a flash. `inHold`: it is a hit in the hold of a grab. */
+function getsFlash(move: Move, target: number, guarded: boolean, inHold: boolean, tick: number, recent: readonly FeelCue[]): boolean {
+  const { most, holdMost, gap, beamGap, guardGap } = FLASH_LIMIT;
+  const flashes = flashesOf(target, tick, recent);
+  if (flashes.length >= (inHold ? holdMost : most)) return false;
   const inBeam = move.beam !== null && recent.some((c) => c.fighter === target && c.moveId === move.id && (c.kind === 'hit' || c.kind === 'guard'));
   const wait = inBeam ? beamGap : guarded ? guardGap : gap[move.strength];
   // The tint of a guard is no white flash, so only a blow of the same move waits for it.
@@ -197,9 +207,10 @@ function getsFlash(move: Move, target: number, guarded: boolean, tick: number, r
 /**
  * The cues that start on this tick. `state` is the state after the tick. `before` is `trackProjectiles` of the state before it.
  * `recent` holds the cues of the last ticks. It tells a new blow from one more hit of a beam.
+ * With `flashes` false, there is no large flash: each blow is small, its body does not change its color, and each dust cloud is small.
  */
 export function feelCues(
-  events: readonly GameEvent[], state: GameState, before: ProjectileTracks, ctx: StepContext, recent: readonly FeelCue[] = [],
+  events: readonly GameEvent[], state: GameState, before: ProjectileTracks, ctx: StepContext, recent: readonly FeelCue[] = [], flashes = true,
 ): FeelCue[] {
   const cues: FeelCue[] = [];
   const tracks = withSpawned(before, events, state, ctx);
@@ -217,7 +228,7 @@ export function feelCues(
       const full = hitPower(strength, Number(guarded ? detail.chip : detail.damage), guarded);
       const power = armor ? Math.round(full * ARMOR_PART) : full;
       const same = recent.filter((c) => c.moveId === move.id && c.fighter === target.id && (c.kind === 'hit' || c.kind === 'guard'));
-      const flash = !armor && getsFlash(move, target.id, guarded, state.tick, [...recent, ...cues]);
+      const flash = flashes && !armor && getsFlash(move, target.id, guarded, detail.hold === true, state.tick, [...recent, ...cues]);
       const repeat = same.some((c) => state.tick - c.tick < REPEAT_TICKS);
       const cue: FeelCue = {
         kind: guarded ? 'guard' : 'hit', tick: state.tick, ticks: shakeTicks(power),
@@ -255,7 +266,9 @@ export function feelCues(
         cues.push({ ...plain, kind: 'air-dash', power: AIR_DASH_POWER, ticks: DUST_TICKS, at, fighter: f.id, dir });
         continue;
       }
-      cues.push({ ...plain, ...floor, ticks: DUST_TICKS, at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, dir });
+      // The dust of a fall comes with a hit. A body with no flash left in the window gets no large light cloud: it would be one more flash.
+      const small = !flashes || floor.kind === 'fall' || flashesOf(f.id, state.tick, [...recent, ...cues]).length >= FLASH_LIMIT.most;
+      cues.push({ ...plain, ...floor, small, ticks: DUST_TICKS, at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, dir });
     }
   }
   return cues;
@@ -483,8 +496,11 @@ export interface Feel {
   body(fighter: number): BodyFeel;
 }
 
-/** `percent` is the URL option `shake`: the size of the shakes and of the move toward a hit. The camera always follows the fighters. */
-export function createFeel(ctx: StepContext, first: GameState, percent = 100): Feel {
+/**
+ * `percent` is the URL option `shake`: the size of the shakes and of the move toward a hit. The camera always follows the fighters.
+ * `flashes` is the setting of the large flashes (`look/settings.ts`).
+ */
+export function createFeel(ctx: StepContext, first: GameState, percent = 100, flashes = true): Feel {
   const middle = (ctx.content.rules.room.depthTmm * M) / 2;
   const slant = Math.hypot(1, VIEW.slope);
   const tilt = { sin: VIEW.slope / slant, cos: 1 / slant };
@@ -500,7 +516,7 @@ export function createFeel(ctx: StepContext, first: GameState, percent = 100): F
       tick = state.tick;
       const reset = events.some((e) => e.name === 'training_reset' && e.detail.cause === 'command');
       const recent = reset ? [] : live.filter((c) => tick - c.tick < KEEP_TICKS);
-      const cues = feelCues(events, state, tracks, ctx, recent);
+      const cues = feelCues(events, state, tracks, ctx, recent, flashes);
       tracks = trackProjectiles(state, ctx);
       live = [...recent, ...cues];
       rig = reset ? still(state) : stepRig(rig, cameraGoal(state, nearBy(live, tick, percent), ctx), shakeAt(live, tick, percent), tilt);

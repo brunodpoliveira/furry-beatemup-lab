@@ -60,6 +60,19 @@ describe('content/arcade.json', () => {
     expect(Math.max(...raw.settings.meterBars)).toBeLessThanOrEqual(content.rules.meter.bars);
   });
 
+  it('has the values of the look, and refuses each other value', () => {
+    expect(raw.look).toEqual({ dot: 2, twos: true, flashes: true });
+    for (const bad of [{ dot: 0 }, { dot: 4 }, { twos: 1 }, { flashes: 'on' }]) {
+      expect(problemsOf((d) => { Object.assign(d.look, bad); }), JSON.stringify(bad)).toContain(`look.${Object.keys(bad)[0]}`);
+    }
+  });
+
+  it('has the word of the hit counter, with 1 to 6 characters of the bold font', () => {
+    expect(raw.words.playing.hits).toBe('HITS');
+    for (const word of ['HIT', 'COMBO!', 'X']) expect(problemsOf((d) => { d.words.playing.hits = word; }), word).toBe('');
+    for (const word of ['', 'STRIKES', 'hits', 'A B', 'HIT/']) expect(problemsOf((d) => { d.words.playing.hits = word; }), word).toContain('words.playing.hits');
+  });
+
   it('has the cells of one page of the sound test, and no list of sounds', () => {
     expect(raw.soundTest).toEqual({ columns: 2, rows: 14 });
     expect(problemsOf((d) => { Object.assign(d, { sounds: ['coin'] }); })).toContain('sounds');

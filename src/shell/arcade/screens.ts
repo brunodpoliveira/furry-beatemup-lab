@@ -1,6 +1,7 @@
 // Draws the record of `screen-model.ts` with DOM elements. The style sheet is in arcade.html.
 // Each text is an inline SVG with the dots of `pixel-font.ts`. One dot of the picture is one CSS pixel, and the page scales the layer.
 
+import { DRAWING_TICKS } from '../look/fx-shapes.ts';
 import { boldText, GLYPH_HEIGHT, textPath, textWidth } from './pixel-font.ts';
 import { LOGO_TILES, type ScreenModel } from './screen-model.ts';
 import {
@@ -87,7 +88,7 @@ function createBackdrop(): { readonly el: HTMLCanvasElement; draw(backdrop: Back
   const pixels = new DataView(image.data.buffer);
   const paint = (dot: number, color: BackColor): void => pixels.setUint32(dot * 4, color === 'clear' ? 0 : BACK_COLORS[color] * 256 + 255);
   let last: Backdrop | null = null;
-  let lastTick = -1;
+  let lastDrawing = -1;
   /** The dots where the rays show, each one with its part of the circle. */
   let rays: (readonly [dot: number, part: number])[] = [];
   // Most shapes are constants, so the text of a shape is seldom needed.
@@ -97,8 +98,10 @@ function createBackdrop(): { readonly el: HTMLCanvasElement; draw(backdrop: Back
     el,
     draw(backdrop, tick) {
       const isNew = !isLast(backdrop);
-      if (!isNew && tick === lastTick) return;
-      [last, lastTick] = [backdrop, tick];
+      // The rays change only with a new drawing (`rayTone`), so the other ticks need no paint.
+      const drawing = Math.floor(tick / DRAWING_TICKS);
+      if (!isNew && drawing === lastDrawing) return;
+      [last, lastDrawing] = [backdrop, drawing];
       if (isNew) {
         rays = [];
         backdropDots(backdrop).forEach((color, dot) => {

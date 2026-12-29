@@ -15,7 +15,7 @@ export const SERVICE_ROWS = [
 /** The rows of the page GAME SETTINGS. */
 export const SETTING_ROWS = [
   'input-mode', 'game-speed', 'mode-select', 'turbo-ticks', 'turbo2-ticks', 'game-time', 'opponent', 'opponent-action', 'meter-at-start',
-  'meter-mode', 'factory-settings',
+  'meter-mode', 'dot-size', 'poses-on-twos', 'large-flashes', 'factory-settings',
 ] as const;
 /** The rows of the setup step after the fighter pick. */
 export const SETUP_ROWS = ['mode', 'speed'] as const;
@@ -27,6 +27,8 @@ export const INPUT_MODES = ['easy', 'manual'] as const;
 export const SPEEDS = ['normal', 'turbo', 'turbo2'] as const;
 export const OPPONENT_MODES = ['stand', 'jump', 'guard-all', 'guard-after-first'] as const satisfies readonly DummyMode[];
 export const METER_MODES = ['normal', 'refill'] as const satisfies readonly MeterMode[];
+/** The sizes of a dot of the 3D picture. `src/shell/look/settings.ts` has the same list, and a test compares the two. */
+export const DOT_SIZES = [1, 2, 3] as const;
 /** The kinds of a move in the move list. `src/shell/move-list.ts` finds the kind. The type check compares the two lists. */
 export const MOVE_KINDS = [
   'devour', 'throw', 'air-grab', 'grab', 'rush-grab', 'beam', 'shot', 'warp', 'flight', 'borrow', 'buff', 'drain', 'armor', 'rush', 'launcher',
@@ -98,7 +100,11 @@ const WordsSchema =z.strictObject({
     chain: word, combo: word, comboKey: word,
     kinds: z.strictObject(each(MOVE_KINDS, word)),
   }),
-  playing: z.strictObject({ score: word, time: word, best: word, timeUp: word }),
+  playing: z.strictObject({
+    score: word, time: word, best: word, timeUp: word,
+    /** The word after the number of the hit counter. It is in the bold font, and it stays to the left of the name of the enemy. */
+    hits: z.string().regex(/^[A-Z0-9!?.'-]{1,6}$/, 'the word of the hit counter has 1 to 6 characters of the bold font'),
+  }),
   gameover: z.strictObject({ title: word, score: word }),
   initials: z.strictObject({ title: word, rank: word, score: word }),
   service: z.strictObject({
@@ -119,6 +125,8 @@ const WordsSchema =z.strictObject({
       setup: z.strictObject({ on: word, off: word }),
       opponentMode: z.strictObject(each(OPPONENT_MODES, word)),
       meterMode: z.strictObject(each(METER_MODES, word)),
+      /** The poses on twos and the large flashes. */
+      look: z.strictObject({ on: word, off: word }),
       /** `{seconds}` is the game time. `{bars}` is the meter at the start, and `{most}` is the full meter. */
       time: word, meter: word,
     }),
@@ -166,7 +174,7 @@ export const ArcadeSchema = z.strictObject({
     largeRoster: z.strictObject({ above: nat, countFrom: pos }),
     countTicks: pos,
   }),
-  /** How a game plays. A settings record can replace some values of `play` and `game` (docs/ARCADE.md, section 21). */
+  /** How a game plays. A settings record can replace some values of `play`, `game` and `look` (docs/ARCADE.md, section 21). */
   play: z.strictObject({
     inputMode: z.enum(INPUT_MODES),
     speed: z.enum(SPEEDS),
@@ -191,6 +199,11 @@ export const ArcadeSchema = z.strictObject({
     timeUpTicks: pos,
     gameoverTicks: pos,
   }),
+  /**
+   * How the shell draws. No rule of the cabinet reads these values.
+   * `dot`: the size of a dot. `twos`: a body shows a new pose on each second tick only. `flashes`: the large flashes.
+   */
+  look: z.strictObject({ dot: z.literal(DOT_SIZES), twos: z.boolean(), flashes: z.boolean() }),
   /** The choices of the settings that are numbers. `speedTicks` is for the two turbo speeds. */
   settings: z.strictObject({ gameTicks: choices(pos), meterBars: choices(nat), speedTicks: choices(pos) }),
   /** The points of a hit: its damage times (`comboBase` + its combo count). The combo count stops at `comboMax`. */

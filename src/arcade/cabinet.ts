@@ -83,7 +83,7 @@ export function stepCabinet(state: CabinetState, input: CabinetInput, ctx: Arcad
   return { state: t.next, events: t.events, coreEvents: t.coreEvents };
 }
 
-const SETTINGS_PARTS = ['keys', 'play', 'game'] as const satisfies readonly SettingsPart[];
+const SETTINGS_PARTS = ['keys', 'play', 'game', 'look'] as const satisfies readonly SettingsPart[];
 
 /** The parts of the settings that are not the same object as before. */
 export function changedParts(before: SettingsRecord, now: SettingsRecord): SettingsPart[] {
@@ -554,7 +554,7 @@ function changeSetting(t: Tick, row: ChoiceRow, move: -1 | 1): void {
   emit(t, 'service_row', { row, value: String(choice) });
 }
 
-/** The second press takes away each choice for the game. */
+/** The second press takes away each choice for the game and for the look. */
 function takeFactory(t: Tick, screen: ScreenOf<'service'>): void {
   const clear = screen.clear === 'confirm' ? 'cleared' : 'confirm';
   if (clear === 'cleared') t.next.settings = factorySettings(t.next.settings);

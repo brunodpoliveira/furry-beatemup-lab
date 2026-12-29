@@ -133,8 +133,10 @@ function openPage(page: Exclude<ServicePage, 'game-settings' | 'controls'>, labe
   }
 }
 
-/** The left end of the values of GAME SETTINGS. */
+/** The left end of the values of GAME SETTINGS and of CONTROLS. */
 const VALUE_X = 144;
+/** The place of the rows of GAME SETTINGS. */
+const SETTINGS_LIST = { top: 46, step: 12 } as const;
 
 /** Each row with its value of now. The value is dim when a URL option gave it, because no press changes it. */
 function gameSettings(screen: ServiceScreen, ctx: ArcadeContext): Line[] {
@@ -142,7 +144,7 @@ function gameSettings(screen: ServiceScreen, ctx: ArcadeContext): Line[] {
   const title = rows.find((row) => row.id === 'game-settings')?.label ?? '';
   const lines = [line('title', title, 18, { size: 2, color: 'gold' })];
   settings.rows.forEach(({ id, label }, i) => {
-    const y = 48 + i * 15;
+    const y = SETTINGS_LIST.top + i * SETTINGS_LIST.step;
     const here = i === screen.row;
     const color: Color = here ? 'gold' : 'white';
     const locked = id !== 'factory-settings' && ctx.locked.includes(ROW_SETTINGS[id].key);
@@ -155,7 +157,7 @@ function gameSettings(screen: ServiceScreen, ctx: ArcadeContext): Line[] {
 }
 
 /** The value of a row as a text. The data of the context has the settings of the player. */
-function settingText(row: SettingRow, { clear }: ServiceScreen, { data: { play, game, words }, core }: ArcadeContext): string {
+function settingText(row: SettingRow, { clear }: ServiceScreen, { data: { play, game, look, words }, core }: ArcadeContext): string {
   const { settings, cleared } = words.service;
   switch (row) {
     case 'input-mode': return settings.inputMode[play.inputMode];
@@ -168,6 +170,9 @@ function settingText(row: SettingRow, { clear }: ServiceScreen, { data: { play, 
     case 'opponent-action': return settings.opponentMode[game.opponentMode];
     case 'meter-at-start': return settings.meter.replace('{bars}', String(game.meterBars)).replace('{most}', String(core.content.rules.meter.bars));
     case 'meter-mode': return settings.meterMode[game.meterMode];
+    case 'dot-size': return String(look.dot);
+    case 'poses-on-twos': return look.twos ? settings.look.on : settings.look.off;
+    case 'large-flashes': return look.flashes ? settings.look.on : settings.look.off;
     case 'factory-settings': return clear === 'idle' ? '' : clear === 'confirm' ? settings.again : cleared;
   }
 }

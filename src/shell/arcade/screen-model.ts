@@ -362,8 +362,6 @@ export function noteHits(memory: HitMemory, events: readonly GameEvent[]): HitMe
 export const COUNTER_TICKS = 45;
 /** The counter shows from this number of hits. */
 const COUNTER_FROM = 2;
-/** The only word of a screen that is not in content/arcade.json yet. */
-const HITS_WORD = 'HITS';
 
 /** The hits that the counter shows. 0: no counter. */
 function counterHits({ fighters, tick }: GameState, { enemy, ended }: HitMemory): number {
@@ -416,7 +414,7 @@ function fightHud(fight: GameState, memory: HitMemory, lift: number, ctx: Arcade
   if (hits > 0) {
     const count = line('hits', String(hits), HUD.counterY, { ...left, size: 2, bold: true, color: 'gold' });
     const { x1, y1 } = lineArea(count);
-    const word = line('hits-word', HITS_WORD, 0, { x: x1 + 2, align: 'left', bold: true, color: 'orange' });
+    const word = line('hits-word', ctx.data.words.playing.hits, 0, { x: x1 + 2, align: 'left', bold: true, color: 'orange' });
     // The word stands on the same floor as the digits.
     lines.push(count, { ...word, y: y1 - lineArea(word).y1 });
   }
