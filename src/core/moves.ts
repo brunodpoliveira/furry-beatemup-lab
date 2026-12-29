@@ -9,7 +9,7 @@ import { isRunning, movementOf } from './context.ts';
 import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
-import { canAirJump, endAirDash, endFollow, keepInRoom, motionOn, startAirJump, startFollowJump, startJump } from './movement.ts';
+import { canAirJump, endAirDash, endFollow, keepInRoom, motionOn, startAirJump, startFollowJump, startJump, turn } from './movement.ts';
 import { spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -22,12 +22,14 @@ import { isFree, setStatus } from './status.ts';
  * place in the priority are those of the input. All the other conditions are those of the move that starts.
  * In the input mode `easy`, a move also starts from its easy input (easy.ts). Its other conditions stay.
  * When no other rule starts a move or a jump, a press of an attack button asks for the next entry of the auto list.
+ * A fighter that is free on the ground turns to the side of the stick first (`turnsFirst`), so its move reads the new facing.
  * `launched` holds the launched fighters in the air as they were before a fighter moved on this tick. The follow jump aims at them.
  */
 export function moveSelect(state: GameState, f: FighterState, launched: readonly FighterState[], ctx: StepContext, events: GameEvent[]): void {
   const fresh = freshPresses(f.input);
   // A fighter that waits for its hold cannot cancel.
   if (fresh.length === 0 || f.waitTicks > 0) return;
+  if (turnsFirst(f, fresh)) turn(state, f, events);
   const next = findStart(state, f, fresh, ctx);
   if (next) {
     if (canReplace(f, next.move, next.way, ctx)) dropReplaced(state, f, ctx, events);
@@ -37,6 +39,14 @@ export function moveSelect(state: GameState, f: FighterState, launched: readonly
   } else {
     startAutoStep(state, f, fresh, launched, ctx, events);
   }
+}
+
+/**
+ * True: a fresh attack press can start a move of a fighter that is free on the ground. A dash and a run keep their facing.
+ * `movementTick` turns only a fighter with no move. So without this rule, fast presses start each move on the old side.
+ */
+function turnsFirst(f: FighterState, fresh: readonly Button[]): boolean {
+  return f.grounded && (f.status === 'neutral' || f.status === 'guard') && fresh.some((b) => b !== 'jump' && b !== 'guard');
 }
 
 /** Starts the next entry of the auto list, when a cancel rule of the move that plays permits it now. */

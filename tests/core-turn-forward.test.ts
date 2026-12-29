@@ -269,6 +269,109 @@ describe('with GRD held', () => {
   });
 });
 
+describe('an attack press with the stick on the other side', () => {
+  const LOOKS: readonly Facing[] = [1, -1];
+  const NORMAL_BUTTON: Button = 'lp';
+  /** The move that a free fighter with no motion starts with this button. */
+  const normalOf = (styleId: string): Move => only(ctx.movesByStyle.get(styleId)!.find((m) => m.group === 'normal' && m.stance === 'ground'
+    && m.input.motion === 'none' && !m.onlyFrom && m.input.buttons.length === 1 && m.input.buttons[0] === NORMAL_BUTTON), 'normal with lp');
+  const names = (events: readonly GameEvent[]): string[] => events
+    .filter((e) => e.detail.fighter === PLAYER && (e.name === 'facing_changed' || e.name === 'move_started')).map((e) => e.name);
+
+  it.each(STYLES)('%s: the fighter turns first, and the move goes to the side of the stick', (styleId) => {
+    for (const look of LOOKS) {
+      const sim = new Sim(styleId, look).hold(BEHIND, [NORMAL_BUTTON], 1);
+      expect(names(sim.events)).toEqual(['facing_changed', 'move_started']);
+      expect([sim.f.facing, sim.f.status, sim.newest.fwd]).toEqual([-look, 'move', 1]);
+    }
+  });
+
+  it.each(COMMANDS)('%s: the stick to the other side and the button on one tick start the command normal %s', (styleId, moveId, move) => {
+    for (const look of LOOKS) {
+      const sim = new Sim(styleId, look).hold(BEHIND, move.input.buttons, 1);
+      expect([sim.started, sim.turns, sim.f.facing]).toEqual([[moveId], [-1], -look]);
+    }
+  });
+
+  it.each(STYLES)('%s: with fast presses, the fighter turns on its first free tick', (styleId) => {
+    for (const look of LOOKS) {
+      for (const inputMode of ['manual', 'easy'] as const) {
+        for (const gap of [6, 8, 10, 12, 14]) {
+          const sim = new Sim(styleId, look);
+          sim.f.inputMode = inputMode;
+          sim.hold(REST, [NORMAL_BUTTON], 1);
+          let free = false;
+          for (let i = 1; !free; i++) {
+            if (i === MAX_WAIT) throw new Error('the fighter is never free');
+            free = sim.f.status === 'neutral';
+            expect(sim.turns).toEqual([]);
+            // One press each `gap` ticks. The button is down for 2 ticks.
+            sim.hold(BEHIND, i % gap < 2 ? [NORMAL_BUTTON] : [], 1);
+          }
+          expect([sim.turns, sim.f.facing], `looks to ${look}, ${inputMode}, a press each ${gap} ticks`).toEqual([[-1], -look]);
+        }
+      }
+    }
+  });
+
+  it.each(STYLES)('%s: the held guard button locks the facing', (styleId) => {
+    for (const look of LOOKS) {
+      const sim = new Sim(styleId, look).hold(BEHIND, ['guard', NORMAL_BUTTON], 1);
+      expect([sim.started, sim.turns, sim.f.facing]).toEqual([[normalOf(styleId).id], [], look]);
+    }
+  });
+
+  it.each(STYLES)('%s: a dash, a run and a back dash do not turn before the move', (styleId) => {
+    for (const look of LOOKS) {
+      const dash = new Sim(styleId, look).hold(AHEAD, [], 1).hold(REST, [], 1).hold(AHEAD, [], 1);
+      expect([dash.f.status, dash.dashes]).toEqual(['dash', [false]]);
+      dash.hold(BEHIND, [NORMAL_BUTTON], 1);
+      expect([dash.f.status, dash.turns, dash.f.facing]).toEqual(['move', [], look]);
+
+      const back = new Sim(styleId, look).hold(BEHIND, ['guard'], 1).hold(REST, ['guard'], 1).hold(BEHIND, ['guard'], 1);
+      expect([back.f.status, back.dashes]).toEqual(['backdash', [true]]);
+      back.hold(BEHIND, [NORMAL_BUTTON], 1);
+      expect([back.f.status, back.turns, back.started]).toEqual(['backdash', [], []]);
+    }
+  });
+
+  it.each(STYLES)('%s: a chord that replaces a normal keeps the facing', (styleId) => {
+    const [first, second] = rules.easy.special;
+    for (const look of LOOKS) {
+      const sim = new Sim(styleId, look);
+      sim.f.inputMode = 'easy';
+      sim.hold(REST, [first], 1).hold(BEHIND, [first, second], 1);
+      expect(sim.events.filter((e) => e.name === 'move_ended').map((e) => e.detail.reason)).toEqual(['replace']);
+      expect([sim.started.length, sim.turns, sim.f.facing]).toEqual([2, [], look]);
+    }
+  });
+
+  it.each(['manual', 'easy'] as const)('%s: a cancel or a step of the auto list keeps the facing', (inputMode) => {
+    let cancels = 0;
+    for (const look of LOOKS) {
+      for (const styleId of STYLES) {
+        const first = normalOf(styleId);
+        const next = ctx.movesByStyle.get(styleId)!.find((m) => m.group === 'normal' && m.stance === 'ground' && m.input.buttons.length === 1
+          && m.input.motion === 'none' && !m.onlyFrom && (m.chainStep ?? 0) > (first.chainStep ?? 0));
+        const chain = first.cancels.find((c) => c.into === 'chain' && c.on.includes('hit'));
+        if (!next || !chain) continue;
+        const sim = new Sim(styleId, look);
+        sim.f.inputMode = inputMode;
+        sim.hold(REST, [NORMAL_BUTTON], 1).hold(REST, [], 1);
+        sim.until(() => (sim.f.move?.frame ?? 0) >= chain.fromFrame);
+        // The dummy is far away, so the test gives the result of the hit.
+        sim.f.move!.result = 'hit';
+        sim.hold(BEHIND, inputMode === 'easy' ? [NORMAL_BUTTON] : next.input.buttons, 1);
+        if (sim.started.length === 1) continue; // The table of the style has no next step for this move.
+        cancels += 1;
+        expect(sim.events.filter((e) => e.name === 'move_started').at(-1)?.detail.cancelOf).toBe(first.id);
+        expect([sim.turns, sim.f.facing], styleId).toEqual([[], look]);
+      }
+    }
+    expect(cancels).toBeGreaterThanOrEqual(LOOKS.length * STYLES.length / 2);
+  });
+});
+
 describe('determinism', () => {
   it('test 11: two runs with the same inputs give the same hash on each tick', () => {
     const [styleId, moveId, move] = RISES[0]!;

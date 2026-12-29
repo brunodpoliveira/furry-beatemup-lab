@@ -55,10 +55,11 @@ function freeTick(state: GameState, f: FighterState, ctx: StepContext, events: G
 }
 
 /**
- * The stick turns a free fighter. The held guard button locks the facing.
+ * The stick turns a free fighter. The held guard button locks the facing. The caller checks that the fighter is free.
+ * `moveSelect` also calls it, before a new move starts.
  * The newest sample holds the stick that made the turn, so it reads as forward from now on. Each older sample keeps its `fwd`.
  */
-function turn(state: GameState, f: FighterState, events: GameEvent[]): void {
+export function turn(state: GameState, f: FighterState, events: GameEvent[]): void {
   const { x } = f.input.held;
   if (x === 0 || x === f.facing || isHeld(f.input, 'guard')) return;
   f.facing = x;

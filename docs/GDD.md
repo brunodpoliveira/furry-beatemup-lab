@@ -154,7 +154,16 @@ The values are in `movement` of `content/rules.json`: `airJumps` and `followJump
 - A motion input reads forward and back from the facing at the moment of each stick change.
 - PROPOSED: the stick press that turns the fighter reads as forward. So a motion can start with the turn: with the fox to the right, left, down, down-left with HP gives the rising special to the left. The stick changes before that press keep their reading.
 - PROPOSED: a turn that the stick did not make changes no reading. Examples are a warp with a turn and the reset of the training room.
-- PROPOSED: a button on the same tick as the turn press still reads the old facing, because the core chooses a move before it turns the fighter.
+
+**Proposal, not confirmed by Bruno** (task 0691): the stick turns the fighter before a new move starts.
+
+- The rule is for a fighter that is free on the ground, with the stick on its other side and a new attack press.
+- The fighter turns first. Then the move starts on the same tick, and it goes to the side of the stick. So fast presses do not stop a turn.
+- The stick that made the turn reads as forward. So the stick to the other side with HP on one tick gives the move of forward + HP to that side.
+- A back motion with no GRD can end while another move plays. When its button waits for the end of that move, the fighter turns first, and the back motion does not count. With GRD held, it counts.
+- With GRD held, the facing does not change.
+- A run, a dash and a back dash do not turn the fighter before a move.
+- A cancel, a step of the auto list and a chord that replaces a normal keep the facing.
 
 ## 6. Guard
 
