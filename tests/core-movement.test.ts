@@ -58,16 +58,17 @@ function doubleTap(sim: Sim, x: Sign, gap: number, ...buttons: Button[]): void {
 
 describe('walk and facing', () => {
   it.each([
-    ['neutral', 0, 1, []], ['neutral', 0, -1, []], ['guard', 0, 1, ['guard']], ['guard', 0, -1, ['guard']],
-    ['neutral', 1, 1, []], ['neutral', -1, -1, []], ['guard', 1, 1, ['guard']], ['guard', -1, -1, ['guard']],
+    ['crouch', 0, 1, []], ['neutral', 0, -1, []], ['guard', 0, 1, ['guard']], ['guard', 0, -1, ['guard']],
+    ['crouch', 1, 1, []],['neutral', -1, -1, []], ['guard', 1, 1, ['guard']], ['guard', -1, -1, ['guard']],
   ] as [FighterStatus, Sign, Sign, Button[]][])('%s: the stick at x %i and z %i keeps the depth', (status, x, z, buttons) => {
     const sim = setup();
     const start = { ...sim.f.pos };
     hold(sim, x, z, 'guard'); // The guard button is down at the push of the stick, so Up gives no jump.
     hold(sim, x, z, ...buttons);
+    const speed = status === 'guard' ? 240 : status === 'crouch' ? 0 : 400;
     for (let i = 1; i <= 20; i++) {
       tick(sim);
-      expect(sim.f).toMatchObject({ status, pos: { x: start.x + x * i * (status === 'guard' ? 240 : 400), z: start.z }, vel: { z: 0 } });
+      expect(sim.f).toMatchObject({ status, pos: { x: start.x + x * i * speed, z: start.z }, vel: { z: 0 } });
     }
   });
 
@@ -360,7 +361,7 @@ describe('push and walls', () => {
     tick(sim, 200);
     expect(sim.f.pos).toEqual({ x: HALF_W, y: 0, z });
     sim.dummy.pos.z = DEPTH; // Out of the way.
-    hold(sim, 1, 1);
+    hold(sim, 1, 0);
     tick(sim, 400);
     expect(sim.f.pos).toEqual({ x: lengthTmm - HALF_W, y: 0, z });
   });

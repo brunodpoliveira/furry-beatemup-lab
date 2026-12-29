@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
-import { HYPER_KINDS, PLANE_BUTTONS, type ContentBundle, type Move } from '../src/content/schema.ts';
+import { HYPER_KINDS, PLANE_BUTTONS, type ContentBundle, type FighterDef, type Move } from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
+import { runMode } from '../tools/planes-data.ts';
 import { testBundle, testFighter, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
 
 function problemsOf(overrides: Partial<ContentBundle>): string[] {
@@ -184,6 +185,49 @@ describe('content check', () => {
       expect(withPlanes({ hitBandTmm: 2501 })).toEqual(wide);
       expect(withPlanes({ bodyBandTmm: 2501 })).toEqual(wide);
       expect(withPlanes({ bodyBandTmm: 2000, hitBandTmm: 3000 })).toEqual([]);
+    });
+  });
+
+  describe('the crouch box', () => {
+    /** The problems of a fox with this stand height, crouch height and body type. */
+    const withHeights = (stand: number, crouch: number, bodyType: FighterDef['bodyType'] = 'normal'): string[] => {
+      const { boxes } = testFighter('fox');
+      const fox = testFighter('fox', { bodyType, boxes: { ...boxes, stand: { ...boxes.stand, h: stand }, crouch: { ...boxes.crouch, h: crouch } } });
+      return problemsOf({ fighters: [fox, testFighter('dummy')] });
+    };
+    const low = (height: number): string[] => [`fighters.json: fox: boxes.crouch: the height ${height} after the body scale is less than crouch.minHeightTmm 7000 of the rules`];
+
+    it('must be in the data of each fighter', () => {
+      const { stand, air, push } = testFighter('fox').boxes;
+      const fighters = [{ ...testFighter('fox'), boxes: { stand, air, push } }, testFighter('dummy')];
+      expect(checkContent({ ...testBundle(), fighters }).problems.map((p) => p.message).join(' ')).toMatch(/crouch/);
+    });
+
+    it('is not higher than the stand box', () => {
+      expect(withHeights(17000, 17000)).toEqual([]);
+      expect(withHeights(17000, 17001)).toEqual(['fighters.json: fox: boxes.crouch: the height 17001 is more than the height 17000 of the stand box']);
+    });
+
+    it('has the least height after the body scale, when the stand box is above that height', () => {
+      expect(withHeights(17000, 7000)).toEqual([]);
+      expect(withHeights(17000, 6999)).toEqual(low(6999));
+      // A cub has 750 permille, and a large body has 1250.
+      expect(withHeights(17000, 9334, 'cub')).toEqual([]);
+      expect(withHeights(17000, 9333, 'cub')).toEqual(low(6999));
+      expect(withHeights(17000, 5600, 'large')).toEqual([]);
+      expect(withHeights(17000, 5599, 'large')).toEqual(low(6998));
+      // A body that stands at the least height or under it.
+      expect(withHeights(7001, 6999)).toEqual(low(6999));
+      expect(withHeights(7000, 6000)).toEqual([]);
+      expect(withHeights(9000, 9000, 'cub')).toEqual([]);
+    });
+
+    it('has the values of the rule in the real content, and the data script changes nothing', () => {
+      const { bundle } = loadAndCheckContent();
+      expect(bundle?.rules.crouch).toEqual({ minHeightTmm: 7000 });
+      const heights = { biped: 10500, quad: 7000, tentacle: 7100, slime: 7000 };
+      for (const { id, bodyPlan, boxes: { stand, crouch } } of bundle?.fighters ?? []) expect(crouch, id).toEqual({ w: stand.w, h: heights[bodyPlan] });
+      expect(runMode('crouch', false).at(-1)).toMatch(/^crouch: 0 of \d+ files to change$/);
     });
   });
 

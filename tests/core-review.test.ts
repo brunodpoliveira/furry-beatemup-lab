@@ -406,7 +406,8 @@ describe('8: a ground move that ends on landing', () => {
 });
 
 it('note 9: a pin puts the two bodies in one place, and the getup moves both in one tick', () => {
-  // This is the rule of the GDD, and no defect. The test holds the numbers of the review.
+  // This is the rule of the GDD, and no defect. The test holds the numbers of the review, but the hit comes 1 tick later than there:
+  // the fighter crouches at down-forward now, so it does not walk in these 2 ticks of the motion.
   const room = new Room(real, 'quad');
   const seen: Record<string, number> = {};
   const gap = (): number => room.f(DUMMY).pos.x - room.f(PLAYER).pos.x;
@@ -418,7 +419,7 @@ it('note 9: a pin puts the two bodies in one place, and the getup moves both in 
     const moved = (place: number): number => room.f(place).pos.x - before.fighters[place]!.pos.x;
     Object.assign(seen, { getupTick: before.tick, playerMovedAtGetup: moved(PLAYER), dummyMovedAtGetup: moved(DUMMY) });
   });
-  expect(seen).toEqual({ connectTick: 18, gapAtTheHit: 10800, gapAtThePin: 0, getupTick: 102, playerMovedAtGetup: -3375, dummyMovedAtGetup: 3375 });
+  expect(seen).toEqual({ connectTick: 19, gapAtTheHit: 10900, gapAtThePin: 0, getupTick: 103, playerMovedAtGetup: -3375, dummyMovedAtGetup: 3375 });
 });
 
 // --- Random play with invariants ---

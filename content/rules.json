@@ -62,5 +62,6 @@
     "wallGapTmm": 8000,
     "dummyJumpGapTicks": 20
   },
-  "bodyScalePermille": { "cub": 750, "normal": 1000, "large": 1250 }
+  "bodyScalePermille": { "cub": 750, "normal": 1000, "large": 1250 },
+  "crouch": { "minHeightTmm": 7000 }
 }

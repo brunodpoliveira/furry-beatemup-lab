@@ -31,6 +31,7 @@ export function testRules(): Rules {
     meter: { barPoints: 1000, bars: 3, gain: { light: 30, medium: 50, heavy: 70, special: 80, hyper: 0 }, guardGainPermille: 500 },
     training: { resetTicks: 60, startGapTmm: 20000, wallGapTmm: 8000, dummyJumpGapTicks: 20 },
     bodyScalePermille: { cub: 750, normal: 1000, large: 1250 },
+    crouch: { minHeightTmm: 7000 },
   };
 }
 
@@ -142,7 +143,9 @@ export function testMoves(): Move[] {
 export function testFighter(id: string, overrides: Partial<FighterDef> = {}): FighterDef {
   return {
     id, name: id, species: 'fox', bodyType: 'normal', bodyPlan: 'biped', styleId: 'brawler', health: 1000,
-    boxes: { stand: { w: 5000, h: 17000, depth: 2500 }, air: { w: 5000, h: 12000, depth: 2500 }, push: { w: 4500, depth: 2500 } },
+    boxes: {
+      stand: { w: 5000, h: 17000, depth: 2500 }, crouch: { w: 5000, h: 10500 }, air: { w: 5000, h: 12000, depth: 2500 }, push: { w: 4500, depth: 2500 },
+    },
     ...overrides,
   };
 }

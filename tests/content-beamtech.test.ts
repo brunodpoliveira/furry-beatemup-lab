@@ -750,7 +750,8 @@ describe('beamtech in play: the lift and the flight (sections 5.4 and 5.5 of the
     floor.fly('l', 50000);
     floor.hold(0, 1, [], 15);
     expect(floor.flightEnds()).toEqual(['landing']);
-    expect(floor.f).toMatchObject({ grounded: true, status: 'neutral' });
+    // The stick is still at Down, so the free fighter crouches after the landing.
+    expect(floor.f).toMatchObject({ grounded: true, status: 'crouch' });
     const hit = new Sim({ dummy: 'fox' });
     hit.fly('l', 8000);
     // GRD is held, and there is no guard in flight.

@@ -84,19 +84,23 @@ describe('the names of the plane change', () => {
     expect([-1, 0, 4, 10, 11, 1.5].filter(accepts)).toEqual([0, 4, 10]);
   });
 
-  it('has a new value in 700 ticks of the scenario training only in a plane change of the player: no rule sets another one yet', () => {
+  it('has a new value in 700 ticks of the scenario training only in a plane change or a crouch of the player: no rule sets another one yet', () => {
     const scenario = SCENARIOS.find((s) => s.name === 'training');
     if (!scenario) throw new Error('no scenario training');
     const faults: string[] = [];
     let states = 0;
     let changing = 0;
+    let crouching = 0;
     const check = (state: GameState): void => {
       states += 1;
       for (const f of state.fighters) {
         // The bot changes its plane to pass the dummy. The target plane is there in that status only.
         const changes = f.id === PLAYER && f.status === 'plane';
         if (changes) changing += 1;
-        if ((NEW_STATUSES.includes(f.status) && !changes) || (f.planeTo !== -1) !== changes || f.shoveTicks !== 0 || f.combo.shoves !== 0) {
+        // The bot has Down in its motions.
+        const crouches = f.id === PLAYER && f.status === 'crouch' && f.grounded && f.input.held.z === 1;
+        if (crouches) crouching += 1;
+        if ((NEW_STATUSES.includes(f.status) && !changes && !crouches) || (f.planeTo !== -1) !== changes || f.shoveTicks !== 0 || f.combo.shoves !== 0) {
           faults.push(`tick ${state.tick}: fighter ${f.id} has ${f.status}, ${f.planeTo}, ${f.shoveTicks}, ${f.combo.shoves}`);
         }
       }
@@ -117,8 +121,9 @@ describe('the names of the plane change', () => {
     check(result.finalState);
     expect(faults).toEqual([]);
     expect(states).toBe(701);
-    // The run has a whole plane change and a fight, so the check is not empty.
+    // The run has a whole plane change, a crouch and a fight, so the check is not empty.
     expect(changing).toBeGreaterThanOrEqual(17);
+    expect(crouching).toBeGreaterThan(0);
     expect(result.events.some((e) => e.name === 'hit')).toBe(true);
   });
 });

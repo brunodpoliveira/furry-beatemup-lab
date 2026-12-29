@@ -25,9 +25,9 @@ function send(state: GameState, f: FighterState, x: Sign, z: Sign, ...buttons: B
   inputCommand(state, f, { kind: 'input', fighter: PLAYER, x, z, buttons: mask(...buttons) }, ctx, []);
 }
 
-/** Stick directions for a fighter that faces right, by the number pad: 2 is down, 6 is forward, 4 is back, 8 is up. */
+/** Stick directions for a fighter that faces right, by the number pad: 2 is down, 6 is forward, 4 is back, 7 is up-back, 8 is up. */
 const PAD: Record<number, readonly [Sign, Sign]> = {
-  1: [-1, 1], 2: [0, 1], 3: [1, 1], 4: [-1, 0], 5: [0, 0], 6: [1, 0], 8: [0, -1],
+  1: [-1, 1], 2: [0, 1], 3: [1, 1], 4: [-1, 0], 5: [0, 0], 6: [1, 0], 7: [-1, -1], 8: [0, -1],
 };
 type Script = readonly (readonly [tick: number, pad: number, ...buttons: Button[]])[];
 /** The first stop tick, and the number of stop ticks. */
@@ -289,7 +289,15 @@ describe.each([1, -1] as const)('motionDone with facing %i', (facing) => {
     ['forward in time after back ends', 'charge', [[0, 4], [40, 5], [50, 6]], 60, true],
     ['forward too late after back ends', 'charge', [[0, 4], [40, 5], [51, 6]], 52, false],
     ['the charge button too late', 'charge', [[0, 4], [40, 6]], 51, false],
-    ['a charge with no forward', 'charge', [[0, 4], [40, 5]], 41, false],
+    ['a charge of down-back', 'charge', [[0, 1, 'guard'], [40, 6]], 42, true],
+    ['a charge of down-back that is one tick short', 'charge', [[0, 1], [39, 6]], 40, false],
+    ['a charge that changes between back and down-back', 'charge', [[0, 4], [13, 1], [26, 4], [39, 1], [40, 6]], 42, true],
+    ['a charge of down-back with down after it', 'charge', [[0, 1], [40, 2], [42, 3], [44, 6]], 46, true],
+    ['a charge with down in the middle', 'charge', [[0, 1], [20, 2], [21, 1], [45, 6]], 46, false],
+    ['a charge of up-back', 'charge', [[0, 7], [40, 6]], 42, false],
+    ['a charge with up-back in the middle', 'charge', [[0, 4], [20, 7], [22, 4], [45, 6]], 46, false],
+    ['a charge that ends at down-forward', 'charge', [[0, 1], [40, 3]], 42, false],
+    ['a charge with no forward','charge', [[0, 4], [40, 5]], 41, false],
   ];
   it.each(cases)('%s (%s)', (_name, motion, script, tick, want) => {
     expect(read(motion, script, tick, facing)).toBe(want);

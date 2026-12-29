@@ -15,8 +15,14 @@ export interface ModeResult {
   readonly counts: Readonly<Record<string, number>>;
 }
 
+/** The name of the file of a text, and the body scales of the rules. */
+export interface ModeSource {
+  readonly file: string;
+  readonly bodyScalePermille: Readonly<Record<string, number>>;
+}
+
 /** One mode: the text of one content file goes in, and the changed text comes out. */
-export type Mode = (text: string) => ModeResult;
+export type Mode = (text: string, source: ModeSource) => ModeResult;
 
 /** The speed of the old walk in depth. The mode `walk` removes it. */
 export const DEPTH_WALK_KEY = 'walkSpeedZ';
@@ -26,7 +32,77 @@ export function walk(text: string): ModeResult {
   return removeKey(text, DEPTH_WALK_KEY);
 }
 
-export const MODES: Readonly<Record<string, Mode>> = { walk };
+/** The name of the crouch box in the boxes of a fighter, and of the crouch part of the rules. */
+const CROUCH_KEY = 'crouch';
+/** The height of a crouch box, as a part of the stand height. PROPOSED. */
+const CROUCH_PERMILLE = 620;
+/** The least height of a crouch box after the body scale. Each ground hit reaches down to less than this height. PROPOSED. */
+const CROUCH_MIN_TMM = 7000;
+
+/**
+ * The height of the crouch box: 62 percent of the stand height, rounded down to 100. When that is under the least height after
+ * the body scale, it is the lowest value that gives the least height. It is never above the stand height.
+ */
+export function crouchHeight(standH: number, scalePermille: number): number {
+  const part = Math.floor((standH * CROUCH_PERMILLE) / 100_000) * 100;
+  return Math.min(Math.max(part, Math.ceil((CROUCH_MIN_TMM * 1000) / scalePermille)), standH);
+}
+
+/** Gives each fighter its crouch box, and gives the rules the least height. The count has the values that are new or different. */
+export function crouch(text: string, { file, bodyScalePermille }: ModeSource): ModeResult {
+  if (file === 'rules.json') {
+    return putAfter(text, 'bodyScalePermille', CROUCH_KEY, (rules) => [{ owner: rules as JsonObject, value: { minHeightTmm: CROUCH_MIN_TMM } }]);
+  }
+  if (file !== 'fighters.json') return { text, counts: { [CROUCH_KEY]: 0 } };
+  return putAfter(text, 'stand', CROUCH_KEY, (fighters) => (fighters as RawFighter[]).map(({ bodyType, boxes }) => {
+    const scale = bodyScalePermille[bodyType];
+    if (scale === undefined) throw new Error(`no body scale for the body type "${bodyType}"`);
+    return { owner: boxes, value: { w: boxes.stand.w, h: crouchHeight(boxes.stand.h, scale) } };
+  }));
+}
+
+export const MODES: Readonly<Record<string, Mode>> = { walk, crouch };
+
+type JsonObject = Record<string, unknown>;
+
+interface RawFighter {
+  readonly bodyType: string;
+  readonly boxes: JsonObject & { readonly stand: { readonly w: number; readonly h: number } };
+}
+
+/** An object of the data, and the value that its new member gets: a flat object with numbers. */
+interface Put {
+  readonly owner: JsonObject;
+  readonly value: Readonly<Record<string, number>>;
+}
+
+/**
+ * Writes the member `key` right after each member `anchor`, on a line of its own if the anchor has one. The value of `anchor` is a
+ * flat object. A member `key` that is there gets the new value. `putsOf` gives one entry for each anchor, in the order of the text.
+ */
+function putAfter(text: string, anchor: string, key: string, putsOf: (data: unknown) => readonly Put[]): ModeResult {
+  const data: unknown = JSON.parse(text);
+  const puts = putsOf(data);
+  const flat = '\\{[^{}]*\\}';
+  const member = new RegExp(`(\\s*)("${anchor}"\\s*:\\s*${flat})(?:(\\s*,\\s*"${key}"\\s*:\\s*)(${flat}))?`, 'g');
+  let place = 0;
+  let count = 0;
+  const after = text.replace(member, (all: string, space: string, before: string, head: string | undefined, old: string | undefined) => {
+    const value = puts[place++]?.value;
+    if (!value || (old !== undefined && isDeepStrictEqual(JSON.parse(old), value))) return all;
+    count += 1;
+    const written = Object.entries(value).map(([name, number]) => `"${name}": ${number}`).join(', ');
+    return `${space}${before}${head ?? `,${space}"${key}": `}{ ${written} }`;
+  });
+
+  for (const { owner, value } of puts) owner[key] = value;
+  // A member `key` at another place of the owner would stay in the text next to the new one, and `JSON.parse` does not tell it.
+  const written = after.match(new RegExp(`"${key}"\\s*:`, 'g'))?.length ?? 0;
+  if (place !== puts.length || written !== puts.length || !isDeepStrictEqual(JSON.parse(after), data)) {
+    throw new Error(`the edit of the text does not write exactly one key "${key}" after each "${anchor}"`);
+  }
+  return { text: after, counts: { [key]: count } };
+}
 
 /** Removes each member with this key and a number as its value. The other text stays as it is. */
 function removeKey(text: string, key: string): ModeResult {
@@ -64,11 +140,12 @@ function deleteKey(value: unknown, key: string): number {
 export function runMode(name: string, write: boolean, dir = CONTENT_DIR): string[] {
   const mode = Object.hasOwn(MODES, name) ? MODES[name] : undefined;
   if (!mode) throw new Error(`unknown mode "${name}". Known: ${Object.keys(MODES).join(', ')}`);
-  const files = readdirSync(dir).filter((file) => file.endsWith('.json')).sort().map((file) => {
+  const texts = readdirSync(dir).filter((file) => file.endsWith('.json')).sort().map((file) => {
     const path = join(dir, file);
-    const before = readFileSync(path, 'utf8');
-    return { file, path, before, ...mode(before) };
+    return { file, path, before: readFileSync(path, 'utf8') };
   });
+  const rules = JSON.parse(texts.find(({ file }) => file === 'rules.json')?.before ?? '{}') as Partial<ModeSource>;
+  const files = texts.map((f) => ({ ...f, ...mode(f.before, { file: f.file, bodyScalePermille: rules.bodyScalePermille ?? {} }) }));
   const changed = files.filter((f) => f.text !== f.before);
   if (write) for (const { path, text } of changed) writeFileSync(path, text);
   return [

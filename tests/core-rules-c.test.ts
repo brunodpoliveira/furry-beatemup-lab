@@ -276,7 +276,7 @@ describe('rule 8, the timed buff: the tests of the design', () => {
       const sim = new Sim({ facing });
       if (buff) sim.give(sim.f, 'b-focus', 100);
       const from = { ...sim.f.pos };
-      sim.hold(1, 1);
+      sim.hold(1, 0);
       sim.tick(39);
       return { x: sim.f.pos.x - from.x, z: sim.f.pos.z - from.z };
     };

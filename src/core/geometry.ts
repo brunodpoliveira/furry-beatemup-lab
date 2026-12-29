@@ -2,6 +2,7 @@
 
 import type { Box, Hit } from '../content/schema.ts';
 import type { Facing, FighterState, StepContext, Vec3 } from './contracts/types.ts';
+import { isLow } from './posture.ts';
 
 /** A box in the room. A box holds its low edges and not its high edges. */
 export interface WorldBox {
@@ -27,12 +28,16 @@ export function bodyScale(f: FighterState, ctx: StepContext): number {
   return ctx.content.rules.bodyScalePermille[f.bodyType];
 }
 
-/** The body box that a hit can touch: the stand box on the ground, the air box in the air. Its centre is on the fighter. */
+/**
+ * The body box that a hit can touch: the stand box on the ground, or the crouch box for a low body, and the air box in the air.
+ * Its centre is on the fighter.
+ */
 export function hurtBox(f: FighterState, ctx: StepContext): WorldBox {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
   const scale = bodyScale(f, ctx);
-  const b = f.grounded ? def.boxes.stand : def.boxes.air;
+  const { stand, crouch, air } = def.boxes;
+  const b = !f.grounded ? air : isLow(f) ? { ...stand, ...crouch } : stand;
   const halfW = mulPermille(b.w, scale) >> 1;
   const depth = mulPermille(b.depth, scale);
   return {

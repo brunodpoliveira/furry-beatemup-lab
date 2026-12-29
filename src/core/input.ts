@@ -167,6 +167,7 @@ function fullTurnDone(input: FighterInput, tick: number, ctx: StepContext): bool
 
 /**
  * True: back was held for `chargeTicks` without a break, then forward came in time.
+ * Down-back is back too, so a change between the two does not break the hold. Up-back is a jump, so it does not count.
  * The hold counts each tick, also a stop tick. The time from forward to `tick` does not count the stop ticks.
  */
 function chargeDone(input: FighterInput, tick: number, ctx: StepContext): boolean {
@@ -176,9 +177,10 @@ function chargeDone(input: FighterInput, tick: number, ctx: StepContext): boolea
   let forward: InputSample | null = null; // The newest forward that came in time after a full charge.
   for (const sample of input.history) {
     // A new button does not break the hold. A change of the stick breaks it.
-    if (back && isDirection(sample, BACK) && sample.x === back.x) continue;
+    const isBack = isDirection(sample, BACK) || isDirection(sample, DOWN_BACK);
+    if (back && isBack && sample.x === back.x) continue;
     if (back && sample.tick - back.tick >= chargeTicks) chargeEnd = sample.tick;
-    back = isDirection(sample, BACK) ? sample : null;
+    back = isBack ? sample : null;
     if (chargeEnd !== null && isDirection(sample, FORWARD) && sample.tick - chargeEnd <= motionStepTicks) forward = sample;
   }
   return forward !== null && ageOf(forward, input, tick) <= motionButtonTicks;

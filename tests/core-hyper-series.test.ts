@@ -151,8 +151,8 @@ describe('rule 4: the link', () => {
     expect(sim.f.move!.frame).toBe(1);
     sim.finish();
     expect(sim.one('move_ended', 's-chop-2')).toMatchObject({ time: started.time + totalOf(chop2), detail: { reason: 'done' } });
-    // The status "move" goes on through the series.
-    expect(sim.all('status_changed').filter((e) => e.detail.fighter === PLAYER).map((e) => e.detail.to)).toEqual(['move', 'neutral']);
+    // The status "move" goes on through the series. The motion before it has Down, so the fighter crouches first.
+    expect(sim.all('status_changed').filter((e) => e.detail.fighter === PLAYER).map((e) => e.detail.to)).toEqual(['crouch', 'neutral', 'move', 'neutral']);
   });
 
   it('a series can have more than two parts', () => {
