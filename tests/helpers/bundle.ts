@@ -9,6 +9,10 @@ export function testRules(): Rules {
   return {
     tickHz: 60,
     room: { lengthTmm: 120000, depthTmm: 30000 },
+    planes: {
+      zTmm: [5000, 15000, 25000], startPlane: 1, bodyBandTmm: 2500, hitBandTmm: 2500,
+      change: { startupTicks: 3, travelTicks: 8, recoveryTicks: 6 },
+    },
     movement: {
       walkSpeedX: 400, walkSpeedZ: 267, lockWalkPermille: 600, dashTapTicks: 12, dashSpeed: 917, dashTicks: 18,
       backdashSpeed: 800, backdashTicks: 14, backdashSafeTicks: 6, jumpSpeedY: 1188, jumpSpeedX: 400, gravity: 54, friction: 60,
