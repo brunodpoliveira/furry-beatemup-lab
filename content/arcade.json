@@ -117,10 +117,15 @@
       "medium": "MEDIUM",
       "heavy": "HEAVY",
       "jump": "JUMP",
+      "crouch": "CROUCH",
       "guard": "GUARD",
+      "plane": "PLANE",
+      "back": "BACK",
+      "front": "FRONT",
       "lines": [
         "CHAIN YOUR HITS FROM LIGHT TO HEAVY",
         "LAUNCH, THEN JUMP TO FOLLOW",
+        "CHANGE THE PLANE TO DODGE OR TO FLANK",
         "TURN A QUARTER CIRCLE AND ATTACK FOR A SPECIAL MOVE"
       ]
     },

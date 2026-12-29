@@ -82,7 +82,9 @@ const WordsSchema =z.strictObject({
   howto: z.strictObject({
     title: word,
     /** What the stick and each group of buttons do. `padStick` is the name of the stick of a controller. */
-    move: word, padStick: word, punch: word, kick: word, light: word, medium: word, heavy: word, jump: word, guard: word,
+    move: word, padStick: word, punch: word, kick: word, light: word, medium: word, heavy: word, jump: word, crouch: word, guard: word,
+    /** The two plane buttons. `back` and `front` name the way that each one goes. */
+    plane: word, back: word, front: word,
     lines: z.array(word).min(1),
   }),
   /** `page` shows when the roster has more than one page. */

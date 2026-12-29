@@ -5,7 +5,7 @@ import type { ArcadeData } from '../../arcade/index.ts';
 import { PLANE_BUTTONS, type Button } from '../../content/schema.ts';
 import { BUTTON_ORDER, type InputState } from '../../core/index.ts';
 import { buttonBit, KEYMAP, keyNames, padButtonName, type KeyLayout, type StickKey } from '../input.ts';
-import { block, box, line, type Box, type Line, type PageInfo } from './screen-parts.ts';
+import { belowOf, block, box, cutText, line, MARGIN, type Box, type Line, type PageInfo } from './screen-parts.ts';
 
 export interface Shapes {
   readonly lines: readonly Line[];
@@ -75,39 +75,67 @@ export function inputTest(held: InputState & { readonly start: boolean; readonly
   ]);
 }
 
+/** The places of the how to play page. The words BACK and FRONT are between the kicks and the plane buttons. */
+const HOWTO = {
+  stick: { x: 66, y: 82, unit: 16 },
+  buttons: { left: 157, top: 70, column: 40, row: 34 },
+  planes: { words: 122, y: 144 },
+  tips: { y: 163, gap: 5 },
+} as const;
+
 /**
  * The how to play page: each control with the name of its key, or of the controller button, and what it does.
- * The two plane buttons come with the task `1116-arcade-plane-inputs`.
+ * Up on the stick is the jump, and Down is the crouch. A key name that is too long for its place shows cut.
  */
 export function controlsPage({ pad, layout }: Pick<PageInfo, 'pad' | 'layout'>, { words: { howto } }: ArcadeData): Shapes {
-  const [x, y, unit] = [48, 84, 16];
-  const far = unit * 1.5;
+  const { stick: { x, y, unit }, buttons: { left, top, column, row }, planes, tips } = HOWTO;
+  const [far, middle] = [unit * 1.5, y - 3];
+  const word = { color: 'orange' } as const;
+  const key = { color: 'gold' } as const;
+  const toLeft = { x: x - far - 4, align: 'right' } as const;
+  const toRight = { x: x + far + 4, align: 'left' } as const;
+  // A controller has one name for the stick, so the words take the places of the key names.
   const stick = pad
-    ? [line('stick', howto.padStick, y + far + 4, { x, color: 'gold' })]
+    ? [
+      line('jump-up', howto.jump, y - far - 10, { x, ...word }),
+      line('move-left', howto.move, middle, { ...toLeft, ...word }),
+      line('move-right', howto.move, middle, { ...toRight, ...word }),
+      line('crouch', howto.crouch, y + far + 4, { x, ...word }),
+      line('stick', howto.padStick, y + far + 15, { x, ...key }),
+    ]
     : [
-      line('key-up', keyName('up', layout), y - far - 10, { x, color: 'gold' }),
-      line('key-down', keyName('down', layout), y + far + 4, { x, color: 'gold' }),
-      line('key-left', keyName('left', layout), y - 3, { x: x - far - 6, color: 'gold' }),
-      line('key-right', keyName('right', layout), y - 3, { x: x + far + 7, color: 'gold' }),
+      line('jump-up', howto.jump, y - far - 20, { x, ...word }),
+      line('key-up', keyName('up', layout), y - far - 10, { x, ...key }),
+      line('key-left', cutText(keyName('left', layout), toLeft.x - MARGIN), middle, { ...toLeft, ...key }),
+      line('move-left', howto.move, middle + 10, { ...toLeft, ...word }),
+      line('key-right', keyName('right', layout), middle, { ...toRight, ...key }),
+      line('move-right', howto.move, middle + 10, { ...toRight, ...word }),
+      line('key-down', keyName('down', layout), y + far + 4, { x, ...key }),
+      line('crouch', howto.crouch, y + far + 15, { x, ...word }),
     ];
-  const [left, top, column, row] = [152, 74, 40, 34];
-  const places = buttonPlaces(left, top, column, row);
-  const jumpX = places.at(-1)?.x ?? left;
-  const heads = [howto.light, howto.medium, howto.heavy].map((text, i) => line(`head-${i}`, text, 50, { x: left + i * column, color: 'orange' }));
-  const tips: Line[] = [];
-  howto.lines.forEach((text, i) => tips.push(...block(`tip-${i}`, text, 148 + 16 * i)));
+  const eight = buttonPlaces(left, top, column, row);
+  const jumpX = eight.at(-1)?.x ?? left;
+  const places = [...eight, ...PLANE_BUTTONS.map((button, i) => ({ button, x: left + i * column, y: planes.y, width: BUTTON_SIZE }))];
+  /** Words over the columns of the buttons. */
+  const over = (id: string, texts: readonly string[], at: number): Line[] =>
+    texts.map((text, i) => line(`${id}-${i}`, text, at, { x: left + i * column, ...word }));
+  /** The name of a row of buttons, to its left. */
+  const beside = (id: string, text: string, at: number): Line => line(id, text, at - 3, { x: left - column / 2, align: 'right', ...word });
+  const tipLines: Line[] = [];
+  howto.lines.forEach((text, i) => tipLines.push(...block(`tip-${i}`, text, i === 0 ? tips.y : belowOf(tipLines) + tips.gap)));
   return join([
-    { boxes: stickShape(x, y, unit), lines: [...stick, line('move', howto.move, 126, { x, color: 'orange' })] },
-    ...places.map(({ button, x: bx, y: by, width }) => buttonShape(`button-${button}`, pad ? padName(button) : keyName(button, layout), bx, by, { width })),
+    { boxes: stickShape(x, y, unit), lines: stick },
+    ...places.map(({ button, x: bx, y: by, width }) =>
+      buttonShape(`button-${button}`, cutText(pad ? padName(button) : keyName(button, layout), Math.max(width, column) - 2), bx, by, { width })),
     {
       boxes: [],
       lines: [
-        ...heads,
-        line('punch', howto.punch, top - 3, { x: left - 17, align: 'right', color: 'orange' }),
-        line('kick', howto.kick, top + row - 3, { x: left - 17, align: 'right', color: 'orange' }),
-        line('jump', howto.jump, 50, { x: jumpX, color: 'orange' }),
-        line('guard', howto.guard, 126, { x: jumpX, color: 'orange' }),
-        ...tips,
+        ...over('head', [howto.light, howto.medium, howto.heavy], top - 24),
+        ...over('plane', [howto.back, howto.front], planes.words),
+        beside('punch', howto.punch, top), beside('kick', howto.kick, top + row), beside('plane', howto.plane, planes.y),
+        line('jump', howto.jump, top - 24, { x: jumpX, ...word }),
+        line('guard', howto.guard, top + row + 18, { x: jumpX, ...word }),
+        ...tipLines,
       ],
     },
   ]);
