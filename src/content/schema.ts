@@ -69,6 +69,22 @@ export const RulesSchema = z.strictObject({
   /** The fixed tick rate. The core constant TICK_HZ must have the same value. */
   tickHz: z.literal(60),
   room: z.strictObject({ lengthTmm: pos, depthTmm: pos }),
+  /**
+   * The three planes: the fixed depths of the stage. `src/core/planes.ts` reads them. No rule of the game reads them yet.
+   * Proposal, not confirmed by Bruno: each value.
+   */
+  planes: z.strictObject({
+    /** The z of the planes 0 (back), 1 (middle) and 2 (front). They rise, with two equal gaps. */
+    zTmm: z.tuple([nat, nat, nat]),
+    /** The plane on which each fighter starts. */
+    startPlane: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+    /** The half width in z of a body. The body type and the scale do not change it. */
+    bodyBandTmm: pos,
+    /** The half width in z of a hit that reaches only its own plane. */
+    hitBandTmm: pos,
+    /** The ticks of the three parts of a plane change. */
+    change: z.strictObject({ startupTicks: pos, travelTicks: pos, recoveryTicks: pos }),
+  }),
   /** The movement of every fighter. A fighter can replace some of the values (`FighterMovementSchema`). */
   movement: MovementSchema,
   input: z.strictObject({

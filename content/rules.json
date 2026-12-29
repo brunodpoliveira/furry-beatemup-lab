@@ -1,6 +1,13 @@
 {
   "tickHz": 60,
   "room": { "lengthTmm": 120000, "depthTmm": 30000 },
+  "planes": {
+    "zTmm": [5000, 15000, 25000],
+    "startPlane": 1,
+    "bodyBandTmm": 2500,
+    "hitBandTmm": 2500,
+    "change": { "startupTicks": 3, "travelTicks": 8, "recoveryTicks": 6 }
+  },
   "movement": {
     "walkSpeedX": 400,
     "walkSpeedZ": 267,

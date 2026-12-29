@@ -386,6 +386,19 @@ function checkEasyAuto(where: string, auto: readonly string[], moveAt: MoveAt, a
   }
 }
 
+/** The rules between the values of the three planes. The schema checks the number of planes and `startPlane`. */
+function checkPlanes({ planes, room }: Rules, at: Report): void {
+  const { zTmm: [back, middle, front], bodyBandTmm, hitBandTmm } = planes;
+  const gap = middle - back;
+  if (gap <= 0 || front <= middle) at('planes.zTmm must rise from the back plane to the front plane');
+  else if (front - middle !== gap) at(`planes.zTmm must have two equal gaps, and not ${gap} and ${front - middle}`);
+  // With more than half a gap, a hit of one plane touches a body that is nearer to the next plane.
+  else if (2 * (bodyBandTmm + hitBandTmm) > gap) at(`planes: bodyBandTmm + hitBandTmm must not be more than half the gap ${gap}`);
+  for (const [n, z] of planes.zTmm.entries()) {
+    if (z < bodyBandTmm || z + bodyBandTmm > room.depthTmm) at(`planes.zTmm: the body band of the plane ${n} leaves the room`);
+  }
+}
+
 /** The rules 8 and 9 of docs/styles/EASY.md: the two chords. */
 function checkChords(easy: Rules['easy'], moves: readonly Move[], at: Report): void {
   for (const name of ['special', 'hyper'] as const) {
@@ -509,6 +522,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
   };
   if (r.training.startGapTmm >= r.room.lengthTmm) atRules('training.startGapTmm must be less than room.lengthTmm');
   if (r.training.wallGapTmm >= r.room.lengthTmm) atRules('training.wallGapTmm must be less than room.lengthTmm');
+  checkPlanes(r, atRules);
   if (r.hit.scaleMinPermille === 0) atRules('hit.scaleMinPermille must be above 0, or a long combo does no damage');
   for (const [bodyType, strengths] of Object.entries(r.hit.armor)) {
     if (new Set(strengths).size !== strengths.length) atRules(`hit.armor.${bodyType} names a strength two times`);

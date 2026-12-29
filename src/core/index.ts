@@ -11,6 +11,7 @@ export { freshPresses, inputCommand, inputTick, isHeld, motionDone, usePresses }
 export { motionOn, movementTick, pushTick, startJump } from './movement.ts';
 export { currentMove, isActiveFrame, moveSelect, moveTick } from './moves.ts';
 export { objectsTick, spawnObject } from './objects.ts';
+export { planeGap, planeOf, planeZ, reachHalf, samePlane } from './planes.ts';
 export { chance, createRng, nextInt, nextU32 } from './rng.ts';
 export { isFree, setStatus } from './status.ts';
 export { startPoint, trainingCommand, trainingTick } from './training.ts';

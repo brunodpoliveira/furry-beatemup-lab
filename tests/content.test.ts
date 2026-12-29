@@ -127,6 +127,43 @@ describe('content check', () => {
     expect(problemsOf(withFollow({ ticks: 0, gapTmm: 0, belowTmm: 0, minSpeedY: 0, maxSpeedY: 0, maxSpeedX: 0 }))).toEqual([]);
   });
 
+  describe('the three planes', () => {
+    /** The problems of the test rules with a change in `planes`. The change can break the schema. */
+    const withPlanes = (change: Record<string, unknown>): string[] => {
+      const rules = { ...testRules(), planes: { ...testRules().planes, ...change } };
+      return checkContent({ ...testBundle(), rules }).problems.map((p) => `${p.file}: ${p.message}`);
+    };
+
+    it('refuses 2 values, 4 values and a start plane of 3', () => {
+      for (const zTmm of [[5000, 15000], [3000, 11000, 19000, 27000]]) {
+        expect(withPlanes({ zTmm }).join(' '), `${zTmm.length} values`).toMatch(/rules.json: .*planes.*zTmm/s);
+      }
+      expect(withPlanes({ startPlane: 3 }).join(' ')).toMatch(/rules.json: .*planes.*startPlane/s);
+      for (const startPlane of [0, 1, 2]) expect(withPlanes({ startPlane })).toEqual([]);
+    });
+
+    it('refuses values that do not rise, and two different gaps', () => {
+      const rise = 'rules.json: planes.zTmm must rise from the back plane to the front plane';
+      expect(withPlanes({ zTmm: [25000, 15000, 5000] })).toEqual([rise]);
+      expect(withPlanes({ zTmm: [15000, 15000, 15000] })).toEqual([rise]);
+      expect(withPlanes({ zTmm: [5000, 15000, 26000] })).toEqual(['rules.json: planes.zTmm must have two equal gaps, and not 10000 and 11000']);
+    });
+
+    it('refuses a plane whose body band leaves the room, at the back and at the front', () => {
+      const leaves = (n: number): string => `rules.json: planes.zTmm: the body band of the plane ${n} leaves the room`;
+      expect(withPlanes({ zTmm: [2500, 15000, 27500] })).toEqual([]);
+      expect(withPlanes({ zTmm: [2499, 14999, 27499] })).toEqual([leaves(0)]);
+      expect(withPlanes({ zTmm: [2501, 15001, 27501] })).toEqual([leaves(2)]);
+    });
+
+    it('refuses a sum of the two bands above half the gap', () => {
+      const wide = ['rules.json: planes: bodyBandTmm + hitBandTmm must not be more than half the gap 10000'];
+      expect(withPlanes({ hitBandTmm: 2501 })).toEqual(wide);
+      expect(withPlanes({ bodyBandTmm: 2501 })).toEqual(wide);
+      expect(withPlanes({ bodyBandTmm: 2000, hitBandTmm: 3000 })).toEqual([]);
+    });
+  });
+
   it('takes a hit with a spike or without one, and refuses a spike with no speed down or a bounce speed below 0', () => {
     const withSpike = (change: Record<string, unknown>): Partial<ContentBundle> => {
       const spike = { vx: 40, speedDown: 1500, bounceSpeed: 1400, ...change };
