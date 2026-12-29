@@ -12,7 +12,17 @@ import { applyHit, raiseResult, type HitData, type HitResult } from './hits.ts';
 import { drainTick, type DrainHit } from './meter.ts';
 
 /**
- * Makes the projectile or the beam of a move. moves.ts calls it one time, when the move enters its first active frame.
+ * True: an object of the move leaves on this frame. That is the first active frame. A volley also has the frames after it, one each
+ * `gapTicks` frames. The caller checks that the frame is active.
+ */
+export function firesOn(move: Move, frame: number): boolean {
+  const { count, gapTicks } = move.projectile?.volley ?? { count: 1, gapTicks: 1 };
+  const since = frame - (move.startup + 1);
+  return since >= 0 && since % gapTicks === 0 && since / gapTicks < count;
+}
+
+/**
+ * Makes one projectile or the beam of a move. moves.ts calls it on each active frame that `firesOn` gives.
  * It does nothing for the other move types.
  */
 export function spawnObject(state: GameState, owner: FighterState, move: Move, _ctx: StepContext, events: GameEvent[]): void {

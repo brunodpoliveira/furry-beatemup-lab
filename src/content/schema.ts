@@ -274,13 +274,21 @@ export const MoveSchema = z.strictObject({
   name: z.string().min(1),
   type: z.enum(MOVE_TYPES),
   group: z.enum(MOVE_GROUPS),
-  /** The kind of a hyper, for the move list, the bots and the build mode. Only for the group "hyper". */
+  /** The kind of a hyper, for the move list, the bots and the build mode. Only for the group "hyper", and not for a part. */
   hyperKind: z.enum(HYPER_KINDS).optional(),
   /** The class for hit stop and meter gain. */
   strength: z.enum(STRENGTHS),
   stance: z.enum(['ground', 'air']),
-  /** "run": the move starts only from a run of the fighter (`movement.run`). It wins over a normal and a command normal. */
-  onlyFrom: z.enum(['run']).optional(),
+  /**
+   * "run": the move starts only from a run of the fighter (`movement.run`). It wins over a normal and a command normal.
+   * "link": the move is a part of a series. Only the `link` of another move starts it. No input and no cancel does.
+   */
+  onlyFrom: z.enum(['run', 'link']).optional(),
+  /**
+   * The next part of a series. It starts when this move ends by itself: at the end of its recovery or of its landing recovery.
+   * `on`: only after these results of this move. Default: each result. The part starts only when its stance fits the fighter.
+   */
+  link: z.strictObject({ to: id, on: z.array(z.enum(CANCEL_CAUSES)).min(1).optional() }).optional(),
   /** All the buttons must be pressed after the motion, inside `rules.input.multiPressTicks`. */
   input: z.strictObject({ motion: z.enum(MOTIONS), buttons: z.array(ButtonSchema).min(1) }),
   /** The place in the chain series, from 1. Only for the group "normal". */
@@ -332,7 +340,10 @@ export const MoveSchema = z.strictObject({
    */
   drain: z.strictObject({ healPermille: pos.optional(), meter: pos.optional() }).optional(),
   cancels: z.array(CancelSchema),
-  /** Type "projectile": one object leaves at the first active frame. The hit data is in `hit`, with box relative to the object. */
+  /**
+   * Type "projectile": one object leaves at the first active frame, or a volley from that frame on.
+   * The hit data is in `hit`, with box relative to the object.
+   */
   projectile: z.strictObject({
     offset: z.strictObject({ x: int, y: int }),
     speed: pos,
@@ -341,6 +352,11 @@ export const MoveSchema = z.strictObject({
     lifeTicks: pos,
     /** The most objects of this move that one fighter has in the room. */
     max: pos,
+    /**
+     * The move fires `count` objects: one on its first active frame, then one each `gapTicks` frames. Default: one object.
+     * An object does not leave while the fighter has `max` objects of this move in the room.
+     */
+    volley: z.strictObject({ count: pos, gapTicks: pos }).optional(),
     hit: HitSchema.omit({ fromFrame: true, toFrame: true, grabs: true }),
   }).nullable(),
   /** Type "beam": the beam starts at the first active frame and lasts for the active frames. It hits every `hitEveryTicks`. */

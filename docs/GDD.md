@@ -202,8 +202,9 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | air recovery (optional) | PROPOSED: the move can end in the air (see "The air recovery" below) |
 | buff (optional) | PROPOSED: the move changes its own fighter for a set time (see "The timed buff", "Flight" and "The borrow" below) |
 | drain (optional) | PROPOSED: each hit takes health or meter for the attacker (see "The drain" below) |
-| only from (optional) | `run`: the move starts only from a run (see "The run" below) |
-| type data | For a projectile: speed, life, size. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
+| only from (optional) | `run`: the move starts only from a run (see "The run" below). PROPOSED: `link`, the move is a part of a series. |
+| link (optional) | PROPOSED: the next part of a series, which starts by itself (see "The series and the volley" below) |
+| type data | For a projectile: speed, life, size, and PROPOSED a volley. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
 
 The animation is a second record with the same id: a list of key poses for the sampler of the lab. The shell reads it. The core does not.
 
@@ -575,6 +576,30 @@ A hyper can need one quarter circle forward and two buttons together. No move of
 - Chip damage does not read the scale.
 
 **A beam and armor.** When armor takes a hit on the owner of a beam, the beam waits for the hit stop. Then it goes on and does all its hits. A hit with no armor ends the beam.
+
+### The series and the volley
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0722). No move of the game uses these rules yet.
+
+**The series.** A martial hyper can be a list of parts. Each part is a move of its own, with its own frames, hits, leap, beam, armor and safe frames. The first part is the head. A part names the next one in `link`.
+
+- When a part ends by itself, the next part starts at once. That is the end of its recovery, or the end of its recovery after a landing.
+- The player gives only the input of the head. The head pays the meter and has the freeze. No input and no cancel starts a later part.
+- No input ends a later part. It has no cancel, and no move replaces it.
+- A link can need a result of the part before it: a hit, a guard or a miss. With no such rule, the series plays in full.
+- A hit or a grab that interrupts the fighter ends the series.
+- The fighter keeps its facing. A part starts only when its stance fits: a ground part needs a fighter on the ground.
+- All parts of a hyper use one damage scale while the combo of the target continues.
+- The training display shows no frame advantage for a part with a link, because the next part can follow.
+
+A series is for a strike after a landing, for a beam and then a strike, or for two beams. A series of strikes on the ground needs no link: one move can have some hit windows.
+
+**The volley.** A move of the type `projectile` can fire some objects in place of one.
+
+- The first object leaves on the first active frame. Then one object leaves after each gap, for the count of the data.
+- Each object is a hit of its own. It gives no hit stop to its fighter, so the rhythm stays.
+- A hit on the fighter ends the volley. The objects in the room fly on.
+- The limit of the objects in the room still counts. An object that cannot leave does not come later.
 
 ### The circle motion
 
