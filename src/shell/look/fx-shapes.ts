@@ -38,7 +38,7 @@ export interface FxPart {
 
 export type FxKind = 'hit' | 'guarded' | 'dust';
 /** What the shapes read from a cue. */
-export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'> & Partial<Pick<FeelCue, 'moveId'>>;
+export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'> & Partial<Pick<FeelCue, 'moveId' | 'beam'>>;
 
 // --- the tables -------------------------------------------------------------------------------------------------
 
@@ -77,6 +77,12 @@ const FLASH_RADIUS = 0.64;
 /** Half of the height of the mark of a guard, in metres. */
 export const GUARD_SIZES: Readonly<Record<Strength, number>> = { light: 0.5, medium: 0.58, heavy: 0.68, special: 0.74, hyper: 0.8 };
 const REPEAT_STREAKS = 3;
+/** The streaks and the chips of the hits of a beam keep their paths for this many ticks. Then they get new ones. */
+const STEADY_TICKS = 12;
+/** The size of one more hit of a beam. The first hit has 1. */
+const REPEAT_SIZE = 0.6;
+/** The plate of one more guard gets this part of its size, in addition to `REPEAT_SIZE`. */
+const GUARD_REPEAT = 0.8;
 
 /** The sizes of the strong band, the light band and the core in each drawing after the white one. 0: the band is gone. */
 const SPARK_BANDS = [[1, 0.74, 0.46], [1, 0.66, 0.3], [0.78, 0.42, 0.14], [0.5, 0.2, 0], [0.24, 0, 0]] as const;
@@ -179,18 +185,22 @@ function pick<T>(list: readonly T[], i: number): T {
 /** The spark of a blow to the right. The first drawing of a new blow is one white shape. */
 function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
   const strength = cue.strength ?? 'medium';
-  const { radius, streaks } = SPARK_SIZES[strength];
+  const { radius: full, streaks } = SPARK_SIZES[strength];
   const tones = tonesOf(cue.moveId, SPARK_TONES[strength]);
   const { core: coreTone = FX_WHITE, rim = FX_WHITE } = tones;
   const seed = cue.tick + cue.fighter * 2;
   // A beam hits each 3 ticks. A white drawing for each of these hits is a fast flicker, so only its first hit has one (rule L17).
-  if (drawing === 0 && !cue.repeat) return sized(pick(FLASHES[strength], seed), coreTone,LAYER.core, Math.min(radius, FLASH_RADIUS));
+  if (drawing === 0 && !cue.repeat) return sized(pick(FLASHES[strength], seed), coreTone, LAYER.core, Math.min(full, FLASH_RADIUS));
+  // After that drawing, all hits of a beam have one star with one size and one angle, so it burns while the beam hits. A new star
+  // each 3 ticks gives a flicker above the limit of rule L17, and so does a first star that gets small over the core of the beam.
+  const steady = cue.repeat || cue.beam === true;
+  const radius = full * (steady && !cue.repeat ? REPEAT_SIZE : 1);
   const step = Math.max(0, drawing - 1);
   const [strong, light, core] = SPARK_BANDS[step] ?? [0, 0, 0];
   const way = SPARK_WAY[step] ?? 1;
-  const star = pick(BURSTS[strength], seed);
-  const next = numbers(seed);
-  const count = cue.repeat ? REPEAT_STREAKS : streaks;
+  const star = pick(BURSTS[strength], steady ? 0 : seed);
+  const next = numbers(steady ? Math.floor(seed / STEADY_TICKS) : seed);
+  const count = steady ? REPEAT_STREAKS : streaks;
   // The streaks open in a fan, away from the attacker.
   const fan = Array.from({ length: count }, (_, i) => {
     const turn = (i / (count - 1) - 0.5) * 1.5 + (next() - 0.5) * 0.16;
@@ -218,8 +228,10 @@ function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
 
 /** The mark of a guard for a blow to the right: a cold plate, and streaks that go back to the attacker. */
 function guardDrawing(cue: FxCue, drawing: number): FxPart[] {
-  const radius = GUARD_SIZES[cue.strength ?? 'medium'] * (cue.repeat ? 0.8 : 1);
-  const [wide, high, way] = pick(GUARD_DRAWINGS, drawing);
+  // In a beam, only the first guard has the wide first drawing. Then all plates have one size, as the stars do (rule L17).
+  const first = drawing === 0 && !cue.repeat;
+  const radius = GUARD_SIZES[cue.strength ?? 'medium'] * (cue.repeat ? GUARD_REPEAT : cue.beam && !first ? GUARD_REPEAT * REPEAT_SIZE : 1);
+  const [wide, high, way] = pick(GUARD_DRAWINGS, cue.beam && !first ? Math.max(1, drawing) : drawing);
   const band = (size: number, color: number, layer: number): FxPart =>
     part(PLATE, color, layer, { x: -0.06 * radius * wide * (1 - size), scaleX: radius * wide * size, scaleY: radius * high * size });
   const back = [-0.85, -0.35, 0.35, 0.85].map((a, i) => {
@@ -263,7 +275,7 @@ export function fxParts(kind: FxKind, cue: FxCue, age: number): readonly FxPart[
 
 /** The size of the spark or of the mark of one hit. One more hit of a beam is smaller, and so is a hit that armor takes. */
 export function fxSize({ repeat, armor }: Pick<FeelCue, 'repeat' | 'armor'>): number {
-  return repeat ? 0.6 : armor ? 0.75 : 1;
+  return repeat ? REPEAT_SIZE : armor ? 0.75 : 1;
 }
 
 // --- the tables of the other effects ----------------------------------------------------------------------------
@@ -589,14 +601,16 @@ const BEAM_START = { size: 0.42, ofHeight: 0.5, turn: 0.12 } as const;
 
 /**
  * The burst at the start of a beam to the right. Its rearmost ray touches x 0, the near side of the hit box, in each drawing.
- * So the body of the attacker is free, and the burst closes into the round start of the beam.
+ * So the body of the attacker is free, and the burst closes into the round start of the beam. It is behind the bands of the beam, and
+ * its rays stand out round them. Over the white core of the beam, a burst that gets small gives a flicker (rule L17).
  */
 function beamStartDrawing({ tones, h }: BeamStartFx, { d, t }: Moment): FxPart[] {
   const outline = pick(BURSTS.hyper, 0);
   const turn = d * BEAM_START.turn;
   const size = (BEAM_START.size + BEAM_START.ofHeight * h) * shrink(t, 0.25);
   const back = Math.max(...outline.map(([x, y]) => y * Math.sin(turn) - x * Math.cos(turn)));
-  return bands(outline, tones, { x: back * size * (tones.rim === undefined ? 1 : RIM), turn, ...square(size) });
+  return bands(outline, tones, { x: back * size * (tones.rim === undefined ? 1 : RIM), turn, plane: 'near', ...square(size) })
+    .map((p) => ({ ...p, layer: p.layer - LAYER.top }));
 }
 
 /**

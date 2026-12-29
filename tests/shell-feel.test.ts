@@ -177,6 +177,37 @@ describe('the body that takes the hit', () => {
     expect(live[0]?.repeat).toBe(false);
     expect(live.slice(1).every((c) => c.repeat)).toBe(true);
   });
+
+  it('becomes white at most 3 times in each 60 ticks, in each beam and with the hits of two beams in a row (rule L17)', () => {
+    const beams = ctx.content.moves.flatMap(({ id, active, beam }) => (beam ? [{ id, active, every: beam.hitEveryTicks }] : []));
+    expect(beams.length).toBeGreaterThan(0);
+    for (const { id, active, every } of beams) {
+      for (const blow of [hit(id, 20, 16), guarded(id, 2, 16)]) {
+        const feel = createFeel(ctx, game(100));
+        const starts: number[] = [];
+        let white = false;
+        for (let t = 0; t < 2 * active + 60; t++) {
+          feel.note(t < 2 * active && t % every === 0 ? [blow] : [], game(101 + t));
+          const now = feel.body(DUMMY).flash !== null;
+          if (now && !white) starts.push(t);
+          white = now;
+        }
+        // The first hit makes the body white, and so do later ones: the beam stays loud.
+        expect(starts[0], id).toBe(0);
+        expect(starts.length, id).toBeGreaterThan(1);
+        for (const from of starts) expect(starts.filter((t) => t >= from && t < from + 60).length, `${id} ${blow.name} ${starts.join(' ')}`).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+
+  it('keeps the flash of each blow of a chain: only a beam has the longer wait', () => {
+    const first = one([hit('jab', 30)]);
+    expect(first.beam).toBe(false);
+    expect(cuesOf([hit('jab', 30)], game(114), [first])[0]?.flashTicks).toBe(first.flashTicks);
+    const beam = one([hit('nine-tail-flare-l', 22)]);
+    expect(beam.beam).toBe(true);
+    expect(cuesOf([hit('nine-tail-flare-l', 22)], game(114), [beam])[0]?.flashTicks).toBe(0);
+  });
 });
 
 describe('a hit that armor takes', () => {

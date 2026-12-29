@@ -43,6 +43,8 @@ export interface FeelCue {
   readonly stopTicks: number;
   /** One more hit of the same move, soon after the last one. A beam gives many. It is a rumble, not a new blow. */
   readonly repeat: boolean;
+  /** A beam gave this hit. */
+  readonly beam: boolean;
   /** True: the armor of the body or of its move took this hit. The body flinches one time: it does not flash and it does not shake. */
   readonly armor: boolean;
   /** The hits that the armor of the move can still take after this one. Null: the armor of a move did not take this hit. */
@@ -51,8 +53,10 @@ export interface FeelCue {
 
 /** No shake is longer than this. */
 export const MAX_SHAKE_TICKS = 20;
-/** A second hit of the same move in fewer ticks than this gives no new flash, so a beam does not flicker. */
+/** A second hit of the same move in fewer ticks than this is a repeat, and it gives no new flash. */
 export const REPEAT_TICKS = 12;
+/** The body in a beam gets no new flash for this time. So it becomes white at most 3 times in each second (rule L17). */
+const BEAM_FLASH_TICKS = 20;
 
 /** The damage adds at most `DAMAGE_PART`. It is less than one step of this table, so a stronger move is always stronger. */
 const BASE_POWER: Readonly<Record<Strength, number>> = { light: 150, medium: 320, heavy: 500, special: 670, hyper: 840 };
@@ -169,7 +173,7 @@ export function feelCues(
 ): FeelCue[] {
   const cues: FeelCue[] = [];
   const tracks = withSpawned(before, events, state, ctx);
-  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false, armor: false, armorLeft: null } as const;
+  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, stopTicks: 0, repeat: false, beam: false, armor: false, armorLeft: null } as const;
   for (const { name, detail } of events) {
     const move = ctx.moveById.get(String(detail.moveId));
     if (name === 'hit' || name === 'guarded') {
@@ -183,14 +187,16 @@ export function feelCues(
       const full = hitPower(strength, Number(guarded ? detail.chip : detail.damage), guarded);
       const power = armor ? Math.round(full * ARMOR_PART) : full;
       const same = recent.filter((c) => c.moveId === move.id && c.fighter === target.id && (c.kind === 'hit' || c.kind === 'guard'));
+      const flashGap = move.beam ? BEAM_FLASH_TICKS : REPEAT_TICKS;
       const cue: FeelCue = {
         kind: guarded ? 'guard' : 'hit', tick: state.tick, ticks: shakeTicks(power),
         at: contactPoint(attacker, target, move, tracks, ctx), fighter: target.id, power,
         dir: target.pos.x === attacker.pos.x ? attacker.facing : target.pos.x > attacker.pos.x ? 1 : -1,
         moveId: move.id, strength,
-        flashTicks: armor || same.some((c) => c.flashTicks > 0 && state.tick - c.tick < REPEAT_TICKS) ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
+        flashTicks: armor || same.some((c) => c.flashTicks > 0 && state.tick - c.tick < flashGap) ? 0 : guarded ? GUARD_FLASH : FLASH[strength],
         stopTicks: Number(detail.hitStop),
         repeat: same.some((c) => state.tick - c.tick < REPEAT_TICKS),
+        beam: move.beam !== null,
         armor, armorLeft: moveArmor ? Number(detail.armorLeft) : null,
       };
       cues.push(cue);

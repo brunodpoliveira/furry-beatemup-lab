@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STRENGTHS, type Strength } from '../src/content/schema.ts';
-import { bodyScale, createGame, DUMMY, placeBox, PLAYER, type GameEvent, type GameState } from '../src/core/index.ts';
+import { bodyScale, createGame, DUMMY, hurtBox, placeBox, PLAYER, type GameEvent, type GameState } from '../src/core/index.ts';
 import { beamLook, CHURCH_MOVES, shotLook, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
-import { createEffects, createPainter, dustOf, EFFECT_TICKS, effectParts, effectsOf } from '../src/shell/effects.ts';
+import { createEffects, createPainter, drawOrder, dustOf, EFFECT_TICKS, effectParts, effectsOf, type Effect } from '../src/shell/effects.ts';
 import { CAMERA_FOV, createFeel, feelCues, type FeelCue } from '../src/shell/feel.ts';
+import { beamParts } from '../src/shell/look/beam.ts';
 import {
   DUST_TONES, FX_TICKS, FX_WHITE, fxParts, fxSize, GUARD_TONES, SPARK_SIZES, SPARK_TONES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
   type FxCue, type FxKind, type FxPart, type StyleFx,
@@ -14,6 +15,7 @@ import {
 import { hyperTone, luminance, PATTERN_TONES, patternTones, shownHue } from '../src/shell/look/hyper-back.ts';
 import { createView, type View } from '../src/shell/view.ts';
 import { loadContext } from '../tools/content.ts';
+import { corners, flashPart, inside, rgbOf, SMALL_PART } from './helpers/flash-limit.ts';
 
 const ctx = loadContext();
 const KINDS: readonly FxKind[] = ['hit', 'guarded', 'dust'];
@@ -23,14 +25,6 @@ function cueOf(kind: FxKind, more: Partial<FxCue> = {}): FxCue {
   return { kind: kind === 'dust' ? 'land' : kind === 'hit' ? 'hit' : 'guard', tick: 100, fighter: DUMMY, dir: 1, strength: 'heavy', repeat: false, ...more };
 }
 
-/** The corners of a part after its scale, its turn and its place. */
-function corners(p: FxPart): (readonly [number, number])[] {
-  const [c, s] = [Math.cos(p.turn), Math.sin(p.turn)];
-  return p.outline.map(([x, y]) => {
-    const [sx, sy] = [x * p.scaleX, y * p.scaleY];
-    return [p.x + sx * c - sy * s, p.y + sx * s + sy * c] as const;
-  });
-}
 function bounds(parts: readonly FxPart[]): { left: number; right: number; width: number; height: number } {
   const all = parts.flatMap(corners);
   const [xs, ys] = [all.map(([x]) => x), all.map(([, y]) => y)];
@@ -324,21 +318,6 @@ describe('the start of a beam', () => {
 });
 
 describe('the flash limit (rule L17)', () => {
-  /**
-   * WCAG 2.3.1 counts a flash only when it is larger than one quarter of a field of 341 x 256 pixels, on a screen of 1024 x 768.
-   * That is 2.8 percent of the picture. The picture of the cabinet is 4 wide and 3 high.
-   */
-  const SMALL_PART = (341 * 256) / 4 / (1024 * 768);
-  const rgbOf = (color: number): { r: number; g: number; b: number } => ({ r: (color >> 16) / 255, g: ((color >> 8) & 255) / 255, b: (color & 255) / 255 });
-  const inside = (points: readonly (readonly [number, number])[], x: number, y: number): boolean => {
-    let odd = false;
-    points.forEach(([x0, y0], i) => {
-      const [x1, y1] = points[(i + 1) % points.length] ?? [0, 0];
-      if (y0 > y !== y1 > y && x < x0 + ((y - y0) / (y1 - y0)) * (x1 - x0)) odd = !odd;
-    });
-    return odd;
-  };
-
   it('keeps the white drawing of each hit a small part of the picture, also with a body of 1.7 m at 40 percent of the height', () => {
     for (const height of [pictureHeight(), 1.7 / 0.4]) {
       const picture = height ** 2 * (4 / 3);
@@ -350,35 +329,31 @@ describe('the flash limit (rule L17)', () => {
 
   it('changes a large part of the picture between light and dark at most 3 times, for each other effect', () => {
     // No effect is longer than 30 ticks, and the player cannot start one kind again in that time. So its life stands for one second.
-    const picture = pictureHeight() ** 2 * (4 / 3);
-    const step = 0.1;
-    /** The part of the picture that changes more than 3 times, by effect. */
-    const flickers = new Map<string, number>();
-    const light = (color: number): number => {
-      const { r, g, b } = new THREE.Color(color);
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const height = pictureHeight();
+    const flickers = STYLES.map((fx) => {
+      const drawings = Array.from({ length: STYLE_TICKS[fx.kind] / 2 }, (_, d) => styleParts(fx, 2 * d));
+      return [nameOf(fx), flashPart(drawings, { height })] as const;
+    });
+    expect(flickers.filter(([, part]) => part >= SMALL_PART)).toEqual([]);
+  });
+
+  it('measures the parts as the painter draws them: a disc that goes on and off counts from its fourth change', () => {
+    const disc: FxPart = {
+      outline: [[-1, -1], [1, -1], [1, 1], [-1, 1]], color: FX_WHITE, x: 0, y: 0, z: 0, plane: 'over', turn: 0, scaleX: 1, scaleY: 1, layer: 0,
     };
-    for (const fx of STYLES) {
-      const drawings = Array.from({ length: STYLE_TICKS[fx.kind] / 2 }, (_, d) =>
-        [...styleParts(fx, 2 * d)].sort((a, b) => b.layer - a.layer).map((p) => ({ tone: light(p.color), points: corners(p), box: bounds([p]), low: Math.min(...corners(p).map(([, y]) => y)) })));
-      let flicker = 0;
-      for (let x = -2.6; x <= 2.6; x += step) {
-        for (let y = -2.6; y <= 2.9; y += step) {
-          // The room behind the effect is dark. A change of 0.1 or more in the luminance counts (WCAG 2.3.1).
-          let [last, way, changes] = [0, 0, 0];
-          for (const parts of drawings) {
-            const tone = parts.find(({ points, box, low }) => x >= box.left && x <= box.right && y >= low && y <= low + box.height && inside(points, x, y))?.tone ?? 0;
-            if (Math.abs(tone - last) < 0.1) continue;
-            const now = Math.sign(tone - last);
-            if (now !== way) changes++;
-            [last, way] = [tone, now];
-          }
-          if (changes > 3) flicker += step * step;
-        }
-      }
-      flickers.set(nameOf(fx), flicker / picture);
-    }
-    expect([...flickers].filter(([, part]) => part >= SMALL_PART)).toEqual([]);
+    const drawings = (changes: number, gap = 1): FxPart[][] => Array.from({ length: changes * gap }, (_, i) => (Math.floor(i / gap) % 2 === 0 ? [disc] : []));
+    const height = 4;
+    expect(flashPart(drawings(3), { height })).toBe(0);
+    // The square is 4 m2 of a picture of 21.3 m2. The grid adds at most one row on each side.
+    expect(flashPart(drawings(4), { height })).toBeGreaterThan(0.18);
+    expect(flashPart(drawings(4), { height })).toBeLessThan(0.21);
+    // Four changes in more than one second are no flash.
+    expect(flashPart(drawings(4, 10), { height })).toBe(0);
+    // A part of a nearer plane hides the changes.
+    expect(flashPart(drawings(4).map((parts) => [{ ...disc, layer: 1 }, ...parts]), { height })).toBe(0);
+    // The worst picture of a long row: two squares that are farther apart than one picture is wide.
+    const far = drawings(4).map((parts) => parts.flatMap((p) => [p, { ...p, x: 9 }]));
+    expect(flashPart(far, { height, from: -2.6, to: 11 })).toBeCloseTo(flashPart(drawings(4), { height }));
   });
 
   it('changes a large part of the picture between light and dark at most 3 times in 60 ticks, in a whole hyper with its ring', () => {
@@ -429,6 +404,81 @@ describe('the flash limit (rule L17)', () => {
       return { stage, acts, clock, part: bad / all };
     });
     expect(flickers.filter(({ part }) => part >= SMALL_PART)).toEqual([]);
+  });
+
+  describe('the whole picture of a beam', () => {
+    /** The parts of an effect at its place, in metres from the middle of the near side of the hit box. */
+    const placed = (effect: Effect, from: { x: number; y: number }, age: number): FxPart[] => effectParts(effect, age).map((p) => ({
+      ...p, x: (effect.at.x - from.x) / 10000 + p.x * effect.size, y: (effect.at.y - from.y) / 10000 + p.y * effect.size,
+      scaleX: p.scaleX * effect.size, scaleY: p.scaleY * effect.size,
+    }));
+
+    /** One picture for each tick, as the page draws them: the beam, its start burst, and the marks of its hits on a target 1 m in front. */
+    function pictures(moveId: string, length: number, name: 'hit' | 'guarded', start = 100): FxPart[][] {
+      const move = ctx.moveById.get(moveId);
+      if (!move?.beam) throw new Error(`no beam: ${moveId}`);
+      const { box, hitEveryTicks } = move.beam;
+      const state = game();
+      const [player, dummy] = state.fighters;
+      if (!player || !dummy) throw new Error('no fighters');
+      player.pos = { x: 20000, y: 0, z: 15000 };
+      const near = { x: player.pos.x + box.x, y: box.y + box.h / 2 };
+      // The near side of the dummy is 1 m from the near side of the hit box.
+      dummy.pos = { x: 0, y: 0, z: 15000 };
+      dummy.pos.x = near.x + 10000 - hurtBox(dummy, ctx).x0;
+      const effects: Effect[] = [];
+      let recent: FeelCue[] = [];
+      return Array.from({ length: move.active + EFFECT_TICKS.hit }, (_, tick) => {
+        state.tick = start + tick;
+        const events: GameEvent[] = [];
+        if (tick === 0) events.push(event('beam_started', { id: 1, owner: PLAYER, moveId }));
+        if (tick < move.active && tick % hitEveryTicks === 0) events.push(blow(name, moveId));
+        const cues = feelCues(events, state, new Map(), ctx, recent);
+        recent = [...recent, ...cues];
+        effects.push(...effectsOf(events, state, new Map(), ctx, cues));
+        // The core counts the life down before the first picture.
+        const left = move.active - tick - 1;
+        const beam = left > 0 ? beamParts(beamLook(moveId), { length, height: box.h / 10000 }, left) : [];
+        return [...beam, ...effects.flatMap((e) => placed(e, near, state.tick - e.bornTick))];
+      });
+    }
+
+    it('changes a large part of the picture between light and dark at most 3 times in one second, for each beam move and each length', () => {
+      const seen = new Set<string>();
+      const beams = ctx.content.moves.filter(({ id, beam, active }) => {
+        const key = JSON.stringify([beamLook(id), beam, active]);
+        return beam !== null && !seen.has(key) && seen.add(key);
+      });
+      expect(beams.length).toBeGreaterThanOrEqual(5);
+      const height = pictureHeight();
+      const flickers = beams.flatMap(({ id }) => [2.4, 4, 8].flatMap((length) => (['hit', 'guarded'] as const).map((name) => {
+        // The paths of the chips depend on the tick of the first hit.
+        const parts = [100, 105].map((start) => flashPart(pictures(id, length, name, start), { height, from: -1.2, to: length + 1.2, perSecond: 60 }));
+        return { id, length, name, part: Math.max(...parts) };
+      })));
+      expect(flickers.filter(({ part }) => part >= SMALL_PART)).toEqual([]);
+    });
+
+    it('burns with one star while it hits: the stars after the first white drawing have one shape, one size and one angle', () => {
+      const stars = pictures('nine-tail-flare-l', 4, 'hit').slice(2, 48).map((parts) => {
+        const core = parts.filter((p) => p.plane === 'over' && p.color === FX_WHITE && p.layer > 0).sort((a, b) => a.scaleX - b.scaleX).at(-1);
+        return [core?.outline, core?.scaleX.toFixed(4), core?.turn];
+      });
+      expect(stars[0]?.[0]).toBeDefined();
+      for (const star of stars) expect(star).toEqual(stars[0]);
+      // The first white drawing is as large as that of each other hyper hit.
+      const cue = cueOf('hit', { strength: 'hyper' });
+      expect(fxParts('hit', { ...cue, beam: true }, 0)).toEqual(fxParts('hit', cue, 0));
+      expect(allArea(fxParts('hit', { ...cue, beam: true }, 2))).toBeLessThan(allArea(fxParts('hit', cue, 2)));
+    });
+
+    it('has its start burst behind the bands, so a burst that gets small shows no other tone over the white core', () => {
+      const [start] = pictures('prism-flood-l', 4, 'hit');
+      const beam = beamParts(beamLook('prism-flood-l'), { length: 4, height: 1.2 }, 59);
+      const burst = (start ?? []).slice(beam.length).filter((p) => p.plane === 'near');
+      expect(burst).toHaveLength(3);
+      expect(Math.max(...burst.map(drawOrder))).toBeLessThan(Math.min(...beam.map(drawOrder)));
+    });
   });
 
   it('gives a beam that hits each 3 ticks one white drawing', () => {

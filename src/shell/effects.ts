@@ -268,6 +268,8 @@ const PLANES: Readonly<Record<FxPlane, { readonly order: number; readonly z: num
   near: { order: 4, z: 0.35, hidden: true },
   over: { order: 5, z: 0, hidden: false },
 };
+/** The place of a part in the draw order. A part with a higher number covers a part with a lower one. */
+export const drawOrder = ({ plane, layer }: Pick<FxPart, 'plane' | 'layer'>): number => PLANES[plane].order + layer * 0.05;
 /** The parts on the floor are this far over it, and a part behind a body is this far before the wall, in metres. */
 const GAP = 0.012;
 
@@ -305,10 +307,10 @@ export function createPainter(): FxPainter {
       const p = parts[i];
       mesh.visible = p !== undefined;
       if (!p) return;
-      const { order, z, hidden } = PLANES[p.plane];
+      const { z, hidden } = PLANES[p.plane];
       mesh.geometry = outlineGeometry(p.outline);
       mesh.material = paint(p.color, hidden);
-      mesh.renderOrder = order + p.layer * 0.05;
+      mesh.renderOrder = drawOrder(p);
       if (p.plane === 'floor') mesh.position.set(p.x, GAP, p.z - p.y);
       else mesh.position.set(p.x, p.y, p.plane === 'behind' ? Math.max(p.z + z, wallZ + GAP) : p.z + z);
       mesh.rotation.set(p.plane === 'floor' ? -Math.PI / 2 : 0, 0, p.turn);
