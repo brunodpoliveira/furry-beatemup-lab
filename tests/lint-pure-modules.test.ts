@@ -69,8 +69,21 @@ describe('the feel module and the modules of the hands pack', () => {
 // shell-rig.test.ts
 describe('the pure rig modules', () => {
   it('import no Three.js and use no DOM', async () => {
-    const results = await scanPure(['math', 'skeleton', 'sampler', 'poses'].map((n) => `src/shell/rig/${n}.ts`));
-    expect(results).toHaveLength(4);
+    const names = ['math', 'skeleton', 'sampler', 'poses', 'tones', 'palette'];
+    const results = await scanPure(names.map((n) => `src/shell/rig/${n}.ts`));
+    expect(results).toHaveLength(names.length);
+    expect(results.flatMap((r) => r.messages)).toEqual([]);
+  });
+});
+
+// shell-look.test.ts, shell-effects.test.ts and shell-stage.test.ts
+describe('the pure modules of the look', () => {
+  it('import no Three.js, and use no DOM, no clock and no random source', async () => {
+    // `stage.ts` makes the mesh of the stage, so it imports three. Each other file is pure, also a new one.
+    const files = readdirSync('src/shell/look').filter((n) => n !== 'stage.ts').map((n) => `src/shell/look/${n}`);
+    expect(files).toEqual(expect.arrayContaining(['beam', 'fx-shapes', 'hyper-back', 'settings', 'stage-table'].map((n) => `src/shell/look/${n}.ts`)));
+    const results = await scanStrict(files);
+    expect(results).toHaveLength(files.length);
     expect(results.flatMap((r) => r.messages)).toEqual([]);
   });
 });

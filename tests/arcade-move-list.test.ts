@@ -5,7 +5,8 @@ import {
   type ArcadeContext, type CabinetEvent, type CabinetInput, type CabinetState, type ScreenOf,
 } from '../src/arcade/index.ts';
 import { PLAYER, type GameEvent } from '../src/core/index.ts';
-import { clockStood, loopTicks } from '../src/shell/arcade/loop-speed.ts';
+import { clockStood } from '../src/shell/arcade/cabinet-sounds.ts';
+import { loopTicks } from '../src/shell/arcade/loop-speed.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import { loadArcadeContext } from '../tools/arcade.ts';
 

@@ -70,6 +70,11 @@ export function cabinetSounds(events: readonly CabinetEvent[], state: CabinetSta
   return [...names];
 }
 
+/** True: the clock of the game stood in the step from `before` to `now`, because of the move list. Then no sound of the clock plays. */
+export function clockStood(before: Pick<CabinetState, 'screen'>, now: Pick<CabinetState, 'screen'>): boolean {
+  return before.screen.phase === 'playing' && now.screen.phase === 'playing' && before.screen.ticks === now.screen.ticks;
+}
+
 /** A part of a cabinet sound: a plain wave. */
 export type Tone = Pick<Layer, 'from' | 'to' | 'peak' | 'delay' | 'attack' | 'decay'> & { readonly source: Exclude<Layer['source'], 'noise'> };
 

@@ -20,7 +20,8 @@ export interface Shot {
   readonly query: string;
   /**
    * Real key input before the picture, as steps with a space between them:
-   * `down:KeyD`, `up:KeyD`, `tap:KeyU` (down, 3 ticks, up) and `wait:30` (30 ticks of the game clock).
+   * `down:ArrowRight`, `up:ArrowRight`, `tap:KeyA` (down, 3 ticks, up) and `wait:30` (30 ticks of the game clock).
+   * The codes are those of the key layout `arrows`.
    * The page pauses with the P key after the last step.
    */
   readonly play?: string;

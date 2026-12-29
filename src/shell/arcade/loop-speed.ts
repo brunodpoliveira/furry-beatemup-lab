@@ -10,8 +10,3 @@ import { TICK_HZ } from '../../core/index.ts';
 export function loopTicks({ screen }: Pick<CabinetState, 'screen'>, { play }: Pick<ArcadeData, 'play'>): number {
   return screen.phase === 'playing' && !screen.timeUp && !screen.list ? play.speeds[screen.speed] : TICK_HZ;
 }
-
-/** True: the clock of the game stood in the step from `before` to `now`, because of the move list. Then no sound of the clock plays. */
-export function clockStood(before: Pick<CabinetState, 'screen'>, now: Pick<CabinetState, 'screen'>): boolean {
-  return before.screen.phase === 'playing' && now.screen.phase === 'playing' && before.screen.ticks === now.screen.ticks;
-}

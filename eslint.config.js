@@ -26,10 +26,10 @@ const PURE_SHELL = ['input.ts', 'hook.ts', 'loop.ts', 'feel.ts', 'sound-cues.ts'
 /** Pure shell modules that import the arcade layer. The drivers do not import that layer, so they do not import these modules. */
 const PURE_WITH_ARCADE = ['settings-store.ts', 'speed.ts', 'training-settings.ts'];
 /** Each file of these folders of the shell is pure too, except for the files of NOT_PURE. */
-const PURE_FOLDERS = ['rig', 'anim'];
-/** The files that import three or use the DOM: the model loaders, the toon material and the table of the rigs. */
+const PURE_FOLDERS = ['rig', 'anim', 'look'];
+/** The files that import three or use the DOM: the model loaders, the toon material, the table of the rigs and the mesh of the stage. */
 const NOT_PURE = ['rig/mesh-file.ts', 'rig/model.ts', 'rig/quad-model.ts', 'rig/registry.ts', 'rig/slime-model.ts', 'rig/tentacle-model.ts',
-  'rig/toon.ts'];
+  'rig/toon.ts', 'look/stage.ts'];
 /** The pure modules of the cabinet page (docs/ARCADE.md, section 16). The drivers do not import them. */
 const PURE_ARCADE_SHELL = ['cabinet-sounds.ts', 'controls-model.ts', 'fighter-view.ts', 'keys.ts', 'loop-speed.ts', 'moves-model.ts',
   'options.ts', 'pixel-font.ts', 'screen-model.ts', 'screen-parts.ts', 'service-model.ts', 'storage.ts'];
