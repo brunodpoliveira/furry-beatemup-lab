@@ -177,6 +177,6 @@ describe('a long name on the other screens', () => {
     const state = selectState(ctx);
     if (state.screen.phase !== 'select') throw new Error('no select screen');
     const { fight } = state.screen;
-    expect(problems(screenModel({ ...state, screen: { phase: 'playing', ticks: 0, fighterId: 'f-0', score: 0, fight, inputMode: 'manual', speed: 'turbo2', timeUp: false, staleButtons: 0 } }, ctx))).toEqual([]);
+    expect(problems(screenModel({ ...state, screen: { phase: 'playing', ticks: 0, fighterId: 'f-0', score: 0, fight, inputMode: 'manual', speed: 'turbo2', timeUp: false, list: false, listLeft: 0, staleButtons: 0 } }, ctx))).toEqual([]);
   });
 });

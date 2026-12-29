@@ -83,9 +83,9 @@ function framed({ lines, boxes }: ScreenModel): string[] {
 }
 
 describe('the screen of the setup step', () => {
-  it('shows the two rows with all their choices, the fighter and the count', () => {
+  it('shows the two rows with all their choices, the name of the fighter and the count', () => {
     const { model } = atSetup();
-    expect(model).toMatchObject({ name: 'setup', view: 'fighter', cursor: 0, count: 10 });
+    expect(model).toMatchObject({ name: 'setup', view: 'none', cursor: 0, count: 10 });
     expect(['title', 'name', 'count', 'row-mode', 'row-speed', 'help'].map((id) => text(model, id)))
       .toEqual(['SET UP YOUR GAME', 'FOX', '10', 'MODE', 'SPEED', 'STICK - CHANGE   ATTACK - START']);
     expect(model.lines.filter((l) => l.id.startsWith('choice-')).map((l) => l.text)).toEqual(['EASY', 'MANUAL', 'NORMAL', 'TURBO', 'TURBO 2']);

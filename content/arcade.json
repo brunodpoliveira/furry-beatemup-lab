@@ -130,6 +130,36 @@
         { "id": "speed", "label": "SPEED" }
       ]
     },
+    "moves": {
+      "title": "MOVE LIST",
+      "count": "TIME",
+      "help": "START, ATTACK - BACK",
+      "run": "RUN",
+      "air": "{kind} IN AIR",
+      "chain": "CHAIN",
+      "combo": "COMBO",
+      "comboKey": "PRESS {key} AGAIN AND AGAIN",
+      "kinds": {
+        "devour": "DEVOUR",
+        "throw": "THROW",
+        "air-grab": "AIR GRAB",
+        "grab": "GRAB",
+        "rush-grab": "GRAB",
+        "beam": "BEAM",
+        "shot": "SHOT",
+        "warp": "WARP",
+        "flight": "FLIGHT",
+        "borrow": "BORROW",
+        "buff": "BUFF",
+        "drain": "DRAIN",
+        "armor": "ARMOR",
+        "rush": "RUSH",
+        "launcher": "LAUNCHER",
+        "strike": "STRIKE",
+        "beatdown": "BEATDOWN",
+        "martial": "MARTIAL"
+      }
+    },
     "playing": { "score": "SCORE", "time": "TIME", "best": "BEST", "timeUp": "TIME UP" },
     "gameover": { "title": "GAME OVER", "score": "SCORE" },
     "initials": { "title": "ENTER YOUR NAME", "rank": "RANK", "score": "SCORE" },

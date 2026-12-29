@@ -1,0 +1,187 @@
+// The move list on the screens of the cabinet: the setup step and the page MOVE LIST (docs/ARCADE.md, section 26).
+import { describe, expect, it } from 'vitest';
+import {
+  createCabinet, EMPTY_SETTINGS, INPUT_MODES, LAYOUT_INPUTS, rosterOf, stepCabinet,
+  type ArcadeContext, type CabinetInput, type CabinetState, type InputMode,
+} from '../src/arcade/index.ts';
+import { makeContext, PLAYER } from '../src/core/index.ts';
+import { listRows, type ListRow } from '../src/shell/arcade/moves-model.ts';
+import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
+import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
+import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
+import { LAYOUTS, type KeyLayout } from '../src/shell/input.ts';
+import { loadArcadeContext } from '../tools/arcade.ts';
+
+const ctx = loadArcadeContext();
+const { core } = ctx;
+
+type Input = Partial<CabinetInput>;
+const NOTHING: CabinetInput = { x: 0, z: 0, buttons: 0, start: false, coin: false, service: false, demo: [], key: null };
+const START: Input = { start: true };
+const RIGHT: Input = { x: 1 };
+
+const play = (inputs: readonly Input[], on = ctx): CabinetState => inputs.flatMap((input) => [input, {}])
+  .reduce((now: CabinetState, input: Input) => stepCabinet(now, { ...NOTHING, ...input }, on).state, createCabinet(on, null, EMPTY_SETTINGS));
+
+const pageInfo = (layout: KeyLayout, pad = false): PageInfo => ({ width: 320, height: 240, pad, layout });
+const ARROWS = pageInfo(LAYOUTS.arrows);
+/** Each code has a long name, or a name with a space. */
+const LONG_CODES = ['BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'NumpadMultiply', 'NumpadSubtract', 'ShiftRight', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad7', 'Numpad8'];
+const LONG = pageInfo(Object.fromEntries(LAYOUT_INPUTS.map((input, i) => [LONG_CODES[i] ?? '', input])));
+const DEVICES: readonly [string, PageInfo][] = [
+  ['arrows', ARROWS], ['classic', pageInfo(LAYOUTS.classic)], ['the controller', pageInfo(LAYOUTS.arrows, true)], ['long key names', LONG],
+];
+
+/** The state with this fighter, this mode and this facing on the setup step or on the page in a game. */
+function shown(state: CabinetState, fighterId: string, inputMode: InputMode, facing: 1 | -1 = 1): CabinetState {
+  const { screen } = state;
+  if (screen.phase !== 'setup' && screen.phase !== 'playing') throw new Error(`the phase is ${screen.phase}`);
+  const fight = { ...screen.fight, fighters: screen.fight.fighters.map((f) => (f.id === PLAYER ? { ...f, facing } : f)) };
+  return { ...state, screen: { ...screen, fighterId, inputMode, fight } };
+}
+
+/** A text out of the frame, a text over a text, or a character with no glyph. */
+function problems({ lines }: ScreenModel): string[] {
+  const found: string[] = [];
+  const areas = lines.map((l) => ({ id: l.id, text: l.text, ...lineArea(l) }));
+  areas.forEach((a, i) => {
+    if (a.x0 < MARGIN || a.y0 < MARGIN || a.x1 > FRAME_WIDTH - MARGIN || a.y1 > FRAME_HEIGHT - MARGIN) found.push(`${a.id} is out of the frame`);
+    if (![...a.text].every(hasGlyph)) found.push(`${a.id} has a character with no glyph`);
+    for (const b of areas.slice(i + 1)) if (a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1) found.push(`${a.id} is over ${b.id}`);
+  });
+  return found;
+}
+
+const text = (model: ScreenModel, id: string): string | undefined => model.lines.find((l) => l.id === id)?.text;
+/** The input of the row with this name on a screen. */
+function inputOn(model: ScreenModel, name: string): string | undefined {
+  const row = model.lines.find((l) => /^move-\d+$/.test(l.id) && l.text === name)?.id.slice('move-'.length);
+  return text(model, `move-input-${row}`);
+}
+
+const rowsOf = (styleId: string, inputMode: InputMode, info = ARROWS, facing: 1 | -1 = 1, on = ctx): ListRow[] =>
+  listRows({ styleId, inputMode, facing }, info, on);
+const asText = (rows: readonly ListRow[]): string[] => rows.map((r) => [r.name, r.input, r.bars, r.kind].join('|'));
+
+const setup = play([START, START, START]);
+const inGame = play([START, START, START, START, START]);
+
+describe('the rows', () => {
+  it('of the brawler in manual mode are the motions with the keys, and the chain last', () => {
+    expect(asText(rowsOf('brawler', 'manual'))).toEqual([
+      'NINE-TAIL FLARE|↓↘→↓↘→ A/S/D|1|BEAM', 'FOX FIRE|↓↘→ A/S/D||SHOT', 'RISING FANG|→↓↘ A/S/D||STRIKE', 'DASH KICKS|↓↘→ Z/X/C||RUSH',
+      'CRESCENT TAIL|↓↙← Z/X/C||STRIKE', 'SCRUFF TOSS|A+Z||THROW', 'SKY UPPER|→ D||LAUNCHER', 'TAIL SWEEP|→ C||STRIKE', 'CHAIN|A Z S X D C||',
+    ]);
+  });
+
+  it('of the brawler in easy mode are the chords, and the key of the combo last', () => {
+    expect(rowsOf('brawler', 'easy').map((r) => [r.name, r.input])).toEqual([
+      ['NINE-TAIL FLARE', 'X+C'], ['FOX FIRE', 'S+D'], ['RISING FANG', '↑ S+D'], ['DASH KICKS', '→ S+D'], ['CRESCENT TAIL', '↓ S+D'],
+      ['SCRUFF TOSS', 'A+Z'], ['SKY UPPER', '→ D'], ['TAIL SWEEP', '→ C'], ['COMBO', 'PRESS A AGAIN AND AGAIN'],
+    ]);
+  });
+
+  it('have the moves from a run with the word RUN, in the two modes', () => {
+    for (const mode of INPUT_MODES) {
+      expect(rowsOf('feral', mode).filter((r) => r.input.startsWith('RUN')).map((r) => `${r.name} ${r.input}`))
+        .toEqual(['PASSING BITE RUN S', 'BELLY SLIDE RUN X', 'FULL-TILT POUNCE RUN C']);
+    }
+  });
+
+  it('say that a move is in the air, because its input is the one of a move on the ground', () => {
+    const rows = rowsOf('beamtech', 'easy').filter((r) => r.input === 'S+D');
+    expect(rows.map((r) => `${r.name} ${r.kind}`)).toEqual(['GLINT BOLT SHOT', 'SLANT BOLT SHOT IN AIR']);
+  });
+
+  it('have DEVOUR for the ooze and GRAB for the grappler', () => {
+    for (const mode of INPUT_MODES) {
+      expect(rowsOf('ooze', mode).filter((r) => r.kind === 'DEVOUR').map((r) => r.name)).toEqual(['GULP LUNGE', 'SWALLOW WHOLE']);
+      expect(rowsOf('grappler', mode).filter((r) => r.kind === 'GRAB').length).toBeGreaterThan(0);
+    }
+  });
+
+  it('have the names of the controller, and the mirror of each arrow when the fighter looks to the left', () => {
+    const pad = pageInfo(LAYOUTS.arrows, true);
+    const wanted: [InputMode, PageInfo, 1 | -1, string, string][] = [
+      ['manual', pad, 1, '↓↘→ X/Y/RB', 'X A Y B RB RT'], ['easy', pad, 1, 'Y+RB', 'PRESS X AGAIN AND AGAIN'],
+      ['manual', ARROWS, -1, '↓↙← A/S/D', 'A Z S X D C'],
+    ];
+    for (const [mode, info, facing, fire, last] of wanted) {
+      const rows = rowsOf('brawler', mode, info, facing);
+      expect([rows[1]?.input, rows.at(-1)?.input]).toEqual([fire, last]);
+    }
+  });
+
+  it('have the names of the buttons in place of key names that are too long', () => {
+    const rows = rowsOf('brawler', 'manual', LONG).map((r) => r.input);
+    expect(rows.slice(0, 2)).toEqual(['↓↘→↓↘→ PUNCH', '↓↘→ PUNCH']);
+    expect(rows.at(-1)).toBe('LP LK MP MK HP HK');
+  });
+
+  it('show the chain in easy mode for a style with no easy inputs', () => {
+    const styles = core.content.styles.map(({ easy: _, ...style }) => style);
+    const on: ArcadeContext = { ...ctx, core: makeContext({ ...core.content, styles }) };
+    expect(asText(rowsOf('brawler', 'easy', ARROWS, 1, on))).toEqual(asText(rowsOf('brawler', 'manual')));
+  });
+});
+
+describe('the setup step', () => {
+  it('shows the easy inputs with the cursor on EASY, and the motions with the cursor on MANUAL', () => {
+    const inputs = [setup, play([START, START, START, RIGHT])].map((state) => inputOn(screenModel(state, ctx), 'FOX FIRE'));
+    expect(inputs).toEqual(['S+D', '↓↘→ A/S/D']);
+  });
+});
+
+describe('the page MOVE LIST', () => {
+  it('has its title, the fighter, the mode, the time that is left and the help', () => {
+    const model = screenModel(inGame, ctx);
+    expect(model).toMatchObject({ name: 'moves', view: 'none', cursor: null, count: 20 });
+    expect(['title', 'name', 'style', 'mode', 'count', 'help'].map((id) => text(model, id)))
+      .toEqual(['MOVE LIST', 'FOX', 'BRAWLER', 'EASY', '20', 'START, ATTACK - BACK']);
+  });
+
+  it('has the inputs of the mode of the game and of the facing of the fighter', () => {
+    const input = (mode: InputMode, facing: 1 | -1) => inputOn(screenModel(shown(inGame, 'fox', mode, facing), ctx), 'FOX FIRE');
+    expect([input('easy', 1), input('manual', 1), input('manual', -1)]).toEqual(['S+D', '↓↘→ A/S/D', '↓↙← A/S/D']);
+  });
+});
+
+describe('the place of the texts', () => {
+  it.each(DEVICES)('is right for each fighter in the two modes with %s', (_, info) => {
+    for (const fighterId of rosterOf(ctx)) {
+      for (const mode of INPUT_MODES) {
+        for (const state of [setup, inGame]) {
+          for (const facing of [1, -1] as const) {
+            const model = screenModel(shown(state, fighterId, mode, facing), ctx, info);
+            expect(problems(model), `${model.name} ${fighterId} ${mode} ${facing}`).toEqual([]);
+          }
+        }
+      }
+    }
+  });
+
+  it('cuts no name, no input and no kind of the content of now', () => {
+    for (const [device, info] of DEVICES) {
+      for (const { id } of core.content.styles) {
+        for (const mode of INPUT_MODES) {
+          const rows = rowsOf(id, mode, info);
+          const names = new Set((core.movesByStyle.get(id) ?? []).map((m) => m.name.toUpperCase()));
+          for (const row of rows.slice(0, -1)) expect(names, `${device} ${row.name}`).toContain(row.name);
+          for (const row of rows) expect(row.input, `${device} ${row.name}`).toMatch(/^.*(\w|\d)$/);
+        }
+      }
+    }
+  });
+
+  it('has a place for two more hypers: the longest list then has 14 rows', () => {
+    const more = core.content.moves.filter((m) => m.group === 'hyper')
+      .flatMap((m) => ['SECOND', 'THIRD'].map((name) => ({ ...m, id: `${m.id}-${name.toLowerCase()}`, name: `${name} LONG HYPER`.slice(0, 16) })));
+    const styles = core.content.styles.map((s) => ({ ...s, moves: [...s.moves, ...more.filter((m) => s.moves.some((id) => m.id.startsWith(`${id}-`))).map((m) => m.id)] }));
+    const on: ArcadeContext = { ...ctx, core: makeContext({ ...core.content, moves: [...core.content.moves, ...more], styles }) };
+    const lengths = rosterOf(on).map((fighterId) => {
+      for (const state of [setup, inGame]) expect(problems(screenModel(shown(state, fighterId, 'manual'), on)), fighterId).toEqual([]);
+      return rowsOf(core.fighterById.get(fighterId)?.styleId ?? '', 'manual', ARROWS, 1, on).length;
+    });
+    expect(Math.max(...lengths)).toBe(14);
+  });
+});

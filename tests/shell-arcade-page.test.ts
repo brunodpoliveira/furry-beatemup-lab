@@ -222,6 +222,19 @@ describe('the page of the cabinet', () => {
     expect(browser.stored).toBeNull();
   });
 
+  it('opens the move list with START at 60 ticks in one second, and closes it with an attack key', async () => {
+    browser.put({ play: { ...play, speed: 'turbo2' } });
+    await browser.load('?sound=0');
+    const hook = (globalThis as unknown as { window: { __fb: { tick: number } } }).window.__fb;
+    browser.tap('Enter', 'Enter', 'Enter', 'Enter', 'Enter');
+    expect(browser.model.name).toBe('moves');
+    const before = hook.tick;
+    for (let i = 0; i < 50; i++) browser.frame();
+    expect(Math.abs(hook.tick - before - 60)).toBeLessThanOrEqual(1);
+    expect(browser.tap('KeyA').model.name).toBe('playing');
+    expect(browser.text('time')).toBe('60');
+  });
+
   it('refuses the key P while it waits and does not stop the clock, and P stops the clock in each other case', async () => {
     await browser.load('?sound=0');
     const hook = (globalThis as unknown as { window: { __fb: { tick: number } } }).window.__fb;

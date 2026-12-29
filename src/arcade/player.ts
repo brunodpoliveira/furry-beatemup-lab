@@ -29,6 +29,10 @@ const POWER_ON_SKIP_PERMILLE = 600;
 const ATTRACT_LOOK: Range = [20, 900];
 const SELECT_LOOK: Range = [15, 90];
 const SETUP_LOOK: Range = [10, 60];
+/** In some games the player opens the move list one time, at this tick of the fight, and reads it for this time. */
+const LIST_PERMILLE = 500;
+const LIST_AT: Range = [30, 1500];
+const LIST_LOOK: Range = [30, 200];
 /** The look at GAME OVER before START skips it. After 240 ticks it ends by itself. */
 const GAMEOVER_LOOK: Range = [20, 300];
 /** The stick is held this long and the fighter goes nowhere useful: the fingers are lost. They walk past the dummy for about 55 ticks at most. */
@@ -153,7 +157,15 @@ class CabinetFingers implements CabinetPlayer {
     let fingers = makeKeyPlayer(this.int(1, MAX_FIGHT_SEED));
     let lost = 0;
     let before = { x: -1, z: -1 };
+    let listAt = chance(this.rng, LIST_PERMILLE) ? this.int(...LIST_AT) : Infinity;
     for (let fight = this.fightOfNow(); fight; fight = this.fightOfNow()) {
+      if (fight.tick >= listAt) {
+        listAt = Infinity;
+        yield* this.readList();
+        fingers = makeKeyPlayer(this.int(1, MAX_FIGHT_SEED));
+        lost = 0;
+        continue;
+      }
       const { held } = keyFrameCommands(fingers.next(fight, this.ctx.core), NOTHING, fight);
       const { x, z } = placeOf(fight, PLAYER);
       const away = held.x !== 0 && held.x === Math.sign(x - placeOf(fight, DUMMY).x);
@@ -170,6 +182,14 @@ class CabinetFingers implements CabinetPlayer {
       lost = 0;
     }
     while (this.shows('playing')) yield NOTHING;
+  }
+
+  /** Opens the move list, reads it, and closes it when its time did not close it before. */
+  private *readList(): Script {
+    const shows = (): boolean => this.screen('playing')?.list === true;
+    yield* this.press({ start: true });
+    yield* this.look(LIST_LOOK, shows);
+    if (shows()) yield* this.press(chance(this.rng, 500) ? { start: true } : this.attack());
   }
 
   /** Walks to a place with room, on the line of the dummy, and turns to it. */

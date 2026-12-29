@@ -77,7 +77,7 @@ function phaseLimit(entry: TrailEntry, paid: boolean, ctx: ArcadeContext): numbe
     case 'notice': return data.powerOn.noticeTicks;
     case 'select': return selectCount(ctx) * data.select.countTicks;
     case 'setup': return setupTicks(data);
-    case 'playing': return data.game.ticks + data.game.timeUpTicks;
+    case 'playing': return data.game.ticks + data.game.listTicks + data.game.timeUpTicks;
     case 'gameover': return data.game.gameoverTicks;
     case 'initials': return data.initials.ticks;
     case 'service': return Infinity;

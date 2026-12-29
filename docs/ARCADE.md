@@ -33,8 +33,8 @@ The cabinet is a state machine. It runs at 60 ticks for each second, as the figh
 | `notice` | The copyright notice. | After 180 ticks. |
 | `attract` | Four pages in a loop: `title` (480 ticks), `demo` (1200), `scores` (480), `howto` (480). The last line of each page is the coin line. | START with a credit, or in free play: `select`. The service button: `service`. |
 | `select` | The roster in a grid, with a cursor (section 19). The view shows the fighter under the cursor. A count goes down from 20, or from 30 for a large roster. | An attack button or START takes the fighter. At 0 the cabinet takes the fighter under the cursor. Then `setup`, or `playing` when MODE SELECT is off. |
-| `setup` | The rows MODE and SPEED, and the fighter (section 25). A count goes down from 10. | An attack button, START or the count of 0: `playing`. |
-| `playing` | The game of section 6. | The game ends: `gameover`. |
+| `setup` | The rows MODE and SPEED (section 25), and the move list of the fighter (section 26). A count goes down from 10. | An attack button, START or the count of 0: `playing`. |
+| `playing` | The game of section 6. START opens the page MOVE LIST, and the game stands (section 26). | The game ends: `gameover`. |
 | `gameover` | GAME OVER and the score. | After 240 ticks, or START: `initials` if the score is in the table, or else `attract`. |
 | `initials` | ENTER YOUR NAME: three letters. | After the third letter, or after 1800 ticks: `attract`, on the `scores` page. |
 | `service` | The service menu of section 8. | EXIT or the service button: a new power-on (`logo`). |
@@ -141,6 +141,7 @@ The cabinet emits its own events. They are not core events. Add an event to this
 | `demo_started` | fighterId, seed |
 | `setup_changed` | row (`mode` or `speed`), value (the new choice of the setup step) |
 | `game_started` | fighterId, inputMode, speed |
+| `list_changed` | open (true: the page MOVE LIST opened), left (the ticks that the page has left in this game) |
 | `time_up` | score |
 | `game_finished` | score, rank (1 to 5, or 0 when the score is not in the table) |
 | `initial_taken` | index, letter |
@@ -239,7 +240,8 @@ The files in `src/shell/arcade/`:
 | `screen-model.ts` | The record of what each screen shows. Pure. |
 | `service-model.ts` | The records of the service menu. Pure. |
 | `controls-model.ts` | The stick and the buttons as shapes, for the input test and the how to play page. Pure. |
-| `loop-speed.ts` | The ticks of the cabinet in one real second. Pure. |
+| `moves-model.ts` | The rows and the lines of the move list. Pure. |
+| `loop-speed.ts` | The ticks of the cabinet in one real second, and the ticks where the clock of a game stands. Pure. |
 | `pixel-font.ts` | Our own letters of 5 x 7 dots. Pure. |
 | `screens.ts` | Draws the record with DOM elements. The style sheet is in `arcade.html`. |
 | `fighter-view.ts` | The camera of the select screen, and the copy of the fight with no dummy. Pure. |
@@ -504,7 +506,7 @@ The data in `content/arcade.json`:
 | `settings.speedTicks` | 66, 72, 75, 78, 84, 90, 96 | The choices of the two turbo speeds. | |
 
 - The check of the data finds a value that is not one of its choices, and a choice that comes two times.
-- The setup step uses `play.setup` and `play.setupCountFrom` (section 25). The cabinet does not use `game.listTicks` yet. The move list comes with a later task.
+- The setup step uses `play.setup` and `play.setupCountFrom` (section 25). The page MOVE LIST uses `game.listTicks` (section 26).
 
 ## 22. The settings in the cabinet
 
@@ -584,7 +586,7 @@ The game:
 
 The speed of the page:
 
-- `loopTicks` in `src/shell/arcade/loop-speed.ts` gives the ticks of the game speed while the clock of a game counts. In each other case, it gives 60.
+- `loopTicks` in `src/shell/arcade/loop-speed.ts` gives the ticks of the game speed while the clock of a game counts. In each other case, it gives 60. The page MOVE LIST is such a case.
 - The clock of the game counts ticks. So a game of 60 seconds takes 50 real seconds at 72 ticks.
 
 Section 24 has the page CONTROLS.
@@ -675,7 +677,7 @@ The state and the events:
 The picture and the sounds:
 
 - Each row shows all its choices, with a frame on the choice of now. The words of the choices are those of GAME SETTINGS.
-- The fighter of the select screen stays in the picture, and the camera goes on with its swing.
+- The move list stands under the two rows (section 26). It needs the width of the picture, so the step shows the name of the fighter and not its body.
 - The game shows the two choices as two short words at the bottom right. A long fighter name shows cut before them.
 - A change has the sound of the cursor. The start of the game has the sound of a take. The last 5 counts have the sound of a count.
 - A refused key on the page CONTROLS has its own sound, `refused`. It is short and low.
@@ -685,3 +687,46 @@ The headless run:
 - The bot player picks a mode and a speed for each game. The seed decides them.
 - The check of the order wants `setup` after `select`, only when the step is on.
 - The tick limit of a run and the check of the time have the time of the step.
+
+## 26. The move list
+
+**Proposal, not confirmed by Bruno.** Task 0718 built it, 2026-12-29.
+
+The player sees the moves of the fighter in two places:
+
+1. On the setup step, with the inputs of the mode in the row MODE.
+2. On the page MOVE LIST in a game, with the inputs of the mode of the game.
+
+The rows:
+
+- One row is one family of moves, as in the training room. `moveList` in `src/shell/move-list.ts` gives the rows, and `moves-model.ts` gives the texts.
+- The order is the hypers, the specials, the throw, and the command moves with the moves from a run. The list has no row for a plain normal.
+- The columns are the name, the input, the bars of the meter and one kind.
+- In easy mode, a move of the easy table has its easy input. Each other move has the same input as in manual mode.
+- A move from a run has the word RUN before its button. A move in the air has IN AIR after its kind.
+- The last row is CHAIN, with the attack keys in the order of the chain. In easy mode it is COMBO, with the key of the combo.
+- When the fighter looks to the left, each arrow is its mirror.
+- The names are those of the layout of now. While a controller plays, they are the names of its buttons.
+- A layout of the player can have key names that are too long for a row. Then that row has PUNCH, KICK, or the names of the buttons, such as LP.
+- The words are data, in `words.moves` of `content/arcade.json`. A list of 14 rows has a place on the two screens.
+
+The page MOVE LIST:
+
+- START opens it. The fight, the score and the clock of the game stand while it shows.
+- START or an attack button closes it.
+- Each button that the player holds at the close does nothing until its release.
+- A game has a budget of `game.listTicks` for the page. The tick that opens the page and the tick that closes it count too.
+- The page shows the seconds that are left. At 0 it closes, and START does not open it again in that game.
+- The page does not open while TIME UP shows.
+- The page runs at 60 ticks in one second at each game speed.
+- The last 10 seconds of a game have the sound of the clock. While the clock stands, that sound does not play.
+
+The state and the event:
+
+- The screen `playing` has `list` and `listLeft`. Its `ticks` is the clock of the game, so it stands too.
+- `list_changed` comes when the page opens and when it closes.
+
+The headless run:
+
+- In about half of its games, the bot player opens the page one time, reads it for 30 to 200 ticks and closes it.
+- The tick limit of a run and the time limit of `playing` have the budget of the page.

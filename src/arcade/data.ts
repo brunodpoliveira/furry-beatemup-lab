@@ -27,6 +27,11 @@ export const INPUT_MODES = ['easy', 'manual'] as const;
 export const SPEEDS = ['normal', 'turbo', 'turbo2'] as const;
 export const OPPONENT_MODES = ['stand', 'jump', 'guard-all', 'guard-after-first'] as const satisfies readonly DummyMode[];
 export const METER_MODES = ['normal', 'refill'] as const satisfies readonly MeterMode[];
+/** The kinds of a move in the move list. `src/shell/move-list.ts` finds the kind. The type check compares the two lists. */
+export const MOVE_KINDS = [
+  'devour', 'throw', 'air-grab', 'grab', 'rush-grab', 'beam', 'shot', 'warp', 'flight', 'borrow', 'buff', 'drain', 'armor', 'rush', 'launcher',
+  'strike', 'beatdown', 'martial',
+] as const;
 
 const nat = z.number().int().min(0);
 const pos = z.number().int().min(1);
@@ -79,6 +84,17 @@ const WordsSchema =z.strictObject({
   select: z.strictObject({ title: word, count: word, page: word }),
   /** The words of the choices are those of GAME SETTINGS. */
   setup: z.strictObject({ title: word, count: word, help: word, rows: rowsOf(SETUP_ROWS) }),
+  /** The move list, on the setup step and on its own page in a game. The title, the time and the help are for that page. */
+  moves: z.strictObject({
+    title: word, count: word, help: word,
+    /** The start of the input of a move from a run. */
+    run: word,
+    /** The kind of a move in the air. `{kind}` is one of `kinds`. */
+    air: word,
+    /** The last row: the attack keys in the order of the chain, or in the easy mode the key of the combo. `{key}` is that key. */
+    chain: word, combo: word, comboKey: word,
+    kinds: z.strictObject(each(MOVE_KINDS, word)),
+  }),
   playing: z.strictObject({ score: word, time: word, best: word, timeUp: word }),
   gameover: z.strictObject({ title: word, score: word }),
   initials: z.strictObject({ title: word, rank: word, score: word }),
@@ -167,7 +183,7 @@ export const ArcadeSchema = z.strictObject({
     /** Also the seed of the model on the select screen. */
     seed: nat,
     ticks: pos,
-    /** The time that the move list can show in one game. */
+    /** The time that the move list can show in one game. The clock of the game stands in that time. */
     listTicks: pos,
     timeUpTicks: pos,
     gameoverTicks: pos,
