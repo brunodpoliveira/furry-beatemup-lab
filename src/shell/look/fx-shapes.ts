@@ -599,16 +599,24 @@ function beamStartDrawing({ tones, h }: BeamStartFx, { d, t }: Moment): FxPart[]
   return bands(outline, tones, { x: back * size * (tones.rim === undefined ? 1 : RIM), turn, ...square(size) });
 }
 
+/**
+ * The radius of the ring of a freeze at its start and at its end, in metres. The rays of the hyper are behind it (`hyper-back.ts`).
+ * So it stays outside their disc and moves only a little. A longer way gives a flicker above the limit of rule L17.
+ */
+const FREEZE_RING = { from: 0.95, to: 0.85 } as const;
+
 /** A ring with spikes that closes on the fighter at the start of a hyper. */
-function freezeDrawing({ t }: Moment): FxPart[] {
+function freezeDrawing(now: Moment): FxPart[] {
+  // It closes fast at first. A late change comes too near to the end of a short hyper (rule L17).
+  const t = ease(now.t);
   const tones = STYLE_TONES.power;
-  const r = 2 - 1.72 * t;
+  const r = FREEZE_RING.from + (FREEZE_RING.to - FREEZE_RING.from) * t;
   const spikes = Array.from({ length: 14 }, (_, i) => {
     const turn = (i / 14) * 2 * Math.PI;
     const [x, y] = polar(turn, r * 1.04);
-    return bands(STREAK, tones, { x, y, turn, scaleX: (0.6 + 0.3 * (i % 2)) * (1 - 0.8 * t), scaleY: 0.24 * (1 - 0.7 * t) });
+    return bands(STREAK, tones, { x, y, turn, scaleX: (0.45 + 0.35 * (i % 2)) * (1 - 0.8 * t), scaleY: 0.17 * (1 - 0.7 * t) });
   }).flat();
-  return [...hoop(tones, { rx: r, ry: r, thick: 0.2 * (1 - 0.75 * t), count: 28, fill: 1 }), ...spikes];
+  return [...hoop(tones, { rx: r, ry: r, thick: 0.2 * (1 - 0.88 * t), count: 28, fill: 1 }), ...spikes];
 }
 
 /** The arrows of a launch are over the pillar of light, and both are behind the bodies. */
