@@ -18,6 +18,7 @@ owns:
   - src/shell/anim/shadow-moves.ts
   - src/shell/anim/beamtech-moves.ts
   - src/shell/anim/leech-moves.ts
+  - content/arcade.json
 depends: [0723-driver-hyper-ready]
 merge: authorized
 timeout_min: 120
@@ -42,7 +43,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
 - The task `0723-driver-hyper-ready` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0723-driver-hyper-ready/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/*.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/*.md`, `tests/golden/hashes.json`, `src/shell/anim/moves.ts`, `src/shell/anim/quad-moves.ts`, `src/shell/anim/slime-moves.ts`, `src/shell/anim/tentacle-moves.ts`, `src/shell/anim/bruiser-moves.ts`, `src/shell/anim/grappler-moves.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/leech-moves.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/*.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/*.md`, `tests/golden/hashes.json`, `src/shell/anim/moves.ts`, `src/shell/anim/quad-moves.ts`, `src/shell/anim/slime-moves.ts`, `src/shell/anim/tentacle-moves.ts`, `src/shell/anim/bruiser-moves.ts`, `src/shell/anim/grappler-moves.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/leech-moves.ts`, `content/arcade.json`.
 
 The acceptance items, from the design text:
 
@@ -83,5 +84,6 @@ The acceptance items, from the design text:
 - After this task, Bruno starts hyper 1 of each style with one quarter circle and the two light and medium punch buttons. Give the keys of the layout `arrows` for it in the report.
 - If the style `gunslinger` is in your `main`, change its three hypers too, as section 7.10 of the design text says.
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
+- The demo of the cabinet plays the key bot on the seeds of `demo.fighters` in `content/arcade.json`, and `tests/arcade-pilot.test.ts` wants a combo of 3 hits on each seed. Since the task `0723-driver-hyper-ready`, a demo starts with the combos of its fighter, so new moves alone break no seed. If a seed fails, find the cause first: a combo of that style can be broken. Change a seed only when the combo is right, and write the old and the new list in the report. Never lower the number 3.
 
 ## Open questions

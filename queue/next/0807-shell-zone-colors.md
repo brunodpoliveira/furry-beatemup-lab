@@ -10,6 +10,7 @@ owns:
   - tests/shell-zones.test.ts
   - tests/shell-*.test.ts
   - tests/arcade*.test.ts
+  - src/shell/look/hyper-back.ts
 depends: [0806-arcade-creator-bot, 0810-shell-look-tones, 0814-shell-look-palette]
 merge: authorized
 timeout_min: 120
@@ -35,7 +36,7 @@ Start:
 - The task `0810-shell-look-tones` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0810-shell-look-tones/` (the newest folder, `builder-report.md`).
 - The task `0814-shell-look-palette` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0814-shell-look-palette/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/rig/zones.ts` (new), `src/shell/rig/**`, `src/shell/view.ts`, `src/arcade/*.ts`, `content/creator.json`, `tests/shell-zones.test.ts` (new), `tests/shell-*.test.ts`, `tests/arcade*.test.ts`.
+The files of this task: `src/shell/rig/zones.ts` (new), `src/shell/rig/**`, `src/shell/view.ts`, `src/arcade/*.ts`, `content/creator.json`, `tests/shell-zones.test.ts` (new), `tests/shell-*.test.ts`, `tests/arcade*.test.ts`, `src/shell/look/hyper-back.ts`.
 
 The acceptance items, from the design text:
 
@@ -82,5 +83,6 @@ The acceptance items, from the design text:
 - The dummy and the second color set keep the rule of the look.
 - Tasks of the look study change `src/shell/view.ts` and the material too. Keep your change small.
 - No tool makes a zone map, and no picture file is new. Start no job of the paid art service. A fault of a model is a note for the lead.
+- The pattern behind a hyper has the hue opposite to the color of its fighter (rule L20, `shownHue` in `src/shell/look/hyper-back.ts`). When the player gives the first zone a color, the main hue is the hue of that color. For a grey or a black color, take the hue of the next zone with a hue, as the rows with `grey` do. A test proves the two cases.
 
 ## Open questions

@@ -1,5 +1,5 @@
 ---
-id: 0909-arcade-move-list-room
+id: 0751-arcade-move-list-room
 title: Themes - the move list of the cabinet holds 20 rows
 owns:
   - src/shell/arcade/moves-model.ts
@@ -68,5 +68,6 @@ The acceptance items, from the design text:
 - The design text has the facts of 2026-12-28 at 20:00. Many tasks merge before this one, so the code of your `main` can differ from the text. Read the code first, and trust the code when the two differ. Name each fact that you found stale in the report.
 - This task changes only what the shell draws and plays. The core, the rules of the content and the drivers stay the same. So no golden hash changes. If one changes, stop and find the cause.
 - Facts of this task that can be stale: The move list of the cabinet is a file of the hands task 0718. Its design gives a name column of 16 letters and a row step of 9 dots. It says that the longest list has 14 rows with three hypers.
+- The lead moved this task before the theme tasks on 2026-12-29 (its old id was `0909`). The reason: with its three hypers, `feral` has 14 rows, and the gunslinger of the task `0762` has more. The list of now holds 14 rows. The theme switch is not in your `main` yet, so skip item 4. The task `0905-shell-theme-switch` proves it.
 
 ## Open questions

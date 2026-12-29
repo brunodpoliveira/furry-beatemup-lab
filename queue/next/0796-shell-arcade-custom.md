@@ -9,6 +9,7 @@ owns:
   - tests/shell-arcade-store.test.ts
   - tests/shell-*.test.ts
   - docs/ARCADE.md
+  - src/shell/look/hyper-back.ts
 depends: [0795-arcade-custom-context]
 merge: authorized
 timeout_min: 120
@@ -32,7 +33,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/creator/CREATOR-UPDATE.md`. Its part "Tasks" has this task as `7`, and the sections before it give each rule and each table.
 - The task `0795-arcade-custom-context` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0795-arcade-custom-context/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/arcade/*.ts`, `src/shell/view.ts`, `src/shell/custom-store.ts`, `src/shell/rig/figure-key.ts` (new), `tests/shell-arcade-store.test.ts` (new), `tests/shell-*.test.ts`, `docs/ARCADE.md`.
+The files of this task: `src/shell/arcade/*.ts`, `src/shell/view.ts`, `src/shell/custom-store.ts`, `src/shell/rig/figure-key.ts` (new), `tests/shell-arcade-store.test.ts` (new), `tests/shell-*.test.ts`, `docs/ARCADE.md`, `src/shell/look/hyper-back.ts`.
 
 The acceptance items, from the design text:
 
@@ -80,5 +81,6 @@ The acceptance items, from the design text:
 - A file in the rig folder is pure by the lint rules. Keep `src/shell/rig/figure-key.ts` free of three and of the DOM.
 - On the select screen, one press to the left goes from the first cell to the last page.
 - If the look settings exist in your `main`, do not change them.
+- The pattern behind a hyper has the hue opposite to the color of its fighter (rule L20). `shownHue` in `src/shell/look/hyper-back.ts` reads the main hue by fighter id from `MAIN_HUES`. A custom fighter has no row there, so each one gets the default hue. Give it the row of the stock fighter with the same model (body plan and species). A test proves it for one custom fighter of each body plan.
 
 ## Open questions

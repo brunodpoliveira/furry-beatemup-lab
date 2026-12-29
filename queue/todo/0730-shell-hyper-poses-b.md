@@ -8,7 +8,7 @@ owns:
   - tests/shell-anim-tentacle.test.ts
   - tests/shell-anim-bruiser.test.ts
   - tests/shell-anim-grappler.test.ts
-depends: [0727-content-hypers-b]
+depends: [0727-content-hypers-b, 0738-shell-easy-special2]
 merge: authorized
 timeout_min: 120
 proof:
@@ -61,5 +61,6 @@ The items of task 10, for these three styles.
 - The acceptance says "The items of task 10". Read them in the design text, in the task `shell-hyper-poses-a`.
 - Each pose is original. Copy no pose of another game or of a film.
 - Keep each pose of a clip within 0.4 m of the place of the fighter in the core. If a move needs more, give the distance and the cause in the report.
+- The lead moved this task behind the task `0738-shell-easy-special2` on 2026-12-29. The reason: a study of the bodies and the motion waits for an answer of Bruno, and it changes the stances that these poses start from. If `src/shell/anim/stances.ts` is not in your `main`, Bruno gave no answer yet. Then make the poses from the stance of now.
 
 ## Open questions

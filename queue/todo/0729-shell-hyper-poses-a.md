@@ -8,7 +8,7 @@ owns:
   - tests/shell-anim.test.ts
   - tests/shell-anim-quad.test.ts
   - tests/shell-anim-slime.test.ts
-depends: [0726-content-hypers-a]
+depends: [0726-content-hypers-a, 0738-shell-easy-special2]
 merge: authorized
 timeout_min: 120
 proof:
@@ -64,5 +64,6 @@ The acceptance items, from the design text:
 - Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
 - Each pose is original. Copy no pose of another game or of a film.
 - Keep each pose of a clip within 0.4 m of the place of the fighter in the core. If a move needs more, give the distance and the cause in the report.
+- The lead moved this task behind the task `0738-shell-easy-special2` on 2026-12-29. The reason: a study of the bodies and the motion waits for an answer of Bruno, and it changes the stances that these poses start from. If `src/shell/anim/stances.ts` is not in your `main`, Bruno gave no answer yet. Then make the poses from the stance of now.
 
 ## Open questions

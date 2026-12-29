@@ -77,5 +77,6 @@ The acceptance items, from the design text:
 - The look table and the pose table of the themes are pure modules in the folder of the clips. A module with `three` or with the DOM goes into the folder of the look modules. A table of the shell can have a move id as its key. A rule of the core cannot.
 - The contract doc needs a row for each new shell file, each new event and each new URL option. This task has that doc in its list for these rows only.
 - Facts of this task that can be stale: The URL options of the page hook, the settings store of the training page, and how each page starts.
+- A row of a theme move shows the same name in the move list of the cabinet with its group on or off. Prove it in `tests/shell-theme-looks.test.ts` with a sample move. The task `0751-arcade-move-list-room` had this item before, and it runs before the switch is in `main`.
 
 ## Open questions

@@ -17,6 +17,8 @@ owns:
   - docs/styles/shadow.md
   - docs/styles/leech.md
   - tests/golden/hashes.json
+  - tests/*.test.ts
+  - content/arcade.json
 depends: [0724-content-hyper-slots]
 merge: authorized
 timeout_min: 120
@@ -41,7 +43,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
 - The task `0724-content-hyper-slots` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0724-content-hyper-slots/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `tests/content-feral.test.ts`, `tests/content-shadow.test.ts`, `tests/content-leech.test.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/leech-moves.ts`, `src/shell/anim/quad-moves.ts`, `tests/shell-anim-shadow.test.ts`, `tests/shell-anim-leech.test.ts`, `tests/shell-anim-quad.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/shadow.md`, `docs/styles/leech.md`, `tests/golden/hashes.json`.
+The files of this task: `content/moves.json`, `tests/content-feral.test.ts`, `tests/content-shadow.test.ts`, `tests/content-leech.test.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/leech-moves.ts`, `src/shell/anim/quad-moves.ts`, `tests/shell-anim-shadow.test.ts`, `tests/shell-anim-leech.test.ts`, `tests/shell-anim-quad.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/shadow.md`, `docs/styles/leech.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `content/arcade.json`.
 
 The acceptance items, from the design text:
 
@@ -79,5 +81,7 @@ The acceptance items, from the design text:
 - Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
 - Bruno described the beatdown in his own words: the rush stops if it does not connect or the enemy guards, and a hit starts a flurry of attacks. Prove each of the three cases for each of the three hypers.
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
+- The lead tried more hypers on 2026-12-29 with cloned moves, and ran all tests. Old tests broke in `tests/drivers-*.test.ts` (keys, training, holds, roster, styles), `tests/arcade-run.test.ts`, `tests/shell-arcade-*.test.ts` (hud, moves, setup), `tests/shell-move-list.test.ts` and the tests of the clips. The causes were a longer script than the fixed `ticks` of a test, a count, a list of rows, or a seed of a bot. So the list `owns` has `tests/*.test.ts`. Change an old test only where your change breaks it, and keep the rule that it tests. Name each such file in the report.
+- The demo of the cabinet plays the key bot on the seeds of `demo.fighters` in `content/arcade.json`, and `tests/arcade-pilot.test.ts` wants a combo of 3 hits on each seed. Since the task `0723-driver-hyper-ready`, a demo starts with the combos of its fighter, so new moves alone break no seed. If a seed fails, find the cause first: a combo of that style can be broken. Change a seed only when the combo is right, and write the old and the new list in the report. Never lower the number 3.
 
 ## Open questions

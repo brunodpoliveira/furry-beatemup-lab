@@ -10,6 +10,7 @@ owns:
   - src/shell/look/beam.ts
   - src/shell/look/hyper-back.ts
   - tests/shell-effects.test.ts
+  - tests/shell-feel.test.ts
 depends: [0728-content-hypers-c]
 merge: authorized
 timeout_min: 120
@@ -32,7 +33,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `13`, and the sections before it give each rule and each table.
 - The task `0728-content-hypers-c` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0728-content-hypers-c/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/anim/shot-looks.ts`, `src/shell/view.ts`, `src/shell/effects.ts`, `tests/shell-anim-shots.test.ts`, `src/shell/look/fx-shapes.ts`, `src/shell/look/beam.ts`, `src/shell/look/hyper-back.ts`, `tests/shell-effects.test.ts`.
+The files of this task: `src/shell/anim/shot-looks.ts`, `src/shell/view.ts`, `src/shell/effects.ts`, `tests/shell-anim-shots.test.ts`, `src/shell/look/fx-shapes.ts`, `src/shell/look/beam.ts`, `src/shell/look/hyper-back.ts`, `tests/shell-effects.test.ts`, `tests/shell-feel.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -68,5 +69,6 @@ The acceptance items, from the design text:
 - Each effect is our own. No hyper makes the room dark, and no effect copies another game (CLAUDE.md, "Originality").
 - The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
 - The flash limit (rule L17 of the look study) has tests for a beam (task `0785`) and for the pattern of a hyper with its ring (task `0818`). No test has both. So one test of this task measures the whole picture of a hyper: the pattern, the ring, the beam, the start burst and the sparks of its hits. Less than 2.8 percent of the picture changes between light and dark more than 3 times in one second. Use the function of `tests/helpers/flash-limit.ts`. If the sum is too large, make the changes calmer, and never the limit weaker.
+- The tests of `src/shell/look/hyper-back.ts` are in `tests/shell-feel.test.ts`, so you own that file too. Change there only a test that your change breaks, and keep its rule.
 
 ## Open questions

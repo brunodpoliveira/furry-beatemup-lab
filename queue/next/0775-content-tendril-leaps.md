@@ -11,6 +11,9 @@ owns:
   - src/shell/anim/tentacle-moves.ts
   - tests/shell-anim-tentacle.test.ts
   - docs/styles/EASY.md
+  - tests/drivers-holds.test.ts
+  - tests/drivers-easy.test.ts
+  - src/drivers/easy.ts
 depends: [0700-tests-speed, 0738-shell-easy-special2]
 merge: authorized
 timeout_min: 120
@@ -35,7 +38,7 @@ Start:
 - The task `0700-tests-speed` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0700-tests-speed/` (the newest folder, `builder-report.md`).
 - The task `0738-shell-easy-special2` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0738-shell-easy-special2/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-tendril.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/tentacle-moves.ts`, `tests/shell-anim-tentacle.test.ts`, `docs/styles/EASY.md`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-tendril.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/tentacle-moves.ts`, `tests/shell-anim-tentacle.test.ts`, `docs/styles/EASY.md`, `tests/drivers-holds.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/easy.ts`.
 
 The acceptance items, from the design text:
 
@@ -76,5 +79,6 @@ The acceptance items, from the design text:
 - In the easy mode, a new ground special starts with MP + MK and a stick direction (Bruno, round 25 of the rulings). Its data is the map `special2` of `easy.ground` in `content/styles.json` (the tasks `0736-content-easy-special2` to `0738-shell-easy-special2`, and `docs/styles/EASY.md`). Easy rule 3 of the content check wants each special family in `special` or in `special2`. Write each new entry into `docs/styles/EASY.md`, section 4. The medium record of Urchin roll takes the slot `neutral` now. The task `0776-content-tendril-cast` moves it to the slot `side` later. Ballast plunge is a special of the air: its medium record takes the slot `neutral` of `easy.air.special`.
 - A content task cannot add a move with no clip: the clip tests ask for one, with a limb in each hit box. Make a first clip for each new id from the key poses of a similar move of the style. A later task of this pack makes the real clip.
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
+- The lead tried new specials on 2026-12-29 with cloned moves, and ran all tests. These old tests broke outside the content tests: `tests/drivers-holds.test.ts` (it plays the script of the tentacle creature). The causes were a longer script than the fixed `ticks` of a test, a list of rows, or a new move with no `cannot` entry. Change an old test only where your change breaks it, and keep the rule that it tests. The three golden hashes of `training-keys-tentacle` change too. If the script of that run does not end, raise its `ticks` in `src/drivers/scenarios.ts` by the ticks that it needs. It is the length of one script, and not a limit of the judge.
 
 ## Open questions

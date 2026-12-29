@@ -20,6 +20,8 @@ owns:
   - docs/styles/beamtech.md
   - docs/styles/leech.md
   - tests/golden/hashes.json
+  - tests/*.test.ts
+  - src/shell/anim/shot-looks.ts
 depends: [0727-content-hypers-b]
 merge: authorized
 timeout_min: 120
@@ -44,7 +46,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `9`, and the sections before it give each rule and each table.
 - The task `0727-content-hypers-b` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0727-content-hypers-b/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-shadow.test.ts`, `tests/content-beamtech.test.ts`, `tests/content-leech.test.ts`, `tests/content-roster.test.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/leech-moves.ts`, `tests/shell-anim-shadow.test.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-leech.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/shadow.md`, `docs/styles/beamtech.md`, `docs/styles/leech.md`, `tests/golden/hashes.json`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-shadow.test.ts`, `tests/content-beamtech.test.ts`, `tests/content-leech.test.ts`, `tests/content-roster.test.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/leech-moves.ts`, `tests/shell-anim-shadow.test.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-leech.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/shadow.md`, `docs/styles/beamtech.md`, `docs/styles/leech.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `src/shell/anim/shot-looks.ts`.
 
 The acceptance items, from the design text:
 
@@ -88,5 +90,7 @@ The acceptance items, from the design text:
 - If a style has an easy table in `content/styles.json`, give the new hypers to the slots `side` and `down` of its `hyper` map.
 - If the style `gunslinger` is in your `main`, the new rule of `tests/content-roster.test.ts` must pass for it too.
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
+- The lead tried more hypers on 2026-12-29 with cloned moves, and ran all tests. Old tests broke in `tests/drivers-*.test.ts` (keys, training, holds, roster, styles), `tests/arcade-run.test.ts`, `tests/shell-arcade-*.test.ts` (hud, moves, setup), `tests/shell-move-list.test.ts` and the tests of the clips. The causes were a longer script than the fixed `ticks` of a test, a count, a list of rows, or a seed of a bot. So the list `owns` has `tests/*.test.ts`. Change an old test only where your change breaks it, and keep the rule that it tests. Name each such file in the report.
+- `tests/shell-anim-shots.test.ts` wants a row in `SHOT_LOOKS` (`src/shell/anim/shot-looks.ts`) for each move with an object of the five styles that came later. So Owl-light volley needs a first row: take the row of a similar shot of its style. The task `0732-shell-hyper-looks` makes the real look.
 
 ## Open questions

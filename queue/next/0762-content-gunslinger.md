@@ -12,7 +12,14 @@ owns:
   - src/drivers/scenarios.ts
   - tests/golden/hashes.json
   - docs/styles/EASY.md
-depends: [0760-core-shot, 0761-core-forms]
+  - src/shell/look/hyper-back.ts
+  - tests/shell-feel.test.ts
+  - tests/shell-skins.test.ts
+  - tests/drivers-roster.test.ts
+  - tests/drivers-easy.test.ts
+  - src/drivers/roster.ts
+  - src/drivers/easy.ts
+depends: [0760-core-shot, 0761-core-forms, 0751-arcade-move-list-room]
 merge: authorized
 timeout_min: 120
 proof:
@@ -34,7 +41,7 @@ Start:
 - The task `0760-core-shot` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0760-core-shot/` (the newest folder, `builder-report.md`).
 - The task `0761-core-forms` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0761-core-forms/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `content/fighters.json`, `tests/content-gunslinger.test.ts` (new), `tests/content*.test.ts`, `docs/GDD.md`, `docs/styles/gunslinger.md`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`.
+The files of this task: `content/moves.json`, `content/styles.json`, `content/fighters.json`, `tests/content-gunslinger.test.ts` (new), `tests/content*.test.ts`, `docs/GDD.md`, `docs/styles/gunslinger.md`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`, `src/shell/look/hyper-back.ts`, `tests/shell-feel.test.ts`, `tests/shell-skins.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/roster.ts`, `src/drivers/easy.ts`.
 
 The acceptance items, from the design text:
 
@@ -75,5 +82,7 @@ The acceptance items, from the design text:
 - The tests `tests/content-easy-tables.test.ts` and `tests/drivers-easy.test.ts` want an easy table for each style of the content. So the new style needs its table in `content/styles.json` (`docs/styles/EASY.md`, sections 3 and 4). Give its special families to the slots `neutral`, `side`, `up` and `down`, and its three hypers to the slots `neutral`, `side` and `down`. The auto list of the ground can start with combo 1 of the design text. The test plays the ground list on each fighter from three places, so take the longest list that passes it.
 - The scenario `easy-keys` plays each style with an easy table, so its golden hashes change with this task. Item 6 of the acceptance is for each other hash. Give the reason in the commit message (CLAUDE.md, rule 6).
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
+- The lead tried this task on 2026-12-29 with a cloned fighter, style and moves, and ran all tests. These old tests need a change, and you own each file. (1) `tests/shell-feel.test.ts`: the table `MAIN_HUES` in `src/shell/look/hyper-back.ts` needs a row for `hare`. While it has the model of the rabbit, its hue is the hue of the rabbit. (2) `tests/drivers-roster.test.ts`: the content has one more kind of player, and the keys 5 and 6 go through one more fighter. (3) `tests/shell-skins.test.ts`: two tests count the loads over the whole list of fighters. (4) `tests/content-roster.test.ts` and `tests/content-leech.test.ts`: the counts. Change only the numbers and the lists. Keep what each test proves.
+- Three scenarios play each fighter or each style: `roster`, `species` and `easy-keys`. So their golden hashes change, and no other old hash changes. Item 6 of the acceptance is for each other hash. The script of `roster` needs about 38,600 ticks for 45 pairs, and its length is 40,800. With one more kind of player it plays 50 pairs, so raise its length in `src/drivers/scenarios.ts` by the ticks that it needs. A run needs 300 quiet ticks after its script.
 
 ## Open questions
