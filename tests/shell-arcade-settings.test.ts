@@ -1,11 +1,11 @@
 // The pages GAME SETTINGS and CONTROLS on the screen, and the speed of the page loop, with no browser (docs/ARCADE.md, sections 23 and 24).
 import { describe, expect, it } from 'vitest';
 import {
-  createCabinet, effectiveContext, EMPTY_SETTINGS, LAYOUT_INPUTS, stepCabinet,
+  createCabinet, effectiveContext, EMPTY_SETTINGS, LAYOUT_INPUTS, ROW_SETTINGS, stepCabinet, withChoice,
   type ArcadeContext, type CabinetInput, type CabinetState, type SettingsRecord,
 } from '../src/arcade/index.ts';
-import { ROW_SETTINGS, withChoice } from '../src/arcade/settings.ts';
 import { makeContext } from '../src/core/index.ts';
+import { cabinetSounds } from '../src/shell/arcade/cabinet-sounds.ts';
 import { loopTicks } from '../src/shell/arcade/loop-speed.ts';
 import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
 import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
@@ -220,6 +220,16 @@ describe('the speed of the page loop', () => {
       'demo', 'gameover', 'howto', 'initials', 'logo', 'notice', 'scores', 'select', 'selftest', 'service', 'setup', 'timeup', 'title',
     ]);
     for (const [name, ticks] of seen) expect([...ticks], name).toEqual([60]);
+  });
+
+  it('has one sound when the page MOVE LIST opens, and one when it closes', () => {
+    let state = game(EMPTY_SETTINGS);
+    const sounds = [START, {}, START, {}].map((input) => {
+      const step = stepCabinet(state, { ...NOTHING, ...input }, short);
+      state = step.state;
+      return cabinetSounds(step.events, state, short).filter((name) => name !== 'clock');
+    });
+    expect(sounds).toEqual([['take'], [], ['take'], []]);
   });
 
   it('gives 96 ticks for 60 frames of a game', () => {

@@ -2,10 +2,9 @@
 // COIN MODE, SOUND TEST and CLEAR DATA act on their row, so their screen stands next to the list. The other rows open a page.
 
 import {
-  cellOf, LAYOUT_INPUTS, layoutOf, pageCount, playTime,
-  type ArcadeContext, type ArcadeData, type CabinetState, type LayoutInput, type ScreenOf, type ServicePage, type ServiceRow,
+  cellOf, LAYOUT_INPUTS, layoutOf, pageCount, playTime, ROW_SETTINGS,
+  type ArcadeContext, type ArcadeData, type CabinetState, type LayoutInput, type ScreenOf, type ServicePage, type ServiceRow, type SettingRow,
 } from '../../arcade/index.ts';
-import { ROW_SETTINGS } from '../../arcade/settings.ts';
 import { TICK_HZ } from '../../core/index.ts';
 import { inputTest, keyName, type Shapes } from './controls-model.ts';
 import { textWidth } from './pixel-font.ts';
@@ -133,8 +132,6 @@ function openPage(page: Exclude<ServicePage, 'game-settings' | 'controls'>, labe
     case 'screen-test': return screenTest([title, back], data, info);
   }
 }
-
-type SettingRow = ArcadeData['words']['service']['settings']['rows'][number]['id'];
 
 /** The left end of the values of GAME SETTINGS. */
 const VALUE_X = 144;

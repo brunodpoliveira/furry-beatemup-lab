@@ -56,11 +56,12 @@ describe('the modules', () => {
   });
 });
 
-// shell-feel.test.ts
-describe('the module', () => {
-  it('imports no Three.js, and uses no DOM, no clock and no random source', async () => {
-    const results = await scanStrict(['src/shell/feel.ts']);
-    expect(results).toHaveLength(1);
+// shell-feel.test.ts, and the modules of the move list, the settings and the speeds. One run checks them all.
+describe('the feel module and the modules of the hands pack', () => {
+  it('import no Three.js, and use no DOM, no clock and no random source', async () => {
+    const files = ['feel', 'move-list', 'settings-store', 'training-settings', 'speed', 'arcade/loop-speed', 'arcade/moves-model'];
+    const results = await scanStrict(files.map((n) => `src/shell/${n}.ts`));
+    expect(results).toHaveLength(files.length);
     expect(results.flatMap((r) => r.messages)).toEqual([]);
   });
 });

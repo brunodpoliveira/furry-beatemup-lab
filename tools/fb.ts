@@ -30,6 +30,7 @@ const HELP = `pnpm fb <command>
   scenarios                      lists the scenarios
   shots [--page arcade.html] [--only a,b] [--shot name 'query' [--play 'steps']]
                                  PNG files of the shell in headless Chrome (browser lock)
+                                 steps: 'down:ArrowRight wait:40 up:ArrowRight tap:KeyA wait:10'
   perf [--page arcade.html] [--seconds N] [--query 'p1=slime&p2=slime']
                                  the page runs in real time, frame time p95 under 16.7 ms (browser lock)`;
 

@@ -1,11 +1,10 @@
 // The page GAME SETTINGS of the service menu, and the game after a change (docs/ARCADE.md, section 23).
 import { describe, expect, it } from 'vitest';
 import {
-  checkSettings, createCabinet, effectiveContext, EMPTY_SETTINGS, stepCabinet,
-  type ArcadeContext, type CabinetEvent, type CabinetEventDetails, type CabinetEventName, type CabinetInput, type CabinetState, type Phase,
-  type ScreenOf, type SettingsRecord,
+  checkSettings, createCabinet, effectiveContext, EMPTY_SETTINGS, ROW_SETTINGS, stepCabinet,
+  type ArcadeContext, type CabinetEvent, type CabinetEventDetails, type CabinetEventName, type CabinetInput, type CabinetState, type ChoiceRow,
+  type Phase, type ScreenOf, type SettingsRecord,
 } from '../src/arcade/index.ts';
-import { ROW_SETTINGS, type ChoiceRow } from '../src/arcade/settings.ts';
 import { DUMMY, PLAYER, type GameState } from '../src/core/index.ts';
 import { buttonBit, LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
 import { loadArcadeContext } from '../tools/arcade.ts';

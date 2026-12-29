@@ -148,7 +148,18 @@ The table shows how far from the dummy a list can start. 0% is the contact of th
 - The tendril could keep the six normals, but only at the contact of the bodies. So its list is short too.
 - From a place that is farther away, the first normals hit and a later move of the list misses.
 - From the contact of the bodies, each fighter also goes through its whole air list. The test of section 6 shows it for one press time.
-- No measurement shows how far the air lists go from other places. The scenario of the design task T11 measures them.
+
+Task 0711 measured the two lists from farther places on 2026-12-28, with one press of `lp` each 4 to 15 ticks:
+
+| Place | Result |
+|---|---|
+| 0% to 40% | Each list plays to its end with one press each 12 ticks or faster. |
+| 0% to 40%, one press each 15 ticks | The air list stops after its first move for the feral at each place, for the ooze and the tendril from 20%, and for the beamtech at 40%. |
+| 60% | Only the feral, the bruiser and the grappler go through the two lists. The other six do not get the follow jump. |
+| 80% | Only the feral goes through the two lists. |
+
+- This measurement is older than the rule of task 0690: the fighter stays beside its target in the follow jump. Task 0690 measured only the contact of the bodies again.
+- From the contact of the bodies, the table of section 6 is newer. There, each list also plays to its end with one press each 15 ticks.
 
 `tests/content-easy-tables.test.ts` plays each ground list with each fighter, from 0%, 20% and 40%, to the two sides.
 
@@ -170,7 +181,8 @@ These rules apply only to a fighter with the input mode `easy` and a style with 
 
 - The slot comes from the stick at the tick of the newest press of the chord. It does not read the facing.
 - A press can wait in a hit stop. A later move of the stick does not change its slot.
-- The core chooses the move before it turns the fighter. If the stick goes to the other side on the tick of the chord, the move goes to the old side.
+- A free fighter on the ground turns to the side of the stick, and then its move starts on the same tick. So the move goes to the side that the player holds.
+- A run and a dash keep the old side. The held guard button also keeps it.
 
 ### The second button can come late
 

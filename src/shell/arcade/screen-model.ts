@@ -3,10 +3,10 @@
 // The picture is 320 x 240 dots. x goes right and y goes down. A test checks that no text leaves the picture or covers another text.
 
 import {
-  bestOfTable, cellOf, coinLine, coinLineShows, countLeft, effectiveContext, layoutOf, pageCount, rosterOf, secondsLeft,
-  type ArcadeContext, type AttractPage, type CabinetState, type Phase, type ScreenOf, type StoredRecord,
+  bestOfTable, cellOf, coinLine, coinLineShows, countLeft, effectiveContext, INPUT_MODES, layoutOf, pageCount, rosterOf, secondsLeft,
+  setupCountLeft, SPEEDS,
+  type ArcadeContext, type AttractPage, type CabinetState, type Phase, type ScreenOf, type SetupRow, type StoredRecord,
 } from '../../arcade/index.ts';
-import { INPUT_MODES, setupCountLeft, SPEEDS, type SetupRow } from '../../arcade/data.ts';
 import { clamp, PLAYER, TICK_HZ } from '../../core/index.ts';
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
