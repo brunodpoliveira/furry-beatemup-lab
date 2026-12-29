@@ -86,3 +86,10 @@ The acceptance items:
 - A tick number of the design text is from the `main` of 2026-12-28 at 17:00. Other tasks change the bot, so the same moment can have another tick in your `main`. Find it in the `events.jsonl` of `pnpm fb run training --seed 1`, and give each new number in the report.
 
 ## Open questions
+
+## Runner report (2026-12-29T14:17:00.462Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-111453-verify-1142466 (126.6 s, 321.9 CPU s))
+- Run folder: runs/task-0825-docs-look/20261229-110535
+- Time: 11.4 min. Tokens: 4.72 M.
