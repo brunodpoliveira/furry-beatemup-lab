@@ -46,8 +46,9 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 
 **Proposal, not confirmed by Bruno.** The keys for the stick, the punches and the kicks of `arrows` are from Bruno (2026-12-28): "i feel that arrow keys + asd zxc are more intuitive to me". Each other rule of this section is PROPOSED.
 
-- The training room starts with the layout `arrows`. The key 0 changes the layout: `arrows`, then `classic`, then `arrows` again.
-- The page does not store the choice.
+- The training room starts with the stored layout. With no stored layout, it starts with `arrows`.
+- The key 0 changes the layout: `arrows`, then `classic`, then `custom`, then `arrows` again. With no stored custom layout, the key 0 does not go to `custom`.
+- The page stores the choice.
 - A change of the layout stops each held key. The key counts again after a new press.
 - The key line shows the key names of the layout of now. A name is the name of the key place on a US keyboard.
 - The bots play with `classic`. With the URL option `bot=1`, the key 0 does nothing.
@@ -62,8 +63,8 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 - In the easy mode, two buttons together start a special or a hyper. The stick chooses the move. `docs/styles/EASY.md` has the rules and the table of each style.
 - MP with HP gives a special, and MK with HK gives a hyper. With the layout `arrows`, these keys are S with D, and X with C.
 - The manual inputs also work in the easy mode.
-- The training room starts in the mode `play.inputMode` of `content/arcade.json`. The value is `easy` now.
-- The key 7 changes the mode: easy, then manual, then easy again. The page does not store the choice.
+- The training room starts in the stored mode. With no stored mode, it starts in the mode `play.inputMode` of `content/arcade.json`. The value is `easy` now.
+- The key 7 changes the mode: easy, then manual, then easy again. The page stores the choice.
 - The panel of the player shows EASY or MANUAL. A reset and a change of the fighter keep the mode.
 - The meter starts full, and it fills again when a combo ends. So a hyper is possible at once. The key M changes the meter mode.
 - With the URL option `bot=1`, the room starts in the manual mode with an empty meter that does not fill again. The key 7 then does nothing.
@@ -79,14 +80,33 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 | turbo 2 | 84 | 140 % |
 
 - A speed gives the core more ticks in each real second. No rule and no value of a move changes. A move has the same frames, and it takes less real time.
-- The ticks come from `play.speeds` of `content/arcade.json`. The room starts with the speed `play.speed` of that file. The value is `normal` now.
-- The key 8 changes the speed: normal, then turbo, then turbo 2, then normal again. The page does not store the choice.
+- The ticks come from `play.speeds` of `content/arcade.json`. A stored value for turbo or turbo 2 replaces the value of the file.
+- The room starts with the stored speed. With no stored speed, it starts with `play.speed` of that file. The value is `normal` now.
+- The key 8 changes the speed: normal, then turbo, then turbo 2, then normal again. The page stores the choice.
 - The panel of the clock shows the name of the speed and its ticks.
 - One picture gives 10 ticks at most at each speed. On a very slow PC, the game then runs slower than its speed.
 - Two ticks of one picture read the same keys. So a window of one tick is harder at turbo.
 - A sound keeps its pitch and its length. The sounds come closer together.
 - A paused room gets no tick at each speed. The key N gives one tick.
 - With the URL option `bot=1`, the room runs at normal speed. The key 8 then does nothing.
+
+### The stored settings of the training room
+
+**Proposal, not confirmed by Bruno.** Each rule of this section is PROPOSED.
+
+| Key | What it saves | Place in the settings record |
+|---|---|---|
+| 0 | the key layout | `keys.layout` |
+| 7 | the input mode | `play.inputMode` |
+| 8 | the game speed | `play.speed` |
+
+- The browser keeps the record, with the key `fb.settings.v1`. `docs/ARCADE.md`, section 21, has its shape and its checks.
+- The page reads the record one time, at its start. It uses the layout, the input mode, the speed and the ticks of the two turbo speeds.
+- With no stored choice, the value comes from `content/arcade.json`. For the layout, it comes from the code.
+- Each press saves its own value at once. The other choices of the record stay.
+- The room does not save the meter mode, the mode of the dummy, the boxes, the sound and the move list panel.
+- When the browser forbids the store, the keys still work. The choice then stays until the page closes.
+- With the URL option `bot=1`, the room uses no stored choice and saves nothing.
 
 ## 5. Movement
 
