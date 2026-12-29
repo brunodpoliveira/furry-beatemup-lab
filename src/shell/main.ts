@@ -204,7 +204,9 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
   window.addEventListener('blur', () => keys.clear());
 
   function fit(): void {
-    view.resize(view3d.clientWidth, view3d.clientHeight);
+    // The view changes the size of the canvas, so the size of the picture comes from its parent.
+    const stage = view3d.parentElement ?? view3d;
+    view.resize(stage.clientWidth, stage.clientHeight);
   }
   window.addEventListener('resize', fit);
   fit();
