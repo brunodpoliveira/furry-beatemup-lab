@@ -68,6 +68,26 @@ Eight buttons and one stick or eight directions. Guard and facing lock are one b
 - The meter starts full, and it fills again when a combo ends. So a hyper is possible at once. The key M changes the meter mode.
 - With the URL option `bot=1`, the room starts in the manual mode with an empty meter that does not fill again. The key 7 then does nothing.
 
+### The game speeds in the training room
+
+**Proposal, not confirmed by Bruno.** Bruno asked for the three speeds (2026-12-27 and 2026-12-28): "normal and turbo, turbo 2 speeds". Each value and each other rule of this section is PROPOSED.
+
+| Speed | Ticks in one real second | Factor |
+|---|---|---|
+| normal | 60 | 100 % |
+| turbo | 72 | 120 % |
+| turbo 2 | 84 | 140 % |
+
+- A speed gives the core more ticks in each real second. No rule and no value of a move changes. A move has the same frames, and it takes less real time.
+- The ticks come from `play.speeds` of `content/arcade.json`. The room starts with the speed `play.speed` of that file. The value is `normal` now.
+- The key 8 changes the speed: normal, then turbo, then turbo 2, then normal again. The page does not store the choice.
+- The panel of the clock shows the name of the speed and its ticks.
+- One picture gives 10 ticks at most at each speed. On a very slow PC, the game then runs slower than its speed.
+- Two ticks of one picture read the same keys. So a window of one tick is harder at turbo.
+- A sound keeps its pitch and its length. The sounds come closer together.
+- A paused room gets no tick at each speed. The key N gives one tick.
+- With the URL option `bot=1`, the room runs at normal speed. The key 8 then does nothing.
+
 ## 5. Movement
 
 | Item | Proposal | Note |
@@ -549,6 +569,7 @@ A playtest must tune every number in this section.
 | Combo | Hits, damage, and the damage scale of the next hit |
 | Meter | The hyper meter of the fighter |
 | Input mode | EASY or MANUAL, in the panel of the player |
+| Clock | The tick, and the game speed with its ticks in one second |
 | Motion | The name of the motion or the move that the parser accepted. For an easy input, the two buttons |
 | Move list | Each move of the fighter of the player, with its input, its meter cost and its kind |
 
@@ -630,7 +651,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 - Body plans with their own movesets: slimes devour opponents, quadrupeds use a feral moveset, tentacle creatures grab opponents.
 - Slimes start at cub size. They eat to get mass. More mass gives a larger body and more moves, and it costs speed.
 - A manual mode and an easy mode for combos.
-- Game speeds: normal, turbo and turbo 2.
+- Game speeds: normal, turbo and turbo 2. The training room has them now (section 4). The cabinet does not have them yet.
 
 ## 15. Open for Bruno
 

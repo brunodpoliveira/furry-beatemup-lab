@@ -8,7 +8,7 @@ import {
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
-import { EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { clockLine, clockModel, EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from '../tools/content.ts';
 import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
@@ -362,8 +362,8 @@ describe('the names of the fighters', () => {
     expect(keyLines(true, 'Bracken', 'Dollop', LAYOUTS[id])).toContain(text);
   });
 
-  it('names the keys of the input mode and of the move list in the key line', () => {
-    expect(keyLines(true, 'Bracken', 'Dollop').split('\n')[2]).toBe('7 easy or manual input   9 move list');
+  it('names the keys of the input mode, of the speed and of the move list in the key line', () => {
+    expect(keyLines(true, 'Bracken', 'Dollop').split('\n')[2]).toBe('7 easy or manual input   8 next speed   9 move list');
   });
 
   it('has the word of the input mode', () => {
@@ -383,6 +383,23 @@ describe('the names of the fighters', () => {
     room.tick([{ kind: 'select-fighter', fighter: PLAYER, fighterId: 'dummy' }]);
     expect(room.model.frames).toBeNull();
     expect(room.model.accepted).toBeNull();
+  });
+});
+
+describe('the panel of the clock', () => {
+  const turbo = { name: 'TURBO', ticksPerSecond: 72 };
+
+  it('has the tick, the name of the speed and its ticks', () => {
+    const room = new Room();
+    room.run(3);
+    const model = clockModel(room.state, turbo, false, false, 0);
+    expect(model).toEqual({ tick: 3, speed: turbo, notes: [] });
+    expect(clockLine(model)).toBe('tick 3  TURBO 72 ticks/s');
+  });
+
+  it('has the pause, the boxes with the sounds, and the freeze', () => {
+    const state = { ...new Room().state, freeze: 5 };
+    expect(clockLine(clockModel(state, turbo, true, true, 7))).toBe('tick 0  TURBO 72 ticks/s  PAUSED  boxes on  sounds 7  FREEZE');
   });
 });
 

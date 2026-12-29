@@ -1,5 +1,5 @@
 // The browser entry: the requestAnimationFrame loop, the keyboard, the controller and the test hook.
-// The core steps at a fixed 60 Hz. A key change applies at the next tick.
+// One tick is always 1/60 of a game second, and the game speed sets the ticks in one real second. A key change applies at the next tick.
 
 import arcadeJson from '../../content/arcade.json';
 import { checkArcade, type ArcadeData } from '../arcade/index.ts';
@@ -13,11 +13,11 @@ import { createGamepadReader, type PadReading } from './gamepad.ts';
 import { fighterErrors, parseShellOptions, recordFrame, type ShellHook } from './hook.ts';
 import { createHud } from './hud.ts';
 import { DEFAULT_LAYOUT, gamepadLayoutText, inputCommand, inputFromKeys, joinInputs, LAYOUTS, nextLayout, type PresetId } from './input.ts';
-import { ticksDue } from './loop.ts';
 import { layoutNames, PAD_NAMES, type ButtonNames } from './move-list.ts';
 import { createMovePanel } from './move-panel.ts';
 import { beamPan, soundCues } from './sound-cues.ts';
 import { createSound } from './sound.ts';
+import { frameTicks, nextSpeed, speedStatus } from './speed.ts';
 import { startCommands, startConfig, trainingStart } from './training-settings.ts';
 import { createView } from './view.ts';
 
@@ -91,6 +91,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
   let pending: Command[] = startCommands(first);
   let paused = options.pause;
   let boxes = options.boxes;
+  let speed = first.speed;
+  /** The game time that carries to the next frame. */
   let accMs = 0;
   let lastTime: number | null = null;
   /** True until the models of the two first fighters are there, or did not load. The clock stands until then. */
@@ -153,6 +155,7 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
       case 'KeyN': if (paused) oneTick(); return true;
       case 'KeyV': sound.toggle(); return true;
       case 'Digit0': if (!bot) changeLayout(); return true;
+      case 'Digit8': if (!bot) speed = nextSpeed(speed); return true;
       case 'Digit9': movePanel.next(); return true;
       default: {
         // Shift+R does not depend on the guard key of the layout.
@@ -198,18 +201,15 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
     pad = readPad();
     if ((pad.input.buttons & ~before) !== 0) sound.wake();
     showPad(pad.status);
-    if (!paused && !starting) {
-      const due = ticksDue(accMs, dt);
-      accMs = due.accMs;
-      for (let i = 0; i < due.ticks; i++) oneTick();
-    } else {
-      accMs = 0;
-    }
+    const speedNow = speedStatus(speed, arcadeData.play.speeds);
+    const due = frameTicks(accMs, dt, speedNow.ticksPerSecond, paused || starting);
+    accMs = due.accMs;
+    for (let i = 0; i < due.ticks; i++) oneTick();
     effects.draw(state.tick);
     view.draw(state, feel);
     if (!view.loading()) starting = false;
     hook.sounds = sound.played;
-    hud.draw(state, boxes, paused, sound, LAYOUTS[layout]);
+    hud.draw(state, boxes, paused, sound, LAYOUTS[layout], speedNow);
     // The bot does not read the controller, so its list has the names of its keys.
     if (options.hud) movePanel.draw(state, pad.status === 'ready' && !bot ? PAD_NAMES : keyboardNames[layout]);
     recordFrame(hook, performance.now() - t0);
