@@ -126,6 +126,21 @@ All words are data in `content/arcade.json`. All are capitals.
 | The hit counter | HITS, in `words.playing.hits`. A word has 1 to 6 characters of the bold font. |
 | The how to play page | The stick, the six buttons, jump and guard, and three lines: chain light to heavy, launch and follow, a quarter circle for a special move. |
 
+### The bold texts of the title, the select screen and the end screen
+
+**Proposal, not confirmed by Bruno.** Task 0822 built them, 2026-12-29.
+
+| Screen | Texts in the bold font | Texts in the small font |
+|---|---|---|
+| The title | `words.title` | The subtitle, the year with the maker, and the coin line |
+| The select screen | `words.select.title`, the name of the fighter, and the count | The style, the word TIME, the page number and the names in the grid |
+| The end screen (`gameover`) | `words.gameover.title` and the score | The word SCORE |
+
+- The title of each of the three screens has three flat bands of gold and a red shade.
+- `words.title` has 1 to 3 lines, with 14 letters or fewer in each line. A line breaks only at a space. The check of the data refuses each other title.
+- The page selects the size. A title with 9 letters or fewer in each line has letters of size 3. A longer one has size 2.
+- The subtitle is one line, and it is smaller than the title.
+
 ## 11. The events of the cabinet
 
 The cabinet emits its own events. They are not core events. Add an event to this table before code emits it.
@@ -242,11 +257,11 @@ The files in `src/shell/arcade/`:
 | `service-model.ts` | The records of the service menu. Pure. |
 | `controls-model.ts` | The stick and the buttons as shapes, for the input test and the how to play page. Pure. |
 | `moves-model.ts` | The rows and the lines of the move list. Pure. |
-| `loop-speed.ts` | The ticks of the cabinet in one real second, and the ticks where the clock of a game stands. Pure. |
-| `pixel-font.ts` | Our own letters of 5 x 7 dots. Pure. |
+| `loop-speed.ts` | The ticks of the cabinet in one real second. Pure. |
+| `pixel-font.ts` | Our own letters of 5 x 7 dots, and the bold font of 9 x 11 dots, with its outline and its block shade. Pure. |
 | `screens.ts` | Draws the record with DOM elements. The style sheet is in `arcade.html`. |
 | `fighter-view.ts` | The camera of the select screen, and the copy of the fight with no dummy. Pure. |
-| `cabinet-sounds.ts` | Which cabinet sound starts on a tick, and its recipe. It also makes the context of the cabinet, with the list of the sound test. Pure. |
+| `cabinet-sounds.ts` | Which cabinet sound starts on a tick, and its recipe. It also has the rule for a clock that stands (`clockStood`), and it makes the context of the cabinet, with the list of the sound test. Pure. |
 | `cabinet-sound.ts` | Plays the cabinet sounds. |
 | `storage.ts` | Reads and writes the stored record. The caller gives the store. Pure. |
 
@@ -262,6 +277,7 @@ The picture:
 - PROPOSED: at TIME UP the picture stands, and the flash of the last hit goes away.
 - PROPOSED: the name entry shows all letters in a row, with a frame on the letter of now.
 - Section 17 has the screens of the service menu and the how to play page.
+- The parts "The bars of a fight" and "The backdrops" at the end of this section have the look of the fight and of three screens.
 
 The sounds:
 
@@ -300,6 +316,50 @@ The test hook `window.__fb` has the fields of the training page and these:
 
 The tools: `pnpm fb shots --page arcade.html --shot name 'query'` and `pnpm fb perf --page arcade.html --query 'query'`. A page that is not `index.html` has no standard shots.
 Each shot in `summary.json` has the number of sounds that the page played (`sounds`).
+
+### The bars of a fight
+
+**Proposal, not confirmed by Bruno.** Task 0821 built them, 2026-12-29. The places are in `HUD` of `screen-model.ts`, and the sizes are in `screen-parts.ts`. All lengths are dots of the picture of 320 x 240 dots.
+
+The bars:
+
+- A life bar has 166 x 11 dots inside its frame. The frame is 3 dots wide on each side. The lost part is dark red.
+- The bar of the player is at the top left. The name of the fighter is under it.
+- The bar of the enemy is one row lower, at the right, with the name of the enemy under it.
+- The enemy bar shows after the first hit or guard. It shows the enemy that the player hit last, or that hit the player last.
+- The meter is at the bottom left. It has three segments of 32 x 7 dots, one for each level. A full segment is lighter.
+- The number of the full levels stands to the left of the meter in the bold font.
+
+The hit counter:
+
+- It stands at the left, under the score, in the bold font. The word comes from `words.playing.hits`.
+- It shows from 2 hits. It stays for 45 ticks after the end of a combo.
+
+The texts of a game:
+
+- The line `START - MOVE LIST` stands over the meter. It shows only while the page MOVE LIST has time left, and not at TIME UP.
+- SCORE is under the name of the fighter. BEST and TIME are to the right of the bar of the player. The three words are gold.
+- TIME UP is on the floor, under the feet of the fighters. It covers no head and no bar.
+- Each text of the cabinet has a dark outline of one dot, so a player reads it over each part of the stage.
+
+The demo shows the bars, the names, the meter and the hit counter too. Its meter is 16 dots higher, because the coin line is under it. It has no score, no clock and no line of the move list.
+
+### The backdrops
+
+**Proposal, not confirmed by Bruno.** Task 0822 built them, 2026-12-29. The title, the select screen and the end screen each have a backdrop. Section 10 has their bold texts.
+
+- Rays in three flat tones turn around one point, by about 11 degrees in one second. The tones change on each second tick only.
+- One dot changes its tone at most 3 times in one second (the look rule L17).
+- The backdrop is a canvas of 320 x 240 dots, so it has the grid of the letters.
+
+| Screen | Rays | Shapes over the rays |
+|---|---|---|
+| The title | Violet and red | The fire, the city with its clock tower and the cathedral. A red panel is behind the subtitle. Four dark shapes come out of the earth: a quadruped, a biped, a slime and a tentacle creature. |
+| The select screen | Blue | A hole with a gold edge. The fighter shows through it. The rays are behind the texts of the head and behind the grid. |
+| The end screen | Dark red | The same city, cathedral and earth, with nobody there and no fire. A red panel is behind the words. |
+
+- Each dark shape stands for one body plan of the game, and not for one fighter.
+- The shapes are data in `screen-parts.ts`: `titleBackdrop`, `selectBackdrop` and `endBackdrop`.
 
 ## 17. The screens of the service menu
 
@@ -710,7 +770,7 @@ The picture and the sounds:
 
 - Each row shows all its choices, with a frame on the choice of now. The words of the choices are those of GAME SETTINGS.
 - The move list stands under the two rows (section 26). It needs the width of the picture, so the step shows the name of the fighter and not its body.
-- The game shows the two choices as two short words at the bottom right. A long fighter name shows cut before them.
+- The game shows the two choices as two short words at the bottom right. The name of the fighter is not before them: it is at the top left, under the life bar (section 16). There, a long name shows cut.
 - A change has the sound of the cursor. The start of the game has the sound of a take. The last 5 counts have the sound of a count.
 - A refused key on the page CONTROLS has its own sound, `refused`. It is short and low.
 
@@ -751,6 +811,7 @@ The page MOVE LIST:
 - The page shows the seconds that are left. At 0 it closes, and START does not open it again in that game.
 - The page does not open while TIME UP shows.
 - The page runs at 60 ticks in one second at each game speed.
+- The page has the sound of a take when it opens and when it closes.
 - The last 10 seconds of a game have the sound of the clock. While the clock stands, that sound does not play.
 
 The state and the event:

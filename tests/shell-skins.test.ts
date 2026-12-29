@@ -371,7 +371,8 @@ describe('the view', () => {
     expect(view.loading()).toBe(false);
   });
 
-  it('gives the dummy place one flat color on each model, and the player its texture', async () => {
+  // `wearColorSet` then shows an equal fighter in the second color set. The test of that is in shell-rig-palette.test.ts.
+  it('makes each model with its texture for the player, and with one flat color for the dummy place, before a color set', async () => {
     const loader = testLoader();
     const view = makeView(loader.load);
     for (const { id } of FIGHTERS) {

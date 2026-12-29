@@ -39,13 +39,13 @@ The shell, the drivers and the arcade layer import the core only through `src/co
 The pure shell modules use no DOM, no clock, no random source and no `three` (lint). They are:
 
 - `input.ts`, `hook.ts`, `loop.ts`, `feel.ts`, `sound-cues.ts` and `move-list.ts` in `src/shell/`.
-- Each file of `src/shell/rig/` and `src/shell/anim/`. A new file there is pure from its start.
+- Each file of `src/shell/rig/`, `src/shell/anim/` and `src/shell/look/`. A new file there is pure from its start.
 
 The drivers import these modules, so these modules do not import the arcade layer (lint).
 
 `settings-store.ts`, `training-settings.ts` and `speed.ts` in `src/shell/` have the same pure rules, but they import `src/arcade/index.ts`. So the drivers cannot import them (lint). The list is `PURE_WITH_ARCADE` in `eslint.config.js`.
 
-The exceptions are the files that import `three` or use the DOM: `mesh-file.ts`, `model.ts`, `quad-model.ts`, `registry.ts`, `slime-model.ts`, `tentacle-model.ts` and `toon.ts` in `src/shell/rig/`. The list is `NOT_PURE` in `eslint.config.js`.
+The exceptions are the files that import `three` or use the DOM: `mesh-file.ts`, `model.ts`, `quad-model.ts`, `registry.ts`, `slime-model.ts`, `tentacle-model.ts` and `toon.ts` in `src/shell/rig/`, and `stage.ts` in `src/shell/look/`. The list is `NOT_PURE` in `eslint.config.js`.
 
 The real-input driver (M4) plays through `input.ts`, as a player does. The drivers do not import the exceptions, and they do not import `src/shell/arcade/`. That folder has its own pure modules (`docs/ARCADE.md`, section 16).
 
@@ -225,14 +225,23 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cab
 | `speed.ts` | a task | The game speeds, and the ticks of a frame at a speed (`frameTicks`). The two pages use it. Pure. |
 | `content.ts` | lead only | Imports the JSON files of `content/` and runs the content check. |
 | `main.ts` | a task | The frame loop, the key events and the training keys. |
-| `feel.ts` | a task | The feel cues: what happened, where, how strong and for how many ticks. It gives the shake, the flash and the camera for each tick. Pure: a test checks it. |
+| `feel.ts` | a task | The feel cues: what happened, where, how strong and for how many ticks. It gives the shake, the flash and the camera for each tick. It also has the flash limit of a body (`FLASH_LIMIT`) and the framing of a fight (`VIEW`). Pure: a test checks it. |
 | `sound-cues.ts` | a task | The sound cues: the name, the strength and the stereo position. It also holds the recipe of each sound. Pure: a test checks it. |
 | `sound.ts` | a task | Plays the cues with WebAudio nodes. It uses no audio file. |
-| `effects.ts` | a task | The shapes of the cues and events: sparks, guard plate, dust, rings. |
-| `view.ts` | a task | The Three.js scene: room, fighters, boxes, projectiles and beams. |
+| `effects.ts` | a task | The records of the effects (`effectsOf`), their flat parts at a tick (`effectParts`), and the painter that the view uses too (`createPainter`). The shapes are in `look/fx-shapes.ts`. |
+| `view.ts` | a task | The Three.js scene: the stage, the fighters with their shadows, the boxes, the shots, the beams, the fire of a flight, and the pattern of a hyper. It also sets the size of the canvas from the grid of the dots. |
 | `hud.ts` | a task | The training displays of GDD section 10. |
-| `rig/` | a task | The skeleton and the sampler of the lab (pure), the pose data (pure), the model loader and the toon material. |
-| `anim/` | a task | The key poses of each status and each move, and the map from a move frame to a pose. Pure. |
+| `rig/` | a task | The skeletons and the samplers (pure), the pose data (pure), the table of the models (pure), the model loaders, and the toon material with its outline and its color sets (`toon.ts`). |
+| `rig/tones.ts` | a task | The table of the four tones, the pure function and the shader text. Pure. |
+| `rig/palette.ts` | a task | The base colors of a texture, at most 8, and the second color set. Pure. |
+| `anim/` | a task | The key poses of each status and each move, the map from a move frame to a pose, and the tones of each shot, strike and beam (`shot-looks.ts`). Pure. |
+| `anim/pose-clock.ts` | a task | The poses on twos: which state gives the pose of each body. The page notes each tick. Pure. |
+| `look/settings.ts` | a task | The settings of the look and the grid of the dots. Pure. |
+| `look/fx-shapes.ts` | a task | All effects, shots and flight flames as flat parts at an age, with the tables of their tones and sizes. Pure. |
+| `look/beam.ts` | a task | The flat parts of a beam at a tick: bands, start and burst. Pure. |
+| `look/hyper-back.ts` | a task | Which flat pattern replaces the stage in a hyper, and its tone at a point and a tick. It also has the main hue of each fighter, and the shader text from the same table. Pure. |
+| `look/stage-table.ts` | a task | The colors and the layout of the city stage, its light and shade for the tones of the fighters, the bands of the floor, and the shadow. Pure. |
+| `look/stage.ts` | a task | The flat shapes of the stage (`cityParts`), and the one mesh that draws them (`buildStage`). It imports `three`. |
 
 ### Rules
 
@@ -274,6 +283,39 @@ Proposal, not confirmed by Bruno.
 - The core does not know the speed. One call of `step` is one tick at each speed, and the limit of 10 ticks in one frame stays.
 - The cabinet page uses `frameTicks` too. `loopTicks` in `src/shell/arcade/loop-speed.ts` gives its ticks in one second (`docs/ARCADE.md`, section 23).
 
+### The look
+
+Proposal, not confirmed by Bruno. Only the dot of 2 pixels has his word (`docs/RULINGS.md`, round 15).
+
+The code is in `src/shell/look/`, `src/shell/rig/` and `src/shell/feel.ts`. Each number below is in a table of that code.
+
+The picture:
+
+- A dot has 2 pixels in a picture of 720 lines. In a higher picture, it grows in whole pixels. The canvas has one pixel for each dot.
+- A dot of 2 or 3 has hard edges. Only a dot of 1 has smooth edges.
+- A standing fighter of 1.7 m has 40 percent of the picture height while the camera is at rest (`VIEW` in `feel.ts`).
+
+The fighters:
+
+- A body shows four flat tones: light, middle, shade and deep. The shade and the deep tone go toward violet, and no light of the scene changes the tones (`TONE_TABLE`).
+- The stage pulls the tones a little toward its light color and its shade color.
+- The outline is one dot wide, for each size of a dot. It has the hue of the deep tone of the color under it, with a dark value of its own (`OUTLINE` in `rig/toon.ts`).
+- A texture shows at most 8 base colors (`PALETTE_RULE`).
+- In a mirror match, the other fighter shows the second color set (`COLOR_SETS`). Each hue turns by 187 degrees. A grey main color becomes red.
+- A dummy that is not equal to the player has one flat color.
+- The shadow is one flat ellipse.
+- A body shows a new pose on each second tick. Its place changes on each tick. A new move and a hit show at once.
+
+The effects, the shots and the beams:
+
+- Each one is a group of flat shapes: a white or pale core, one light tone and one strong tone. No part is transparent.
+- A drawing lasts 2 ticks. An effect does not fade: it ends small. Only the pool before a warp stays open.
+- A beam has three bands with teeth, a round start and a burst at its far end. A look with a rim tone has a fourth band.
+- In a hyper, a flat pattern of four tones replaces the stage: rays in the freeze, then lines of speed. Its hue is opposite to the hue that the fighter shows.
+- One body gets at most 3 flashes in 64 ticks, and the hits in a hold give at most 2 of them (`FLASH_LIMIT`).
+
+The settings `dot`, `twos` and `flashes` change this look (`docs/ARCADE.md`, section 23). They are in the part `look` of the settings record, and the two pages read them.
+
 ### URL options
 
 | Option | Effect |
@@ -286,10 +328,15 @@ Proposal, not confirmed by Bruno.
 | `boxes=1` | The boxes show at the start. |
 | `hud=0` | No training displays. |
 | `bot=1` | The real-input driver (`src/drivers/keys.ts`) plays the training script in place of the keyboard. |
-| `greybox=1` | Plain boxes for the fighters, and no model file. |
+| `greybox=1` | Plain boxes for the fighters, and no model file. The grey room replaces the stage, and the tones have no stage color. |
+| `dot=1`, `dot=2`, `dot=3` | The size of a dot of the 3D picture, in pixels at 720 lines. Default 2. The cabinet page reads it too. |
+| `twos=0`, `twos=1` | With `twos=0`, a body shows a new pose on each tick. Default: on each second tick, `LOOK.twos`. It works on the two pages. |
+| `flashes=0`, `flashes=1` | With `flashes=0`, there are no large flashes: no white body, no white first drawing of a spark, only small dust clouds, and a hyper keeps the stage. Default: with them, `LOOK.flashes`. It works on the two pages. |
 | `shake=N` | The size of the shakes and of the camera move toward a hit, in percent (0 to 200). Default 100. With `shake=0` there are none, and the camera only follows the fighters. |
 | `sound=0` | The sound is off at the start. Default: on. The V key turns it on. |
 | `volume=N` | The volume of the sound in percent (0 to 100). Default 70. |
+
+`dot`, `twos` and `flashes` win against the stored settings. With no option, a stored value replaces the default. With `bot=1`, the training page reads no stored value.
 
 ### The test hook
 
