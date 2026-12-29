@@ -99,3 +99,10 @@ The acceptance items:
 - Run folder: runs/task-0786-shell-hit-flash/20261229-084628
 - Time: 16.8 min. Tokens: 3.70 M.
 - The branch task/0786-shell-hit-flash stays for review.
+
+## Runner report (2026-12-29T12:34:18.498Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-093202-verify-1059829 (135.4 s, 325.2 CPU s))
+- Run folder: runs/task-0786-shell-hit-flash/20261229-092036
+- Time: 13.7 min. Tokens: 2.06 M.
