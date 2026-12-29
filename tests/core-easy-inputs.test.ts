@@ -168,6 +168,23 @@ describe.each(byStyle)('the easy inputs of %s', (_id, style) => {
     }
   });
 
+  it('with the stick on the other side, turn the fighter first and start the move of the slot `side`', () => {
+    for (const look of [1, -1] as const) {
+      for (const chord of CHORDS) {
+        const map = easyOf(style).ground[chord];
+        const sim = new Sim(style);
+        sim.f.facing = look;
+        sim.hold([-look as Sign, 0], ...rules.easy[chord]);
+        const at = `${chord}, looks to ${look}`;
+        expect(sim.started(), at).toEqual([move(map.side ?? map.neutral).id]);
+        expect(sim.easyKeys(), at).toEqual([chord]);
+        expect(sim.all('facing_changed'), at).toEqual([{ fighter: PLAYER, facing: -look }]);
+        const order = sim.events.map((e) => e.name).filter((n) => n === 'facing_changed' || n === 'move_started');
+        expect(order, at).toEqual(['facing_changed', 'move_started']);
+      }
+    }
+  });
+
   it('start no hyper with a meter below its cost', () => {
     const [a, b] = rules.easy.hyper;
     for (const slot of SLOTS) {
