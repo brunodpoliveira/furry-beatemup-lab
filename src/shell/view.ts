@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import {
-  bodyScale, currentMove, flightOf, hasBody, hitBox, hurtBox, placeBox, PLAYER, pushBox,
+  bodyScale, currentMove, flightOf, hasBody, hitBox, hurtBox, placeBox, planeGap, planeZ, PLAYER, pushBox,
   type Facing, type FighterState, type GameState, type ProjectileState, type StepContext, type WorldBox,
 } from '../core/index.ts';
 import type { BodyPlan } from '../content/schema.ts';
@@ -18,8 +18,9 @@ import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
 import { flameParts, shotParts } from './look/fx-shapes.ts';
 import { drawingTick, HYPER_BACK_SHADERS, hyperPattern, PATTERN_TONES, patternTones, shownHue, type HyperPattern } from './look/hyper-back.ts';
+import { BAND_LINE_COLOR, bandTone, litBand, planeBands, PLAYER_COLOR, tonedColor } from './look/planes.ts';
 import { dotGrid, LOOK, lookWith, type LookSettings } from './look/settings.ts';
-import { buildStage } from './look/stage.ts';
+import { buildStage, type Room } from './look/stage.ts';
 import { CITY_COLORS, CITY_TONES, SHADOW } from './look/stage-table.ts';
 import { createModelStore } from './rig/model-store.ts';
 import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/registry.ts';
@@ -34,7 +35,7 @@ const errorText = (e: unknown): string => (e instanceof Error ? e.message : Stri
 
 const COLORS = {
   floor: 0x2a2f3a, floorLine: 0x4a5264, depthLine: 0x39404e, wall: 0x1f232c,
-  player: 0xe8842c, dummy: 0x8a93a6, nose: 0xf4f1e8,
+  player: PLAYER_COLOR, dummy: 0x8a93a6, nose: 0xf4f1e8,
   hurt: 0x39d98a, hit: 0xff4d4d, push: 0x4d9bff,
 };
 
@@ -102,19 +103,24 @@ function lines(points: number[], color: number): THREE.LineSegments {
   return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color }));
 }
 
-/** The grey room of `greybox=1`. */
-function buildRoom(ctx: StepContext): THREE.Group {
+/** The grey room of `greybox=1`. Its floor has the same bands as the stage. */
+function buildRoom(ctx: StepContext): Room {
   const room = new THREE.Group();
+  // The room draws before each other object, so the lines of the bands go over its floor.
+  room.renderOrder = -1;
   const { lengthTmm, depthTmm } = ctx.content.rules.room;
   const length = lengthTmm * M;
   const depth = depthTmm * M;
   // In one large dot, the depth of the floor changes more than the height of a line over it. So the floor goes back by one dot of its slope.
   const under = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
   // The floor of the belt, with 4 m more on each side so the walls read as walls.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(length, depth), new THREE.MeshLambertMaterial({ color: COLORS.floor, ...under }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(length / 2, 0, depth / 2);
-  room.add(floor);
+  const floors = planeBands(ctx, M).map(({ from, to }) => {
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(length, to - from), new THREE.MeshLambertMaterial({ color: COLORS.floor, ...under }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(length / 2, 0, (from + to) / 2);
+    room.add(floor);
+    return floor;
+  });
   // Deep enough for the camera that goes back in an air combo.
   const front = new THREE.Mesh(new THREE.PlaneGeometry(length + 24, 14), new THREE.MeshLambertMaterial({ color: 0x1a1d25, ...under }));
   front.rotation.x = -Math.PI / 2;
@@ -136,7 +142,46 @@ function buildRoom(ctx: StepContext): THREE.Group {
   const lanes: number[] = [];
   for (let z = 0; z <= depth + 1e-6; z += 0.5) lanes.push(0, 0.002, z, length, 0.002, z);
   room.add(lines(lanes, COLORS.depthLine));
-  return room;
+  return {
+    object: room,
+    light(lit) {
+      floors.forEach(({ material }, plane) => {
+        const { r, g, b } = tonedColor(COLORS.floor, bandTone(plane, lit));
+        material.color.setRGB(r, g, b, THREE.SRGBColorSpace);
+      });
+    },
+  };
+}
+
+/** The lines of the bands. The graphics card draws a line with one pixel of the canvas, so each one is one dot thick at each distance. */
+interface BandLines {
+  readonly objects: readonly THREE.LineSegments[];
+  /** Shows or hides all lines, and puts the two lines of the player at the edges of the band `lit`. */
+  show(on: boolean, lit: number | null): void;
+}
+
+function buildBandLines(ctx: StepContext): BandLines {
+  const length = ctx.content.rules.room.lengthTmm * M;
+  /** Lines along the stage. They draw after the room and before the shadows, and they write no depth. So a shadow covers them. */
+  const along = (name: string, places: readonly number[], color: number, renderOrder: number): THREE.LineSegments => {
+    const object = lines(places.flatMap((z) => [0, 0.002, z, length, 0.002, z]), color);
+    object.name = name;
+    object.renderOrder = renderOrder;
+    (object.material as THREE.LineBasicMaterial).depthWrite = false;
+    return object;
+  };
+  const between = along('band lines', planeBands(ctx, M).slice(1).map(({ from }) => from), BAND_LINE_COLOR, -0.5);
+  // The place of this object is the plane of the lit band.
+  const half = (planeGap(ctx) / 2) * M;
+  const edges = along('lit band lines', [-half, half], COLORS.player, -0.4);
+  return {
+    objects: [between, edges],
+    show(on, lit) {
+      between.visible = on;
+      edges.visible = on && lit !== null;
+      if (lit !== null) edges.position.z = planeZ(lit, ctx) * M;
+    },
+  };
 }
 
 /** The flat pattern of a hyper. It covers the picture behind each other object, while the room does not show. */
@@ -193,7 +238,7 @@ function buildFigure(make: FigureMaker, f: FighterState, twin: boolean, ctx: Ste
   return figure;
 }
 
-/** The shadow circle fits a body box of this width and depth, in metres. A larger body gets a larger shadow. */
+/** The shadow circle fits a body box of this width, in metres. A wider body gets a larger shadow. */
 const SHADOW_BODY = 0.5;
 
 /** The shadow of a fighter: one flat ellipse (the look rule L12). The grey room keeps its dark glass. */
@@ -327,9 +372,12 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV,16 / 9, 0.1, 200);
   const { lengthTmm, depthTmm } = ctx.content.rules.room;
-  const room = greybox ? buildRoom(ctx) : buildStage(lengthTmm * M, depthTmm * M);
+  const room = greybox ? buildRoom(ctx) : buildStage(lengthTmm * M, depthTmm * M, planeBands(ctx, M));
+  const bandLines = buildBandLines(ctx);
+  /** The lit band of the last `draw`. Undefined: there was no `draw`. */
+  let shownLit: number | null | undefined;
   const hyperBack = createHyperBack();
-  scene.add(room, hyperBack.object);
+  scene.add(room.object, hyperBack.object, ...bandLines.objects);
 
   const fighters: FighterView[] = [];
   const layers = { hurt: new BoxLayer(COLORS.hurt), hit: new BoxLayer(COLORS.hit), push: new BoxLayer(COLORS.push) };
@@ -385,10 +433,18 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     }
   }
 
+  /** The floor shows the band of the player. The lines hide with the room. */
+  function drawBands(state: GameState): void {
+    const lit = litBand(state, ctx);
+    if (lit !== shownLit) room.light(lit);
+    shownLit = lit;
+    bandLines.show(room.object.visible, lit);
+  }
+
   /** In a hyper, the pattern takes the place of the room. The camera must have its place of this frame. */
   function drawBack(state: GameState, pattern: HyperPattern): void {
     const f = pattern.kind === 'none' ? undefined : state.fighters[pattern.fighter];
-    room.visible = f === undefined;
+    room.object.visible = f === undefined;
     hyperBack.object.visible = f !== undefined;
     if (!f || pattern.kind === 'none') return;
     const box = hurtBox(f, ctx);
@@ -447,7 +503,9 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       view.label?.position.set(0, bodyH + LABEL_HEIGHT, 0);
       view.shadow.position.set(f.pos.x * M, 0.004, f.pos.z * M);
       const shrink = 1 / (1 + f.pos.y * M);
-      view.shadow.scale.set((shrink * w) / SHADOW_BODY, (shrink * d) / SHADOW_BODY, 1);
+      // The size comes from the width of the body only. The depth of a box is a rule of the hits.
+      const deep = Math.min(w, SHADOW.deepest / SHADOW.wide);
+      view.shadow.scale.set((shrink * w) / SHADOW_BODY, (shrink * deep) / SHADOW_BODY, 1);
       if (shown) hurt.push(box);
       hit.push(...activeHitBoxes(f, ctx));
       if (shown && f.grounded) push.push(pushBox(f, ctx));
@@ -512,6 +570,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     camera.position.set(eye.x, eye.y, eye.z);
     camera.lookAt(aim.x, aim.y, aim.z);
     drawBack(state, hyperPattern(state, ctx, look.flashes));
+    drawBands(state);
     renderer.render(scene, camera);
   }
 

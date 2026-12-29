@@ -1,8 +1,10 @@
 // The stage as flat shapes, drawn in code: a sky in bands, fires, far roofs, a clock tower, houses, a wall and a floor.
 // Proposal, not confirmed by Bruno. `stage-table.ts` has each color and the layout. Each shape is our own drawing.
 // `cityParts` is a pure function. `buildStage` makes one mesh from the parts, so the whole stage is one draw call.
+// The floor has a band for each plane. `planes.ts` gives the places and the tones of the bands.
 
 import * as THREE from 'three';
+import { bandTone, tonedColor, type PlaneBand } from './planes.ts';
 import { CITY, CITY_COLORS, type House, type StageColor } from './stage-table.ts';
 
 type Point = readonly [x: number, y: number, z: number];
@@ -12,6 +14,8 @@ type Flat = readonly [x: number, y: number];
 export interface StagePart {
   readonly color: StageColor;
   readonly points: readonly Point[];
+  /** The plane whose band has this part. Its tone changes the color. None: the part is not in a band. */
+  readonly band?: number;
 }
 
 /** Draws on a sheet that looks at the camera, at one depth. */
@@ -235,27 +239,30 @@ interface Paving {
   readonly z1: number;
   readonly rows: number;
   readonly stone: number;
+  readonly band?: number;
 }
 
 /** Stones with cut corners on the floor. Each second row starts half a stone later. */
-function pave(out: StagePart[], { x0, x1, z0, z1, rows, stone }: Paving, tones: readonly StageColor[]): void {
+function pave(out: StagePart[], { x0, x1, z0, z1, rows, stone, band }: Paving, tones: readonly StageColor[]): void {
   const { x: jx, z: jz, cut } = CITY.floor.joint;
   const deep = (z1 - z0) / rows;
-  for (let row = 0; row < rows; row++) {
-    const [far, near] = [z0 + row * deep + jz, z0 + (row + 1) * deep - jz];
+  // The rows of the bands continue, so two bands do not show the same stones.
+  const before = (band ?? 0) * rows;
+  for (let row = before; row < before + rows; row++) {
+    const [far, near] = [z0 + (row - before) * deep + jz, z0 + (row - before + 1) * deep - jz];
     for (let start = x0 - (row % 2) * (stone / 2), i = 0; start < x1; start += stone, i++) {
       const [a, b] = [Math.max(x0, start) + jx, Math.min(x1, start + stone) - jx];
       if (b - a < cut * 2) continue;
       const outline: readonly Flat[] = [
         [a + cut, far], [b - cut, far], [b, far + cut], [b, near - cut], [b - cut, near], [a + cut, near], [a, near - cut], [a, far + cut],
       ];
-      out.push({ color: pick(tones, i * 2 + row * 3 + Math.floor(i / 4)), points: outline.map(([x, z]) => [x, 0, z] as const) });
+      out.push({ color: pick(tones, i * 2 + row * 3 + Math.floor(i / 4)), points: outline.map(([x, z]) => [x, 0, z] as const), ...(band === undefined ? {} : { band }) });
     }
   }
 }
 
-function floor(out: StagePart[], length: number, depth: number): void {
-  const { bands, stone, edge, street } = CITY.floor;
+function floor(out: StagePart[], length: number, depth: number, bands: readonly PlaneBand[]): void {
+  const { band: paving, stone, edge, street } = CITY.floor;
   const { from, to, z: back } = CITY.wall;
   const slab = (color: StageColor, x0: number, z0: number, x1: number, z1: number): void => {
     out.push({ color, points: [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]] });
@@ -265,16 +272,15 @@ function floor(out: StagePart[], length: number, depth: number): void {
   slab('streetJoint', from, back, to, depth + street.deep);
   pave(out, { x0: from, x1: to, z0: nearStreet, z1: depth + street.deep, rows: Math.round((street.deep - edge.light - edge.deep) / street.row), stone: street.stone }, street.stones);
   for (const [x0, x1] of [[from, 0], [length, to]] as const) pave(out, { x0, x1, z0: back, z1: nearStreet, rows: 4, stone: street.stone }, street.stones);
-  for (const band of bands) {
-    const [z0, z1] = [band.from * depth, band.to * depth];
-    slab(band.joint, 0, z0, length, z1);
-    pave(out, { x0: 0, x1: length, z0, z1, rows: band.rows, stone }, band.stones);
-  }
+  bands.forEach(({ from: z0, to: z1 }, band) => {
+    out.push({ color: paving.joint, points: [[0, 0, z0], [length, 0, z0], [length, 0, z1], [0, 0, z1]], band });
+    pave(out, { x0: 0, x1: length, z0, z1, rows: paving.rows, stone, band }, paving.stones);
+  });
   // Each edge of the belt is a light line, with a deep line outside of it.
   slab('gutter', 0, back, length, -edge.light);
   slab('edgeLight', 0, -edge.light, length, 0);
   slab('edgeLight', 0, depth, length, depth + edge.light / 2);
-  slab('edgeWarm', 0, depth + edge.light / 2, length, depth + edge.light);
+  slab('edgeShade', 0, depth + edge.light / 2, length, depth + edge.light);
   slab('gutter', 0, depth + edge.light, length, nearStreet);
 }
 
@@ -306,8 +312,8 @@ function ends(out: StagePart[], length: number, depth: number): void {
   }
 }
 
-/** All parts of the city, from the back to the front. `length` and `depth` are the size of the belt in metres. */
-export function cityParts(length: number, depth: number): readonly StagePart[] {
+/** All parts of the city, from the back to the front. `length` and `depth` are the size of the belt, and `bands` are its planes. In metres. */
+export function cityParts(length: number, depth: number, bands: readonly PlaneBand[]): readonly StagePart[] {
   const out: StagePart[] = [];
   sky(out);
   fires(out);
@@ -315,20 +321,30 @@ export function cityParts(length: number, depth: number): readonly StagePart[] {
   clockTower(out);
   houses(out);
   wall(out, length);
-  floor(out, length, depth);
+  floor(out, length, depth, bands);
   ends(out, length, depth);
   return out;
+}
+
+/** A room that the view shows: the stage or the grey room. */
+export interface Room {
+  readonly object: THREE.Group;
+  /** Gives each band of the floor its tone, with this band as the lit one. Null: no band is lit. */
+  light(lit: number | null): void;
 }
 
 /**
  * The stage as one mesh. It draws before each other object. Its parts cover each other by their order and not by their depth.
  * It still writes its depth, so the floor hides a body part that goes under it.
  */
-export function buildStage(length: number, depth: number): THREE.Group {
+export function buildStage(length: number, depth: number, bands: readonly PlaneBand[]): Room {
   const positions: number[] = [];
   const colors: number[] = [];
   const paints = new Map<StageColor, readonly number[]>();
-  for (const { color, points } of cityParts(length, depth)) {
+  /** The parts of the bands: the first corner in the lists and the number of corners. */
+  const toned: { readonly color: StageColor; readonly band: number; readonly at: number; readonly count: number }[] = [];
+  for (const { color, points, band } of cityParts(length, depth, bands)) {
+    if (band !== undefined) toned.push({ color, band, at: positions.length / 3, count: (points.length - 2) * 3 });
     const paint = paints.get(color) ?? new THREE.Color(CITY_COLORS[color]).toArray();
     paints.set(color, paint);
     const [first] = points;
@@ -341,7 +357,8 @@ export function buildStage(length: number, depth: number): THREE.Group {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const shownColors = new THREE.Float32BufferAttribute(colors, 3);
+  geometry.setAttribute('color', shownColors);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
     vertexColors: true, side: THREE.DoubleSide, depthFunc: THREE.AlwaysDepth,
     // In one large dot, the depth of the floor changes more than the height of a shadow over it. So the floor goes back by one dot of its slope.
@@ -351,5 +368,15 @@ export function buildStage(length: number, depth: number): THREE.Group {
   mesh.renderOrder = -1;
   const stage = new THREE.Group().add(mesh);
   stage.name = 'stage';
-  return stage;
+  const light = (lit: number | null): void => {
+    const shown = new THREE.Color();
+    for (const { color, band, at, count } of toned) {
+      const { r, g, b } = tonedColor(CITY_COLORS[color], bandTone(band, lit));
+      shown.setRGB(r, g, b, THREE.SRGBColorSpace);
+      for (let i = at; i < at + count; i++) shownColors.setXYZ(i, shown.r, shown.g, shown.b);
+    }
+    shownColors.needsUpdate = true;
+  };
+  light(null);
+  return { object: stage, light };
 }
