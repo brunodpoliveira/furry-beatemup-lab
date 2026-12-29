@@ -1,7 +1,7 @@
 // The clip of each fighter status. Pure data. Task 0202 wrote these poses for this game.
 
 import type { FighterStatus } from '../../core/index.ts';
-import type { Direction, Key, Pose } from '../rig/sampler.ts';
+import type { Direction, Key, Pose, Turns } from '../rig/sampler.ts';
 import { loop, reversed, type FlightClips, type StatusClip } from './clip.ts';
 import { d, P, R, w } from './pose.ts';
 
@@ -267,6 +267,87 @@ export const FLIGHT: FlightClips = {
   ahead: { down: flightClip(1, -1), level: flightClip(1, 0), up: flightClip(1, 1) },
 };
 
+// --- the crouch and the plane change ------------------------------------------------------------------------------
+// Proposal, not confirmed by Bruno. `animate.ts` brings the body from the stand to the crouch, and from the crouch to the next status.
+
+/** A deep squat on a wide base: the near hand is at the floor in front, the far arm goes back as a wing, and the muzzle points at the opponent. */
+const CROUCH_POSE = P({
+  hips: [['x', 26]], spine: [['x', 26]], chest: [['x', 22], ['y', -10]], neck: [['x', -30]], head: [['x', -28], ['y', 24]],
+  upperArmL: w(-0.75, 0.55, -0.4), forearmL: w(-0.8, 0.6, -0.1), upperArmR: w(0.3, -0.92, 0.25), forearmR: w(0.12, -0.99, 0.05), handR: w(0.7, -0.7, 0.1),
+  thighL: w(0.94, 0.06, -0.2), shinL: w(-0.2, -0.97, 0), footL: w(1, -0.28, 0),
+  // The model has its tail on the hips and on this thigh. So the thigh stays near the line of the hips, or the tail goes under the floor.
+  thighR: w(-0.05, -0.8, 0.4), shinR: w(-1, 0.02, 0), footR: w(-0.9, -0.4, 0.1), tail1: w(-1, 0.1, 0.1), tail2: w(-0.9, 0.5, 0.1),
+});
+/** On the ground, the floor rule sets the height of the hips. In the air, the root y keeps the start of a jump at that height. */
+const CROUCH_ROOT = R(-0.04, -0.5, 60);
+const CROUCH: StatusClip = {
+  clock: 'loop',
+  motion: loop('crouch', [
+    { f: 0, root: CROUCH_ROOT, pose: CROUCH_POSE },
+    { f: 24, root: R(-0.03, -0.5, 60), pose: { ...CROUCH_POSE, spine: [['x', 29]], upperArmL: w(-0.75, 0.62, -0.4), tail2: w(-0.9, 0.3, 0.3) } },
+    { f: 48, root: CROUCH_ROOT, pose: CROUCH_POSE },
+  ]),
+};
+
+/** The hips lean in degrees. Above 0, `depth` leans the top to the camera, and `ahead` leans it to the way that the fighter faces. */
+const leanTo = (depth: number, yaw: number, ahead: number): Turns => [['y', -yaw], ['x', depth], ['y', 90], ['x', ahead], ['y', yaw - 90]];
+
+type Leg = readonly [thigh: Direction, shin: Direction, foot: Direction];
+/**
+ * A side step with a turn of the body. `side` is 1 to the front plane and -1 to the back plane, and the leg of that side leads.
+ * To the front, the chest opens to the camera. To the back, the back turns to it.
+ * The startup of the rules is the frames 0 to 3, the travel is 3 to 11, and the recovery is 11 to 17.
+ */
+function planeStep(side: 1 | -1): StatusClip {
+  const front = side === 1;
+  const legs = (lead: Leg, trail: Leg): Pick<Pose, 'thighL' | 'shinL' | 'footL' | 'thighR' | 'shinR' | 'footR'> => {
+    const [l, r] = front ? [trail, lead] : [lead, trail];
+    return { thighL: l[0], shinL: l[1], footL: l[2], thighR: r[0], shinR: r[1], footR: r[2] };
+  };
+  const [windYaw, openYaw, landYaw] = front ? [86, 8, 24] : [28, 136, 112];
+  return {
+    clock: 'span',
+    motion: {
+      name: `plane change to the ${front ? 'front' : 'back'}`,
+      keys: [
+        { f: 0, root: R(), pose: P() },
+        {
+          // It coils away from the new plane, with both fists at the hip.
+          f: 3, e: 'out', root: R(-0.03, 0, windYaw), pose: P({
+            hips: leanTo(-14 * side, windYaw, 10), spine: [['x', 14]], chest: [['x', 12], ['y', -14 * side]], head: [['x', -10], ['y', -30 * side]],
+            upperArmL: w(-0.45, -0.8, -0.4 * side), forearmL: w(0.55, -0.15, -0.8 * side), upperArmR: w(-0.2, -0.85, -0.45 * side), forearmR: w(0.7, 0.1, -0.7 * side),
+            ...legs([w(0.62, -0.75, 0.15 * side), w(-0.6, -0.8, 0), w(0.8, -0.5, 0.2 * side)], [w(0.5, -0.8, -0.3 * side), w(-0.7, -0.7, 0), w(0.9, -0.35, 0)]),
+          }),
+        },
+        {
+          // One long stride through the depth: the arms open wide, and the rear leg is one straight line.
+          f: 7, e: 'out', root: R(0.02, 0.07, openYaw), pose: P({
+            hips: leanTo(24 * side, openYaw, 6), spine: [['x', -6]], chest: [['x', -8]], neck: [['x', 4]], head: [['x', 4], ['y', front ? 22 : -34]],
+            ...(front
+              ? { upperArmL: w(0.9, 0.3, 0.2), forearmL: w(0.8, 0.6, 0.2), upperArmR: w(-0.95, 0.25, 0.1), forearmR: w(-0.9, -0.3, 0.2) }
+              : { upperArmL: w(0.9, 0.3, -0.3), forearmL: w(0.75, 0.65, -0.2), upperArmR: w(-0.9, 0.3, 0.1), forearmR: w(-0.95, -0.25, 0.1) }),
+            ...legs(
+              [w(0.55, -0.62, 0.65 * side), w(0.2, -0.95, 0.25 * side), w(0.8, 0.1, 0.5 * side)],
+              [w(-0.55, -0.75, -0.55 * side), w(-0.7, -0.62, -0.45 * side), w(-0.1, -1, -0.2 * side)],
+            ),
+          }),
+        },
+        {
+          // The lead foot takes the floor, and the body sinks on it.
+          f: 11, root: R(0.02, 0, landYaw), pose: P({
+            hips: leanTo(12 * side, landYaw, 12), spine: [['x', 16]], chest: [['x', 10]], head: [['x', -10], ['y', 20 * side]],
+            upperArmL: w(0.5, -0.6, -0.55), forearmL: w(0.85, 0.15, -0.3), upperArmR: w(-0.55, -0.55, 0.6), forearmR: w(0.2, -0.6, 0.75),
+            ...legs([w(0.7, -0.62, 0.25 * side), w(-0.45, -0.9, 0), w(1, -0.28, 0.1 * side)], [w(-0.3, -0.85, -0.4 * side), w(-0.75, -0.6, -0.2 * side), w(0.5, -0.85, 0)]),
+          }),
+        },
+        { f: 14, root: R(0.01, 0, 58), pose: P({ hips: leanTo(-6 * side, 58, 4), ...GUARD_LEGS, spine: [['x', 12]] }) },
+        { f: 17, root: R(), pose: P() },
+      ],
+    },
+  };
+}
+export const PLANE_BACK = planeStep(-1);
+
 // --- hits -------------------------------------------------------------------------------------------------------
 
 /** The head snaps back and the arms open. Each new hit starts it again, because the clock is `left`. */
@@ -441,8 +522,8 @@ export const STATUS_CLIPS: Readonly<Record<FighterStatus, StatusClip>> = {
   knockdown: KNOCKDOWN,
   getup: GETUP,
   thrown: THROWN,
-  // These three have no pose of their own yet.
-  plane: DASH,
+  plane: planeStep(1),
+  // It has no pose of its own yet.
   jumpstart: IDLE,
-  crouch: IDLE,
+  crouch: CROUCH,
 };

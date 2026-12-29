@@ -1,7 +1,7 @@
 // The clip of each fighter status for the quadruped. Pure data. Task 0403 wrote these poses for this game.
 // `quad-pose.ts` explains the turns, the paw targets and the leg directions.
 
-import { paw, STAND_LEGS } from '../rig/quad-poses.ts';
+import { paw, QUAD_YAW, STAND_LEGS } from '../rig/quad-poses.ts';
 import type { LegDirections, PawTarget, QuadKey, QuadPose } from '../rig/quad-sampler.ts';
 import type { LegName } from '../rig/quad-skeleton.ts';
 import { loop, reversed, type ClipSet, type StatusClip } from './clip.ts';
@@ -196,6 +196,71 @@ const AIR: Clip = {
   },
 };
 
+// --- the crouch and the plane change ------------------------------------------------------------------------------
+// Proposal, not confirmed by Bruno. `animate.ts` brings the body from the stand to the crouch, and from the crouch to the next status.
+
+/** The chest is on the floor between two long front legs. The hind legs stay bent under the high hips, ready to spring. */
+const CROUCH_POSE = Q({
+  hips: pitch(17), spine: pitch(4), chest: pitch(-8), neck: pitch(26), head: pitch(-32),
+  legs: legs(paw(0.3), paw(0.2), paw(0.12), paw(0.02)), tail: { root: d(0, 0.25, -1), tip: d(0, 0.2, -1) },
+});
+const CROUCH: Clip = {
+  clock: 'loop',
+  motion: loop('quad crouch', [
+    { f: 0, root: R(-0.05, -0.24), pose: CROUCH_POSE },
+    { f: 20, root: R(-0.06, -0.225), pose: { ...CROUCH_POSE, hips: pitch(19), neck: pitch(24), tail: { root: d(0.45, 0.2, -1), tip: d(0.7, 0.1, -1) } } },
+    { f: 40, root: R(-0.05, -0.24), pose: CROUCH_POSE },
+  ]),
+};
+
+/**
+ * One bound to the side. `side` is 1 to the front plane and -1 to the back plane: the nose goes to the new plane, and the body banks into it.
+ * The startup of the rules is the frames 0 to 3, the travel is 3 to 11, and the recovery is 11 to 17.
+ */
+function planeBound(side: 1 | -1): Clip {
+  const yaw = (degrees: number): number => QUAD_YAW - degrees * side;
+  return {
+    clock: 'span',
+    motion: {
+      name: `quad plane change to the ${side === 1 ? 'front' : 'back'}`,
+      keys: [
+        { f: 0, root: R(), pose: Q() },
+        {
+          // It folds down over its hind legs and looks at the new plane.
+          f: 3, e: 'out', root: R(-0.08, -0.2, yaw(-10)), pose: Q({
+            hips: [['x', -10], ['z', 10 * side]], spine: pitch(14), chest: pitch(8), neck: pitch(8), head: [['x', 4], ['y', -30 * side]],
+            legs: legs(paw(0.06), paw(-0.02), paw(0.2), paw(0.12)), tail: { root: d(0, 0.1, -1), tip: d(0, 0.6, -0.8) },
+          }),
+        },
+        {
+          // The body is one long line: the front legs reach out, and the hind legs trail.
+          f: 7, e: 'out', root: R(0.06, 0.02, yaw(40)), pose: Q({
+            hips: [['x', -8], ['z', -20 * side]], spine: pitch(-6), chest: pitch(-6), neck: pitch(26), head: pitch(-8), lift: 0.2,
+            legs: legs(
+              [d(0, -0.35, 1), d(0, -0.15, 1), d(0, -0.2, 1)], [d(0, -0.55, 0.9), d(0, -0.3, 1), d(0, -0.3, 1)],
+              [d(0, -0.45, -1), d(0, -0.3, -1), d(0, -0.6, -0.8)], [d(0, -0.65, -0.9), d(0, -0.45, -1), d(0, -0.7, -0.7)],
+            ),
+            tail: { root: d(0, 0.15, -1), tip: d(0, 0.1, -1) },
+          }),
+        },
+        {
+          // The front paws take the floor, and the hind legs swing in under the belly.
+          f: 11, root: R(0.02, -0.14, yaw(22)), pose: Q({
+            hips: [['x', 12], ['z', -8 * side]], spine: pitch(12), chest: pitch(4), neck: pitch(4), head: pitch(-6),
+            legs: legs(paw(0.12), paw(0.04), paw(0.16, 0.1, 30), paw(0.08, 0.06, 30)), tail: { root: d(0, 0.8, -0.8), tip: d(0, 0.6, -1) },
+          }),
+        },
+        {
+          f: 14, root: R(-0.02, -0.12, yaw(4)), pose: Q({
+            hips: [['x', -4], ['z', 5 * side]], spine: pitch(8), neck: pitch(12), head: pitch(-4), tail: { root: d(0, 0.3, -1), tip: d(0, -0.4, -1) },
+          }),
+        },
+        { f: 17, root: R(), pose: Q() },
+      ],
+    },
+  };
+}
+
 // --- hits -------------------------------------------------------------------------------------------------------
 
 /** The head snaps up and to the side, and the front paws leave the floor. Then the body drops low and stands again. */
@@ -350,7 +415,7 @@ const THROWN: Clip = {
 };
 
 /** `move` shows only for a move that has no clip in `quad-moves.ts`. */
-export const QUAD_CLIPS: ClipSet<QuadPose> = {
+export const QUAD_CLIPS: ClipSet<QuadPose> & { readonly planeBack: Clip } = {
   status: {
     neutral: IDLE,
     dash: RUN,
@@ -364,11 +429,12 @@ export const QUAD_CLIPS: ClipSet<QuadPose> = {
     knockdown: KNOCKDOWN,
     getup: GETUP,
     thrown: THROWN,
-    // These three have no pose of their own yet.
-    plane: RUN,
+    plane: planeBound(1),
+    // It has no pose of its own yet.
     jumpstart: IDLE,
-    crouch: IDLE,
+    crouch: CROUCH,
   },
+  planeBack: planeBound(-1),
   walk: WALK,
   guardWalk: GUARD_WALK,
   guardWalkBack: { clock: 'loop', motion: reversed('quad guard walk back', GUARD_WALK.motion) },

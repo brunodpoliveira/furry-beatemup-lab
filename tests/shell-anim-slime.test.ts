@@ -6,6 +6,7 @@ import {
   createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState,
 } from '../src/core/index.ts';
 import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
+import { LOW_TICKS } from '../src/shell/anim/animate.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
 import { hiddenTarget } from '../src/shell/anim/hidden-target.ts';
 import { slimeMotionFrame, slimePoseOf } from '../src/shell/anim/slime-animate.ts';
@@ -21,8 +22,8 @@ const STATUSES = Object.keys({
   neutral: 0, dash: 0, backdash: 0, air: 0, guard: 0, move: 0, hitstun: 0, blockstun: 0, launched: 0, knockdown: 0, getup: 0, thrown: 0,
   plane: 0, jumpstart: 0, crouch: 0,
 } satisfies Record<FighterStatus, 0>) as FighterStatus[];
-/** The statuses with no pose of their own yet, and the status whose clip they show. */
-const SHARED: Partial<Record<FighterStatus, FighterStatus>> = { plane: 'dash', jumpstart: 'neutral', crouch: 'neutral' };
+/** The status with no pose of its own yet, and the status whose clip it shows. */
+const SHARED: Partial<Record<FighterStatus, FighterStatus>> = { jumpstart: 'neutral' };
 
 function slime(over: Partial<FighterState> = {}): FighterState {
   const f = createGame({ seed: 1, playerFighter: 'slime' }, ctx).fighters[PLAYER];
@@ -45,25 +46,60 @@ describe('the clips of the slime', () => {
     expect(new Set(poses).size).toBe(own.length);
   });
 
-  it('show the clip of another status for the three statuses with no pose yet', () => {
+  it('show the clip of another status for the one status with no pose yet', () => {
     for (const status of STATUSES) expect(SLIME_CLIPS.status[status], status).toBe(SLIME_CLIPS.status[SHARED[status] ?? status]);
+    expect(new Set([...Object.values(SLIME_CLIPS.status), SLIME_CLIPS.planeBack]).size).toBe(STATUSES.length);
   });
 
   it('have rising frame numbers', () => {
-    for (const { motion: { name, keys } } of [...Object.values(SLIME_CLIPS.status), SLIME_CLIPS.walk, SLIME_CLIPS.guardWalk, SLIME_CLIPS.guardWalkBack]) {
+    for (const { motion: { name, keys } } of [...Object.values(SLIME_CLIPS.status), SLIME_CLIPS.walk, SLIME_CLIPS.guardWalk, SLIME_CLIPS.guardWalkBack, SLIME_CLIPS.planeBack]) {
       keys.slice(1).forEach((k, i) => expect(k.f, name).toBeGreaterThan(keys[i]?.f ?? Infinity));
     }
   });
 
   it('close each loop, also for the sway', () => {
     const states: Partial<FighterState>[] = [
-      { status: 'neutral' }, { status: 'guard' }, { vel: vel(walkSpeedX) }, { status: 'guard', vel: vel(guardSpeed) }, { status: 'guard', vel: vel(-guardSpeed) },
+      { status: 'neutral' }, { status: 'guard' }, { vel: vel(walkSpeedX) }, { status: 'guard', vel: vel(guardSpeed) }, { status: 'guard', vel: vel(-guardSpeed) }, { status: 'crouch' },
     ];
     for (const over of states) {
       const { motion } = slimeMotionFrame(slime(over), ctx);
       const round = lastFrame(motion) / 2;
       if (motion.keys.some((k) => (k.pose.body.sway ?? 0) !== 0)) expect(round % SLIME_SWAY_FRAMES, motion.name).toBe(0);
-      expect(pose({ ...over, statusTicks: 3 }), motion.name).toEqual(pose({ ...over, statusTicks: 3 + round }));
+      // The first ticks of a crouch are the way down, and not the loop.
+      const from = over.status === 'crouch' ? LOW_TICKS : 3;
+      expect(pose({ ...over, statusTicks: from }), motion.name).toEqual(pose({ ...over, statusTicks: from + round }));
+    }
+  });
+});
+
+describe('the crouch and the plane change of the slime', () => {
+  const { startupTicks, travelTicks, recoveryTicks } = ctx.content.rules.planes.change;
+  const full = startupTicks + travelTicks + recoveryTicks;
+  const change = (planeTo: number, statusTicks: number): ReturnType<typeof slimePoseOf> =>
+    pose({ status: 'plane', planeTo, statusTicks, ticksLeft: full - statusTicks, pos: { x: 50000, y: 0, z: 15000 } });
+
+  it('is flat and wide in the crouch: 55 to 65 percent of the height, and at least 15 percent wider', () => {
+    const stand = pose({ statusTicks: 0 });
+    for (let statusTicks = LOW_TICKS; statusTicks < 50; statusTicks++) {
+      const low = pose({ status: 'crouch', statusTicks });
+      expect(low.long / stand.long, String(statusTicks)).toBeGreaterThanOrEqual(0.55);
+      expect(low.long / stand.long, String(statusTicks)).toBeLessThanOrEqual(0.65);
+      // The base is the widest place of the model, so it gives the width of the picture. Each other place is wider too.
+      expect((low.wide[0] ?? 0) / (stand.wide[0] ?? 1), String(statusTicks)).toBeGreaterThanOrEqual(1.15);
+      low.wide.forEach((w, i) => expect(w, String(statusTicks)).toBeGreaterThan(stand.wide[i] ?? w));
+    }
+  });
+
+  it('stretches toward the new plane first, and then pulls its mass after it', () => {
+    const top = (s: ReturnType<typeof slimePoseOf>): number => (s.points.at(-1)?.z ?? 0) - (s.points[0]?.z ?? 0);
+    const stand = pose({ statusTicks: 0 });
+    for (const [planeTo, side] of [[2, 1], [0, -1]] as const) {
+      const first = change(planeTo, startupTicks + travelTicks / 2);
+      expect(first.long / stand.long).toBeGreaterThan(1.2);
+      expect(top(first) * side).toBeGreaterThan(0.1);
+      // It lands as a flat drop: the mass is there.
+      const last = change(planeTo, startupTicks + travelTicks + recoveryTicks / 2);
+      expect(last.long / stand.long).toBeLessThan(0.85);
     }
   });
 });

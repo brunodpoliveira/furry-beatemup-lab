@@ -6,7 +6,7 @@ import { TENTACLE_YAW } from '../rig/tentacle-poses.ts';
 import type { PlantedPose, TentacleKey, TentaclePose } from '../rig/tentacle-sampler.ts';
 import type { LegChain } from '../rig/tentacle-skeleton.ts';
 import { loop, reversed, type ClipSet, type StatusClip } from './clip.ts';
-import { w } from './pose.ts';
+import { d, w } from './pose.ts';
 import { free, R, stance, step, T, tilt, type Arms, type Legs } from './tentacle-pose.ts';
 
 type Clip = StatusClip<TentaclePose>;
@@ -182,6 +182,58 @@ const AIR: Clip = {
   },
 };
 
+// --- the crouch and the plane change ------------------------------------------------------------------------------
+// Proposal, not confirmed by Bruno. `animate.ts` brings the body from the stand to the crouch, and from the crouch to the next status.
+
+/** The core sinks between the limbs. The four legs lie wide on the floor as a star, and the two arms wait low on both sides. */
+const CROUCH_POSE = T({
+  ...stance(1.75), hips: tilt(8), grow: 0.88,
+  armL: free([0.9, 0.05, -0.6], [0.9, 0.35, 0.1], 0.85), armR: free([-0.8, 0.05, 0.6], [-0.9, 0.4, 0.1], 0.85),
+});
+const CROUCH: Clip = {
+  clock: 'loop',
+  motion: loop('tentacle crouch', [
+    { f: 0, root: R(0, -0.42), pose: CROUCH_POSE },
+    {
+      f: 24, root: R(0, -0.435), pose: {
+        ...CROUCH_POSE, grow: 0.85, armL: free([0.9, 0.05, -0.6], [0.9, 0.55, 0.1], 0.85), armR: free([-0.8, 0.05, 0.6], [-0.9, 0.2, 0.1], 0.85),
+      },
+    },
+    { f: 48, root: R(0, -0.42), pose: CROUCH_POSE },
+  ]),
+};
+
+/** All chains are the spokes of a wheel around the core. They turn with it, so the directions are in the frame of the body. */
+const SPOKES: Legs & Arms = {
+  legFL: { root: d(0.8, -0.35, 0.5), tip: d(0.3, -1, 0.2), grow: 0.62 }, legFR: { root: d(-0.8, -0.35, 0.5), tip: d(-0.3, -1, 0.2), grow: 0.62 },
+  legBL: { root: d(0.75, -0.5, -0.6), tip: d(0.9, 0.3, -0.3), grow: 0.62 }, legBR: { root: d(-0.75, -0.5, -0.6), tip: d(-0.9, 0.3, -0.3), grow: 0.62 },
+  armL: { root: d(0.6, 0.85, 0), tip: d(1, 0.2, 0), grow: 0.62, lag: 0 }, armR: { root: d(-0.6, 0.85, 0), tip: d(-1, 0.2, 0), grow: 0.62, lag: 0 },
+};
+/**
+ * It rolls to the side on its limbs, one full turn as a wheel. `side` is 1 to the front plane and -1 to the back plane.
+ * The startup of the rules is the frames 0 to 3, the travel is 3 to 11, and the recovery is 11 to 17.
+ */
+function planeRoll(side: 1 | -1): Clip {
+  /** The core turns in the depth: above 0, its top goes to the new plane. */
+  const roll = (degrees: number): Pick<TentaclePose, 'hips'> => ({ hips: [['y', -TENTACLE_YAW], ['x', degrees * side], ['y', TENTACLE_YAW]] });
+  return {
+    clock: 'span',
+    motion: {
+      name: `tentacle plane change to the ${side === 1 ? 'front' : 'back'}`,
+      keys: [
+        { f: 0, root: R(), pose: T() },
+        { f: 3, e: 'out', root: R(0, -0.26), pose: T({ ...stance(0.85), ...arms([0.2, 1], [-0.4, 1], 0.6), ...roll(-22), grow: 0.84 }) },
+        { f: 5, e: 'lin', root: R(0, -0.12), pose: T({ ...SPOKES, ...roll(80), grow: 1.04 }) },
+        { f: 7, e: 'lin', root: R(0, -0.05), pose: T({ ...SPOKES, ...roll(170) }) },
+        { f: 9, e: 'lin', root: R(0, -0.12), pose: T({ ...SPOKES, ...roll(265) }) },
+        { f: 11, e: 'lin', root: R(0, -0.24), pose: T({ ...stance(1.3), ...arms([0.6, 0.5], [0.8, 0.5], 0.7), ...roll(372), grow: 0.86 }) },
+        { f: 14, root: R(0, -0.02), pose: T({ ...roll(355), grow: 1.07 }) },
+        { f: 17, root: R(), pose: T() },
+      ],
+    },
+  };
+}
+
 // --- hits -------------------------------------------------------------------------------------------------------
 
 /** The blow throws the core back over tips that hold the floor. The arms fly to the front, and the core swings back. */
@@ -322,7 +374,7 @@ const THROWN: Clip = {
 };
 
 /** `move` shows for a move with no clip. The clips of the moves are in `tentacle-moves.ts`. */
-export const TENTACLE_CLIPS: ClipSet<TentaclePose> = {
+export const TENTACLE_CLIPS: ClipSet<TentaclePose> & { readonly planeBack: Clip } = {
   status: {
     neutral: IDLE,
     dash: DASH,
@@ -336,11 +388,12 @@ export const TENTACLE_CLIPS: ClipSet<TentaclePose> = {
     knockdown: KNOCKDOWN,
     getup: GETUP,
     thrown: THROWN,
-    // These three have no pose of their own yet.
-    plane: DASH,
+    plane: planeRoll(1),
+    // It has no pose of its own yet.
     jumpstart: IDLE,
-    crouch: IDLE,
+    crouch: CROUCH,
   },
+  planeBack: planeRoll(-1),
   walk: WALK,
   guardWalk: GUARD_WALK,
   guardWalkBack: { clock: 'loop', motion: reversed('tentacle guard walk back', GUARD_WALK.motion) },

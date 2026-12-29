@@ -4,7 +4,7 @@ import type { FighterState, StepContext } from '../../core/index.ts';
 import { BODIES } from '../rig/skeleton.ts';
 import { sampleSlime, type SlimePose, type SlimeSample } from '../rig/slime-sampler.ts';
 import { swell, type Swallowed } from '../rig/slime-swell.ts';
-import { moveFrames, planFrame, type MotionFrame } from './animate.ts';
+import { moveFrames, planFrame, sampleLow, type MotionFrame } from './animate.ts';
 import { SLIME_MOVE_CLIPS } from './slime-moves.ts';
 import { SLIME_CLIPS } from './slime-statuses.ts';
 
@@ -16,7 +16,6 @@ export const slimeMotionFrame = (f: FighterState, ctx: StepContext): MotionFrame
 
 /** `inside` is the target that the slime holds in its body, or null. */
 export function slimePoseOf(f: FighterState, ctx: StepContext, inside: Swallowed | null = null): SlimeSample {
-  const { motion, frame } = slimeMotionFrame(f, ctx);
-  const s = sampleSlime(motion, frame, BODIES[f.bodyType]);
+  const s = sampleLow(f, ctx, SLIME_CLIPS, slimeMotionFrame(f, ctx), (motion, frame) => sampleSlime(motion, frame, BODIES[f.bodyType]));
   return inside ? swell(s, inside) : s;
 }
