@@ -4,7 +4,7 @@ import {
   createGame, DUMMY, PLAYER, step,
   type Command, type FighterState, type FighterStatus, type GameState,
 } from '../src/core/index.ts';
-import { motionFrame, moveFrame, poseOf, type MoveFrame } from '../src/shell/anim/animate.ts';
+import { LOW_TICKS, lowPart, motionFrame, moveFrame, planeSide, poseOf, type MoveFrame, type PlanClips } from '../src/shell/anim/animate.ts';
 import { BEAMTECH_MOVE_CLIPS } from '../src/shell/anim/beamtech-moves.ts';
 import { BRUISER_MOVE_CLIPS } from '../src/shell/anim/bruiser-moves.ts';
 import { lastFrame, moveMotions, type MoveClip, type MoveClips } from '../src/shell/anim/clip.ts';
@@ -12,16 +12,19 @@ import { GRAPPLER_MOVE_CLIPS } from '../src/shell/anim/grappler-moves.ts';
 import { LEECH_MOVE_CLIPS } from '../src/shell/anim/leech-moves.ts';
 import { MOVE_CLIPS } from '../src/shell/anim/moves.ts';
 import { createPoseClock, type PoseClock } from '../src/shell/anim/pose-clock.ts';
-import { quadMoveFrame } from '../src/shell/anim/quad-animate.ts';
+import { quadMoveFrame, quadPoseOf } from '../src/shell/anim/quad-animate.ts';
 import { QUAD_MOVE_CLIPS } from '../src/shell/anim/quad-moves.ts';
-import { slimeMoveFrame } from '../src/shell/anim/slime-animate.ts';
+import { QUAD_CLIPS } from '../src/shell/anim/quad-statuses.ts';
+import { slimeMoveFrame, slimePoseOf } from '../src/shell/anim/slime-animate.ts';
 import { SLIME_MOVE_CLIPS } from '../src/shell/anim/slime-moves.ts';
+import { SLIME_CLIPS } from '../src/shell/anim/slime-statuses.ts';
 import { SHADOW_MOVE_CLIPS } from '../src/shell/anim/shadow-moves.ts';
-import { AIR_DASH, AIR_DASH_BACK, FLIGHT, GUARD_WALK, GUARD_WALK_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
-import { tentacleMoveFrame } from '../src/shell/anim/tentacle-animate.ts';
+import { AIR_DASH, AIR_DASH_BACK, FLIGHT, GUARD_WALK, GUARD_WALK_BACK, PLANE_BACK, STATUS_CLIPS, WALK } from '../src/shell/anim/statuses.ts';
+import { tentacleMoveFrame, tentaclePoseOf } from '../src/shell/anim/tentacle-animate.ts';
 import { TENTACLE_CALM, TENTACLE_MOVE_CLIPS } from '../src/shell/anim/tentacle-moves.ts';
+import { TENTACLE_CLIPS } from '../src/shell/anim/tentacle-statuses.ts';
 import { buttonBit } from '../src/shell/input.ts';
-import { rotate, type Vec } from '../src/shell/rig/math.ts';
+import { length, rotate, sub, type Vec } from '../src/shell/rig/math.ts';
 import { STAND } from '../src/shell/rig/poses.ts';
 import { QUAD_STAND } from '../src/shell/rig/quad-poses.ts';
 import { sampleQuad } from '../src/shell/rig/quad-sampler.ts';
@@ -31,6 +34,7 @@ import { SLIME_STAND } from '../src/shell/rig/slime-poses.ts';
 import { sampleSlime } from '../src/shell/rig/slime-sampler.ts';
 import { TENTACLE_STAND } from '../src/shell/rig/tentacle-poses.ts';
 import { sampleTentacle } from '../src/shell/rig/tentacle-sampler.ts';
+import { CHAIN_NAMES } from '../src/shell/rig/tentacle-skeleton.ts';
 import { loadContext } from '../tools/content.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
@@ -165,10 +169,9 @@ describe('the clips', () => {
     for (const status of STATUSES) expect(STATUS_CLIPS[status].motion.keys.length).toBeGreaterThan(0);
   });
 
-  it('show the stand for a crouch and a jump startup, and the dash for a plane change', () => {
-    expect(STATUS_CLIPS.crouch).toBe(STATUS_CLIPS.neutral);
+  it('show the stand for a jump startup, and a clip of its own for each other status', () => {
     expect(STATUS_CLIPS.jumpstart).toBe(STATUS_CLIPS.neutral);
-    expect(STATUS_CLIPS.plane).toBe(STATUS_CLIPS.dash);
+    expect(new Set([...Object.values(STATUS_CLIPS), PLANE_BACK]).size).toBe(STATUSES.length);
   });
 
   it.each(STYLES)('cover each move of the style $id, and no other move', ({ rig, moves }) => {
@@ -185,7 +188,7 @@ describe('the clips', () => {
 
   it('have rising frame numbers', () => {
     const motions = [
-      ...[...Object.values(STATUS_CLIPS), WALK, GUARD_WALK, GUARD_WALK_BACK, AIR_DASH, AIR_DASH_BACK].map((c) => c.motion),
+      ...[...Object.values(STATUS_CLIPS), PLANE_BACK, WALK, GUARD_WALK, GUARD_WALK_BACK, AIR_DASH, AIR_DASH_BACK].map((c) => c.motion),
       ...Object.values(FLIGHT).flatMap((row) => Object.values(row).map((c) => c.motion)),
       ...STYLES.flatMap(({ rig, moves }) => moves.flatMap((m) => rig.motionsOf(m))),
     ];
@@ -527,6 +530,282 @@ describe('the floor rule', () => {
         }
       }
     }
+  });
+});
+
+/** A body plan with its pose as points in metres, x to the front and z to the camera. The tail is not in the points. */
+interface Plan {
+  readonly id: string;
+  readonly clips: PlanClips<unknown>;
+  pointsOf(f: FighterState): Vec[];
+  /** How far the body leans to the camera. */
+  leanOf(f: FighterState): number;
+  /** The most that a point moves in one tick of a change from or to the crouch, in metres. The tip of a long arm goes the farthest. */
+  readonly step: number;
+  /** The most that a point is away from the stand at the end of a plane change. The arms of the tentacle sway on a clock of their own. */
+  readonly sway: number;
+}
+const joints = (pos: Readonly<Record<string, Vec>>): Vec[] => Object.entries(pos).filter(([j]) => !j.startsWith('tail')).map(([, p]) => p);
+const PLANS: readonly Plan[] = [
+  {
+    id: 'fox', step: 0.75, sway: 0.01,
+    clips: { status: STATUS_CLIPS, walk: WALK, guardWalk: GUARD_WALK, guardWalkBack: GUARD_WALK_BACK, planeBack: PLANE_BACK } as PlanClips<unknown>,
+    pointsOf: (f) => joints(poseOf(f, ctx).pos),
+    leanOf: (f) => { const { pos } = poseOf(f, ctx); return pos.head.z - pos.hips.z; },
+  },
+  {
+    id: 'quad', step: 0.35, sway: 0.01, clips: QUAD_CLIPS as PlanClips<unknown>,
+    pointsOf: (f) => joints(quadPoseOf(f, ctx).pos),
+    leanOf: (f) => { const { pos } = quadPoseOf(f, ctx); return pos.head.z - pos.hips.z; },
+  },
+  {
+    id: 'slime', step: 0.25, sway: 0.05, clips: SLIME_CLIPS as PlanClips<unknown>,
+    pointsOf: (f) => [...slimePoseOf(f, ctx).points],
+    leanOf: (f) => { const { points } = slimePoseOf(f, ctx); return (points.at(-1)?.z ?? 0) - (points[0]?.z ?? 0); },
+  },
+  {
+    id: 'tentacle', step: 0.7, sway: 0.3, clips: TENTACLE_CLIPS as PlanClips<unknown>,
+    pointsOf: (f) => { const s = tentaclePoseOf(f, ctx); return [s.core, ...CHAIN_NAMES.flatMap((name) => s.chains[name].points)]; },
+    leanOf: (f) => rotate({ x: 0, y: 1, z: 0 }, tentaclePoseOf(f, ctx).rot).z,
+  },
+];
+const playerOf = (s: GameState): FighterState => {
+  const f = s.fighters[PLAYER];
+  if (!f) throw new Error('no player');
+  return f;
+};
+/** The held stick and buttons for a number of ticks. */
+type Hold = readonly [ticks: number, x: -1 | 0 | 1, z: -1 | 0 | 1, ...buttons: Parameters<typeof buttonBit>[0][]];
+/** Plays the holds with one fighter, and gives the player of each tick. The dummy stands far away, or `near` metres in front. */
+function playPlan(id: string, holds: readonly Hold[], prepare: (s: GameState) => void = () => {}): GameState[] {
+  let state = createGame({ seed: 1, playerFighter: id }, ctx);
+  const dummy = state.fighters[DUMMY];
+  if (dummy) dummy.pos.x = playerOf(state).pos.x + 60000;
+  prepare(state);
+  return holds.flatMap(([ticks, x, z, ...buttons]) => range(1, ticks).map(() => {
+    const held: Command = { kind: 'input', fighter: PLAYER, x, z, buttons: buttons.reduce((mask, b) => mask | buttonBit(b), 0) };
+    return (state = step(state, [held], ctx).state);
+  }));
+}
+/** The most that a part of the body moves from one state to the next one. The place of the fighter does not count. */
+function moved(plan: Plan, a: FighterState, b: FighterState): number {
+  const [p, q] = [plan.pointsOf(a), plan.pointsOf(b)];
+  return Math.max(...p.map((v, i) => length(sub(q[i] ?? v, v))));
+}
+const PLANE_RULE = ctx.content.rules.planes.change;
+const PLANE_TICKS = PLANE_RULE.startupTicks + PLANE_RULE.travelTicks + PLANE_RULE.recoveryTicks;
+
+describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan) => {
+  const make = (over: Partial<FighterState> = {}): FighterState => ({ ...playerOf(createGame({ seed: 1, playerFighter: plan.id }, ctx)), pos: { x: 50000, y: 0, z: 15000 }, ...over });
+
+  it('goes down in 4 ticks from the stand, and stays down', () => {
+    const down = playPlan(plan.id, [[20, 0, 0], [60, 0, 1]]).map(playerOf).filter((f) => f.status === 'crouch');
+    expect(down.length).toBeGreaterThan(50);
+    expect(LOW_TICKS).toBeGreaterThanOrEqual(3);
+    expect(LOW_TICKS).toBeLessThanOrEqual(5);
+    expect(down.slice(0, 6).map((f) => lowPart(f, ctx))).toEqual([0.25, 0.5, 0.75, 1, 1, 1]);
+    expect(new Set(down.slice(4).map((f) => lowPart(f, ctx)))).toEqual(new Set([1]));
+    // The held pose is a closed loop.
+    const round = lastFrame(plan.clips.status.crouch.motion) / 2;
+    expect(moved(plan, make({ status: 'crouch', statusTicks: 5 }), make({ status: 'crouch', statusTicks: 5 + round }))).toBeLessThan(1e-9);
+    const top = (f: FighterState): number => Math.max(...plan.pointsOf(f).map((p) => p.y));
+    const heights = down.slice(0, 4).map(top);
+    heights.slice(1).forEach((h, i) => expect(h).toBeLessThan(heights[i] ?? 0));
+    for (const f of down.slice(4)) expect(top(f)).toBeLessThan(0.75 * top(make()));
+  });
+
+  it('starts the next status from the low pose, with no jump of a part', () => {
+    const next: Readonly<Record<string, Hold>> = {
+      neutral: [12, 0, 0], guard: [12, 0, 0, 'guard'], air: [12, 0, 0, 'jump'], plane: [12, 0, 0, 'plane-front'], move: [12, 0, 0, 'lp'],
+    };
+    for (const [status, hold] of Object.entries(next)) {
+      const fs = playPlan(plan.id, [[20, 0, 0], [30, 0, 1], hold]).map(playerOf);
+      const first = fs.findIndex((f, i) => i >= 50 && f.status === status);
+      expect(first, status).toBeGreaterThan(0);
+      const [low, now] = [fs[first - 1], fs[first]] as [FighterState, FighterState];
+      expect(low.status, status).toBe('crouch');
+      expect(lowPart(now, ctx), status).toBeGreaterThan(0.5);
+      // The same tick with no history shows the clip with no way out of the crouch.
+      const cut = moved(plan, low, { ...now, input: { ...now.input, history: [] } });
+      expect(moved(plan, low, now), status).toBeLessThan(0.65 * cut);
+      // The travel of a plane change starts after its startup, and it is a jump of its own.
+      for (const i of range(first - 1, first + (status === 'plane' ? PLANE_RULE.startupTicks - 2 : LOW_TICKS))) {
+        expect(moved(plan, fs[i] as FighterState, fs[i + 1] as FighterState), `${status} ${i - first}`).toBeLessThan(plan.step);
+      }
+    }
+  });
+
+  it('goes through the crouch of a quarter circle into the special with no jump of a part', () => {
+    const fs = playPlan(plan.id, [[20, 0, 0], [4, 0, 1], [3, 1, 1], [3, 1, 0], [20, 1, 0, 'lp']]).map(playerOf);
+    const special = fs.findIndex((f) => f.status === 'move');
+    expect(ctx.moveById.get(fs[special]?.move?.moveId ?? '')?.input.motion).toBe('qcf');
+    expect(fs.slice(20, special).some((f) => f.status === 'crouch')).toBe(true);
+    for (const i of range(20, special + 1)) expect(moved(plan, fs[i - 1] as FighterState, fs[i] as FighterState), String(i)).toBeLessThan(plan.step);
+  });
+
+  it.each(['manual', 'easy'] as const)('starts from the low pose also after a move, a jump and a plane change, with the input mode %s', (inputMode) => {
+    const before: Readonly<Record<string, readonly Hold[]>> = {
+      move: [[3, 0, 0, 'lp'], [70, 0, 1]], jump: [[3, 0, 0, 'jump'], [80, 0, 1]], plane: [[3, 0, 0, 'plane-front'], [40, 0, 1]], walk: [[30, 1, 0], [20, 0, 1]],
+    };
+    for (const [name, holds] of Object.entries(before)) {
+      const fs = playPlan(plan.id, [[20, 0, 0], ...holds, [10, 0, 0]], (s) => { playerOf(s).inputMode = inputMode; }).map(playerOf);
+      const up = fs.slice(-10);
+      expect(fs.at(-11)?.status, name).toBe('crouch');
+      expect(up.slice(0, 5).map((f) => lowPart(f, ctx)), name).toEqual([0.75, 0.5, 0.25, 0, 0]);
+      // The way down starts from the stand.
+      const down = fs.findLastIndex((f, i) => f.status === 'crouch' && fs[i - 1]?.status !== 'crouch');
+      expect(lowPart(fs[down] as FighterState, ctx), name).toBe(0.25);
+    }
+  });
+
+  it('starts from the low pose also after an attack that hit: its hit stop is no hit on this fighter', () => {
+    const fs = playPlan(plan.id, [[20, 0, 0], [3, 0, 0, 'lp'], [60, 0, 0], [20, 0, 1], [10, 0, 0]], (s) => {
+      const dummy = s.fighters[DUMMY];
+      if (dummy) dummy.pos.x = playerOf(s).pos.x + 9000;
+    }).map(playerOf);
+    expect(fs.at(-1)?.input.stopTicks).toBeGreaterThan(0);
+    expect(fs.at(-11)?.status).toBe('crouch');
+    expect(fs.slice(-10, -5).map((f) => lowPart(f, ctx))).toEqual([0.75, 0.5, 0.25, 0, 0]);
+  });
+
+  it('shows no low start when a move ends and the stick left Down before that', () => {
+    for (const release of range(1, 30)) {
+      const fs = playPlan(plan.id, [[20, 0, 0], [20, 0, 1], [release, 0, 1, 'lp'], [60, 0, 0]]).map(playerOf);
+      const ended = fs.findIndex((f, i) => i > 0 && f.status === 'neutral' && fs[i - 1]?.status === 'move');
+      if (ended > 0) expect(lowPart(fs[ended] as FighterState, ctx), String(release)).toBe(0);
+    }
+  });
+
+  it.each(['manual', 'easy'] as const)('never shows a low start after a status that was not low, with the input mode %s', (inputMode) => {
+    // The true answer comes from the status of each tick. The pose has only the state of now, and in doubt it says 0.
+    let seed = 7;
+    const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+    const buttons = ['lp', 'hk', 'jump', 'guard', 'plane-front', 'plane-back'] as const;
+    const holds = range(1, 260).map((): Hold => {
+      const button = buttons[random(24)];
+      return [1 + random(40),([0, 0, 1, -1] as const)[random(4)] ?? 0, ([1, 1, 0, 1, -1] as const)[random(5)] ?? 0, ...(button ? [button] : [])];
+    });
+    const fs = playPlan(plan.id, holds, (s) => {
+      const dummy = s.fighters[DUMMY];
+      if (dummy) dummy.pos.x = playerOf(s).pos.x + 9000;
+      playerOf(s).inputMode = inputMode;
+    }).map(playerOf);
+    let start = 0;
+    let known = 0;
+    let right = 0;
+    fs.slice(1).forEach((f, i) => {
+      const before = fs[i] as FighterState;
+      if (f.status !== before.status || f.statusTicks < before.statusTicks) {
+        const part = Math.min(1, before.statusTicks / LOW_TICKS);
+        start = before.status === 'crouch' ? Math.min(1, start + part) : start * (1 - part);
+      }
+      const ticks = f.statusTicks;
+      const truth = f.status === 'crouch' ? Math.min(1, start + ticks / LOW_TICKS) : start * Math.max(0, 1 - ticks / LOW_TICKS);
+      const shown = lowPart(f, ctx);
+      expect(shown, `tick ${i + 1}, ${before.status} to ${f.status}`).toBeLessThanOrEqual(truth + 1e-9);
+      if (ticks < LOW_TICKS && start > 0 && f.status !== 'move') {
+        known += 1;
+        if (Math.abs(shown - truth) < 1e-9) right += 1;
+      }
+    });
+    expect(known).toBeGreaterThan(40);
+    // The random presses overlap much more than those of a player, and they still leave the doubt in less than each second case.
+    expect(right / known).toBeGreaterThan(0.5);
+  });
+
+  it('shows the exact first active pose of a move from the crouch, and a hit at once', () => {
+    const fs = playPlan(plan.id, [[20, 0, 0], [30, 0, 1], [30, 0, 0, 'lp']]).map(playerOf);
+    const active = fs.filter((f) => f.move && f.move.frame > (ctx.moveById.get(f.move.moveId)?.startup ?? Infinity));
+    expect(active.length).toBeGreaterThan(0);
+    for (const f of active) expect(lowPart(f, ctx)).toBe(0);
+    const crouch = fs[45] as FighterState;
+    expect(lowPart({ ...crouch, status: 'hitstun', statusTicks: 1, ticksLeft: 12 }, ctx)).toBe(0);
+  });
+
+  it('winds up, travels and settles on the ticks of the rule, and ends in the stand', () => {
+    const marks = [0, PLANE_RULE.startupTicks, PLANE_RULE.startupTicks + PLANE_RULE.travelTicks, PLANE_TICKS];
+    for (const { motion, clock } of [plan.clips.status.plane, plan.clips.planeBack]) {
+      expect(clock).toBe('span');
+      const frames = motion.keys.map((k) => k.f);
+      expect(frames).toEqual(expect.arrayContaining(marks));
+      expect(frames.at(-1)).toBe(PLANE_TICKS);
+      // A pose between the start and the end of the travel is the loud one.
+      expect(frames.some((f) => f > (marks[1] ?? 0) && f < (marks[2] ?? 0))).toBe(true);
+    }
+    for (const planeTo of [0, 2]) {
+      const end = make({ status: 'plane', statusTicks: PLANE_TICKS, ticksLeft: 0, planeTo, pos: { x: 50000, y: 0, z: planeTo ? 25000 : 5000 } });
+      expect(moved(plan, end, make({ statusTicks: 0 })), String(planeTo)).toBeLessThan(plan.sway);
+    }
+  });
+
+  it('leans to the plane that it goes to, for both facings and for each way between the planes', () => {
+    const { zTmm } = ctx.content.rules.planes;
+    const middle = PLANE_RULE.startupTicks + 2;
+    for (const facing of [1, -1] as const) {
+      for (const [from, button, side] of [[1, 'plane-front', 1], [1, 'plane-back', -1], [0, 'plane-front', 1], [2, 'plane-back', -1]] as const) {
+        const fs = playPlan(plan.id, [[5, 0, 0], [3, 0, 0, button], [30, 0, 0]], (s) => {
+          const [me, dummy] = s.fighters;
+          if (!me || !dummy) throw new Error('no fighters');
+          me.pos.z = zTmm[from] ?? 0;
+          me.facing = facing;
+          dummy.pos.x = me.pos.x + 60000 * facing;
+        }).map(playerOf).filter((f) => f.status === 'plane');
+        const name = `${button} from ${from}, facing ${facing}`;
+        expect(fs.length, name).toBeGreaterThanOrEqual(PLANE_TICKS - 1);
+        // The side is the same on each tick, also in the recovery on the middle plane.
+        expect(new Set(fs.map((f) => planeSide(f, ctx))), name).toEqual(new Set([side]));
+        expect(plan.leanOf(fs[middle - 1] as FighterState) * side, name).toBeGreaterThan(0.08);
+      }
+    }
+  });
+
+  it('puts no part more than 0.02 m under the floor', () => {
+    const states: FighterState[] = [
+      ...range(1, 60).map((statusTicks) => make({ status: 'crouch', statusTicks })),
+      ...[0, 2].flatMap((planeTo) => range(1, PLANE_TICKS).map((t) => make({ status: 'plane', statusTicks: t, ticksLeft: PLANE_TICKS - t, planeTo }))),
+    ];
+    // The skin of the biped is 0.05 m under its ankle in the stand, and that is its floor. The other bodies have the floor at 0.
+    // The paws of the quadruped bend, so `shell-anim-quad.test.ts` checks the vertices of its model.
+    const stand = make({ statusTicks: 0 });
+    const floor = plan.id === 'fox' ? Math.min(poseOf(stand, ctx).pos.footL.y, poseOf(stand, ctx).pos.footR.y) - 0.05 : 0;
+    if (plan.id === 'quad') return;
+    for (const f of states) expect(Math.min(...plan.pointsOf(f).map((p) => p.y)), `${f.status} ${f.planeTo} ${f.statusTicks}`).toBeGreaterThan(floor - 0.02);
+  });
+
+  it('shows a new pose on each second tick (the look rule L21)', () => {
+    const states = playPlan(plan.id, [[20, 0, 0], [12, 0, 1], [3, 0, 0, 'plane-front'], [20, 0, 0]]);
+    const clock = createPoseClock(true);
+    const shown = states.map((s) => { clock.note(s); return playerOf(clock.shown(s, PLAYER)); });
+    for (const status of ['crouch', 'plane'] as const) {
+      const ticks = states.flatMap((s, i) => (playerOf(s).status === status ? [i] : []));
+      expect(ticks.length).toBeGreaterThan(8);
+      ticks.forEach((i, tick) => expect(plan.pointsOf(shown[i] as FighterState), `${status} ${tick}`).toEqual(plan.pointsOf(playerOf(states[i - (tick % 2)] as GameState))));
+    }
+  });
+});
+
+describe('the crouch of the biped', () => {
+  it('has the top of the head at 57 to 67 percent of the stand, inside its box, with one hand near the floor', () => {
+    const top = (over: Partial<FighterState>): number => poseOf(fighter(over), ctx).pos.headTop.y;
+    const { boxes } = ctx.content.fighters.find((x) => x.id === 'fox') ?? {};
+    for (const statusTicks of range(LOW_TICKS, 60)) {
+      const over = { status: 'crouch', statusTicks } as const;
+      const part = top(over) / top({ statusTicks: 0 });
+      expect(part, String(statusTicks)).toBeGreaterThanOrEqual(0.57);
+      expect(part, String(statusTicks)).toBeLessThanOrEqual(0.67);
+      expect(top(over)).toBeLessThan(((boxes?.crouch?.h ?? 0) / 10000) * 1.1);
+      const { pos } = poseOf(fighter(over), ctx);
+      expect(Math.min(pos.handEndL.y, pos.handEndR.y)).toBeLessThan(0.2);
+      // Both feet hold the floor.
+      expect(Math.max(pos.toeL.y, pos.toeR.y)).toBeLessThan(0.05);
+    }
+  });
+
+  it('holds the exact first pose of a hyper in its freeze, also from the crouch', () => {
+    const states = playPlan('fox', [[20, 0, 0], [4, 0, 1], [3, 1, 1], [1, 1, 0], [40, 0, 0, 'lp', 'mp']], fullMeter);
+    const frozen = states.filter((s) => s.freeze > 0).map(playerOf);
+    expect(frozen.length).toBeGreaterThan(10);
+    for (const f of frozen) expect(lowPart(f, ctx)).toBe(0);
   });
 });
 

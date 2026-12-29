@@ -4,6 +4,7 @@ import type { Move } from '../src/content/schema.ts';
 import { movementOf } from '../src/core/context.ts';
 import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState } from '../src/core/index.ts';
 import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
+import { LOW_TICKS } from '../src/shell/anim/animate.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
 import { tentacleMotionFrame, tentaclePoseOf } from '../src/shell/anim/tentacle-animate.ts';
 import { TENTACLE_CLIPS } from '../src/shell/anim/tentacle-statuses.ts';
@@ -19,8 +20,8 @@ const STATUSES = Object.keys({
   neutral: 0, dash: 0, backdash: 0, air: 0, guard: 0, move: 0, hitstun: 0, blockstun: 0, launched: 0, knockdown: 0, getup: 0, thrown: 0,
   plane: 0, jumpstart: 0, crouch: 0,
 } satisfies Record<FighterStatus, 0>) as FighterStatus[];
-/** The statuses with no pose of their own yet, and the status whose clip they show. */
-const SHARED: Partial<Record<FighterStatus, FighterStatus>> = { plane: 'dash', jumpstart: 'neutral', crouch: 'neutral' };
+/** The status with no pose of its own yet, and the status whose clip it shows. */
+const SHARED: Partial<Record<FighterStatus, FighterStatus>> = { jumpstart: 'neutral' };
 
 function tentacle(over: Partial<FighterState> = {}): FighterState {
   const f = createGame({ seed: 1, playerFighter: 'tentacle' }, ctx).fighters[PLAYER];
@@ -46,27 +47,67 @@ describe('the clips of the tentacle creature', () => {
     expect(new Set(poses).size).toBe(own.length);
   });
 
-  it('show the clip of another status for the three statuses with no pose yet', () => {
+  it('show the clip of another status for the one status with no pose yet', () => {
     for (const status of STATUSES) expect(TENTACLE_CLIPS.status[status], status).toBe(TENTACLE_CLIPS.status[SHARED[status] ?? status]);
+    expect(new Set([...Object.values(TENTACLE_CLIPS.status), TENTACLE_CLIPS.planeBack]).size).toBe(STATUSES.length);
   });
 
   it('have rising frame numbers', () => {
-    const { status, walk, guardWalk, guardWalkBack } = TENTACLE_CLIPS;
-    for (const { motion: { name, keys } } of [...Object.values(status), walk, guardWalk, guardWalkBack]) {
+    const { status, walk, guardWalk, guardWalkBack, planeBack } = TENTACLE_CLIPS;
+    for (const { motion: { name, keys } } of [...Object.values(status), walk, guardWalk, guardWalkBack, planeBack]) {
       keys.slice(1).forEach((k, i) => expect(k.f, name).toBeGreaterThan(keys[i]?.f ?? Infinity));
     }
   });
 
   it('close each loop, also for the sway of the arms', () => {
     const states: Partial<FighterState>[] = [
-      { status: 'neutral' }, { status: 'guard' }, { vel: vel(walkSpeedX) }, { status: 'guard', vel: vel(guardSpeed) }, { status: 'guard', vel: vel(-guardSpeed) },
+      { status: 'neutral' }, { status: 'guard' }, { vel: vel(walkSpeedX) }, { status: 'guard', vel: vel(guardSpeed) }, { status: 'guard', vel: vel(-guardSpeed) }, { status: 'crouch' },
     ];
     for (const over of states) {
       const { motion } = tentacleMotionFrame(tentacle(over), ctx);
       const round = lastFrame(motion) / 2;
       const sways = motion.keys.some(({ pose: p }) => [p.armL, p.armR].some((arm) => 'sway' in arm && arm.sway !== 0));
       if (sways) expect(round % TENTACLE_SWAY_FRAMES, motion.name).toBe(0);
-      expect(pose({ ...over, statusTicks: 3 }), motion.name).toEqual(pose({ ...over, statusTicks: 3 + round }));
+      // The first ticks of a crouch are the way down, and not the loop.
+      const from = over.status === 'crouch' ? LOW_TICKS : 3;
+      expect(pose({ ...over, statusTicks: from }), motion.name).toEqual(pose({ ...over, statusTicks: from + round }));
+    }
+  });
+});
+
+describe('the crouch and the plane change of the tentacle creature', () => {
+  const { startupTicks, travelTicks, recoveryTicks } = ctx.content.rules.planes.change;
+  const full = startupTicks + travelTicks + recoveryTicks;
+
+  it('sinks its core between its limbs, spreads them on the floor, and stays in its crouch box', () => {
+    const height = (ctx.content.fighters.find((x) => x.id === 'tentacle')?.boxes.crouch?.h ?? 0) / 10000;
+    const stand = pose({ statusTicks: 0 });
+    const spread = (s: Shown): number => tipOf(s, 'legFR').x - tipOf(s, 'legBR').x;
+    for (let statusTicks = LOW_TICKS; statusTicks < 60; statusTicks++) {
+      const low = pose({ status: 'crouch', statusTicks });
+      expect(low.core.y).toBeLessThan(0.55 * stand.core.y);
+      expect(spread(low)).toBeGreaterThan(1.3 * spread(stand));
+      for (const leg of LEG_NAMES) expect(tipOf(low, leg).y, leg).toBeLessThan(0.08);
+      // The core is a ball with a radius of 0.3 m, and a limb can bend over it.
+      const top = Math.max(low.core.y + 0.3 * low.coreScale[1], ...CHAIN_NAMES.flatMap((name) => low.chains[name].points.map((p) => p.y)));
+      expect(top, String(statusTicks)).toBeLessThan(height * 1.1);
+    }
+  });
+
+  it('rolls one full turn to the side of the new plane, on limbs that stay over the floor', () => {
+    for (const [planeTo, side] of [[2, 1], [0, -1]] as const) {
+      let turned = 0;
+      let last = 0;
+      for (let statusTicks = 1; statusTicks <= full; statusTicks++) {
+        const s = pose({ status: 'plane', planeTo, statusTicks, ticksLeft: full - statusTicks, pos: { x: 50000, y: 0, z: 15000 } });
+        const top = rotate({ x: 0, y: 1, z: 0 }, s.rot);
+        const angle = Math.atan2(top.z * side, top.y);
+        // The turn from the last tick, between -180 and 180 degrees.
+        turned += Math.atan2(Math.sin(angle - last), Math.cos(angle - last));
+        last = angle;
+        for (const name of CHAIN_NAMES) for (const p of s.chains[name].points) expect(p.y, `${planeTo} ${statusTicks} ${name}`).toBeGreaterThan(-0.02);
+      }
+      expect(turned / (2 * Math.PI), String(planeTo)).toBeCloseTo(1, 2);
     }
   });
 });

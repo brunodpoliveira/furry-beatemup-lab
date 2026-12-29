@@ -124,6 +124,44 @@ const AIR: Clip = {
   },
 };
 
+// --- the crouch and the plane change ------------------------------------------------------------------------------
+// Proposal, not confirmed by Bruno. `animate.ts` brings the body from the stand to the crouch, and from the crouch to the next status.
+
+/** A flat, wide drop with a thick rim on the floor. The top pushes forward a little, so the face looks at the opponent. */
+const CROUCH_POSE = S({ body: lean(0.06, 0.2), grow: 0.6, fat: 1.24, base: 1.34, top: 0.92 });
+const CROUCH: Clip = {
+  clock: 'loop',
+  motion: loop('slime crouch', [
+    { f: 0, root: R(), pose: CROUCH_POSE },
+    { f: 18, root: R(), pose: { ...CROUCH_POSE, grow: 0.575, fat: 1.27, base: 1.37 } },
+    { f: 36, root: R(), pose: CROUCH_POSE },
+  ]),
+};
+
+/**
+ * It throws its top to the new plane, and then it pulls its mass after it. `side` is 1 to the front plane and -1 to the back plane.
+ * The startup of the rules is the frames 0 to 3, the travel is 3 to 11, and the recovery is 11 to 17.
+ */
+function planePull(side: 1 | -1): Clip {
+  /** The body leans in the depth: the part to the new plane for one part up, at the base and at the top. */
+  const reach = (root: number, tip: number): SlimePose['body'] => ({ root: w(0.1, 1, root * side), tip: w(0.1, 1, tip * side) });
+  const yaw = (degrees: number): number => SLIME_YAW - degrees * side;
+  return {
+    clock: 'span',
+    motion: {
+      name: `slime plane change to the ${side === 1 ? 'front' : 'back'}`,
+      keys: [
+        { f: 0, root: R(), pose: S() },
+        { f: 3, e: 'out', root: R(0, 0, yaw(-14)), pose: S({ body: reach(-0.3, -0.7), grow: 0.62, base: 1.26 }) },
+        { f: 7, e: 'out', root: R(0, 0, yaw(34)), pose: S({ body: reach(0.6, 1.1), grow: 1.62, fat: 0.8, base: 1, top: 1.2 }) },
+        { f: 11, root: R(0, 0, yaw(24)), pose: S({ body: reach(0.35, 1.5), grow: 0.86, fat: 1.14, base: 0.72, top: 1.25 }) },
+        { f: 14, root: R(0, 0, yaw(6)), pose: S({ body: reach(-0.1, -0.3), grow: 0.74, base: 1.2 }) },
+        { f: 17, root: R(), pose: S() },
+      ],
+    },
+  };
+}
+
 // --- hits -------------------------------------------------------------------------------------------------------
 
 /** The blow bends the body far back over a base that holds the floor. The body swings to the front, and then it stands. */
@@ -212,7 +250,7 @@ const THROWN: Clip = {
 };
 
 /** `move` shows only for a move with no clip. The clips of the moves are in `slime-moves.ts`. */
-export const SLIME_CLIPS: ClipSet<SlimePose> = {
+export const SLIME_CLIPS: ClipSet<SlimePose> & { readonly planeBack: Clip } = {
   status: {
     neutral: IDLE,
     dash: DASH,
@@ -226,11 +264,12 @@ export const SLIME_CLIPS: ClipSet<SlimePose> = {
     knockdown: KNOCKDOWN,
     getup: GETUP,
     thrown: THROWN,
-    // These three have no pose of their own yet.
-    plane: DASH,
+    plane: planePull(1),
+    // It has no pose of its own yet.
     jumpstart: IDLE,
-    crouch: IDLE,
+    crouch: CROUCH,
   },
+  planeBack: planePull(-1),
   walk: WALK,
   guardWalk: GUARD_WALK,
   guardWalkBack: { clock: 'loop', motion: reversed('slime guard walk back', GUARD_WALK.motion) },
