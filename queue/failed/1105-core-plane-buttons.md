@@ -21,8 +21,8 @@ owns:
   - src/shell/training-settings.ts
   - tests/shell-training-settings.test.ts
   - tests/*.test.ts
-depends: [1101-core-plane-contract]
-merge: authorized
+depends:
+  - 1101-core-plane-contract
 timeout_min: 120
 proof:
   - pnpm verify
@@ -30,6 +30,8 @@ proof:
   - pnpm fb content-check
   - pnpm fb run training-keys --seed 1
   - pnpm fb arcade --seeds 1..5
+merge: authorized
+requeued: 1
 ---
 
 ## Goal
@@ -40,7 +42,11 @@ The input has two new buttons, `plane-back` and `plane-front`, with the keys `Q`
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The PC restarted during the first run, after its pictures and in the middle of its verify. The work was not committed, and no verify result is there.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts e89b2ac`. It writes the 20 files of the commit `e89b2ac`, and it names each file that has a newer change in `main`.
+- Then read `git show e89b2ac` and compare it with each acceptance item. Finish what is missing. Do not design the finished parts again.
+- Then run each proof command again, and write the full report. The old pictures are in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1105-core-plane-buttons/shots/`.
+- Start from `main`. The command above is the one way to bring the old work back.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as the two tasks `6` and `10`, and the sections before it give each rule and each table.
 - For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`.
 - The task `1101-core-plane-contract` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1101-core-plane-contract/` (the newest folder, `builder-report.md`).
@@ -112,3 +118,11 @@ Part 2 (task 10 of the design text):
 - The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions
+
+## Runner report (2026-12-29T17:52:47.324Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: partial
+- Run folder: runs/task-1105-core-plane-buttons/20261229-143624
+- Time: 16.4 min. Tokens: 2.44 M.
+- The branch task/1105-core-plane-buttons stays for review.
