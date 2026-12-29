@@ -132,11 +132,12 @@ describe('the 17 ticks of a plane change', () => {
 
 describe('the inputs in a plane change', () => {
   it('does not walk or turn with the stick, and does both on tick 18', () => {
-    const sim = new Sim().hold({ x: -1, z: -1, buttons: ['plane-front'] }).hold({ x: -1, z: -1 }, 16);
+    // The stick is at Down, because Up is a jump press (tests/core-up-jump.test.ts).
+    const sim = new Sim().hold({ x: -1, z: 1, buttons: ['plane-front'] }).hold({ x: -1, z: 1 }, 16);
     const start = sim.trace[0]!;
     expect(sim.trace.every((f) => f.pos.x === start.pos.x && f.facing === start.facing)).toBe(true);
     expect(sim.player.pos.z).toBe(25000);
-    sim.hold({ x: -1, z: -1 });
+    sim.hold({ x: -1, z: 1 });
     expect(sim.player).toMatchObject({ status: 'neutral', facing: -1, pos: { x: start.pos.x - 400, z: 25000 } });
   });
 

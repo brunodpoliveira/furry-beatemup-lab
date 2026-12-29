@@ -550,11 +550,14 @@ describe('grappler in play: the command grab (sections 5.1 and 5.2 of the design
     expectMiss(sim, 'deadfall-drop-l');
   });
 
-  /** The stick of a player, and the light punch at the end. The stick does not follow the facing. */
+  /**
+   * The stick of a player, and the light punch at the end. The stick does not follow the facing.
+   * With no GRD, the punch comes on the tick of the last place, because a free fighter jumps from a push to Up.
+   */
   function stick(sim: Sim, lock: readonly Button[], places: readonly (readonly [Sign, Sign])[]): void {
     const hold = ([x, z]: readonly [Sign, Sign], buttons: readonly Button[]): void =>
       sim.tick(2, [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask([...lock, ...buttons]) }]);
-    for (const place of places) hold(place, []);
+    for (const place of lock.includes('guard') ? places : places.slice(0, -1)) hold(place, []);
     hold(places.at(-1)!, ['lp']);
     sim.press();
     sim.settle();
