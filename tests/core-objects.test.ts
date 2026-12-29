@@ -313,7 +313,8 @@ describe('the combo of the slice', () => {
     const hits = sim.all('hit');
     expect(hits.slice(0, 3).map((e) => [e.detail.moveId, e.detail.damage])).toEqual([['t-jab', 30], ['t-shot', 70], ['t-beam', 19]]);
     expect(hits.map((e) => e.detail.comboHits)).toEqual(Array.from({ length: 19 }, (_, i) => i + 1));
-    expect(hits.at(-1)!.detail.scalePermille).toBe(rules.hit.scaleMinPermille);
+    // Two hits come before the beam, so each hit of the hyper has the scale of hit 3.
+    expect(hits.slice(2).map((e) => e.detail.scalePermille)).toEqual(Array.from({ length: 17 }, () => 1000 - rules.hit.scaleStepPermille));
     expect(sim.one('combo_ended').detail).toEqual({
       target: DUMMY, hits: 19, damage: hits.reduce((sum, e) => sum + (e.detail.damage as number), 0),
     });

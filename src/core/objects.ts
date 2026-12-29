@@ -32,7 +32,7 @@ export function spawnObject(state: GameState, owner: FighterState, move: Move, _
 
 /**
  * Each tick: projectiles fly and end at a hit, a wall, the floor or the end of their life. A beam stays with its owner,
- * hits every `hitEveryTicks`, and ends with the active frames or when its owner leaves the move.
+ * hits every `hitEveryTicks`, and ends with the active frames or when its owner leaves the move. It waits in a hit stop of its owner.
  * Each hit goes through `applyHit` of hits.ts. An object moves and hits on the tick that makes it too.
  */
 export function objectsTick(state: GameState, ctx: StepContext, events: GameEvent[]): void {
@@ -75,8 +75,11 @@ function beamTick(state: GameState, b: BeamState, ctx: StepContext, events: Game
   const { owner, move } = source(state, b, ctx);
   if (!move.beam) throw new Error(`the move "${move.id}" has no beam data`);
   const { box, hit, hitEveryTicks } = move.beam;
-  const cast = castOf(owner, move, move.active - b.ticksLeft);
-  if (!cast) return 'owner_hit';
+  const age = move.active - b.ticksLeft;
+  const cast = castOf(owner, move, age);
+  // Armor keeps the move of the owner and still gives the hit stop. Then the owner plays no frame, so it is one frame behind the
+  // beam. The beam waits with it: no hit, and no count.
+  if (!cast) return castOf(owner, move, age - 1) ? null : 'owner_hit';
   // The rhythm does not depend on a target: a beam that touches nobody counts on.
   if (b.nextHitIn === 0) {
     hitAll(state, owner, move, hit, hitBox(box, hit, owner.pos, owner.facing, bodyScale(owner, ctx)), owner.pos.x, cast, ctx, events, drains);

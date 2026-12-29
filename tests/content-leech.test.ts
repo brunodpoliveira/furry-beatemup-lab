@@ -569,13 +569,13 @@ describe('leech in play: the drain (section 5.1 of the design)', () => {
     expect([sim.f.meter, sim.dummy.meter]).toEqual([3 * gain.medium + 120, BAR - 120]);
   });
 
-  it('lean season alone: 8 hits, 197 damage and 46 health', () => {
+  it('lean season alone: 8 hits, 290 damage and 69 health', () => {
     const sim = new Sim().hurt(BAR);
     sim.input(move('lean-season-l'));
     sim.settle();
-    expect(sim.hits().map((h) => h[1])).toEqual([30, 30, 27, 24, 21, 18, 15, 32]);
-    expect(sim.combos()).toEqual([[8, 197]]);
-    expect(sim.f.health).toBe(546);
+    expect(sim.hits().map((h) => h[1])).toEqual([30, 30, 30, 30, 30, 30, 30, 80]);
+    expect(sim.combos()).toEqual([[8, 290]]);
+    expect(sim.f.health).toBe(569);
     expect(sim.f.meter).toBe(0);
   });
 
@@ -832,7 +832,7 @@ describe('leech in play: the combos (section 6 of the design)', () => {
     expect(sim.started().at(-1)).toBe('sheepskin-h');
   });
 
-  it.each(LATE)('combo 3, the lunge into the hyper: 15 hits, 377 damage and 27 health, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 3, the lunge into the hyper: 15 hits, 432 damage and 37 health, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).hurt(BAR);
     sim.chain(chainIds, late);
     cancelInto(sim, move('hunger-lunge-l'), late);
@@ -841,8 +841,8 @@ describe('leech in play: the combos (section 6 of the design)', () => {
     for (const [x, z] of STEPS['qcf-qcf']!) sim.hold(x, z, []);
     sim.tick(late);
     sim.finish(move('lean-season-l'));
-    expectCombo(sim, [...chainIds, 'hunger-lunge-l', ...times(8, 'lean-season-l')], [30, 35, 45, 44, 56, 57, 20, 12, 9, 9, 9, 9, 9, 9, 24], 377);
-    expect(sim.f.health).toBe(527);
+    expectCombo(sim, [...chainIds, 'hunger-lunge-l', ...times(8, 'lean-season-l')], [30, 35, 45, 44, 56, 57, 20, 15, 15, 15, 15, 15, 15, 15, 40], 432);
+    expect(sim.f.health).toBe(537);
   });
 
   it.each(LATE)('the air route: 9 hits and 306 damage, with the spike and the bounce, each press %i ticks late', (late) => {

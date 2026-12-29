@@ -196,6 +196,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | cancels | The list of moves or move groups that can cancel this move, and the window |
 | input | The buttons, and the motion if any |
 | meter | Meter gain on hit, on guard and on whiff. Meter cost for a hyper. |
+| `endsOnGuard` | PROPOSED: a guarded hit ends the active frames (see "The contact of a hyper"). Only for a strike or a rush. |
 | armor (optional) | PROPOSED: frames in which the move takes some hits with no interrupt (see "Move armor" below) |
 | warp (optional) | PROPOSED: the fighter goes to a new place at once (see "The warp" below) |
 | air recovery (optional) | PROPOSED: the move can end in the air (see "The air recovery" below) |
@@ -220,7 +221,7 @@ The animation is a second record with the same id: a list of key poses for the s
 - **Launch:** the target goes into the air with a set speed. A target in the air can take more hits (a juggle).
 - **Knockdown:** the target lies for 30 ticks, then gets up in 20 ticks. No hit touches it while it gets up.
 - **Combo:** a combo continues while the target stays in hit stun, in the air after a launch, or in a throw. The counter shows hits and damage.
-- **Damage scale:** hit 1 and hit 2 do 100%. Each later hit loses 10%, down to 30%.
+- **Damage scale:** hit 1 and hit 2 do 100%. Each later hit loses 10%, down to 30%. PROPOSED: a hyper has one scale for all its hits (see "The contact of a hyper").
 - **Gravity scale:** each hit on a target in the air adds 8% to its fall speed, so a juggle ends.
 - **Hang:** a strike in the air that hits a target in the air stops the fall of the attacker (Bruno, 2026-12-27).
   - The attacker gets an up speed of 250 (tenths of a millimetre for each tick). For 16 ticks after the hit stop, half of the gravity pulls it.
@@ -265,7 +266,7 @@ A move can have armor in some of its frames. The data is `armor` of the move:
 |---|---|
 | `fromFrame`, `toFrame` | The first and the last frame with armor |
 | `hits` | The number of hits that the armor takes in one play of the move |
-| `strengths` | The strengths of the attacking moves that the armor takes |
+| `strengths` | The strengths of the attacking moves that the armor takes. `hyper` is not possible: a hyper always interrupts. |
 
 - An armored hit has the same result as with the armor of the body (see "Armor"). It does its damage, and the move goes on.
 - The hit after the last armored hit interrupts. A hit outside the window interrupts. A hit of another strength interrupts too.
@@ -483,7 +484,8 @@ The rules of all grabs:
 - A hit on an attacker that waits breaks the hold. The target is then free where it is.
 - An attacker that does not wait can lose its move, and the throw goes on. The brawler throw works in this way.
 - An attacker that waits cannot act or cancel before the end of the hold. A miss has only the normal recovery.
-- PROPOSED: When two fighters grab each other on one tick, nobody grabs. Each of the two moves is a miss, with its normal recovery. Bruno did not confirm this rule.
+- PROPOSED: A move of the type `grab` looks for a target on each active frame, until it connects (see "The contact of a hyper").
+- PROPOSED: When two fighters grab each other on one tick, nobody grabs. On its last active frame, each of the two moves is a miss, with its normal recovery. Bruno did not confirm this rule.
 - PROPOSED: An attacker that waits does not move along the stage or in depth. In the air, it falls straight down, lands and stands there until the hold ends. Bruno did not confirm this rule.
 
 **On hit, grab.** A strike or a rush can have grab data and a hit window with `grabs: true`. A hit with no guard then starts the hold.
@@ -542,7 +544,37 @@ A hyper can need one quarter circle forward and two buttons together. No move of
 
 **Too little meter.** When the input of a hyper is complete and only the meter is too low, the core emits `meter_short`. One input gives one event. The special of the first button still starts.
 
-**The kind.** A hyper can have a word in `hyperKind`: `beam`, `beatdown`, `grab` or `martial`. No rule of the core reads it.
+**The kind.** A hyper can have a word in `hyperKind`: `beam`, `beatdown`, `grab` or `martial`. No rule of the core reads it. The content check makes sure that the word fits the data.
+
+### The contact of a hyper
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0721). No move of the game uses the first two rules yet. The damage scale works for each hyper of now.
+
+**A run that a guard stops.** A strike or a rush can have `endsOnGuard`. This is the rule of a beatdown.
+
+- When a target guards a hit of the move, the run ends on that tick. The fighter stops, and the recovery follows the hit stop.
+- A hit on the same tick wins. When one target guards and one more target takes the hit, the move plays on.
+- A hit that armor takes is a hit, so the move plays on.
+- In the air, the fighter keeps its fall.
+- A cancel on guard works in the frames that the data gives.
+- With no target, the run ends with its active frames.
+
+**A grab that runs.** A move of the type `grab` can have more than one active frame. It looks for a target on each of them, until it connects.
+
+- With a self motion in these frames, the fighter runs and takes the first target in its reach. The guard does not stop it.
+- With `attackerWaits`, the run ends at the connection.
+- A miss comes one time, on the last active frame.
+- Two fighters that take each other on one tick both get nothing on that tick. Each one tries again on its next active frame.
+
+**The damage scale of a hyper.** All hits of one hyper use one scale: the scale of the combo at its first hit. That scale is never less than 50% (`hit.hyperScaleMinPermille`).
+
+- This counts for a strike, a beam, a shot, the connection of a grab and a hit in a hold.
+- A hyper alone does its full damage. After a combo of 4 hits it does 70%, and after a long combo 50%.
+- The hits of a hyper count in the combo. The next normal or special has the scale of the hit count.
+- When a shot of an earlier special hits in the middle of a hyper, the later hits of the hyper use the new scale.
+- Chip damage does not read the scale.
+
+**A beam and armor.** When armor takes a hit on the owner of a beam, the beam waits for the hit stop. Then it goes on and does all its hits. A hit with no armor ends the beam.
 
 ### The circle motion
 
@@ -1174,7 +1206,7 @@ The tests play each combo on the training dummy with real inputs, from 0.7 m.
 | Combo | Hits | Damage |
 |---|---|---|
 | The full ground chain, light standing stone | 7 | 399 |
-| MK, HP, HK, light standing stone, hyper | 8 | 558 |
+| MK, HP, HK, light standing stone, hyper | 8 | 615 |
 | The full ground chain with back and GRD held, light rubble run | 8 | 393 |
 | Launcher, follow jump, LP, MP, MK, double jump, MK, HP with the spike, LP in the bounce | 7 | 355 |
 
@@ -1265,7 +1297,7 @@ The tests play each combo on the training dummy with real inputs, from 0.7 m.
 |---|---|---|
 | The full ground chain, light long haul | 10 | 341 |
 | Launcher, the end of its recovery, medium canopy catch | 2 | 205 |
-| Launcher, the end of its recovery, hyper | 8 | 401 |
+| Launcher, the end of its recovery, hyper | 8 | 485 |
 | Launcher, follow jump, LP, MP, MK, double jump, MK, HP with the spike, LP in the bounce | 7 | 324 |
 | Launcher, follow jump, heavy bough breaker | 2 | 235 |
 
@@ -1366,7 +1398,7 @@ The tests play each combo on the training dummy with real inputs, from 0.6 m.
 | Combo | Hits | Damage |
 |---|---|---|
 | The full ground chain, heavy murmuration | 12 | 280 |
-| MP, MK, HP, heavy night needle, hyper (PROPOSED) | 11 | 329 |
+| MP, MK, HP, heavy night needle, hyper (PROPOSED) | 11 | 421 |
 | MP, MK, light murmuration, launcher after the recovery | 7 | 187 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 264 |
 
@@ -1460,8 +1492,8 @@ The tests play each combo on the training dummy with real inputs. Combo 3 starts
 | Combo | Hits | Damage |
 |---|---|---|
 | The full ground chain, light lumen lance | 9 | 267 |
-| MP, MK, HP, heavy glint bolt, hyper | 24 | 347 |
-| Medium beacon pillar, hyper | 21 | 261 |
+| MP, MK, HP, heavy glint bolt, hyper | 24 | 487 |
+| Medium beacon pillar, hyper | 21 | 485 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 271 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
@@ -1555,7 +1587,7 @@ The tests play each combo on the training dummy with real inputs, from 0.6 m.
 | The full ground chain, heavy bone picker. It takes 200 meter points. | 7 | 307 |
 | The same combo in the time of the heavy buff | 7 | 367 |
 | MP, MK, HP, light sheepskin. The borrow starts. | 6 | 227 |
-| The full ground chain, light hunger lunge, hyper. It gives back 27 health. | 15 | 377 |
+| The full ground chain, light hunger lunge, hyper. It gives back 37 health. | 15 | 432 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 306 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.

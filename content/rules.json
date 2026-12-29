@@ -35,6 +35,7 @@
     "scaleFromHit": 3,
     "scaleStepPermille": 100,
     "scaleMinPermille": 300,
+    "hyperScaleMinPermille": 500,
     "gravityStepPermille": 80,
     "chipPermille": 100,
     "guardPushPermille": 500,

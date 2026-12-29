@@ -758,8 +758,8 @@ describe('shadow in play: the rushes and the spin (section 5.5 of the design)', 
     const sim = new Sim().fill();
     sim.input(move('longest-night-l'));
     sim.settle();
-    expect(sim.hits().map((h) => h[1])).toEqual([40, 40, 36, 32, 28, 24, 45]);
-    expect(sim.combos()).toEqual([[7, 245]]);
+    expect(sim.hits().map((h) => h[1])).toEqual([40, 40, 40, 40, 40, 40, 90]);
+    expect(sim.combos()).toEqual([[7, 330]]);
     expect(sim.f.meter).toBe(0);
     const ticks = sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time;
     // The first tick counts too: 66 frames, a freeze of 30 and 7 hit stops of 16. The design limit is 220 ticks.
@@ -926,7 +926,7 @@ describe('shadow in play: the combos (section 6 of the design)', () => {
     expectCombo(sim, [...chainIds, ...times(6, 'murmuration-h')], [25, 30, 40, 40, 52, 51, 10, 8, 6, 6, 6, 6], 280);
   });
 
-  it.each(LATE)('combo 2, the needle into the hyper: 11 hits and 329 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 2, the needle into the hyper: 11 hits and 421 damage, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
     const chain = ['sliver-claw', 'veil-kick', 'eclipse-palm'];
     sim.chain(chain, late);
@@ -936,7 +936,7 @@ describe('shadow in play: the combos (section 6 of the design)', () => {
     sim.untilHit('night-needle-h');
     sim.tick(late);
     sim.finish(move('longest-night-l'));
-    expectCombo(sim, [...chain, 'night-needle-h', ...times(7, 'longest-night-l')], [45, 50, 67, 28, 28, 24, 20, 16, 12, 12, 27], 329);
+    expectCombo(sim, [...chain, 'night-needle-h', ...times(7, 'longest-night-l')], [45, 50, 67, 28, 28, 28, 28, 28, 28, 28, 63], 421);
   });
 
   it.each(LATE)('combo 3, the rush into the launcher: 7 hits and 187 damage, each press %i ticks late', (late) => {
