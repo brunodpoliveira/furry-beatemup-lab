@@ -97,3 +97,10 @@ The acceptance items, from the design text:
 - The list `owns` has `tests/*.test.ts`, because an old test can build a state or a table by hand. Change an old test only where the new fields break it, and keep the rule that it tests. Name each such file in the report.
 
 ## Open questions
+
+## Runner report (2026-12-29T17:21:53.916Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-141843-verify-1297346 (190.2 s, 381.9 CPU s))
+- Run folder: runs/task-1101-core-plane-contract/20261229-140658
+- Time: 14.9 min. Tokens: 3.47 M.
