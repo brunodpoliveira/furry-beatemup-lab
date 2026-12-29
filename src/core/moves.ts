@@ -9,7 +9,10 @@ import { isRunning, movementOf } from './context.ts';
 import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
-import { canAirJump, endAirDash, endFollow, keepInRoom, motionOn, startAirJump, startFollowJump, startJump, turn } from './movement.ts';
+import {
+  canAirJump, canMoveFromPlaneChange, endAirDash, endFollow, endPlaneChange, isPlaneChangeOver, keepInRoom, motionOn,
+  startAirJump, startFollowJump, startJump, turn,
+} from './movement.ts';
 import { firesOn, spawnObject } from './objects.ts';
 import { isFree, setStatus } from './status.ts';
 
@@ -26,7 +29,7 @@ interface Choice {
 
 /**
  * Starts a move from the fresh presses of a fighter, when a rule permits it:
- * the fighter is free, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
+ * the fighter is free, or it is in the recovery of a plane change, or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
  * or the move replaces a move that just started from one of its buttons (`canReplace`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
  * When only the meter is too low for a hyper, `meter_short` tells it, and a move with a lower priority can start.
@@ -57,9 +60,10 @@ export function moveSelect(state: GameState, f: FighterState, launched: readonly
 /**
  * True: a fresh attack press can start a move of a fighter that is free on the ground. A dash and a run keep their facing.
  * `movementTick` turns only a fighter with no move. So without this rule, fast presses start each move on the old side.
+ * A fighter in a plane change keeps its facing. On the tick after the change it is free, so it turns.
  */
 function turnsFirst(f: FighterState, fresh: readonly Button[]): boolean {
-  return f.grounded && (f.status === 'neutral' || f.status === 'guard') && fresh.some((b) => ATTACK_BUTTONS.includes(b));
+  return f.grounded && (f.status === 'neutral' || f.status === 'guard' || isPlaneChangeOver(f)) && fresh.some((b) => ATTACK_BUTTONS.includes(b));
 }
 
 /** Starts the next entry of the auto list, when a cancel rule of the move that plays permits it now. */
@@ -123,7 +127,7 @@ function canStart(state: GameState, f: FighterState, m: Move, way: InputWay, fre
   return fitsStance(f, starts)
     && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && startedFree(f) && canReplace(f, m, way, ctx)))
     && hasObjectLeft(state, f, starts)
-    && (isFree(f) || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
+    && (isFree(f) || canMoveFromPlaneChange(f, ctx) || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
     && motionDone(f.input, way.input.motion, state.tick, ctx);
 }
 
@@ -272,6 +276,7 @@ function startMove(
 
   usePresses(f.input, input.buttons);
   endAirDash(state, f, 'move', events);
+  endPlaneChange(state, f, events);
   // A cancel and a replace keep the status "move", so the start of the first move counts.
   if (f.status !== 'move') f.moveFromRun = isRunning(f, ctx) ? 1 : 0;
   setStatus(state, f, 'move', 0, events);

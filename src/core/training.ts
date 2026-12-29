@@ -8,14 +8,15 @@ import {
 } from './contracts/types.ts';
 import { emit, reject } from './emit.ts';
 import { endFollow, startJump } from './movement.ts';
+import { planeZ } from './planes.ts';
 import { isFree, setStatus } from './status.ts';
 
 type TrainingCommand = Exclude<Command, { kind: 'noop' } | { kind: 'input' }>;
 
-/** The start point of a fighter. center: both stand around the middle of the room. wall: the dummy stands near the right wall. */
+/** The start point of a fighter, on the start plane. center: both stand around the middle of the room. wall: the dummy stands near the right wall. */
 export function startPoint(fighter: number, place: DummyPlace, ctx: StepContext): Vec3 {
-  const { room, training } = ctx.content.rules;
-  const z = room.depthTmm >> 1;
+  const { planes, room, training } = ctx.content.rules;
+  const z = planeZ(planes.startPlane, ctx);
   const half = training.startGapTmm >> 1;
   const dummyX = place === 'wall' ? room.lengthTmm - training.wallGapTmm : (room.lengthTmm >> 1) + half;
   return { x: fighter === PLAYER ? dummyX - training.startGapTmm : dummyX, y: 0, z };
