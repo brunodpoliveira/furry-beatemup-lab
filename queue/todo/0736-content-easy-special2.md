@@ -9,7 +9,7 @@ owns:
   - tests/content-easy.test.ts
   - tests/content-easy-tables.test.ts
   - docs/styles/EASY.md
-depends: [0705-content-easy-schema, 0707-content-easy-tables]
+depends: [0705-content-easy-schema, 0707-content-easy-tables, 0825-docs-look]
 merge: authorized
 timeout_min: 120
 proof:

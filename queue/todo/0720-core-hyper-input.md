@@ -13,7 +13,7 @@ owns:
   - docs/GDD.md
   - tests/*.test.ts
   - tests/golden/hashes.json
-depends: [0700-tests-speed]
+depends: [0700-tests-speed, 0825-docs-look]
 merge: authorized
 timeout_min: 120
 proof:
