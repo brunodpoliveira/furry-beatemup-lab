@@ -5,6 +5,8 @@ owns:
   - src/shell/rig/skins.ts
   - content/fighters.json
   - tests/shell-skins.test.ts
+  - src/shell/rig/shapes.ts
+  - tests/shell-rig-shapes.test.ts
 depends: [0762-content-gunslinger]
 merge: authorized
 timeout_min: 120
@@ -28,7 +30,7 @@ Start:
 - The lead made the art part of this task, because your shell refuses `python3`. The file `art/species/hare/hare.glb`, the script `art/species/recolor_texture.py` and the text in `art/species/README.md` are in `main`. Do not change them. The items 1 to 5 below are complete.
 - The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/rig/skins.ts`, `content/fighters.json`, `tests/shell-skins.test.ts`.
+The files of this task: `src/shell/rig/skins.ts`, `content/fighters.json`, `tests/shell-skins.test.ts`, `src/shell/rig/shapes.ts`, `tests/shell-rig-shapes.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -61,9 +63,10 @@ The acceptance items, from the design text:
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
-- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 - This task spends no RFab token and makes no call to a paid service. Paid art needs the word of Bruno for each job.
 - Read `art/species/rabbit/rabbit.glb` and `art/species/hare/hare.glb`, and do not change them.
 - The lead looked at the hare in the game: bold rust-red fur, slate shorts, white hands and white feet. The values of the script are in `art/species/README.md`.
+- The body and animation study (tasks `0692` to `0699`) gives tables with one row for each style or species. If `src/shell/rig/shapes.ts` is in your `main`, the species `hare` needs a row there. Take the row of the rabbit, with longer ears.
 
 ## Open questions

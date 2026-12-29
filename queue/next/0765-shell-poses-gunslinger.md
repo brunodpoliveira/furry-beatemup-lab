@@ -6,6 +6,8 @@ owns:
   - src/shell/anim/animate.ts
   - tests/shell-anim.test.ts
   - tests/shell-anim-gunslinger.test.ts
+  - src/shell/anim/stances.ts
+  - tests/shell-anim-stances.test.ts
 depends: [0762-content-gunslinger]
 merge: authorized
 timeout_min: 120
@@ -27,7 +29,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
 - The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/anim/gunslinger-moves.ts` (new), `src/shell/anim/animate.ts`, `tests/shell-anim.test.ts`, `tests/shell-anim-gunslinger.test.ts` (new).
+The files of this task: `src/shell/anim/gunslinger-moves.ts` (new), `src/shell/anim/animate.ts`, `tests/shell-anim.test.ts`, `tests/shell-anim-gunslinger.test.ts` (new), `src/shell/anim/stances.ts`, `tests/shell-anim-stances.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -58,9 +60,10 @@ The acceptance items, from the design text:
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
-- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
+- **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 - The files `src/shell/anim/bruiser-moves.ts` and `tests/shell-anim-bruiser.test.ts` show the manner: one clip file and one test file for the style.
 - Keep each pose of a clip within 0.4 m of the place of the fighter in the core. If a move needs more, give the distance and the cause in the report.
 - Each pose is original. Copy no pose of a film or of another game.
+- If `src/shell/anim/stances.ts` is in your `main` (task `0694-shell-anim-stances`), the style `gunslinger` needs a row of its own in `STANCES`: a stance and an idle by the rules A9 to A11 of `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/anim/ANIM.md`. Its strikes then obey the rules A15 to A24. You own that file and its test.
 
 ## Open questions

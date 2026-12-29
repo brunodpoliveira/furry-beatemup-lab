@@ -19,6 +19,8 @@ owns:
   - tests/drivers-easy.test.ts
   - src/drivers/roster.ts
   - src/drivers/easy.ts
+  - src/shell/anim/stances.ts
+  - tests/shell-anim-stances.test.ts
 depends: [0760-core-shot, 0761-core-forms, 0751-arcade-move-list-room]
 merge: authorized
 timeout_min: 120
@@ -41,7 +43,7 @@ Start:
 - The task `0760-core-shot` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0760-core-shot/` (the newest folder, `builder-report.md`).
 - The task `0761-core-forms` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0761-core-forms/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `content/fighters.json`, `tests/content-gunslinger.test.ts` (new), `tests/content*.test.ts`, `docs/GDD.md`, `docs/styles/gunslinger.md`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`, `src/shell/look/hyper-back.ts`, `tests/shell-feel.test.ts`, `tests/shell-skins.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/roster.ts`, `src/drivers/easy.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `content/fighters.json`, `tests/content-gunslinger.test.ts` (new), `tests/content*.test.ts`, `docs/GDD.md`, `docs/styles/gunslinger.md`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`, `src/shell/look/hyper-back.ts`, `tests/shell-feel.test.ts`, `tests/shell-skins.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/roster.ts`, `src/drivers/easy.ts`, `src/shell/anim/stances.ts`, `tests/shell-anim-stances.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -73,8 +75,8 @@ The acceptance items, from the design text:
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
-- Bruno asked for three fixed planes in place of the free depth, after the other tasks (2026-12-28). So put two fighters at the same `z` in a test when the depth is not its subject. Write no new test that expects a `depth` number, if the task does not ask for one.
-- The change to three planes later reads your data. Give each new hit box its true height from the floor. Give each new grab and each new hold its `pull` data, as each grab of the content has it.
+- **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
+- The three planes read your data. Give each new hit box its true height from the floor, because the height gives the level of the hit. Give each new grab and each new hold its `pull` data, as each grab of the content has it.
 - Bruno asked for this style on 2026-12-28: "a gunslinger archetype, gunkatas? the pistols don't use projectiles, but a large muzzle flash indicates the range instead" and "flowy".
 - The counts of the acceptance item 1 are the counts of `main` on 2026-12-28 plus this style. Other tasks add moves too. Count from the content of your `main`: its fighters plus 1, its styles plus 1, its moves plus 34.
 - A later design gives each style three hypers of chosen kinds. This task makes the three hypers of section 4 as the design text has them.
@@ -84,5 +86,6 @@ The acceptance items, from the design text:
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
 - The lead tried this task on 2026-12-29 with a cloned fighter, style and moves, and ran all tests. These old tests need a change, and you own each file. (1) `tests/shell-feel.test.ts`: the table `MAIN_HUES` in `src/shell/look/hyper-back.ts` needs a row for `hare`. While it has the model of the rabbit, its hue is the hue of the rabbit. (2) `tests/drivers-roster.test.ts`: the content has one more kind of player, and the keys 5 and 6 go through one more fighter. (3) `tests/shell-skins.test.ts`: two tests count the loads over the whole list of fighters. (4) `tests/content-roster.test.ts` and `tests/content-leech.test.ts`: the counts. Change only the numbers and the lists. Keep what each test proves.
 - Three scenarios play each fighter or each style: `roster`, `species` and `easy-keys`. So their golden hashes change, and no other old hash changes. Item 6 of the acceptance is for each other hash. The script of `roster` needs about 38,600 ticks for 45 pairs, and its length is 40,800. With one more kind of player it plays 50 pairs, so raise its length in `src/drivers/scenarios.ts` by the ticks that it needs. A run needs 300 quiet ticks after its script.
+- The body and animation study (tasks `0692` to `0699`) gives tables with one row for each style or species. If `src/shell/anim/stances.ts` is in your `main`, the new style needs a first row there, or the tests of the stances fail. Take the row of the brawler. The task `0765-shell-poses-gunslinger` makes the real row.
 
 ## Open questions

@@ -557,3 +557,37 @@ The lead asked for the merge of the second repair (`0691-core-turn-first`). Brun
 - This covers the merge of 0691, and the work that keeps the queue going this night. That work is the merges of the waiting tasks, the commits of the lead, and the push of `main`.
 - The lead does not use this word for a change of a limit or a gate, for a paid art job, for a delete, or for a rename. Those stay questions for Bruno.
 - Each design choice stays a proposal until Bruno answers it.
+
+## Round 29: the bodies and the motion (2026-12-29)
+
+Bruno asked for a study of the 3D models and the animations (round 15). The page `runs/status/bodies.html` shows the trial of the lead, and it asks seven questions. The lead asked for two things in one question. The first was the adding of the 12 tasks with the recommended answers. The second was their merge into `main`. Bruno wrote at about 12:05:
+
+> add the 12 body and animation tasks
+
+| Point | Status |
+|---|---|
+| The 12 tasks (`0686` to `0689` and `0692` to `0699`) | CANON: they are in the queue. |
+| The order | See round 30: the first four run inside the plane pack, before its first new poses. |
+| The seven answers | PROPOSED: the tasks use the recommended answer for each question. Bruno did not name the single answers, so each one stays easy to change. |
+| The merge into `main` | OPEN in this round. Round 30 has the word of Bruno for it. |
+| New models for money | No. The recommended answer is "not now", so no task spends a token. |
+
+## Round 30: the new controls come next, and each finished task goes to GitHub (2026-12-29)
+
+Bruno looked at the game and did not see the new controls. He wrote at about 13:30:
+
+> i still do not see the new controls in place (the 3 lanes, etc etc etc) do that next; always push + merge when task complete
+
+| Point | Status |
+|---|---|
+| The order of the packs | CANON: the plane pack comes next. This replaces "do the change once the other tasks are done" (round 18). The task that ran at that moment (`0724`) ends first. |
+| The order inside the pack | PROPOSED: the controls come first. These are the two keys, the plane change, Up as the jump, Down as the crouch, the gamepad and the cabinet pages. Then come the exact hit bands, the two guards, the crouch attacks and the shoves. |
+| The other packs | They wait: the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode and the themes. Each waiting task has a note about the planes. |
+| Merge and push | CANON: "always". Each finished task goes into `main` and to GitHub, with no question. |
+
+How the lead reads "always push + merge when task complete":
+
+- A task is complete when its builder, its critic and its verify pass. The checks and the limits stay as they are.
+- It covers each task of this queue, and also a new one. So the 12 body tasks have the merge marker now.
+- It covers the commits of the lead for finished work: the ledger, the task files and the docs.
+- It does not cover a paid job, a delete, a rename, or a change of a limit or a gate. An open design question stays open.
