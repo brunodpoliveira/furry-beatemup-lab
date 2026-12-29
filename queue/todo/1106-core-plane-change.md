@@ -8,6 +8,7 @@ owns:
   - src/core/moves.ts
   - tests/core-plane-limits.test.ts
   - tests/*.test.ts
+  - docs/CONTRACT.md
 depends: [1105-core-plane-buttons]
 merge: authorized
 timeout_min: 120
@@ -32,7 +33,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as the two tasks `7` and `8`, and the sections before it give each rule and each table.
 - The task `1105-core-plane-buttons` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1105-core-plane-buttons/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/movement.ts`, `src/core/training.ts`, `tests/core-plane-change.test.ts` (new), `src/core/moves.ts`, `tests/core-plane-limits.test.ts` (new), `tests/*.test.ts`.
+The files of this task: `src/core/movement.ts`, `src/core/training.ts`, `tests/core-plane-change.test.ts` (new), `src/core/moves.ts`, `tests/core-plane-limits.test.ts` (new), `tests/*.test.ts`, `docs/CONTRACT.md`.
 
 The acceptance items, from the design text. The lead joined two tasks to save time, so there are three lists. The report answers each item of each list.
 
@@ -111,5 +112,6 @@ Part 3 (the page proof, from task 10 of the design text):
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 - This task gives Bruno the first thing that he can feel: the three planes on the keys `Q` and `E`. He asked for it two times. Look at the plane change on the page with the real keys, and say in the report how it looks: the fox must go in front of the dummy and behind it, with no jump of the camera.
 - The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
+- For this task only, the lead gives you `docs/CONTRACT.md`. The task `1101-core-plane-contract` wrote "core, not yet" in the column "Emitted by" for the events that no code sends yet. Your task sends `plane_change_started`, `plane_changed`, `plane_change_ended` and `plane_change_refused`: write the module there. Also add a row or a word for each new file of `src/core/` that this task makes.
 
 ## Open questions

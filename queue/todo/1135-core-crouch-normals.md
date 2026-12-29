@@ -18,7 +18,9 @@ owns:
   - tests/content.test.ts
   - tests/shell-move-list.test.ts
   - tests/golden/hashes.json
-  - tests/*.test.ts
+  - tests/content*.test.ts
+  - tests/drivers-*.test.ts
+  - tests/arcade*.test.ts
 depends: [1121-core-guard-levels]
 merge: authorized
 timeout_min: 120
@@ -45,7 +47,7 @@ Start:
 - For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `src/core/context.ts`, `tests/helpers/bundle.ts`.
 - The task `1121-core-guard-levels` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1121-core-guard-levels/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/input.ts`, `src/core/context.ts`, `src/core/posture.ts`, `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/shell/move-list.ts`, `src/shell/move-panel.ts`, `src/shell/hud.ts`, `tests/helpers/bundle.ts`, `tests/core-crouch-normals.test.ts` (new), `tests/core-*.test.ts`, `tests/content.test.ts`, `tests/shell-move-list.test.ts`, `tests/golden/hashes.json`, `tests/*.test.ts`.
+The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/input.ts`, `src/core/context.ts`, `src/core/posture.ts`, `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/shell/move-list.ts`, `src/shell/move-panel.ts`, `src/shell/hud.ts`, `tests/helpers/bundle.ts`, `tests/core-crouch-normals.test.ts` (new), `tests/core-*.test.ts`, `tests/content.test.ts`, `tests/shell-move-list.test.ts`, `tests/golden/hashes.json`, `tests/content*.test.ts`, `tests/drivers-*.test.ts`, `tests/arcade*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -100,6 +102,6 @@ The acceptance items, from the design text:
 - This task can change a golden hash for one cause only, and its list names that cause. If a hash changes for that cause, write it with `pnpm fb hashes --write` as the last step before the commit, give the reason in the commit message (CLAUDE.md, rule 6), and name the scenario in the report. If a hash changes for another cause, do not write it: find the cause, and name it in the report.
 - **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
-- The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
+- The list `owns` has the tests of the core, the content, the drivers and the cabinet, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 
 ## Open questions
