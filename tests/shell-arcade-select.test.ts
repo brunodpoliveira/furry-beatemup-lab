@@ -98,7 +98,7 @@ describe.each(SIZES)('the select screen with %i fighters', (size) => {
       const frame = model.boxes.find((b) => b.id === 'cursor');
       expect(frame).toMatchObject({ x: model.boxes.find((b) => b.id === `cell-${cursor}`)?.x, y: model.boxes.find((b) => b.id === `cell-${cursor}`)?.y });
       expect(model.lines.filter((l) => l.id.startsWith('fighter-') && l.color === 'gold').map((l) => l.id)).toEqual([`fighter-${cursor}`]);
-      expect(model.lines.find((l) => l.id === 'name')).toMatchObject({ text: `NAME ${cursor}`, size: 3 });
+      expect(model.lines.find((l) => l.id === 'name')).toMatchObject({ text: `NAME ${cursor}`, size: 2, bold: true });
       expect(textOf(model, 'style')).toBe('BRAWLER');
     });
   });
@@ -114,9 +114,9 @@ describe('the texts of the select screen', () => {
 
   it('shows a long name in smaller letters, and then cut', () => {
     const nameLine = (name: string) => modelsOf(contextOf(1, () => name), 1)[0]?.lines.find((l) => l.id === 'name');
-    expect(nameLine('Salamander Kin')).toMatchObject({ text: 'SALAMANDER KIN', size: 3 });
-    expect(nameLine('Salamander Kings')).toMatchObject({ text: 'SALAMANDER KINGS', size: 2 });
-    expect(nameLine(LONG)).toMatchObject({ text: 'THE LONG NAME OF A FI', size: 2 });
+    expect(nameLine('Salamanders!')).toMatchObject({ text: 'SALAMANDERS!', size: 2 });
+    expect(nameLine('Salamander Kin')).toMatchObject({ text: 'SALAMANDER KIN', size: 1 });
+    expect(nameLine(LONG)).toMatchObject({ text: 'THE LONG NAME OF A FIGHTE', size: 1 });
   });
 
   it('cuts the name of a long style', () => {

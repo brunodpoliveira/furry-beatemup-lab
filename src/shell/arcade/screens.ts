@@ -3,7 +3,9 @@
 
 import { boldText, GLYPH_HEIGHT, textPath, textWidth } from './pixel-font.ts';
 import { LOGO_TILES, type ScreenModel } from './screen-model.ts';
-import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, type Box, type Line } from './screen-parts.ts';
+import {
+  BACK_COLORS, backdropDots, FRAME_HEIGHT, FRAME_WIDTH, lineArea, rayPart, rayTone, type BackColor, type Backdrop, type Box, type Line,
+} from './screen-parts.ts';
 
 export interface Screens {
   draw(model: ScreenModel): void;
@@ -74,17 +76,55 @@ function drawLogo(): SVGElement {
   return el;
 }
 
+/** The canvas of the backdrop: one pixel for each dot. A new backdrop draws its shapes one time, and then only the rays change. */
+function createBackdrop(): { readonly el: HTMLCanvasElement; draw(backdrop: Backdrop, tick: number): void } {
+  const el = document.createElement('canvas');
+  el.className = 'backdrop';
+  [el.width, el.height] = [FRAME_WIDTH, FRAME_HEIGHT];
+  const paper = el.getContext('2d');
+  if (!paper) throw new Error('the browser has no 2D canvas');
+  const image = paper.createImageData(FRAME_WIDTH, FRAME_HEIGHT);
+  const pixels = new DataView(image.data.buffer);
+  const paint = (dot: number, color: BackColor): void => pixels.setUint32(dot * 4, color === 'clear' ? 0 : BACK_COLORS[color] * 256 + 255);
+  let last: Backdrop | null = null;
+  let lastTick = -1;
+  /** The dots where the rays show, each one with its part of the circle. */
+  let rays: (readonly [dot: number, part: number])[] = [];
+  // Most shapes are constants, so the text of a shape is seldom needed.
+  const isLast = ({ center, tones, shapes }: Backdrop): boolean => last !== null && String([last.center, last.tones]) === String([center, tones])
+    && last.shapes.length === shapes.length && last.shapes.every((shape, i) => shape === shapes[i] || JSON.stringify(shape) === JSON.stringify(shapes[i]));
+  return {
+    el,
+    draw(backdrop, tick) {
+      const isNew = !isLast(backdrop);
+      if (!isNew && tick === lastTick) return;
+      [last, lastTick] = [backdrop, tick];
+      if (isNew) {
+        rays = [];
+        backdropDots(backdrop).forEach((color, dot) => {
+          if (color) paint(dot, color);
+          else rays.push([dot, rayPart(backdrop.center, dot % FRAME_WIDTH, Math.floor(dot / FRAME_WIDTH))]);
+        });
+      }
+      for (const [dot, part] of rays) paint(dot, backdrop.tones[rayTone(part, tick)]);
+      paper.putImageData(image, 0, 0);
+    },
+  };
+}
+
 export function createScreens(root: HTMLElement): Screens {
   let shown = '';
+  const back = createBackdrop();
   return {
-    draw({ name, lines, boxes, motion }) {
+    draw({ name, lines, boxes, backdrop, motion }) {
+      if (backdrop) back.draw(backdrop, motion.scroll ?? 0);
       for (const [key, value] of Object.entries(motion)) root.style.setProperty(`--m-${key}`, String(value));
       // The motion changes on each tick. The rest changes a few times in a second, and then the layer is new.
       const now = JSON.stringify([name, lines, boxes]);
       if (now === shown) return;
       shown = now;
       root.dataset.screen = name;
-      root.replaceChildren(...(name === 'logo' ? [drawLogo()] : []), ...boxes.map(drawBox), ...lines.map(drawLine));
+      root.replaceChildren(...(backdrop ? [back.el] : []), ...(name === 'logo' ? [drawLogo()] : []), ...boxes.map(drawBox), ...lines.map(drawLine));
     },
   };
 }

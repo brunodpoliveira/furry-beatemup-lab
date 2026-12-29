@@ -11,11 +11,11 @@ import { clamp, PLAYER, TICK_HZ, type GameEvent, type GameState } from '../../co
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
 import { listLines, listRows } from './moves-model.ts';
-import { textWidth } from './pixel-font.ts';
+import { boldTextWidth, textWidth } from './pixel-font.ts';
 import {
-  BAR_FRAME, belowOf, bigBlock, block, box, cutText, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, LIFE_BAR, lifeBar, line, lineArea, MARGIN,
-  METER_BAR, meterBar, MIDDLE, TEXT_WIDTH,
-  type Box, type Color, type Line, type Look, type PageInfo,
+  BAR_FRAME, belowOf, bigBlock, block, boldBlock, box, cutBoldText, cutText, endBackdrop, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, LIFE_BAR,
+  lifeBar, line, lineArea, MARGIN, METER_BAR, meterBar, MIDDLE, selectBackdrop, TEXT_WIDTH, titleBackdrop,
+  type Backdrop, type BoldPlace, type Box, type Color, type Line, type Look, type PageInfo,
 } from './screen-parts.ts';
 import { serviceScreen } from './service-model.ts';
 
@@ -34,6 +34,8 @@ export interface ScreenModel {
   readonly cursor: number | null;
   /** The count of the select screen or of the setup step, or the seconds left of the game or of the move list. */
   readonly count: number | null;
+  /** The rays and the flat shapes behind the texts. `motion.scroll` turns the rays. Null: none. */
+  readonly backdrop: Backdrop | null;
   /** The values that change on each tick. The style sheet reads each one as `--m-<name>`. */
   readonly motion: Readonly<Record<string, number>>;
 }
@@ -51,7 +53,7 @@ export function screenModel(
 ): ScreenModel {
   const ctx = effectiveContext(state, context);
   const make = (name: ScreenName, parts: Parts): ScreenModel => ({
-    name, view: 'none', boxes: [], cursor: null, count: null, motion: {}, ...parts,
+    name, view: 'none', boxes: [], cursor: null, count: null, backdrop: null, motion: {}, ...parts,
   });
   const { screen } = state;
   switch (screen.phase) {
@@ -118,6 +120,22 @@ function notice({ data: { words } }: ArcadeContext): Line[] {
 
 // --- the attract mode -------------------------------------------------------------------------------------------
 
+/** A title has 1 to 3 lines: size 3 with 9 letters or fewer in each line, and size 2 with 14 or fewer. Proposal, not confirmed by Bruno. */
+const TITLE_PLACE: BoldPlace = { width: 280, sizes: [3, 2], most: 3 };
+/** The title starts at `top`. A title with one line is lower, so its middle is at `middle`. `gap` is the space to the subtitle. */
+const TITLE = { top: 10, middle: 52, gap: 8 } as const;
+
+function titlePage(ticks: number, { data: { words } }: ArcadeContext): Parts {
+  const at = (y: number): Line[] => boldBlock('title', words.title, y, { color: 'church' }, TITLE_PLACE);
+  const title = at(Math.max(TITLE.top, TITLE.middle - Math.floor(belowOf(at(0)) / 2)));
+  // The subtitle is always one line, and it is smaller than the title.
+  const subtitle = line('subtitle', words.subtitle, belowOf(title) + TITLE.gap, { size: textWidth(words.subtitle) * 2 <= TITLE_PLACE.width ? 2 : 1 });
+  return {
+    motion: { scroll: ticks }, backdrop: titleBackdrop(subtitle),
+    lines: [...title, subtitle, line('maker', `${words.year} ${words.maker}`, 208)],
+  };
+}
+
 function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeContext, info: PageInfo, hits: HitMemory): Parts {
   const { data } = ctx;
   const { words } = data;
@@ -125,13 +143,8 @@ function attract(state: CabinetState, screen: ScreenOf<'attract'>, ctx: ArcadeCo
   const coin = line('coin', coinLine(state, data), LAST_LINE_Y, { color: 'gold', on: coinLineShows(state, data) });
   switch (screen.page) {
     case 'title': {
-      const title = bigBlock('title', words.title, 48, { color: 'orange' }, 2);
-      // The subtitle is always one line, in the largest of these sizes that fits.
-      const size = [3, 2].find((s) => textWidth(words.subtitle) * s <= TEXT_WIDTH) ?? 1;
-      return {
-        motion: { scroll: screen.ticks },
-        lines: [...title, line('subtitle', words.subtitle, belowOf(title) + 10, { size }), line('maker', `${words.year} ${words.maker}`, 190, { color: 'dim' }), coin],
-      };
+      const page = titlePage(screen.ticks, ctx);
+      return { ...page, lines: [...page.lines, coin] };
     }
     case 'demo': {
       const { lines, boxes } = screen.fight ? fightHud(screen.fight, hits, DEMO_LIFT, ctx) : { lines: [], boxes: [] };
@@ -184,7 +197,7 @@ const CELL_HEIGHT = 13;
 /** A cell is not wider than this, so a grid with few columns stays in the middle. */
 const CELL_MAX_STEP_X = 76;
 /** The name and the style of the fighter stay left of the count. */
-const NAME_WIDTH = 256;
+const NAME_WIDTH = 232;
 
 interface HeadWords {
   readonly title: string;
@@ -200,15 +213,15 @@ function styleName(fighterId: string, ctx: ArcadeContext): string {
 /** The top of the select screen: the title, the count, and the fighter with its style. */
 function fighterHead(words: HeadWords, count: number, fighterId: string, ctx: ArcadeContext): Line[] {
   const color: Color = count <= LOUD_COUNTS ? 'red' : 'white';
-  const name = fighterName(fighterId, ctx);
-  const nameSize = cutText(name, NAME_WIDTH, 3) === name ? 3 : 2;
   const left: Look = { x: MARGIN, align: 'left' };
+  const text = cutBoldText(fighterName(fighterId, ctx), NAME_WIDTH);
+  const name = line('name', text, 27, { ...left, size: boldTextWidth(text) * 2 <= NAME_WIDTH ? 2 : 1, bold: true });
   return [
-    line('title', words.title, 12, { size: 2, color: 'gold' }),
-    line('count-label', words.count, 38, { x: RIGHT, align: 'right', color }),
-    line('count', String(count), 50, { x: RIGHT, align: 'right', size: 3, color }),
-    line('name', cutText(name, NAME_WIDTH, nameSize), 38, { ...left, size: nameSize }),
-    line('style', cutText(styleName(fighterId, ctx), NAME_WIDTH), 64, { ...left, color: 'orange' }),
+    line('title', words.title, 8, { bold: true, color: 'church' }),
+    line('count-label', words.count, 26, { x: RIGHT, align: 'right', color }),
+    line('count', String(count), 35, { x: RIGHT, align: 'right', size: 2, bold: true, color }),
+    name,
+    line('style', cutText(styleName(fighterId, ctx), NAME_WIDTH), belowOf([name]) + 3, { ...left, color: 'gold' }),
   ];
 }
 
@@ -262,11 +275,19 @@ function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeCont
     const [x, y] = [x0 + cell.column * step, y0 + cell.row * CELL_STEP_Y];
     const here = i === screen.cursor;
     const text = cutText(fighterName(id, ctx), width - 4);
-    lines.push(line(`fighter-${i}`, text, y + 3, { x: x + Math.floor(width / 2), color: here ? 'gold' : 'dim' }));
-    boxes.push(box(`cell-${i}`, x, y, width, CELL_HEIGHT));
+    lines.push(line(`fighter-${i}`, text, y + 3, { x: x + Math.floor(width / 2), color: here ? 'gold' : 'white' }));
+    boxes.push(box(`cell-${i}`, x, y, width, CELL_HEIGHT, { color: here ? 'cell-here' : 'cell' }));
     if (here) boxes.push(box('cursor', x, y, width, CELL_HEIGHT, { color: 'gold', full: false, on: coinLineShows(state, data) }));
   });
-  return { view: 'fighter', lines, boxes, cursor: screen.cursor, count };
+  const areasOf = (...ids: string[]) => lines.filter((l) => ids.includes(l.id)).map(lineArea);
+  const [names, times] = [areasOf('name', 'style'), areasOf('count-label', 'count')];
+  const backdrop = selectBackdrop({
+    nameRight: Math.max(...names.map((a) => a.x1)), nameBottom: Math.max(...names.map((a) => a.y1)) + 4,
+    countLeft: Math.min(...times.map((a) => a.x0)), countBottom: Math.max(...times.map((a) => a.y1)) + 4,
+    // The page number is over the grid.
+    gridTop: y0 - (pages > 1 ? 11 : 0),
+  });
+  return { view: 'fighter', lines, boxes, cursor: screen.cursor, count, backdrop, motion: { scroll: screen.ticks } };
 }
 
 /** The place of the rows of the setup step and of the move list under them. Each choice has the same width. A list of 14 rows fits. */
@@ -432,10 +453,13 @@ function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeCo
 
 // --- the end of a game ------------------------------------------------------------------------------------------
 
-function gameover({ score }: ScreenOf<'gameover'>, { data: { words } }: ArcadeContext): Parts {
-  const title = bigBlock('title', words.gameover.title, 72, { color: 'red' });
-  const y = belowOf(title) + 28;
-  return { lines: [...title, line('score-label', words.gameover.score, y, { color: 'orange' }), line('score', String(score), y + 14, { size: 3 })] };
+function gameover({ score, ticks }: ScreenOf<'gameover'>, { data: { words } }: ArcadeContext): Parts {
+  const title = boldBlock('title', words.gameover.title, 44, { color: 'church' }, TITLE_PLACE);
+  const label = line('score-label', words.gameover.score, belowOf(title) + 22, { size: 2, color: 'gold' });
+  return {
+    motion: { scroll: ticks }, backdrop: endBackdrop(title),
+    lines: [...title, label, line('score', String(score), belowOf([label]) + 6, { size: 3, bold: true })],
+  };
 }
 
 function initials(state: CabinetState, screen: ScreenOf<'initials'>, { data }: ArcadeContext): Parts {

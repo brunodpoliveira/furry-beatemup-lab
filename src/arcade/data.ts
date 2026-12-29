@@ -66,7 +66,10 @@ function each<const K extends string, T extends z.ZodType>(names: readonly K[], 
 }
 
 const WordsSchema =z.strictObject({
-  maker: word, board: word, year: word, title: word, subtitle: word,
+  maker: word, board: word, year: word,
+  /** The title screen has room for this. Proposal, not confirmed by Bruno. */
+  title: word.regex(/^.{1,14}( .{1,14}){0,2}$/, 'the title has 1 to 3 lines with 14 letters or fewer in each one'),
+  subtitle: word,
   notice: z.array(word).min(1),
   coinLine: z.strictObject({ free: word, insert: word, insertPart: word, start: word, startPart: word }),
   selftest: z.strictObject({ title: word, ok: word, new: word, rows: rowsOf(SELFTEST_ROWS) }),

@@ -121,6 +121,15 @@ describe('the check of the data', () => {
     expect(problemsOf((d) => { d.words.title = 'Title'; })).toContain('in capitals');
   });
 
+  it('takes a title that fits in 1 to 3 lines of 14 letters, and refuses each other one', () => {
+    for (const title of ['FURY', 'WOE TO THE VICTORS', 'A'.repeat(14), Array(3).fill('A'.repeat(14)).join(' ')]) {
+      expect(problemsOf((d) => { d.words.title = title; }), title).toBe('');
+    }
+    for (const title of ['A'.repeat(15), Array(4).fill('A'.repeat(8)).join(' ')]) {
+      expect(problemsOf((d) => { d.words.title = title; }), title).toContain('the title has 1 to 3 lines');
+    }
+  });
+
   it('finds a missing page, a missing coin mode and a missing service row', () => {
     expect(problemsOf((d) => { d.attract.pages.pop(); })).toContain('the pages are');
     expect(problemsOf((d) => { d.coins.modes.pop(); })).toContain('the coin modes are');
