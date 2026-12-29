@@ -85,5 +85,14 @@ The acceptance items, from the design text:
 - If the style `gunslinger` is in your `main`, change its three hypers too, as section 7.10 of the design text says.
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
 - The demo of the cabinet plays the key bot on the seeds of `demo.fighters` in `content/arcade.json`, and `tests/arcade-pilot.test.ts` wants a combo of 3 hits on each seed. Since the task `0723-driver-hyper-ready`, a demo starts with the combos of its fighter, so new moves alone break no seed. If a seed fails, find the cause first: a combo of that style can be broken. Change a seed only when the combo is right, and write the old and the new list in the report. Never lower the number 3.
+- The task `0721-core-hyper-contact` changed the damage of the hypers: all hits of one hyper use the combo scale at its first hit. Its builder asks for a correction of the old numbers in `docs/styles/leech.md` (288, 405), `docs/styles/grappler.md` (411), `docs/styles/bruiser.md` (374), `docs/styles/shadow.md` (313, 404) and `docs/styles/beamtech.md` (301, 386, 397). Read the new numbers from the content tests of your `main`.
 
 ## Open questions
+
+## Runner report (2026-12-29T16:34:38.918Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: blocked
+- Run folder: runs/task-0724-content-hyper-slots/20261229-131257
+- Time: 21.7 min. Tokens: 6.31 M.
+- The branch task/0724-content-hyper-slots stays for review.
