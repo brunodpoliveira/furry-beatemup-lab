@@ -85,5 +85,13 @@ The acceptance items, from the design text:
 - For this task only, the lead gives you `docs/CONTRACT.md`. In section 7, add a row for `look/planes.ts` (the bands of the three planes, the lit band of a state, and their tones: pure). In "The look", add the bands, the lit band and the shadow size. In the row of `greybox=1`, say that the grey room shows the bands too.
 - The order changed one more time on 2026-12-29: the jump startup (`1113`, `1114`) comes before the tones and the effects (`1127`, `1128`), because Up now starts a jump before a special with Up. This replaces the order of these five tasks in the note about the pack.
 - `docs/CONTRACT.md` also needs `src/core/posture.ts` in the module table, and the crouch: read the LEAD-REQUESTS of the newest report in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1117-content-crouch-box/`.
+- `docs/CONTRACT.md` says near line 232 that `jumpStartTicks` is 0. It is 4 since the task `1114-driver-jump-startup`. Correct it, if the task `1159-core-status-before` did not do it.
 
 ## Open questions
+
+## Runner report (2026-12-30T00:27:08.439Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-212340-verify-290414 (207.2 s, 424.1 CPU s))
+- Run folder: runs/task-1127-shell-plane-tones/20261229-210631
+- Time: 20.6 min. Tokens: 3.71 M.
