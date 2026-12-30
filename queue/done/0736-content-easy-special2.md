@@ -80,3 +80,10 @@ The acceptance items, from the design text:
 - The builder of `0722-core-hyper-series` asks for two sentences in `docs/styles/EASY.md`, section 3. Rule 1: an entry is not a part of a series. Rule 3: a part of a series is no family of its own. The content check has both rules since that task.
 
 ## Open questions
+
+## Runner report (2026-12-30T14:20:54.898Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-111754-verify-598229 (180.4 s, 416.2 CPU s))
+- Run folder: runs/task-0736-content-easy-special2/20261230-110717
+- Time: 13.6 min. Tokens: 2.47 M.
