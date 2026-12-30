@@ -88,3 +88,10 @@ The acceptance items, from the design text:
 - The script cannot calculate a reach any more: write `reach` in the data by hand. A new move with `reach: 1` also needs its id in the list `WIDE` of `tests/content.test.ts`.
 
 ## Open questions
+
+## Runner report (2026-12-30T10:04:33.621Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-070205-verify-527150 (148.1 s, 352.5 CPU s))
+- Run folder: runs/task-0725-content-hyper-beatdowns/20261230-063531
+- Time: 29.0 min. Tokens: 8.03 M.
