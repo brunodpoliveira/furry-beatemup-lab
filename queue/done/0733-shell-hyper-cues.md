@@ -70,5 +70,14 @@ The acceptance items, from the design text:
 - The player must see why a hyper does not start. Prove it with a picture of the page with an empty meter after a hyper input, and look at it.
 - The display of the training room shows `combo.scalePermille` as the next damage scale (`src/shell/hud.ts`, near line 319). Since the task `0721-core-hyper-contact`, that is not the scale of the next normal after a hyper. Make the number right after a hyper too, with a test.
 - The move list of Bracken in the training room has 15 rows now, and its last two help lines go behind the frame data bar (picture `list-quad.png` of the task 0726). Repair the panel in `src/shell/hud.ts`, so that the longest list of each fighter with three hypers ends above the bar. Prove it with a picture.
+- From the task `0732-shell-hyper-looks` (in `main`): each pillar of Five wells and the crash of Summit collapse have no sound of their own. Give each one a sound in `src/shell/sound-cues.ts`, with a test.
+- The calmer camera in a hyper is not in this task. The task `0739-shell-hyper-flash` does it.
 
 ## Open questions
+
+## Runner report (2026-12-30T13:23:35.274Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-102043-verify-584548 (171.1 s, 396.6 CPU s))
+- Run folder: runs/task-0733-shell-hyper-cues/20261230-100231
+- Time: 21.1 min. Tokens: 5.57 M.
