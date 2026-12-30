@@ -4,7 +4,7 @@
 // Each effect lives for a fixed count of ticks. Nothing here writes the core state.
 
 import * as THREE from 'three';
-import { bodyScale, hurtBox, placeBox, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3 } from '../core/index.ts';
+import { bodyScale, hurtBox, placeBox, planeZ, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3 } from '../core/index.ts';
 import type { Buff, Move } from '../content/schema.ts';
 import { beamLook, shotLook, STRIKE_LOOKS, tonesOf } from './anim/shot-looks.ts';
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
@@ -25,6 +25,7 @@ type Beam = NonNullable<Move['beam']>;
 /**
  * armor: the armor of a move takes a hit. warp_sink: a body starts to go into the floor. warp_out, warp_in: the two ends of a warp.
  * shot_spark: a shot starts. strike: a strike with a row in `STRIKE_LOOKS` fills its box.
+ * plane_arc: a body travels to another plane.
  */
 export type EffectKind = FxKind | StyleKind;
 
@@ -49,7 +50,7 @@ export interface Effect {
   readonly ticks?: number;
   /** The way that the effect goes along the stage. */
   readonly dir?: -1 | 1;
-  /** The other end of a drain. */
+  /** The other end of a drain or of the arc of a plane change. */
   readonly to?: Vec3;
   /** The drain took health, meter, or both. */
   readonly drain?: { readonly health: boolean; readonly meter: boolean };
@@ -60,6 +61,8 @@ export interface Effect {
   readonly box?: { readonly w: number; readonly h: number };
   /** The fighter that starts a beam. */
   readonly owner?: number;
+  /** The fighter that changes its plane. */
+  readonly fighter?: number;
 }
 
 /** The name of the group of the burst at the start of a beam. `view.ts` hides it for a body that is its own beam. */
@@ -87,7 +90,7 @@ function beforeBeam({ at, kind, strength }: FeelCue, size: number, nearX: number
 }
 
 /** The cues that send dust up from the floor. */
-const DUST: ReadonlySet<CueKind> = new Set<CueKind>(['land', 'fall', 'bounce', 'jump', 'dash']);
+const DUST: ReadonlySet<CueKind> = new Set<CueKind>(['land', 'fall', 'bounce', 'jump', 'dash', 'plane-change']);
 
 /** The dust clouds of the cues of one tick. The cloud of a small cue is smaller and grows more slowly: no large light flash (rule L17). */
 export function dustOf(cues: readonly FeelCue[]): Effect[] {
@@ -203,10 +206,33 @@ export function effectsOf(
         if (fighter) put(e.name, middle(fighter));
         break;
       }
+      case 'plane_change_started': {
+        // The arc shows in the travel, after the startup. It bends to the side that the fighter faces, and the dust is on the other side.
+        if (!fighter) break;
+        const { startupTicks, travelTicks } = ctx.content.rules.planes.change;
+        put('plane_arc', fighter.pos, {
+          bornTick: state.tick + startupTicks, ticks: travelTicks, to: { ...fighter.pos, z: planeZ(Number(d.to), ctx) },
+          dir: fighter.facing, fighter: fighter.id,
+        });
+        break;
+      }
       default:
     }
   }
   return effects;
+}
+
+/**
+ * The arc of a plane change after one more tick. A freeze or a hit stop holds the change, so it holds the arc too. Null: the change is
+ * over, for example after a guard in the startup or a hit. Then there is no arc.
+ */
+export function followChange(arc: Effect, state: GameState, ctx: StepContext): Effect | null {
+  const f = state.fighters[arc.fighter ?? -1];
+  if (f?.status !== 'plane') return null;
+  const { travelTicks, recoveryTicks } = ctx.content.rules.planes.change;
+  // The first tick of the travel leaves `travelTicks + recoveryTicks - 1` ticks.
+  const bornTick = state.tick + f.ticksLeft - (travelTicks + recoveryTicks - 1);
+  return bornTick === arc.bornTick ? arc : { ...arc, bornTick };
 }
 
 const lifeOf = (effect: Effect): number => effect.ticks ?? EFFECT_TICKS[effect.kind];
@@ -250,6 +276,7 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
       if (!box) throw new Error(`the beam "${moveId}" has no box`);
       return { kind, dir, tones: beamLook(moveId).tones, h: box.h * M };
     }
+    case 'plane_arc': return { kind, dir, way: (at.z - to.z) * M };
     default: return { kind };
   }
 }
@@ -337,11 +364,21 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
 
   return {
     note(events, state, cues = feelCues(events, state, tracks, ctx)) {
+      for (const [effect, group] of [...live]) {
+        if (effect.kind !== 'plane_arc') continue;
+        const next = followChange(effect, state, ctx);
+        if (next === effect) continue;
+        live.delete(effect);
+        if (next) live.set(next, group);
+        else if (group) scene.remove(group);
+      }
       for (const effect of [...dustOf(cues), ...effectsOf(events, state, tracks, ctx, cues)]) live.set(effect, null);
       tracks = trackProjectiles(state, ctx);
     },
     draw(tick) {
       for (const [effect, old] of live) {
+        // The arc of a plane change waits for the travel.
+        if (effect.kind === 'plane_arc' && tick < effect.bornTick) continue;
         if (effectAge(effect, tick) === null) {
           if (old) scene.remove(old);
           live.delete(effect);

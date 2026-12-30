@@ -2,10 +2,14 @@
 
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STRENGTHS, type Strength } from '../src/content/schema.ts';
-import { bodyScale, createGame, DUMMY, hurtBox, placeBox, PLAYER, type GameEvent, type GameState } from '../src/core/index.ts';
+import { STRENGTHS, type Button, type Strength } from '../src/content/schema.ts';
+import {
+  bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, planeZ, step, type GameEvent, type GameState,
+} from '../src/core/index.ts';
 import { beamLook, CHURCH_MOVES, shotLook, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
-import { createEffects, createPainter, drawOrder, dustOf, EFFECT_TICKS, effectParts, effectsOf, type Effect } from '../src/shell/effects.ts';
+import {
+  createEffects, createPainter, drawOrder, dustOf, EFFECT_TICKS, effectAge, effectParts, effectsOf, followChange, type Effect,
+} from '../src/shell/effects.ts';
 import { CAMERA_FOV, createFeel, feelCues, type FeelCue } from '../src/shell/feel.ts';
 import { beamParts } from '../src/shell/look/beam.ts';
 import {
@@ -132,6 +136,7 @@ const STYLES: readonly StyleFx[] = [
   // The size of the hit box of the pillar.
   { kind: 'strike', look: pillar, w: 0.8, h: 2.6 },
   { kind: 'launched' }, { kind: 'knocked_down' }, { kind: 'freeze_started' },
+  { kind: 'plane_arc', dir: 1, way: 1 }, { kind: 'plane_arc', dir: 1, way: -1 },
   // The lowest and the highest hit box of a beam that a body does not draw.
   ...[0.4, 1.2].map((h) => ({ kind: 'beam_started', dir: 1, tones: beamLook('nine-tail-flare').tones, h }) as const),
 ];
@@ -540,6 +545,165 @@ describe('the flash limit (rule L17)', () => {
   });
 });
 
+describe('the arc and the dust of a plane change', () => {
+  interface Tick {
+    readonly events: readonly GameEvent[];
+    /** The parts of all live effects, as shapes in the picture, in metres from its middle at the distance of the fighters. */
+    readonly parts: readonly FxPart[];
+  }
+
+  /** The parts of an effect as the camera shows them. */
+  function inPicture(effect: Effect, tick: number, camera: THREE.PerspectiveCamera, height: number): FxPart[] {
+    return effectParts(effect, tick - effect.bornTick).map((p) => {
+      const outline = corners(p).map(([x, y]) => {
+        const local = p.plane === 'floor' ? new THREE.Vector3(x, 0.012, p.z - y) : new THREE.Vector3(x, y, p.z + 0.35);
+        const { x: px, y: py } = local.multiplyScalar(effect.size)
+          .add(new THREE.Vector3(effect.at.x, effect.at.y, effect.at.z).multiplyScalar(1 / 10000)).project(camera);
+        return [(px * height * camera.aspect) / 2, (py * height) / 2] as const;
+      });
+      return { ...p, outline, x: 0, y: 0, z: 0, turn: 0, scaleX: 1, scaleY: 1 };
+    });
+  }
+
+  /** Plays 4 changes in a row in 68 ticks from a plane, with the presses of `buttons`, and 20 ticks more. */
+  function playChanges(plane: number, buttons: readonly Button[]): { ticks: Tick[]; height: number } {
+    let state = createGame({ seed: 1 }, ctx);
+    const player = state.fighters[PLAYER];
+    if (!player) throw new Error('no player');
+    player.pos.z = planeZ(plane, ctx);
+    const feel = createFeel(ctx, state);
+    const height = pictureHeight();
+    const live: Effect[] = [];
+    const ticks = Array.from({ length: 88 }, (_, i) => {
+      const button = i % 17 === 0 ? buttons[i / 17] : undefined;
+      const result = step(state, [{ kind: 'input', fighter: PLAYER, x: 0, z: 0, buttons: button ? 1 << BUTTON_ORDER.indexOf(button) : 0 }], ctx);
+      state = result.state;
+      const cues = feel.note(result.events, state);
+      live.push(...dustOf(cues), ...effectsOf(result.events, state, new Map(), ctx, cues));
+      const { eye, look } = feel.camera();
+      const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 4 / 3, 0.1, 200);
+      camera.position.set(eye.x, eye.y, eye.z);
+      camera.lookAt(look.x, look.y, look.z);
+      camera.updateMatrixWorld(true);
+      return { events: result.events, parts: live.flatMap((e) => inPicture(e, state.tick, camera, height)) };
+    });
+    return { ticks, height };
+  }
+  const WAYS = [[1, ['plane-front', 'plane-back', 'plane-back', 'plane-front']], [2, ['plane-back', 'plane-front', 'plane-back', 'plane-front']]] as const;
+
+  /** The part of the 4:3 picture that the parts cover. */
+  function covered(parts: readonly FxPart[], height: number): number {
+    const STEP = 0.04;
+    const shapes = parts.map((p) => ({ points: corners(p), ...bounds([p]) }));
+    let count = 0;
+    for (let x = (-height * 2) / 3; x < (height * 2) / 3; x += STEP) {
+      const near = shapes.filter((s) => x >= s.left && x <= s.right);
+      if (near.length > 0) for (let y = -height / 2; y < height / 2; y += STEP) if (near.some((s) => inside(s.points, x, y))) count++;
+    }
+    return (count * STEP * STEP) / (height ** 2 * (4 / 3));
+  }
+
+  it.each(WAYS)('never covers more than 5 percent of the picture, and gives no large flash (rule L17), for 4 changes from the plane %i', (plane, buttons) => {
+    const { ticks, height } = playChanges(plane, buttons);
+    expect(ticks.filter((t) => t.events.some((e) => e.name === 'plane_changed'))).toHaveLength(4);
+    // A drawing lasts 2 ticks, so each second tick shows each drawing.
+    const parts = ticks.filter((_, i) => i % 2 === 0).map((t) => covered(t.parts, height));
+    expect(Math.max(...parts)).toBeGreaterThan(0.005);
+    expect(Math.max(...parts)).toBeLessThan(0.05);
+    expect(flashPart(ticks.map((t) => t.parts), { height, perSecond: 60 })).toBeLessThan(SMALL_PART);
+    // The arc ends with the travel, and the dust of the last change ends 18 ticks after its start.
+    expect(ticks.slice(69).every((t) => t.parts.length === 0)).toBe(true);
+  });
+
+  /** The event of the start of a change, the state after it, and its arc. */
+  function start(facing: 1 | -1 = 1, to = 2): { state: GameState; events: GameEvent[]; arc: Effect } {
+    const state = game();
+    const player = state.fighters[PLAYER];
+    if (!player) throw new Error('no player');
+    Object.assign(player, { facing, status: 'plane', planeTo: to, ticksLeft: 16 });
+    const events = [event('plane_change_started', { fighter: PLAYER, from: 1, to })];
+    const [arc] = effectsOf(events, state, new Map(), ctx);
+    if (!arc) throw new Error('no arc');
+    return { state, events, arc };
+  }
+
+  it.each([[1, 0], [1, 2], [-1, 0], [-1, 2]] as const)('lies flat from the old plane to the new one, on the side of the facing %i, to the plane %i', (facing, to) => {
+    const { arc } = start(facing, to);
+    expect(arc.at.z).toBe(planeZ(1, ctx));
+    const way = to === 0 ? 1 : -1;
+    const drawings = [0, 2, 4, 6].map((age) => effectParts(arc, age));
+    for (const parts of drawings) {
+      expect(parts.every((p) => p.plane === 'floor')).toBe(true);
+      expect(new Set(parts.map((p) => p.color)).size).toBe(3);
+      for (const p of parts) expect(p.x * facing).toBeGreaterThan(0);
+    }
+    /** The middles of the first and of the last piece along the way, from 0 at the old plane to 1 at the new one. */
+    const ends = drawings.map((parts) => parts.map((p) => p.y * way)).map((ys) => [Math.min(...ys), Math.max(...ys)] as const);
+    expect(ends[1]?.[0]).toBeCloseTo(0.05);
+    expect(ends[1]?.[1]).toBeCloseTo(0.95);
+    // It goes on to the new plane, and it ends there.
+    expect(ends[0]?.[1]).toBeLessThan(0.6);
+    expect(ends[3]?.[0]).toBeGreaterThan(0.8);
+  });
+
+  it('waits for the travel, and a freeze holds it', () => {
+    const { state, events } = start();
+    const player = state.fighters[PLAYER];
+    if (!player) throw new Error('no player');
+    const scene = new THREE.Scene();
+    const effects = createEffects(scene, ctx);
+    /** The places of the parts of the arc, or an empty text. The cues are empty, so there is no dust. */
+    const shown = (): string => {
+      effects.draw(state.tick);
+      const places: string[] = [];
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.visible) places.push(`${o.position.x.toFixed(3)} ${o.position.z.toFixed(3)}`);
+      });
+      return places.join(', ');
+    };
+    effects.note(events, state, []);
+    const seen = [shown()];
+    const next = (moves: boolean): void => {
+      state.tick++;
+      if (moves) player.ticksLeft--;
+      effects.note([], state, []);
+      seen.push(shown());
+    };
+    for (let tick = 2; tick <= 6; tick++) next(true);
+    expect(seen.map((s) => s !== '')).toEqual([false, false, false, true, true, true]);
+    for (let i = 0; i < 30; i++) next(false);
+    expect(new Set(seen.slice(5)).size).toBe(1);
+    for (let tick = 7; tick <= 11; tick++) next(true);
+    expect(seen.slice(-5).every((s) => s !== '')).toBe(true);
+    next(true);
+    expect(scene.children).toEqual([]);
+  });
+
+  it('goes away when the change ends early, in the startup and in the travel', () => {
+    for (const ticksLeft of [15, 10]) {
+      const { state, events, arc } = start();
+      const player = state.fighters[PLAYER];
+      if (!player) throw new Error('no player');
+      const scene = new THREE.Scene();
+      const effects = createEffects(scene, ctx);
+      effects.note(events, state, []);
+      state.tick += 16 - ticksLeft;
+      player.ticksLeft = ticksLeft;
+      expect(followChange(arc, state, ctx)).toBe(arc);
+      effects.note([], state, []);
+      effects.draw(state.tick);
+      expect(scene.children).toHaveLength(effectAge(arc, state.tick) === null ? 0 : 1);
+      state.tick++;
+      player.status = 'hitstun';
+      effects.note([], state, []);
+      for (let i = 0; i < 12; i++) {
+        effects.draw(state.tick + i);
+        expect(scene.children).toEqual([]);
+      }
+    }
+  });
+});
+
 describe('the room in a hyper', () => {
   beforeEach(() => {
     const pen = { measureText: () => ({ width: 40 }), strokeText: () => undefined, fillText: () => undefined };
@@ -634,6 +798,7 @@ describe('the drawn effects', () => {
     [mine('move_active', { moveId: 'beacon-pillar-l', frame: 13 })],
     [mine('launched', { vx: 0, vy: 900 })], [mine('knocked_down')],
     [mine('beam_started', { id: 1, moveId: 'nine-tail-flare' })], [mine('freeze_started', { moveId: 'nine-tail-flare', ticks: 30 })],
+    [mine('plane_change_started', { from: 1, to: 2 })],
   ];
 
   it('draws each part with its full color on each tick, for each kind of effect: no part is transparent', () => {
@@ -646,11 +811,12 @@ describe('the drawn effects', () => {
       const made = [...dustOf(cues), ...effectsOf(events, state, new Map(), ctx, cues)];
       for (const { kind } of made) seen.add(kind);
       effects.note(events, state);
-      const life = Math.max(...made.map((e) => e.ticks ?? EFFECT_TICKS[e.kind]));
+      // The arc of a plane change starts after its dust, so an effect can have its first tick later.
+      const life = Math.max(...made.map((e) => e.bornTick - state.tick + (e.ticks ?? EFFECT_TICKS[e.kind])));
       for (let age = 0; age < life; age++) {
         effects.draw(state.tick + age);
         const meshes = visible(scene);
-        const parts = made.flatMap((e) => effectParts(e, age));
+        const parts = made.flatMap((e) => effectParts(e, state.tick + age - e.bornTick));
         expect(parts.length).toBeGreaterThan(0);
         expect(meshes).toHaveLength(parts.length);
         meshes.forEach((mesh, i) => {
