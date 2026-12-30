@@ -27,9 +27,8 @@ const stored: SettingsRecord = {
 /** The data file with other values in its part `play`. */
 const withPlay = (play: Partial<ArcadeData['play']>): ArcadeData => ({ ...data, play: { ...data.play, ...play } });
 
-/** A browser with an empty store. Each call of the result opens a new page on that store. */
-function browser(): () => SettingsStore {
-  const texts = new Map<string, string>();
+/** A browser with an empty store, or with these texts in it. Each call of the result opens a new page on that store. */
+function browser(texts = new Map<string, string>()): () => SettingsStore {
   const store = { getItem: (key: string) => texts.get(key) ?? null, setItem: (key: string, text: string) => { texts.set(key, text); } };
   return () => createSettingsStore(() => store, { data: data!, fighterIds: ctx.content.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS });
 }
@@ -122,6 +121,22 @@ describe('the saved choices', () => {
     open().savePart('keys', { layout: 'custom', custom });
     saveLayout(page, 'classic', null);
     expect(open().load().keys).toEqual({ layout: 'classic', custom });
+  });
+});
+
+describe('a stored layout with a key of the dummy settings', () => {
+  it.each(['BracketLeft', 'BracketRight', 'KeyR'])('does not count with %s, as with each reserved key, and the other choices stay', (code) => {
+    const texts = new Map<string, string>();
+    const open = browser(texts);
+    open().savePart('play', stored.play);
+    open().savePart('keys', { layout: 'custom', custom });
+    expect(trainingStart(data, open().load(), false)).toMatchObject({ layout: 'custom', custom });
+    // The text of an old page, from before the key was reserved.
+    for (const [name, text] of texts) texts.set(name, text.replace('"KeyT"', `"${code}"`));
+    expect([...texts.values()].join()).toContain(`"${code}":"lp"`);
+    const record = open().load();
+    expect(record.keys).toEqual(EMPTY_SETTINGS.keys);
+    expect(trainingStart(data, record, false)).toMatchObject({ layout: DEFAULT_LAYOUT, custom: null, speed: stored.play.speed });
   });
 });
 
