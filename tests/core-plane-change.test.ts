@@ -188,16 +188,17 @@ function strike(held: readonly Button[] = []): Sim {
 }
 
 describe('the end of a plane change from outside', () => {
-  it('ends with a hit, and the target plane goes on the next tick', () => {
+  // Each tick of the change is in core-plane-hits.test.ts.
+  it('ends with a hit, and the fighter goes back to the plane that it left', () => {
     const sim = strike();
     expect(sim.named('hit').map((e) => [e.time, e.detail.target])).toEqual([[5, PLAYER]]);
-    expect(sim.player.status).toBe('hitstun');
+    expect(sim.trace.at(-2)?.pos.z).toBe(16250);
+    expect(sim.player).toMatchObject({ status: 'hitstun', planeTo: -1, pos: { z: 15000 } });
     sim.hold({});
     expect(sim.player.hitStop).toBeGreaterThan(0);
     expect(sim.player.planeTo).toBe(-1);
-    const { z } = sim.player.pos;
     sim.hold({}, 40);
-    expect(sim.player).toMatchObject({ status: 'neutral', planeTo: -1, pos: { z } });
+    expect(sim.player).toMatchObject({ status: 'neutral', planeTo: -1, pos: { z: 15000 } });
     expect(sim.named('plane_changed')).toEqual([]);
   });
 

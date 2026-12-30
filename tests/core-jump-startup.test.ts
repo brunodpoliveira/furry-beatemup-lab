@@ -1,4 +1,4 @@
-// The startup of a jump from the ground. Each test has 4 ticks of startup, and the rules of the content keep 0.
+// The startup of a jump from the ground. Each test has 4 ticks of startup, as the rules of the content. The test bundle has 0.
 // The tests play real inputs through `step`, with the small test bundle.
 import { describe, expect, it } from 'vitest';
 import type { Button, ContentBundle } from '../src/content/schema.ts';
