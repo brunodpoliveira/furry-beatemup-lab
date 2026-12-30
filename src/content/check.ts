@@ -4,8 +4,8 @@
 import { z } from 'zod';
 import {
   AUTO_JUMP, CONTENT_FILES, EASY_SLOTS, PLANE_BUTTONS,
-  type Buff, type Button, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type Grab, type Move, type Movement,
-  type Rules, type Style,
+  type Box, type Buff, type Button, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type Grab, type Hit,
+  type HitLevel, type Move, type Movement, type Rules, type Style,
 } from './schema.ts';
 
 export interface ContentProblem {
@@ -24,7 +24,51 @@ export const REQUIRED_FIGHTERS = ['fox', 'dummy'] as const;
 /** The cost of a hyper in points, and the ticks of its freeze. PROPOSED: each value. */
 const HYPER_COSTS: ReadonlyMap<number, number> = new Map([[1000, 30], [2000, 45]]);
 
-function checkMove(m: Move, gravity: number, at: (message: string) => void): void {
+/** The lowest low edge of a hit with the level "high", and the highest top edge of one with the level "low". PROPOSED: each value. */
+const HIGH_MIN_LOW_EDGE_TMM = 5000;
+const LOW_MAX_TOP_EDGE_TMM = 10000;
+
+/** One hit of a move that has a level, and the edges of its box above the feet. */
+export interface LevelHit {
+  readonly kind: 'window' | 'projectile' | 'beam';
+  /** The place of the hit in the move, for a message. */
+  readonly where: string;
+  readonly hit: Pick<Hit, 'level'>;
+  readonly lowEdge: number;
+  readonly topEdge: number;
+}
+
+/**
+ * The hits of a move that have a level: the hit windows in their order, the projectile and the beam. A grab has none, because no
+ * guard stops it. The edges of a projectile are those at its start. `reachDown` does not change an edge: the strike is where the box is.
+ */
+export function levelHits({ hits, projectile, beam }: Pick<Move, 'hits' | 'projectile' | 'beam'>): LevelHit[] {
+  const at = (kind: LevelHit['kind'], where: string, hit: LevelHit['hit'], { y, h }: Box, startY = 0): LevelHit =>
+    ({ kind, where, hit, lowEdge: startY + y, topEdge: startY + y + h });
+  return [
+    ...hits.map((hit, i) => at('window', `hits[${i}]`, hit, hit.box)),
+    ...(projectile ? [at('projectile', 'projectile.hit', projectile.hit, projectile.hit.box, projectile.offset.y)] : []),
+    ...(beam ? [at('beam', 'beam.hit', beam.hit, beam.box)] : []),
+  ];
+}
+
+/** The level fits the box and the stance. Proposal, not confirmed by Bruno. */
+function checkLevels(m: Move, at: (message: string) => void): void {
+  const all = levelHits(m);
+  for (const { where, hit: { level }, lowEdge, topEdge } of all) {
+    if (level === 'high' && m.stance === 'air') at(`${where}: a hit of an air move does not have the level "high"`);
+    if (level === 'high' && lowEdge < HIGH_MIN_LOW_EDGE_TMM) {
+      at(`${where}: the level "high" needs a low edge of ${HIGH_MIN_LOW_EDGE_TMM} or more, and the box has ${lowEdge}`);
+    }
+    if (level === 'low' && topEdge > LOW_MAX_TOP_EDGE_TMM) {
+      at(`${where}: the level "low" needs a top edge of ${LOW_MAX_TOP_EDGE_TMM} or less, and the box has ${topEdge}`);
+    }
+  }
+  const has = (level: HitLevel): boolean => all.some(({ hit }) => hit.level === level);
+  if (has('low') && has('over')) at('a move does not have a "low" hit and an "over" hit together: the target would need two guards');
+}
+
+function checkMove(m: Move, gravity: number, at:(message: string) => void): void {
   const total = m.startup + m.active + m.recovery;
   const firstActive = m.startup + 1;
   const lastActive = m.startup + m.active;
@@ -57,6 +101,7 @@ function checkMove(m: Move, gravity: number, at: (message: string) => void): voi
     if (!m.grab) at(`hits[${i}]: "grabs" needs the "grab" data of the move`);
     if (h.launch || h.knockdown || h.spike) at(`hits[${i}]: a hit that grabs has no launch, no knockdown and no spike`);
   }
+  checkLevels(m, at);
   // A move that ends on landing has no fixed last frame: its ranges may go past the active frames.
   const max = m.endsOnLanding ? Number.MAX_SAFE_INTEGER : total;
   for (const [i, s] of m.selfMotion.entries()) inRange(`selfMotion[${i}]`, s.fromFrame, s.toFrame, max);

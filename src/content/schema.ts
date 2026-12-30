@@ -192,11 +192,19 @@ export const ReachSchema = z.union([z.literal(0), z.literal(1), z.literal(2)]);
  */
 export const BoxSchema = z.strictObject({ x: int, y: int, w: pos, h: pos, reach: ReachSchema });
 
+/**
+ * What a hit asks of a guard. high: it passes over a low body. mid: each guard stops it. low: only the crouch guard stops it.
+ * over: only the stand guard stops it. No rule of the core reads it yet. Proposal, not confirmed by Bruno.
+ */
+export const HIT_LEVELS = ['high', 'mid', 'low', 'over'] as const;
+
 /** Frames count from 1. Frame 1 is the first tick of the move. */
 export const HitSchema = z.strictObject({
   fromFrame: pos,
   toFrame: pos,
   box: BoxSchema,
+  /** `tools/planes-data.ts` writes it by one rule. A designer can set another value by hand. */
+  level: z.enum(HIT_LEVELS),
   /** The hit also goes this far down under its box, so it touches a body that is lower than the box. Default: 0. */
   reachDown: nat.optional(),
   damage: nat,
@@ -501,6 +509,7 @@ export type Movement = z.infer<typeof MovementSchema>;
 export type FighterMovement = Movement & Pick<z.infer<typeof FighterMovementSchema>, 'run' | 'airDash'>;
 export type Box = z.infer<typeof BoxSchema>;
 export type Hit = z.infer<typeof HitSchema>;
+export type HitLevel = (typeof HIT_LEVELS)[number];
 export type Cancel = z.infer<typeof CancelSchema>;
 export type Grab = z.infer<typeof GrabSchema>;
 export type Flight = z.infer<typeof FlightSchema>;
