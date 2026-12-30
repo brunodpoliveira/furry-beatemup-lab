@@ -81,3 +81,10 @@ The acceptance items, from the design text:
 - Line 1 of `tests/core-jump-startup.test.ts` says that the rules of the content keep 0 ticks. The value is 4 since the task `1114-driver-jump-startup`. Correct the comment if the file is in your list.
 
 ## Open questions
+
+## Runner report (2026-12-30T07:03:30.317Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-035648-verify-473543 (401.2 s, 492.0 CPU s))
+- Run folder: runs/task-1108-core-plane-hits/20261230-033031
+- Time: 33.0 min. Tokens: 2.41 M.
