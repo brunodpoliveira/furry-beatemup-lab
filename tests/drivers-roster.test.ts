@@ -283,7 +283,7 @@ describe('a run with other fighters', () => {
     '%s does each move with the circle motion, and it grabs, with %i more to the left and %i more with no guard button, seed %i', (name, left, free, seed) => {
       const circles = ctx.movesByStyle.get(ctx.fighterById.get(LARGE_GRAPPLER)!.styleId)!.filter((m) => m.input.motion === 'full').map((m) => m.id);
       expect(circles).toHaveLength(3);
-      const result = runScenario({ ...findScenario(name), ticks: 9600 }, seed, { ctx, playerFighter: LARGE_GRAPPLER });
+      const result = runScenario({ ...findScenario(name), ticks: 10_500 }, seed, { ctx, playerFighter: LARGE_GRAPPLER });
       const of = (event: GameEvent['name']): GameEvent[] => result.events.filter((e) => e.name === event && circles.includes(String(e.detail.moveId)));
       expect(circles.filter((id) => !of('grab_connected').some((e) => e.detail.moveId === id))).toEqual([]);
       expect(of('grab_missed')).toEqual([]);

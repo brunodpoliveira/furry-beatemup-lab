@@ -1,11 +1,12 @@
 // What makes a style special, read from its data, and the check that a run of the key driver shows it.
 // Three of these things need an opponent that attacks: the armor of a move, a warp through a shot, and a drain that heals.
 // No input starts a part of a series, so no list here has one.
+// The proof of the hypers is here too: each one by its input, and by what its data says about a guard, a miss and a run.
 // No function knows a move, a style or a fighter.
 
 import type { FighterMovement, Move, Rules, Strength } from '../content/schema.ts';
 import {
-  DUMMY, movementOf, PLAYER, type GameConfig, type GameEvent, type GameState, type StepContext, type TimedCommand,
+  ATTACK_BUTTONS, DUMMY, movementOf, PLAYER, type GameConfig, type GameEvent, type GameState, type StepContext, type TimedCommand,
 } from '../core/index.ts';
 import { withoutParts } from './combos.ts';
 
@@ -53,6 +54,22 @@ export function lentMove(m: Move, styleId: string, ctx: Lender): Move | undefine
 /** True: the training script of the style needs an opponent that attacks. */
 export function needsOpponent(moves: readonly Move[]): boolean {
   return armoredMoves(moves).length + warpsThrough(moves).length + healingMoves(moves).length > 0;
+}
+
+/** The hypers that an input starts, in the order of their buttons: LP+MP is hyper 1. The order of the lists of a style says nothing. */
+export function hyperHeads(moves: readonly Move[]): Move[] {
+  const order = (m: Move): number => Math.min(...m.input.buttons.map((b) => ATTACK_BUTTONS.indexOf(b)));
+  return withoutParts(moves).filter((m) => m.group === 'hyper').sort((a, b) => order(a) - order(b));
+}
+
+/** True: a grab that looks for its target on more than one active frame, so it can run to it. */
+export function runsToGrab(m: Move): boolean {
+  return m.type === 'grab' && m.active > 1;
+}
+
+/** True: a hit and a guard both cut the active frames of this move, so only a miss shows all of them. */
+export function needsMiss(m: Move): boolean {
+  return m.endsOnGuard === true || runsToGrab(m);
 }
 
 /** The player of `createGame` when the config names none. */
@@ -144,6 +161,66 @@ export function checkSignatures(run: SignatureRun, data: SignatureData): string[
     && plays.some((p) => p.start === e.time && events.indexOf(p.events[0]!) > i && isAirNormal(data.moveById.get(p.id)) && p.events.some((x) => isHitBy(x, PLAYER, p.id)))),
   'no dash in the air went into an air normal that hit');
   return failures;
+}
+
+/**
+ * The proof of each hyper of the style. Each one starts by its input, with its freeze. The other questions come from the data:
+ * a move with `endsOnGuard` stops at a guard and misses one time, a grab takes a dummy that guards, and a grab with a run uses
+ * the run and misses one time. With an empty meter, the input of the first hyper gives the only `meter_short` of the run.
+ */
+export function checkHypers(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  const heads = hyperHeads(moves);
+  const plays = playsOf(events);
+  const failures = heads.flatMap((m) => {
+    const ask = (wanted: boolean, came: (p: Play) => boolean, failure: string): string[] =>
+      (wanted && !plays.some((p) => p.id === m.id && came(p)) ? [`${m.id}: ${failure}`] : []);
+    return [
+      ...ask(true, (p) => startsByInput(p, m, events), 'no start by its input with its freeze'),
+      ...ask(m.endsOnGuard === true, (p) => did(p, 'guarded') && !did(p, 'hit') && !did(p, 'grab_connected'), 'no guard stopped it before its hold'),
+      ...ask(m.type === 'grab', takesGuard, 'it took no dummy that guards'),
+      ...ask(runsToGrab(m), connectsLate, 'its run took no target'),
+      ...ask(needsMiss(m), (p) => misses(p, m), 'no miss from far away'),
+    ];
+  });
+  const [first] = heads;
+  const short = events.filter((e) => e.name === 'meter_short' && e.detail.fighter === PLAYER)
+    .map((e) => `${String(e.detail.moveId)} with ${String(e.detail.meter)}`);
+  if (first && short.join() !== `${first.id} with 0`) {
+    failures.push(`the input of ${first.id} with an empty meter must give the only meter_short, and the run has [${short.join(', ')}]`);
+  }
+  return failures;
+}
+
+/** True: the player did this to the dummy in the play. */
+function did({ events }: Play, name: GameEvent['name']): boolean {
+  return events.some((e) => e.name === name && e.detail.attacker === PLAYER);
+}
+
+/** True: `motion_read` and `freeze_started` of the move come on the tick of its start. */
+function startsByInput({ start }: Play, m: Move, events: readonly GameEvent[]): boolean {
+  const own = events.filter((e) => e.time === start && e.detail.fighter === PLAYER && e.detail.moveId === m.id);
+  return own.some((e) => e.name === 'motion_read' && e.detail.motion === m.input.motion)
+    && own.some((e) => e.name === 'freeze_started' && e.detail.ticks === m.freezeTicks);
+}
+
+/** True: the grab of this play took a dummy with the status `guard`. */
+function takesGuard({ events }: Play): boolean {
+  const start = events.find((e) => e.name === 'grab_connected' && e.detail.attacker === PLAYER);
+  return start !== undefined && events.some((e) => e.name === 'status_changed' && e.time === start.time && e.detail.fighter === DUMMY
+    && e.detail.from === 'guard' && e.detail.to === 'thrown');
+}
+
+/** True: the grab of this play connected after its first active frame, so its run took the target. */
+function connectsLate({ events }: Play): boolean {
+  const active = events.find((e) => e.name === 'move_active' && e.detail.fighter === PLAYER);
+  const start = events.find((e) => e.name === 'grab_connected' && e.detail.attacker === PLAYER);
+  return active !== undefined && start !== undefined && start.time > active.time;
+}
+
+/** True: the move touched nobody and came to its end. A grab tells its miss one time. */
+function misses(p: Play, m: Move): boolean {
+  return !did(p, 'hit') && !did(p, 'guarded') && !did(p, 'grab_connected') && p.events.at(-1)?.detail.reason === 'done'
+    && p.events.filter((e) => e.name === 'grab_missed').length === (m.type === 'grab' ? 1 : 0);
 }
 
 function isAirNormal(m: Move | undefined): boolean {

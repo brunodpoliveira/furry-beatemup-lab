@@ -956,6 +956,20 @@ A bot plays each new fighter with real keys and human limits. It holds each key 
 - It also does each hold: the pin with its bites, the devour with the spit, and the three ends of the undertow line from far away.
 - The style data permits all of this on 20 seeds. A scenario can list a thing that its style cannot do, with the cause. All three lists are empty.
 - After a spike, the bot uses a light or a medium ground normal with a box top of 0.6 m or more. The body passes a lower box in less than 4 ticks, so a late press misses it. The lower ones are the paw swat (0.45 m), the toe lash (0.35 m) and the keel prod (0.5 m).
+- It proves the three hypers of each fighter with the list of "The proof of the hypers" below. Bramble frenzy shows the stop at a guard and the miss. Undergrowth maul and Sinkhole feast show the run and the miss. Mooring knot has no run, so it takes the guarding dummy only from its reach.
+
+### The proof of the hypers
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each item of this section (task 0734).
+
+Each `training-keys` scenario proves the three hypers of its fighter, also `training-keys` with the fox. The nine scenarios prove all 27 hypers. The questions come from the data of each hyper:
+
+- **Start by input:** each hyper starts by its motion and its two buttons. `motion_read` and `freeze_started` come on the tick of the start.
+- **Guard:** a guard stops each beatdown before its hold. No guard stops a grab hyper: it takes a dummy that guards.
+- **Miss:** each beatdown and each grab with a run misses one time from far away. The miss shows all the active frames.
+- **Run:** each grab with a run takes a target after its first active frame, so the run brought it there.
+- **Series:** each series shows all its parts in order.
+- **Empty meter:** with 0 points, the input of hyper 1 gives one `meter_short`. The run has no other `meter_short`.
 
 ### The proof of the five biped styles
 
@@ -966,15 +980,18 @@ The same bot plays Scoria, Burl, Gloam, Diode and Tithe, with the same human lim
 - Each move does its work: a strike hits, a grab holds, and a move with no hit gives its warp or its buff.
 - Each signature must come. The armor takes a hit and then hits. The warp goes through a shot. The drain gives health, and the borrowed special hits. A shot from the flight hits. The dash in the air goes into an air normal.
 - Some signatures need an opponent that attacks. The bot then gives the inputs of the training dummy too. In the page, this comes only with `bot=1`.
+- The three hypers of each fighter pass the list of "The proof of the hypers" above. Longest night and Lean season show the stop at a guard and the miss. Cordwood stack and Moonless hour show the run and the miss. Heartwood crush and Midwinter marrow have no run.
 - The chain, the special and the hyper are one status `move`. The judge calls a status of more than 240 ticks stuck. When the full combo is longer, the bot plays it in two parts.
 
-| Fighter | The shortest full combo | Part 1: three normals and a special | Part 2: the hyper |
+The task 0734 measured the ticks of the runs again, on the seeds 1 to 3. Each number of a run is the length of the status `move`.
+
+| Fighter | The full combo | Part 1: three normals and a special | Part 2: the hyper |
 |---|---|---|---|
-| Scoria | 190 ticks in the run of seed 1, with Caldera vent (task 0727) | not needed | not needed |
-| Burl | 245 ticks: too long by 5. The chain 43, light long haul 22 and its hold 34, Sawmill spin 146 (task 0727) | 137 ticks in the run of seed 1 | three normals and Sawmill spin: 188 ticks in the run of seed 1 |
-| Gloam | 182 ticks in the run of seed 1 (task 0725) | not needed | not needed |
-| Diode | 196 to 213 ticks in the runs | not needed | not needed |
-| Tithe | 191 ticks in the run of seed 1 (task 0725) | not needed | not needed |
+| Scoria | 190 ticks on each seed, with Caldera vent | not needed | not needed |
+| Burl | 245 ticks for the shortest one: too long by 5. The chain 43, light long haul 22 and its hold 34, Sawmill spin 146 (from the data, task 0727) | 144, 136 and 142 ticks | three normals and Sawmill spin: 188, 188 and 189 ticks |
+| Gloam | 185, 183 and 190 ticks, with Longest night | not needed | not needed |
+| Diode | 205, 202 and 198 ticks, with Prism flood | not needed | not needed |
+| Tithe | 191, 191 and 190 ticks, with Lean season | not needed | not needed |
 
 The combos of the sections 21 to 25 stay possible. The cap is a rule of the test, and not a rule of the game.
 
