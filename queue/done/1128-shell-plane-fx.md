@@ -84,3 +84,10 @@ The acceptance items, from the design text:
 - The order changed one more time on 2026-12-29: the jump startup (`1113`, `1114`) comes before the tones and the effects (`1127`, `1128`), because Up now starts a jump before a special with Up. This replaces the order of these five tasks in the note about the pack.
 
 ## Open questions
+
+## Runner report (2026-12-30T00:53:17.513Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-214630-verify-305774 (406.5 s, 454.3 CPU s))
+- Run folder: runs/task-1128-shell-plane-fx/20261229-212709
+- Time: 26.1 min. Tokens: 6.59 M.
