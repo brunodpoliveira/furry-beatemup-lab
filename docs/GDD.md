@@ -530,7 +530,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0720).
 
-A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. The brawler, the feral and the ooze also have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech do not have them yet.
+A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. The brawler, the feral and the ooze also have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech have them since task 0728.
 
 | Slot | Input | Cost | Freeze |
 |---|---|---|---|
@@ -614,6 +614,32 @@ The columns have the same meaning as in the section before this one.
 - A light hit on Scoria does not end Caldera vent, because the body armor takes it.
 - Sawmill spin is the only hyper of the grappler that is not a grab. So it is the only one that a normal can cancel into.
 
+### Hyper 2 and hyper 3 of the shadow, the beamtech and the leech
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0728).
+
+The columns have the same meaning as in the two sections before this one.
+
+| Style | Slot | Hyper | Kind | Frames | Hits | Damage | Ticks |
+|---|---|---|---|---|---|---|---|
+| shadow | 2 | Owl-light volley | martial | 8 / 40 / 28 | 10 | 280 | 106 |
+| shadow | 3 | Moonless hour | grab | 8 / 14 / 36 | 1 grab and 14 hits | 488 | 156 |
+| beamtech | 2 | Raster sweep | martial | 8 / 15 / 2, then 2 / 15 / 2, then 2 / 15 / 30 | 15 | 300 | 121 |
+| beamtech | 3 | Flashover ring | beam | 12 / 40 / 40 | 10 | 440 | 137 |
+| leech | 2 | Midwinter marrow | grab | 8 / 1 / 34 | 1 grab and 10 hits | 320 | 137 |
+| leech | 3 | Hollowbelly howl | beam | 14 / 48 / 36 | 12 | 432 | 143 |
+
+- In the easy mode, the side and the chord of the hyper give hyper 2. Down and the chord give hyper 3.
+- A guard does not stop the two grabs. The other four play in full on a guard and on a miss.
+- A missed grab gives one miss and the full recovery. The two grabs take a target on the ground only.
+- Owl-light volley throws 10 shots, one each 4 ticks. A hit on Gloam ends the volley.
+- Moonless hour runs 2.1 m at most, and it takes the first target in 0.8 m. The target lies on the floor for the 14 hits.
+- Raster sweep is a series of three beams: low, level and high. The later parts have no input and no cost. The third beam hits a target at the top of a jump.
+- Flashover ring reaches 3 m to each side. It hits in front and behind at the same time.
+- Midwinter marrow takes a target from 1.1 m. Each hit gives Tithe 40 percent of its damage as health, and it takes 20 meter points.
+- Each hit of Hollowbelly howl gives Tithe 20 percent of its damage as health, and it takes 25 meter points. A guarded hit drains nothing.
+- The move lists show 16 letters of a name. So the name is Hollowbelly howl, with no hyphen.
+
 ### The beatdowns
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0725).
@@ -666,7 +692,7 @@ Wildfire chase is also a beatdown (task 0726). The section "Hyper 2 and hyper 3 
 
 ### The series and the volley
 
-**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0722). Fang ladder and Thornball tumble are a series (task 0726). Summit collapse is a series too (task 0727). No move of the game uses the volley yet.
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0722). Fang ladder and Thornball tumble are a series (task 0726). Summit collapse is a series too (task 0727), and so is Raster sweep (task 0728). Owl-light volley uses the volley (task 0728).
 
 **The series.** A martial hyper can be a list of parts. Each part is a move of its own, with its own frames, hits, leap, beam, armor and safe frames. The first part is the head. A part names the next one in `link`.
 
@@ -1445,7 +1471,7 @@ The style uses the rules of section 7. `docs/styles/shadow.md` has the full data
 | A teleport with safe frames, over or behind the opponent. | The teleport has no hit. Gloam is open for its first 4 frames and its last 8 frames. |
 | Two air dashes, and air moves that end in the air. So one jump holds more than one attack. | The lightest chain: 310 damage, and the brawler does 360. The damage scale takes most of a long combo. |
 | The needle covers the way in. A second needle comes from the air. | The needle does half of the damage of the fox fire, and it flies 3.6 to 5.2 m. |
-| The hyper starts in 6 ticks and has safe frames, so it punishes a mistake at close range. | The armor of a large body takes each hit of the murmuration. The skyward gyre is at -35 to -45 on guard. |
+| Longest night starts in 6 ticks and has safe frames, so it punishes a mistake at close range. | The armor of a large body takes each hit of the murmuration. The skyward gyre is at -35 to -45 on guard. |
 
 ### Normals
 
@@ -1512,8 +1538,10 @@ The three places of the eventide step:
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Longest night | QCF + LP and MP | rush, grab on hit | 6 after a freeze of 30 ticks | One bar. The body dashes low along the floor. PROPOSED: the first cut does 40 and holds the target. Then 10 cuts of 26 come from all sides, and a cut with the two paws throws the target. No hit touches Gloam on its first 8 frames. A guard stops the run at once. |
+| Owl-light volley (PROPOSED, task 0728) | QCF + LK and MK | projectile, a volley | 8 after a freeze of 30 ticks | One bar. The feet set wide, and the two paws throw 10 thin darts in turn. Each one does 28. |
+| Moonless hour (PROPOSED, task 0728) | QCF + HP and HK | grab | 8 after a freeze of 45 ticks | Two bars. A low run of 2.1 m takes the target down. The grab does 40, then 14 cuts of 32 come from both sides while the target lies. It beats the guard. |
 
-PROPOSED: with its freeze and its hit stop, the whole move takes 127 ticks on a near target. It takes 146 ticks at most, or about 2.4 s.
+PROPOSED: with its freeze and its hit stop, Longest night takes 127 ticks on a near target. It takes 146 ticks at most, or about 2.4 s. Owl-light volley takes 106 ticks, and Moonless hour takes 156 ticks on a near target.
 
 ### The combos
 
@@ -1606,8 +1634,10 @@ The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the br
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Prism flood | QCF + LP and MP | beam | 10 after a freeze of 30 ticks | One bar. The feet set wide, and a wide beam of all colors leaves both paws. The beam is 8 m long and lasts 60 ticks: 20 hits of 15. |
+| Raster sweep (PROPOSED, task 0728) | QCF + LK and MK | beam, a series | 8 after a freeze of 30 ticks | One bar. One paw draws three beams of 6 m: along the floor, level, and high. Each beam does 5 hits of 20. |
+| Flashover ring (PROPOSED, task 0728) | QCF + HP and HK | beam | 12 after a freeze of 45 ticks | Two bars. The body curls up, and a ring of light opens 3 m to both sides: 10 hits of 44. |
 
-The whole move takes 136 ticks with its freeze.
+With the freeze, Prism flood takes 136 ticks, Raster sweep takes 121 and Flashover ring takes 137.
 
 ### The combos
 
@@ -1636,7 +1666,7 @@ The style uses the rules of section 7. `docs/styles/leech.md` has the full data:
 
 | Strong points | Weak points |
 |---|---|
-| Five moves drain. Two give back health, and three take meter from the opponent. | Each drain is small. A heavy hunger lunge alone gives back 34 health. A guarded hit drains nothing. |
+| Seven moves drain. Two give back health, three take meter from the opponent, and hyper 2 and hyper 3 do both. | Each drain is small. A heavy hunger lunge alone gives back 34 health. A guarded hit drains nothing. |
 | A buff of 6 to 8 seconds: 10 to 20 percent more damage, and a faster walk and dash. | The buff needs a hit of the whetted fang, and that move has no safe frames. |
 | One special of the opponent for 8, 10 or 12 seconds. | It has no shot of its own. The tendril style lends nothing now. |
 | The frames and the advantage of the normals of the brawler, and a faster walk. | The shortest ground normals of the bipeds. The chain does 345 damage, and the health is 950. |
@@ -1699,8 +1729,10 @@ The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the br
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Lean season | QCF + LP and MP | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. Tithe runs low at the target. PROPOSED: the first bite does 30 and holds the target. Then 8 bites of 30 come, and the jaws throw the target. Tithe gets 25 percent of the damage as health. A guard stops the run at once. |
+| Midwinter marrow (PROPOSED, task 0728) | QCF + LK and MK | grab | 8 after a freeze of 30 ticks | One bar. The two paws take the target, and the jaws close on it. The grab does 40, then 10 slow bites of 28 come. They give back 126 health and take 220 meter points. It beats the guard. |
+| Hollowbelly howl (PROPOSED, task 0728) | QCF + HP and HK | beam | 14 after a freeze of 45 ticks | Two bars. The body leans back, and a long, cold howl comes from the open jaws. The beam is 5 m long: 12 hits of 36. They give back 84 health and take 300 meter points. |
 
-PROPOSED: with its freeze and its hit stop, the whole move takes 133 ticks on a near target, and 154 ticks at most.
+PROPOSED: with its freeze and its hit stop, Lean season takes 133 ticks on a near target, and 154 ticks at most. Midwinter marrow takes 137 ticks, and Hollowbelly howl takes 143.
 
 ### The combos
 

@@ -111,9 +111,11 @@ describe('the poses of the beamtech style', () => {
   });
 
   it('keep both paws at the start of each beam, for all its frames', () => {
-    const beams = MOVES.filter((m) => m.beam);
-    // Three strengths of the lance, and the hyper.
+    // The sweep has one arm, and the ring comes from the whole body. They have tests of their own.
+    const beams = MOVES.filter((m) => m.beam && !m.id.startsWith('raster-sweep') && m.id !== 'flashover-ring');
+    // Three strengths of the lance, and hyper 1.
     expect(beams.length).toBe(4);
+    expect(MOVES.filter((m) => m.beam)).toHaveLength(8);
     for (const m of beams) {
       const box = m.beam?.box;
       if (!box) throw new Error('no box');
@@ -126,6 +128,41 @@ describe('the poses of the beamtech style', () => {
           expect(p.y, `${m.id} frame ${frame} ${j}`).toBeLessThan((box.y + box.h) * M);
         }
       }
+    }
+  });
+
+  it('keep the front paw at the start of each beam of the sweep, and the paw goes up from beam to beam', () => {
+    const heights = ['raster-sweep', 'raster-sweep-2', 'raster-sweep-3'].map((id) => {
+      const m = moveById(id);
+      const box = m.beam?.box;
+      if (!box) throw new Error('no box');
+      const paws = range(m.startup + 1, m.startup + m.active).map((frame) => placeOf(poseOf(inMove(m, frame), ctx), 'handEndL'));
+      for (const p of paws) {
+        expect(Math.abs(p.x - box.x * M), id).toBeLessThan(0.3);
+        expect(p.y, id).toBeGreaterThan(box.y * M);
+        expect(p.y, id).toBeLessThan((box.y + box.h) * M);
+      }
+      return paws.map((p) => p.y);
+    });
+    heights.slice(1).forEach((h, i) => expect(Math.min(...h)).toBeGreaterThan(Math.max(...(heights[i] ?? [])) + 0.15));
+  });
+
+  it('go from one beam of the sweep to the next with no jump of the pose', () => {
+    for (const [from, to] of [['raster-sweep', 'raster-sweep-2'], ['raster-sweep-2', 'raster-sweep-3']] as const) {
+      const m = moveById(from);
+      const last = poseOf(inMove(m, m.startup + m.active + m.recovery - 1), ctx);
+      expect(gap(last, poseOf(inMove(moveById(to), 1), ctx)), to).toBeLessThan(0.35);
+    }
+  });
+
+  it('open the body to both sides, off the floor, while the ring burns', () => {
+    const m = moveById('flashover-ring');
+    for (const frame of range(m.startup + 1, m.startup + m.active)) {
+      const s = poseOf(inMove(m, frame), ctx);
+      const xs = LIMBS.map((j) => placeOf(s, j).x);
+      expect(Math.max(...xs), `frame ${frame}`).toBeGreaterThan(0.4);
+      expect(Math.min(...xs), `frame ${frame}`).toBeLessThan(-0.4);
+      expect(Math.min(placeOf(s, 'toeL').y, placeOf(s, 'toeR').y), `frame ${frame}`).toBeGreaterThan(0.1);
     }
   });
 

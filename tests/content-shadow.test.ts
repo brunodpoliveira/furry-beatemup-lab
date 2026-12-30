@@ -97,14 +97,14 @@ const SUFFIXES = ['l', 'm', 'h'];
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const idsOf = (id: string): string[] => SUFFIXES.map((x) => `${id}-${x}`);
 const specialIds = SPECIALS.flatMap((s) => idsOf(s.id));
-const hyperIds = ['longest-night'];
+const hyperIds = ['longest-night', 'owl-light-volley', 'moonless-hour'];
 const chainIds = GROUND.map((r) => r[0]);
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('shadow: the tables of the design', () => {
-  it('has 31 moves in the order of the design, with ids and names of its own', () => {
+  it('has 33 moves in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'nightfall-toss', hyperIds);
-    expect(ids).toHaveLength(31);
+    expect(ids).toHaveLength(33);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'shadow').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -283,7 +283,7 @@ describe('shadow: balance against the brawler', () => {
     // The beam hits 17 times: content-brawler.test.ts counts the hits in the core.
     expect(move('nine-tail-flare').beam!.hit.damage * 17).toBe(289);
     // A grab hyper is no strike: it needs a near target. A part of a series is no start of a hyper: only a link starts it.
-    const others = ctx.content.moves.filter((m) => m.group === 'hyper' && m.type !== 'grab' && m.onlyFrom !== 'link' && !hyperIds.includes(m.id));
+    const others = ctx.content.moves.filter((m) => m.group === 'hyper' && m.type !== 'grab' && m.onlyFrom !== 'link' && m !== hyper);
     // Only hyper 2 of the brawler is as fast: the design gives the two moves the same startup.
     expect(others.filter((m) => m.startup <= hyper.startup).map((m) => [m.id, m.startup])).toEqual([['fang-ladder', hyper.startup]]);
   });
@@ -445,8 +445,8 @@ class Sim {
     return this.all('hit').filter((e) => e.detail.attacker === PLAYER).map((e) => [e.detail.moveId, e.detail.damage]);
   }
 
-  fill(): this {
-    this.f.meter = rules.meter.barPoints;
+  fill(bars = 1): this {
+    this.f.meter = bars * rules.meter.barPoints;
     return this;
   }
 
@@ -476,7 +476,7 @@ const { airDash } = sergal.movement!;
 describe.each([1, -1] as const)('shadow in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
-      const sim = new Sim({ dummy, facing }).fill();
+      const sim = new Sim({ dummy, facing }).fill(2);
       sim.input(move(id));
       sim.settle();
       expect(sim.started(), dummy).toEqual([id]);
@@ -813,6 +813,87 @@ describe('shadow in play: the rushes and the spin (section 5.5 of the design)', 
     const from = far.f.pos.x;
     far.settle();
     expect(far.f.pos.x - from).toBe(6600);
+  });
+});
+
+describe('shadow in play: hyper 2 and hyper 3 (section 7.7 of the design of the hypers)', () => {
+  /** The status of a hyper has this many ticks more than the count of the design, or fewer. */
+  const LATE = 10;
+
+  /** Plays a hyper alone to its end. `metres` is the distance between the places of the two fighters. */
+  function play(id: string, metres: number, options: { dummy?: string; mode?: DummyMode } = {}): Sim {
+    const sim = new Sim(options).fill(2);
+    // The room is 12 m long. A target at the far end needs a player at the other end.
+    if (metres > 5) sim.f.pos.x = 20000;
+    sim.inputAt(move(id), metres * 10000);
+    sim.settle();
+    expect(sim.started()).toEqual([id]);
+    expect(sim.f.meter).toBe(2 * rules.meter.barPoints - move(id).meterCost);
+    return sim;
+  }
+  /** The ticks of the status `move`: the first frame plays on the tick of the start. */
+  const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+  const damages = (sim: Sim): unknown[] => sim.hits().map((h) => h[1]);
+  const equal = (count: number, damage: number): number[] => Array.from({ length: count }, () => damage);
+
+  it('have the pairs, the costs and the kinds of the design', () => {
+    expect(move('owl-light-volley')).toMatchObject({
+      name: 'Owl-light volley', type: 'projectile', group: 'hyper', hyperKind: 'martial', freezeTicks: 30, meterCost: 1000, startup: 8, active: 40, recovery: 28,
+      input: { motion: 'qcf', buttons: ['lk', 'mk'] },
+      projectile: { speed: 1800, lifeTicks: 34, max: 10, volley: { count: 10, gapTicks: 4 }, hit: { damage: 28 } },
+    });
+    expect(move('moonless-hour')).toMatchObject({
+      name: 'Moonless hour', type: 'grab', group: 'hyper', hyperKind: 'grab', freezeTicks: 45, meterCost: 2000, startup: 8, active: 14, recovery: 36,
+      input: { motion: 'qcf', buttons: ['hp', 'hk'] }, selfMotion: [{ fromFrame: 9, toFrame: 22, vx: 1500, vy: 0 }],
+      grab: { rangeTmm: 8000, damage: 40, holdTicks: 66, pull: { ticks: 2 }, holdHits: { count: 14, firstTick: 6, gapTicks: 4, damage: 32 }, pin: {} },
+    });
+    expect(move('moonless-hour').grab!.targets ?? 'ground').toBe('ground');
+    expect(move('moonless-hour').grab!.hide).toBeUndefined();
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 4], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('owl-light volley: %s at %d m takes 10 needles and 280 damage', (dummy, metres) => {
+    const sim = play('owl-light-volley', metres, { dummy });
+    const spawned = sim.all('projectile_spawned').map((e) => e.time);
+    expect(spawned.map((t) => t - spawned[0]!)).toEqual(equal(10, 4).map((gap, i) => gap * i));
+    expect(damages(sim)).toEqual(equal(10, 28));
+    expect(sim.combos()).toEqual([[10, 280]]);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(106 + LATE);
+  });
+
+  it('owl-light volley: the guard takes chip damage for each needle, and a miss throws all the needles', () => {
+    const guard = play('owl-light-volley', 1, { mode: 'guard-all' });
+    expect(guard.hits()).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(10);
+    expect(Math.min(...guard.all('guarded').map((e) => e.detail.chip as number))).toBeGreaterThan(0);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(106 + LATE);
+    const miss = play('owl-light-volley', 9);
+    expect([...miss.hits(), ...miss.all('guarded')]).toEqual([]);
+    expect(miss.all('projectile_spawned')).toHaveLength(10);
+    expect(miss.all('projectile_ended').map((e) => e.detail.reason)).toEqual(Array.from({ length: 10 }, () => 'life'));
+    expect(ticksOf(miss)).toBe(30 + 8 + 40 + 28);
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 2.5], ['bear', 1], ['quad', 1], ['quad', 2.5], ['slime', 1]] as const)('moonless hour: %s at %d m takes 15 hits, 488 damage and a pin', (dummy, metres) => {
+    const sim = play('moonless-hour', metres, { dummy });
+    // The connection does 40, and it has no `hit` event.
+    expect(damages(sim)).toEqual(equal(14, 32));
+    expect(sim.combos()).toEqual([[15, 488]]);
+    expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['pin']);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(170 + LATE);
+  });
+
+  it('moonless hour beats the guard, and a miss is a run of 2.1 m, one grab_missed and the recovery', () => {
+    expect(play('moonless-hour', 1, { mode: 'guard-all' }).combos()).toEqual([[15, 488]]);
+    const sim = new Sim().fill(2);
+    sim.f.pos.x = 20000;
+    sim.inputAt(move('moonless-hour'), 70000);
+    sim.untilFrame(1);
+    const { x } = sim.f.pos;
+    sim.settle();
+    expect(sim.f.pos.x - x).toBe(21000);
+    expect(sim.all('grab_missed')).toHaveLength(1);
+    expect([...sim.hits(), ...sim.all('grab_connected')]).toEqual([]);
+    expect(ticksOf(sim)).toBe(45 + 8 + 14 + 36);
   });
 });
 

@@ -52,6 +52,8 @@ export const DEFAULT_SHOT: ShotLook = {
 const NIGHT_NEEDLE: ShotLook = { shape: 'dart', tones: { light: 0xc08aff, strong: 0x5a1ad0 }, length: 0.86, height: 0.15, spark: true };
 /** The same dart from the air. It is shorter, and its tones are colder. */
 const FALLING_NEEDLE: ShotLook = { ...NIGHT_NEEDLE, tones: { light: 0x8aa8ff, strong: 0x2a2ad0 }, length: 0.7, height: 0.16 };
+/** One dart of the volley. Ten of them fly in one line, so each one is short. Its tones are those of the last light of the day. */
+const OWL_LIGHT_VOLLEY: ShotLook = { ...NIGHT_NEEDLE, tones: { light: 0xe0a0ff, strong: 0x6a1ab0 }, length: 0.66, height: 0.13 };
 /** A small bolt of light. */
 const GLINT_BOLT: ShotLook = { shape: 'bolt', tones: { light: 0x4ae3ff, strong: 0x1a7cff }, length: 0.66, height: 0.36, spark: true };
 /** One bolt to the floor. It is longer and thinner than the bolt from the ground. */
@@ -67,6 +69,7 @@ export const SHOT_LOOKS: Readonly<Partial<Record<string, ShotLook>>> = {
   'falling-needle-l': FALLING_NEEDLE,
   'falling-needle-m': FALLING_NEEDLE,
   'falling-needle-h': FALLING_NEEDLE,
+  'owl-light-volley': OWL_LIGHT_VOLLEY,
   'glint-bolt-l': GLINT_BOLT,
   'glint-bolt-m': GLINT_BOLT,
   'glint-bolt-h': GLINT_BOLT,
@@ -103,6 +106,12 @@ const SIX_LINE_SQUALL: BeamLook = { tones: { light: 0xd8a8ff, strong: 0x7a2ae0 }
 const THORNBALL: BeamLook = { tones: { light: 0xc8e86a, strong: 0x4a7a2a } };
 /** A breath of ash and sparks: the core is hot, and the edge is dark. */
 const CALDERA_VENT: BeamLook = { tones: { core: 0xffe8a0, light: 0xff8a2a, strong: 0x6a3a3a } };
+/** The three beams of the sweep have one look, because they are one scan. */
+const RASTER_SWEEP: BeamLook = { tones: { light: 0x6affd8, strong: 0x0a8ac8 } };
+/** The heat of the whole body. It is the only warm light of its style. */
+const FLASHOVER_RING: BeamLook = { tones: { light: 0xffe06a, strong: 0xff6a1a } };
+/** A cold breath from an empty belly. */
+const HOLLOW_BELLY_HOWL: BeamLook = { tones: { light: 0xb8d8ff, strong: 0x4a5ab8 } };
 
 /** The looks by move id. A new beam hyper gets one row here. */
 export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
@@ -115,6 +124,11 @@ export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
   'six-line-squall': SIX_LINE_SQUALL,
   'thornball-tumble': THORNBALL,
   'caldera-vent': CALDERA_VENT,
+  'raster-sweep': RASTER_SWEEP,
+  'raster-sweep-2': RASTER_SWEEP,
+  'raster-sweep-3': RASTER_SWEEP,
+  'flashover-ring': FLASHOVER_RING,
+  'hollow-belly-howl': HOLLOW_BELLY_HOWL,
 };
 
 export function beamLook(moveId: string): BeamLook {

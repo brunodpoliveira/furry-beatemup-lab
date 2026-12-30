@@ -182,6 +182,39 @@ describe('the poses of the leech style', () => {
   });
 });
 
+describe('the first clips of hyper 2 and hyper 3', () => {
+  it('keep the jaws and both paws at the held target on each hit of Midwinter marrow, and the body is almost still', () => {
+    const m = moveById('midwinter-marrow');
+    const at = (m.grab?.pull?.x ?? 0) * M;
+    const ticks = holdHitTicks(m);
+    expect(ticks).toHaveLength(10);
+    for (const tick of ticks) {
+      const s = poseOf(inHold(m, tick), ctx);
+      const jaws = jawsOf(s);
+      expect(at - jaws.x, `the jaws on tick ${tick}`).toBeGreaterThan(0);
+      expect(at - jaws.x, `the jaws on tick ${tick}`).toBeLessThan(0.3);
+      expect(jaws.y, `the jaws on tick ${tick}`).toBeGreaterThan(1.1);
+      expect(jaws.y, `the jaws on tick ${tick}`).toBeLessThan(1.5);
+      for (const j of HANDS) expect(Math.abs(placeOf(s, j).x - at), `${j} on tick ${tick}`).toBeLessThan(0.3);
+    }
+    const hips = range(ticks[0] ?? 0, ticks.at(-1) ?? 0).map((tick) => placeOf(poseOf(inHold(m, tick), ctx), 'hips').x);
+    expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.06);
+  });
+
+  it('keep the jaws in the height of the beam while Hollowbelly howl sounds, after the head goes back', () => {
+    const m = moveById('hollow-belly-howl');
+    const box = m.beam?.box;
+    if (!box) throw new Error('no box');
+    const jaws = (frame: number): Place => jawsOf(poseOf(inMove(m, frame), ctx));
+    for (const frame of range(m.startup + 1, m.startup + m.active)) {
+      expect(jaws(frame).x, `frame ${frame}`).toBeGreaterThan(box.x * M);
+      expect(jaws(frame).y, `frame ${frame}`).toBeGreaterThan(box.y * M);
+      expect(jaws(frame).y, `frame ${frame}`).toBeLessThan((box.y + box.h) * M);
+    }
+    expect(jaws(m.startup - 3).x).toBeLessThan(jaws(m.startup + 1).x - 0.4);
+  });
+});
+
 describe('the two holds', () => {
   const HOLDS = [
     { id: 'rag-shake', commands: [input(0, 0, buttonBit('lp') | buttonBit('lk')), input(0, 0)] },

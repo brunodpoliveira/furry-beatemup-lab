@@ -540,6 +540,95 @@ const PRISM_FLOOD: MoveClip = {
   ],
 };
 
+// The next four clips are first clips. A later task makes the real ones.
+
+/** The body is side-on, and the rear arm is the balance behind it. The front arm alone is the beam. */
+const RASTER_BODY: Partial<Pose> = { chest: [['x', 2], ['y', -8]], head: [['y', 70]], upperArmR: w(-0.92, -0.3, 0.25), forearmR: w(-0.95, -0.25, 0.15) };
+/** The three heights of the arm: at the shins, at the belly and over the head of the target. */
+const RASTER_LOW = P({
+  ...RASTER_BODY, thighL: w(0.95, -0.3, -0.12), shinL: w(-0.3, -0.95, 0), footL: w(1, -0.28, 0), thighR: w(0.35, -0.88, 0.32), shinR: w(-0.93, -0.36, 0.04), footR: w(0.4, -0.9, 0.15),
+  spine: [['x', 28], ['z', -18]], neck: [['x', -12]], upperArmL: w(0.45, -0.89, 0), forearmL: w(0.5, -0.86, 0.04), handL: w(0.96, -0.28, 0),
+});
+const RASTER_LEVEL = P({
+  ...RASTER_BODY, ...PROP, spine: [['x', 6], ['z', -4]], upperArmL: w(0.9, -0.44, 0), forearmL: w(0.94, -0.34, 0.05), handL: w(0.99, 0, 0),
+});
+const RASTER_HIGH = P({
+  ...RASTER_BODY, ...PROP, spine: [['x', -4], ['z', 6]], chest: [['x', -4], ['y', -8]], upperArmL: w(0.86, 0.5, 0), forearmL: w(0.86, 0.5, 0.05), handL: w(0.96, 0.28, 0),
+});
+/** The arm between two heights. One part of the sweep ends in this pose, and the next part starts from it. */
+const RASTER_RISE = P({
+  ...RASTER_BODY, ...PROP, spine: [['x', 14], ['z', -7]], upperArmL: w(0.78, -0.62, 0), forearmL: w(0.82, -0.56, 0.04), handL: w(0.98, -0.15, 0),
+});
+const RASTER_LIFT = P({
+  ...RASTER_BODY, ...PROP, spine: [['x', 1], ['z', 1]], upperArmL: w(0.99, 0.02, 0), forearmL: w(0.99, 0.08, 0.05), handL: w(0.98, 0.14, 0),
+});
+/** The arm shakes one time for each hit of its beam. */
+const raster = (pose: Pose): MoveClip['active'] => [
+  { at: 0, e: 'out', root: R(-0.1, 0, 14), pose },
+  { at: 0.5, root: R(-0.13, 0, 15), pose: { ...pose, chest: [['x', 0], ['y', -5]] } },
+];
+const RASTER_SWEEP: MoveClip = {
+  // The first key holds in the freeze: the far paw is at the ear, and the near paw holds its arm.
+  startup: [
+    {
+      at: 0, root: R(-0.05, 0, 28), pose: P({
+        ...TALL, spine: [['x', 4]], chest: [['x', 2], ['y', 8]], head: [['y', 44]], upperArmL: w(0.15, 0.2, -0.95), forearmL: w(0.35, 0.93, 0), handL: w(-0.3, 0.95, 0), upperArmR: w(0.35, -0.6, 0.72), forearmR: w(0.4, 0.75, -0.5),
+      }),
+    },
+    { at: 0.6, root: R(-0.08, 0, 20), pose: { ...RASTER_LOW, upperArmL: w(0.35, -0.5, -0.78), forearmL: w(0.75, -0.6, 0.2) } },
+  ],
+  active: raster(RASTER_LOW),
+  round: 3,
+  // The arm stays at its height until the last tick of its beam.
+  recovery: [{ at: 0, root: R(-0.1, 0, 14), pose: RASTER_LOW }, { at: 0.5, root: R(-0.1, 0, 14), pose: RASTER_RISE }, stance(1)],
+};
+const RASTER_SWEEP_2: MoveClip = {
+  startup: [{ at: 0, root: R(-0.1, 0, 14), pose: RASTER_RISE }],
+  active: raster(RASTER_LEVEL),
+  round: 3,
+  recovery: [{ at: 0, root: R(-0.1, 0, 14), pose: RASTER_LEVEL }, { at: 0.5, root: R(-0.1, 0, 14), pose: RASTER_LIFT }, stance(1)],
+};
+const RASTER_SWEEP_3: MoveClip = {
+  startup: [{ at: 0, root: R(-0.1, 0, 14), pose: RASTER_LIFT }],
+  active: raster(RASTER_HIGH),
+  round: 3,
+  recovery: [
+    // The arm goes on to the sky with the end of the light. Then it falls to the side.
+    { at: 0.25, e: 'out', root: R(-0.1, 0, 20), pose: { ...RASTER_HIGH, upperArmL: w(0.4, 0.9, -0.1), forearmL: w(0.2, 0.97, 0), handL: w(-0.2, 0.97, 0) } },
+    { at: 0.62, root: R(-0.05, 0, 40), pose: P({ ...TALL, spine: [['x', 8]], head: [['y', 40]], upperArmL: w(0.45, -0.8, -0.4), forearmL: w(0.75, -0.5, 0.3), upperArmR: w(-0.4, -0.85, 0.35), forearmR: w(0, -0.75, 0.66) }) },
+    stance(1),
+  ],
+};
+
+/** The body is open: the arms and the legs point to the four corners, off the floor. The light comes from all of it. */
+const RING_POSE = P({
+  spine: [['x', -6]], chest: [['x', -10]], neck: [['x', -4]], head: [['x', -12], ['y', 14]],
+  upperArmL: w(0.72, 0.5, -0.48), forearmL: w(0.8, 0.52, -0.3), handL: w(0.6, 0.8, 0), upperArmR: w(-0.72, 0.5, 0.48), forearmR: w(-0.8, 0.52, 0.3), handR: w(-0.6, 0.8, 0),
+  thighL: w(0.55, -0.82, -0.14), shinL: w(0.4, -0.91, 0), footL: w(0.8, -0.6, 0), thighR: w(-0.55, -0.82, 0.14), shinR: w(-0.5, -0.86, 0), footR: w(-0.3, -0.95, 0),
+});
+const FLASHOVER_RING: MoveClip = {
+  // The first key holds in the freeze: the body is closed, with both arms over the chest.
+  startup: [
+    {
+      at: 0, root: R(-0.02, 0, 62), pose: P({
+        ...DIP, spine: [['x', 26]], chest: [['x', 14]], neck: [['x', 4]], head: [['x', 6], ['y', 10]], upperArmL: d(0.2, -0.75, 0.62), forearmL: d(-0.8, 0.5, 0.35), upperArmR: d(-0.2, -0.75, 0.62), forearmR: d(0.8, 0.5, 0.35),
+      }),
+    },
+    { at: 0.7, root: R(0, 0.06, 64), pose: P({ ...TALL, spine: [['x', 8]], chest: [['x', 2]], head: [['x', -4], ['y', 14]], upperArmL: w(0.5, -0.5, -0.7), forearmL: w(0.75, 0.3, -0.5), upperArmR: w(-0.5, -0.5, 0.7), forearmR: w(-0.6, 0.3, 0.72) }) },
+  ],
+  active: [
+    { at: 0, e: 'out', root: R(0, 0.22, 66), pose: RING_POSE },
+    { at: 0.5, root: R(0, 0.26, 66), pose: { ...RING_POSE, chest: [['x', -14]], upperArmL: w(0.76, 0.42, -0.48), upperArmR: w(-0.76, 0.42, 0.48) } },
+  ],
+  round: 8,
+  recovery: [
+    // The feet come down, and the body smokes over its knees.
+    { at: 0.22, e: 'in', root: R(0, 0, 66), pose: P({ ...DIP, ...TRIM, spine: [['x', 20]], chest: [['x', 8]], neck: [['x', -6]], head: [['x', -4], ['y', 14]] }) },
+    { at: 0.6, root: R(0, 0, 62), pose: P({ ...DIP, spine: [['x', 34]], chest: [['x', 18]], neck: [['x', 8]], head: [['x', 10], ['y', 14]], upperArmL: w(0.45, -0.86, -0.22), forearmL: w(0.3, -0.95, 0), upperArmR: w(0.25, -0.92, 0.3), forearmR: w(0.2, -0.97, 0.1) }) },
+    stance(1),
+  ],
+};
+
 /** By move id. */
 export const BEAMTECH_MOVE_CLIPS: MoveClips = {
   'spark-jab': SPARK_JAB,
@@ -573,4 +662,8 @@ export const BEAMTECH_MOVE_CLIPS: MoveClips = {
   'slant-bolt-h': SLANT_BOLT,
   'static-hurl': STATIC_HURL,
   'prism-flood': PRISM_FLOOD,
+  'raster-sweep': RASTER_SWEEP,
+  'raster-sweep-2': RASTER_SWEEP_2,
+  'raster-sweep-3': RASTER_SWEEP_3,
+  'flashover-ring': FLASHOVER_RING,
 };

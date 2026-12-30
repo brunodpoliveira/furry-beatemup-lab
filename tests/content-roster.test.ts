@@ -158,6 +158,16 @@ describe('the roster', () => {
   });
 });
 
+describe('the hypers of the roster', () => {
+  it.each(content.styles.map((s) => s.id))('%s has three hypers, one for each pair, and two kinds or more', (style) => {
+    // A part of a series is not a hyper of its own: only the move before it starts it.
+    const hypers = (movesByStyle.get(style) ?? []).filter((m) => m.group === 'hyper' && m.onlyFrom !== 'link');
+    expect(hypers.map(({ input }) => `${input.motion} ${[...input.buttons].sort().join('+')}`).sort()).toEqual(['qcf hk+hp', 'qcf lk+mk', 'qcf lp+mp']);
+    expect(hypers.filter((m) => !m.hyperKind).map((m) => m.id)).toEqual([]);
+    expect(new Set(hypers.map((m) => m.hyperKind)).size).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('the armor in the rules', () => {
   const withArmor = (armor: object): string => {
     const { rules } = testBundle();

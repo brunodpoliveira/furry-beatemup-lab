@@ -237,7 +237,7 @@
       "eventide-step-l", "eventide-step-m", "eventide-step-h",
       "falling-needle-l", "falling-needle-m", "falling-needle-h",
       "nightfall-toss",
-      "longest-night"
+      "longest-night", "owl-light-volley", "moonless-hour"
     ],
     "lends": ["eventide-step-l", "eventide-step-m", "eventide-step-h"],
     "easy": {
@@ -249,7 +249,9 @@
           "down": "eventide-step-m"
         },
         "hyper": {
-          "neutral": "longest-night"
+          "neutral": "longest-night",
+          "side": "owl-light-volley",
+          "down": "moonless-hour"
         },
         "auto": ["dusk-flick", "shade-stamp", "sliver-claw", "veil-kick", "moonrise-claw", "jump"]
       },
@@ -275,7 +277,7 @@
       "burner-lift-l", "burner-lift-m", "burner-lift-h",
       "slant-bolt-l", "slant-bolt-m", "slant-bolt-h",
       "static-hurl",
-      "prism-flood"
+      "prism-flood", "raster-sweep", "raster-sweep-2", "raster-sweep-3", "flashover-ring"
     ],
     "lends": ["lumen-lance-l", "lumen-lance-m", "lumen-lance-h"],
     "easy": {
@@ -287,7 +289,9 @@
           "down": "beacon-pillar-m"
         },
         "hyper": {
-          "neutral": "prism-flood"
+          "neutral": "prism-flood",
+          "side": "raster-sweep",
+          "down": "flashover-ring"
         },
         "auto": ["spark-jab", "heel-tap", "arc-palm", "coil-kick", "uplink-palm", "jump"]
       },
@@ -312,7 +316,7 @@
       "whetted-fang-l", "whetted-fang-m", "whetted-fang-h",
       "sheepskin-l", "sheepskin-m", "sheepskin-h",
       "rag-shake",
-      "lean-season"
+      "lean-season", "midwinter-marrow", "hollow-belly-howl"
     ],
     "lends": ["bone-picker-l", "bone-picker-m", "bone-picker-h"],
     "easy": {
@@ -324,7 +328,9 @@
           "down": "bone-picker-m"
         },
         "hyper": {
-          "neutral": "lean-season"
+          "neutral": "lean-season",
+          "side": "midwinter-marrow",
+          "down": "hollow-belly-howl"
         },
         "auto": ["lean-jab", "heel-nick", "hungry-paw", "gaunt-kick", "hackle-raise", "jump"]
       },

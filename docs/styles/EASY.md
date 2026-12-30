@@ -90,7 +90,7 @@ The tests are in `tests/content-easy.test.ts`.
 
 **Proposal, not confirmed by Bruno.**
 
-`content/styles.json` holds these tables. Each special is the medium move of its family. For the hypers, the slot `neutral` has hyper 1, `side` has hyper 2 and `down` has hyper 3. The brawler, the feral and the ooze have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech do not have them yet.
+`content/styles.json` holds these tables. Each special is the medium move of its family. For the hypers, the slot `neutral` has hyper 1, `side` has hyper 2 and `down` has hyper 3. The brawler, the feral and the ooze have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech have them since task 0728.
 
 ### The specials
 
@@ -118,9 +118,9 @@ The tests are in `tests/content-easy.test.ts`.
 | tendril | `six-line-squall` | `mooring-knot` | `riptide-reel` | `feeler-flick`, `toe-lash`, `long-spar`, `keel-prod`, `buoy-toss`, `jump` |
 | bruiser | `bedrock-breaker` | `caldera-vent` | `summit-collapse` | `stone-knuckle`, `pebble-kick`, `shale-palm`, `ridge-kick`, `crust-lifter`, `jump` |
 | grappler | `heartwood-crush` | `sawmill-spin` | `cordwood-stack` | `cuff`, `root-kick`, `heavy-mitt`, `trunk-knee`, `shoulder-hoist`, `jump` |
-| shadow | `longest-night` | | | `dusk-flick`, `shade-stamp`, `sliver-claw`, `veil-kick`, `moonrise-claw`, `jump` |
-| beamtech | `prism-flood` | | | `spark-jab`, `heel-tap`, `arc-palm`, `coil-kick`, `uplink-palm`, `jump` |
-| leech | `lean-season` | | | `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `hackle-raise`, `jump` |
+| shadow | `longest-night` | `owl-light-volley` | `moonless-hour` | `dusk-flick`, `shade-stamp`, `sliver-claw`, `veil-kick`, `moonrise-claw`, `jump` |
+| beamtech | `prism-flood` | `raster-sweep` | `flashover-ring` | `spark-jab`, `heel-tap`, `arc-palm`, `coil-kick`, `uplink-palm`, `jump` |
+| leech | `lean-season` | `midwinter-marrow` | `hollow-belly-howl` | `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `hackle-raise`, `jump` |
 
 - The auto list of the air has the six air normals of the style in the chain order.
 - Each slot has its own line in `content/styles.json`. Put the line of a new hyper above the line `neutral`. Then the new hyper needs one new line and no other change.
