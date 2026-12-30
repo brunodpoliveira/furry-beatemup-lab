@@ -3,9 +3,10 @@
 // The recipes are data too: each sound is a list of basic waves and filtered noise. No sample and no sound of another game.
 
 import type { Move, Strength } from '../content/schema.ts';
-import { bodyScale, clamp, placeBox, type FighterState, type GameEvent, type GameState, type StepContext } from '../core/index.ts';
+import { bodyScale, clamp, placeBox, PLAYER, type FighterState, type GameEvent, type GameState, type StepContext } from '../core/index.ts';
 import { shotLook, STRIKE_LOOKS, type ShotShape, type StrikeLook } from './anim/shot-looks.ts';
 import type { CueKind, FeelCue } from './feel.ts';
+import { markOf, type MarkLevel } from './look/levels.ts';
 
 // --- the cues ---------------------------------------------------------------------------------------------------
 
@@ -15,6 +16,7 @@ export const SOUND_NAMES = [
   'armor', 'warp', 'air-dash', 'air-stop', 'buff', 'buff-end', 'flight', 'flight-end', 'drain', 'pillar',
   'dart', 'dart-hit', 'bolt', 'bolt-hit', 'quake', 'quake-hit',
   'plane-change', 'plane-refused',
+  'low-sign', 'over-sign', 'guard-failed',
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
 
@@ -52,6 +54,10 @@ const BUFF_POWER = 600;
 const BUFF_END_POWER = 300;
 const DRAIN_POWER = 450;
 const PLANE_CHANGE_POWER = 300;
+/** The sound at the start of a low hit and of an overhead (the rule S29 of the planes design). Proposal, not confirmed by Bruno. */
+const LEVEL_SOUNDS: Readonly<Record<MarkLevel, SoundName>> = { low: 'low-sign', over: 'over-sign' };
+const SIGN_POWER = 500;
+const GUARD_FAILED_POWER = 550;
 /** The part of the strength that one more hit of the same move keeps. A beam gives many. */
 const REPEAT_PART = 0.6;
 
@@ -75,9 +81,11 @@ function boxX(f: FighterState, move: Move, ctx: StepContext): number {
 /**
  * The sounds that start on this tick. `feel` holds the feel cues of the same tick, and `state` is the state after it.
  * `skipped` is true for a tick of the URL option `skip`: it has no sound.
+ * `locals` are the fighters that a person of this page controls. The start of their moves gives no sound for a low hit or an overhead.
  */
 export function soundCues(
   events: readonly GameEvent[], feel: readonly FeelCue[], state: GameState, ctx: StepContext, skipped = false,
+  locals: readonly number[] = [PLAYER],
 ): SoundCue[] {
   if (skipped) return [];
   const cues: SoundCue[] = [];
@@ -98,6 +106,15 @@ export function soundCues(
     };
     const move = ctx.moveById.get(String(detail.moveId));
     switch (name) {
+      case 'move_started': {
+        // The event comes one time. A freeze or a hit stop can hold the first frame for many ticks.
+        const level = move && !locals.includes(id) ? markOf(move) : null;
+        if (level) add(LEVEL_SOUNDS[level], SIGN_POWER);
+        break;
+      }
+      case 'guard_failed':
+        add('guard-failed', GUARD_FAILED_POWER, state.fighters[Number(detail.target)]?.pos.x);
+        break;
       case 'move_active': {
         const look = move && STRIKE_LOOKS[move.id];
         if (look) {
@@ -352,6 +369,22 @@ export const RECIPES: Readonly<Record<SoundName, readonly Layer[]>> = {
   'plane-refused': [
     { source: 'noise', filter: 'lowpass', from: 320, to: 150, peak: 0.55, attack: 0.004, decay: 0.07 },
     { source: 'sine', from: 112, to: 80, peak: 0.6, attack: 0.004, decay: 0.09 },
+  ],
+  // Proposal, not confirmed by Bruno: the start of a low hit. One dull tone that goes down to the floor.
+  'low-sign': [
+    { source: 'triangle', from: 185, to: 123, peak: 0.7, attack: 0.004, decay: 0.11 },
+    { source: 'sine', from: 370, to: 247, peak: 0.25, attack: 0.004, decay: 0.07 },
+  ],
+  // Proposal, not confirmed by Bruno: the start of an overhead. One clear tone that goes up.
+  'over-sign': [
+    { source: 'triangle', from: 1175, to: 1480, peak: 0.4, attack: 0.004, decay: 0.09 },
+    { source: 'sine', from: 2350, to: 2960, peak: 0.12, attack: 0.004, decay: 0.05 },
+  ],
+  // Proposal, not confirmed by Bruno: a guard that fails. A crack, then two rough steps down.
+  'guard-failed': [
+    { source: 'noise', filter: 'highpass', from: 3600, to: 2400, peak: 0.3, attack: 0.001, decay: 0.03 },
+    { source: 'square', from: 466, to: 440, peak: 0.2, attack: 0.002, decay: 0.07 },
+    { source: 'square', from: 311, to: 262, peak: 0.24, delay: 0.08, attack: 0.002, decay: 0.14 },
   ],
 };
 

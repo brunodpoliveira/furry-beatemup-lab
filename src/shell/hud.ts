@@ -4,7 +4,7 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, currentMove, DUMMY, flightOf, PLAYER,
+  BUTTON_ORDER, currentMove, DUMMY, flightOf, isLow, PLAYER,
   type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputMode, type InputSample, type StepContext,
 } from '../core/index.ts';
 import { KEYMAP, keyNames, type KeyLayout } from './input.ts';
@@ -64,7 +64,7 @@ export interface FrameCell {
 
 /** What the buff and the move of now give to a fighter. */
 export interface FighterNow {
-  /** The status as text. A dash in the air and a flight have no status of their own in the core, so they have a name here. */
+  /** The status as text. A dash in the air, a flight and the crouch guard have no status of their own in the core, so they have a name here. */
   readonly doing: string;
   /** The timed buff with its ticks left. `kind` is `flight` or `borrow` for these two, and `buff` for each other one. */
   readonly buff: { readonly kind: 'buff' | 'flight' | 'borrow'; readonly name: string; readonly ticksLeft: number } | null;
@@ -252,6 +252,13 @@ function inputRows(history: readonly InputSample[], tick: number): HudModel['inp
   return rows.slice(-HISTORY_ROWS).reverse();
 }
 
+/** The name of what a fighter does. The word `low guard` is a proposal, not confirmed by Bruno (the rule S32 of the planes design). */
+function doingNow(f: FighterState, flight: boolean): string {
+  if (f.airDashTicks > 0) return 'air dash';
+  if (flight && f.status === 'air') return 'flight';
+  return f.status === 'guard' && isLow(f) ? 'low guard' : f.status;
+}
+
 /** The buff, the borrow and the armor of a fighter now. */
 export function fighterNow(f: FighterState, ctx: StepContext): FighterNow {
   const giver = f.buff ? ctx.content.moves[f.buff.move] : undefined;
@@ -261,7 +268,7 @@ export function fighterNow(f: FighterState, ctx: StepContext): FighterNow {
   const lent = lender && slot !== undefined ? ctx.moveById.get(lender.lends?.[slot] ?? '') : undefined;
   const armor = currentMove(f, ctx)?.armor;
   return {
-    doing: f.airDashTicks > 0 ? 'air dash' : flight && f.status === 'air' ? 'flight' : f.status,
+    doing: doingNow(f, flight),
     buff: f.buff && giver ? { kind: flight ? 'flight' : lender ? 'borrow' : 'buff', name: giver.name, ticksLeft: f.buff.ticksLeft } : null,
     borrow: lender && lent ? { style: lender.name, move: lent.name } : null,
     armor: armor && f.move && f.move.frame <= armor.toFrame ? { left: f.move.armorLeft, hits: armor.hits } : null,

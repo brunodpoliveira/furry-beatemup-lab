@@ -137,6 +137,7 @@ const STYLES: readonly StyleFx[] = [
   { kind: 'strike', look: pillar, w: 0.8, h: 2.6 },
   { kind: 'launched' }, { kind: 'knocked_down' }, { kind: 'freeze_started' },
   { kind: 'plane_arc', dir: 1, way: 1 }, { kind: 'plane_arc', dir: 1, way: -1 },
+  { kind: 'guard_failed', level: 'low' }, { kind: 'guard_failed', level: 'over' },
   // The lowest and the highest hit box of a beam that a body does not draw.
   ...[0.4, 1.2].map((h) => ({ kind: 'beam_started', dir: 1, tones: beamLook('nine-tail-flare').tones, h }) as const),
 ];
@@ -799,6 +800,7 @@ describe('the drawn effects', () => {
     [mine('launched', { vx: 0, vy: 900 })], [mine('knocked_down')],
     [mine('beam_started', { id: 1, moveId: 'nine-tail-flare' })], [mine('freeze_started', { moveId: 'nine-tail-flare', ticks: 30 })],
     [mine('plane_change_started', { from: 1, to: 2 })],
+    ...['low', 'over'].map((level) => [event('guard_failed', { attacker: PLAYER, target: DUMMY, moveId: 'shin-kick', level })]),
   ];
 
   it('draws each part with its full color on each tick, for each kind of effect: no part is transparent', () => {

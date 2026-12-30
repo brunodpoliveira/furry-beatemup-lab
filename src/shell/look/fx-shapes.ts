@@ -2,12 +2,13 @@
 // The rules are L14 to L17 of the look study: a white core, one light tone and one strong tone. No part is transparent.
 // An effect is a row of drawings. Each drawing lasts 2 ticks, and the last one is small.
 // The first part has the spark of a hit, the mark of a guard and the dust (`fxParts`). The second part has all other effects
-// (`styleParts`), the shots (`shotParts`) and the fire of a flight (`flameParts`).
+// (`styleParts`), the marks of a low hit and of an overhead (`levelMarkParts`), the shots (`shotParts`) and the fire of a flight (`flameParts`).
 // Pure: each function gives the parts at an age. `effects.ts` and `view.ts` draw them. Each shape is our own drawing.
 
 import type { Strength } from '../../content/schema.ts';
 import { tonesOf, type ShotLook, type StrikeLook, type Tones } from '../anim/shot-looks.ts';
 import type { FeelCue } from '../feel.ts';
+import type { MarkLevel } from './levels.ts';
 
 /** The corners of a flat shape. The same shape is always the same object, so a drawer can keep its geometry. */
 export type Outline = readonly (readonly [x: number, y: number])[];
@@ -319,6 +320,11 @@ interface PlaneArcFx {
   /** The way to the new plane. Above 0: away from the camera. */
   readonly way: number;
 }
+/** The word and the mark over a body whose guard failed. Its place is the middle of the two. */
+interface GuardFailedFx {
+  readonly kind: 'guard_failed';
+  readonly level: MarkLevel;
+}
 /** What the drawings of each other effect read. Lengths are in metres. */
 export type StyleFx =
   | { readonly kind: 'armor'; readonly armorLeft: number }
@@ -331,6 +337,7 @@ export type StyleFx =
   | StrikeFx
   | BeamStartFx
   | PlaneArcFx
+  | GuardFailedFx
   | { readonly kind: 'launched' | 'knocked_down' | 'freeze_started' };
 export type StyleKind = StyleFx['kind'];
 
@@ -341,7 +348,7 @@ export type StyleKind = StyleFx['kind'];
 export const STYLE_TICKS: Readonly<Record<StyleKind, number>> = {
   armor: 18, warp_sink: 8, warp_out: 10, warp_in: 12, air_dash: 14, air_dash_ended: 10, buff_started: 30, buff_ended: 18, drained: 26,
   shot_spark: 10, projectile_ended: 14, strike: 16, launched: 18, knocked_down: 20, beam_started: 16, freeze_started: 30,
-  plane_arc: 8,
+  plane_arc: 8, guard_failed: 30,
 };
 /** The light of a strike gets thin in these ticks after the last active frame. */
 export const STRIKE_END_TICKS = 8;
@@ -463,6 +470,13 @@ interface Moment {
   readonly d: number;
   readonly count: number;
   readonly t: number;
+}
+
+/** The drawing at an age in ticks. */
+function momentOf(age: number, life: number): Moment {
+  const count = Math.ceil(life / DRAWING_TICKS);
+  const d = Math.floor(age / DRAWING_TICKS);
+  return { d, count, t: count > 1 ? d / (count - 1) : 0 };
 }
 
 // --- the drawings of the other effects --------------------------------------------------------------------------
@@ -706,6 +720,83 @@ function planeArcDrawing(way: number, { t }: Moment): FxPart[] {
     piece(STYLE_TONES.air, at(i), at(i + 1), { thick: thick * wide * (0.35 + (0.65 * (i + 1)) / pieces), plane: 'floor' }, inner)).flat();
 }
 
+// Proposal, not confirmed by Bruno: the marks of a low hit and of an overhead, and the word of a guard that failed (the rules S24 to S31
+// of the planes design). The place and the form carry the meaning, and the tone is the second sign.
+
+/** A cold tone for a low hit, and a warm tone for an overhead. */
+export const LEVEL_TONES: Readonly<Record<MarkLevel, Tones>> = {
+  low: { light: 0x5ad8ff, strong: 0x2030b8 },
+  over: { light: 0xffc23a, strong: 0xc8201a },
+};
+/** The two forms, 1 wide. The low one is an arrow head that points to +x. The other one is a full triangle that points down. */
+const WEDGES: Readonly<Record<MarkLevel, Outline>> = {
+  low: [[0.5, 0], [-0.5, 0.5], [-0.26, 0], [-0.5, -0.5]],
+  over: [[-0.5, 0.4], [0.5, 0.4], [0, -0.6]],
+};
+/**
+ * The sizes of a mark in metres. `deep` is the depth of the low mark on the floor. The camera is low, so a depth looks about 9 times
+ * shorter than a height. The mark stays in the band of its plane, which is 1 m deep.
+ */
+const MARK = { wide: 0.5, high: 0.42, deep: 0.86 } as const;
+/** The sizes of the light band and of the core. The two rows take turns, and the edge of the mark stands still. */
+const MARK_BANDS: readonly Inner[] = [[0.7, 0.34], [0.78, 0.48]];
+/** The sizes of the last drawings of a mark and of a word. Each drawing before them has the full size. */
+const SIGN_END = [0.62, 0.3] as const;
+const signSize = ({ d, count }: Moment): number => SIGN_END[d - (count - SIGN_END.length)] ?? 1;
+
+/** One wedge. On the floor it has a depth, and beside a word it stands. */
+function wedge(level: MarkLevel, now: Moment, plane: FxPlane, x = 0): FxPart[] {
+  const size = signSize(now);
+  const high = plane === 'floor' ? MARK.deep : MARK.high;
+  return bands(WEDGES[level], LEVEL_TONES[level], { plane, x: x * size, scaleX: MARK.wide * size, scaleY: high * size }, pick(MARK_BANDS, now.d));
+}
+
+/** The mark of a move with a low hit or an overhead. `age` counts the frames of the move from 0, and the mark ends at `life`. */
+export function levelMarkParts(level: MarkLevel, dir: -1 | 1, age: number, life: number): readonly FxPart[] {
+  if (age < 0 || age >= life) return [];
+  const parts = wedge(level, momentOf(age, life), level === 'low' ? 'floor' : 'over');
+  return dir === -1 ? parts.map(mirror) : parts;
+}
+
+export const LEVEL_WORDS: Readonly<Record<MarkLevel, string>> = { low: 'LOW', over: 'OVERHEAD' };
+type Stroke = readonly [x0: number, y0: number, x1: number, y1: number];
+/** The strokes of the letters of the two words. A letter is 4 wide and 6 high. Our own drawing. */
+const LETTERS: Readonly<Record<string, readonly Stroke[]>> = {
+  L: [[0, 6, 0, 0], [0, 0, 4, 0]],
+  O: [[0, 0, 0, 6], [4, 0, 4, 6], [0, 6, 4, 6], [0, 0, 4, 0]],
+  W: [[0, 6, 1, 0], [1, 0, 2, 4], [2, 4, 3, 0], [3, 0, 4, 6]],
+  V: [[0, 6, 2, 0], [2, 0, 4, 6]],
+  E: [[0, 0, 0, 6], [0, 6, 4, 6], [0, 3, 3, 3], [0, 0, 4, 0]],
+  R: [[0, 0, 0, 6], [0, 6, 4, 6], [4, 6, 4, 3], [0, 3, 4, 3], [1.6, 3, 4, 0]],
+  H: [[0, 0, 0, 6], [4, 0, 4, 6], [0, 3, 4, 3]],
+  A: [[0, 0, 2, 6], [2, 6, 4, 0], [0.8, 2, 3.2, 2]],
+  D: [[0, 0, 0, 6], [0, 6, 2.8, 6], [2.8, 6, 4, 4.6], [4, 4.6, 4, 1.4], [4, 1.4, 2.8, 0], [2.8, 0, 0, 0]],
+};
+/**
+ * `unit` is one step of the letters in metres, and `gap` is the space between the mark and the word in metres. In units, `step` is the
+ * way to the next letter, `stroke` is the width of a line, and `edge` is the strong edge round it.
+ */
+const WORD = { unit: 0.036, gap: 0.16, letter: 4, step: 6.4, stroke: 1.3, edge: 0.8 } as const;
+/** A square, 1 wide and 1 high. */
+const BAR: Outline = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+
+/** The mark, and at its right side the white word with a strong edge. The word is never a mirror picture. */
+function guardFailedDrawing(level: MarkLevel, now: Moment): FxPart[] {
+  const { unit, gap, letter: letterWide, step, stroke, edge } = WORD;
+  const letters = [...LEVEL_WORDS[level]];
+  const size = signSize(now);
+  const wide = ((letters.length - 1) * step + letterWide) * unit;
+  const left = (MARK.wide + gap - wide) / 2;
+  const bars = letters.flatMap((letter, i) => (LETTERS[letter] ?? []).flatMap(([x0, y0, x1, y1]) => {
+    const bar = (color: number, layer: number, thick: number): FxPart => part(BAR, color, layer, {
+      x: (left + (i * step + (x0 + x1) / 2) * unit) * size, y: ((y0 + y1) / 2 - 3) * unit * size, turn: Math.atan2(y1 - y0, x1 - x0),
+      scaleX: (Math.hypot(x1 - x0, y1 - y0) + thick) * unit * size, scaleY: thick * unit * size,
+    });
+    return [bar(LEVEL_TONES[level].strong, LAYER.strong, stroke + 2 * edge), bar(FX_WHITE, LAYER.core, stroke)];
+  }));
+  return [...wedge(level, now, 'over', -(wide + gap) / 2), ...bars];
+}
+
 function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
   const { t } = now;
   switch (fx.kind) {
@@ -728,15 +819,14 @@ function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
     case 'beam_started': return beamStartDrawing(fx, now);
     case 'freeze_started': return freezeDrawing(now);
     case 'plane_arc': return planeArcDrawing(fx.way, now);
+    case 'guard_failed': return guardFailedDrawing(fx.level, now);
   }
 }
 
 /** The parts of each other effect at an age in ticks, for a size of 1. `life` is its life in ticks. After it, there are none. */
 export function styleParts(fx: StyleFx, age: number, life = STYLE_TICKS[fx.kind]): readonly FxPart[] {
   if (age < 0 || age >= life) return [];
-  const count = Math.ceil(life / DRAWING_TICKS);
-  const d = Math.floor(age / DRAWING_TICKS);
-  const parts = styleDrawing(fx, { d, count, t: count > 1 ? d / (count - 1) : 0 });
+  const parts = styleDrawing(fx, momentOf(age, life));
   return 'dir' in fx && fx.dir === -1 ? parts.map(mirror) : parts;
 }
 
