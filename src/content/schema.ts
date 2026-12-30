@@ -114,10 +114,14 @@ export const RulesSchema = z.strictObject({
     multiPressTicks: nat,
   }),
   /**
-   * The chords of the easy input (docs/styles/EASY.md): two attack buttons together. `special` and `hyper` name the map of
-   * `StyleSchema.easy` that the chord reads. PROPOSED: the buttons.
+   * The chords of the easy input (docs/styles/EASY.md): two attack buttons together. Each chord has the name of its map in
+   * `StyleSchema.easy`. No core rule reads `special2` yet. Bruno chose MP with MK for it. PROPOSED: the names and the other buttons.
    */
-  easy: z.strictObject({ special: z.tuple([ButtonSchema, ButtonSchema]), hyper: z.tuple([ButtonSchema, ButtonSchema]) }),
+  easy: z.strictObject({
+    special: z.tuple([ButtonSchema, ButtonSchema]),
+    special2: z.tuple([ButtonSchema, ButtonSchema]),
+    hyper: z.tuple([ButtonSchema, ButtonSchema]),
+  }),
   hit: z.strictObject({
     /** Ticks that the attacker and the target freeze, by the strength of the move. */
     hitStop: z.strictObject({ light: nat, medium: nat, heavy: nat, special: nat, hyper: nat }),
@@ -431,6 +435,8 @@ export const EasySlotsSchema = z.strictObject({ neutral: id, side: id, up: id, d
 /** The easy inputs of one stance. The content check has the rules between the values. */
 export const EasyPartSchema = z.strictObject({
   special: EasySlotsSchema,
+  /** The second map of specials, for the special families that have no slot in `special`. Absent: an empty map. */
+  special2: EasySlotsSchema.optional(),
   hyper: EasySlotsSchema,
   /** The auto list: the moves that repeated presses give, in their order. The last entry can be `AUTO_JUMP`. */
   auto: z.array(id),
