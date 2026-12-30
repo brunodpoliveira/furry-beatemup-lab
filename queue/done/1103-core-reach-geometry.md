@@ -10,6 +10,15 @@ owns:
   - tests/core-*.test.ts
   - tests/drivers-*.test.ts
   - tests/golden/hashes.json
+  - src/shell/view.ts
+  - src/shell/effects.ts
+  - src/shell/feel.ts
+  - src/shell/sound-cues.ts
+  - tests/shell-effects.test.ts
+  - tests/shell-anim-shots.test.ts
+  - tests/shell-anim-slime.test.ts
+  - tests/core.test.ts
+  - docs/CONTRACT.md
 depends:
   - 1102-content-reach-data
 timeout_min: 120
@@ -21,7 +30,6 @@ proof:
   - pnpm fb run roster --seeds 1..5
   - pnpm fb shots --shot bands 'p1=slime&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
 merge: authorized
-requeued: 1
 ---
 
 ## Goal
@@ -32,13 +40,16 @@ The core makes the z band of each body and of each hit from the plane table and 
 
 Start:
 
-- This is the second run of the task. The PC had too little memory, and the first run stopped after 4 minutes, in the middle of its work. No verify result and no report are there.
-- Bring that start back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 43afec5`. It writes 3 files (`geometry.ts`, `hits.ts`, `objects.ts`). They are not complete and nobody tested them: read each change before you use it.
+- This is a new run of the task. The last run made the whole rule, and all 14 scenarios were CLEAN. It stopped, because files outside its list needed `ctx` as a new last argument. Those files are in `owns` now.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 547e69e`. It writes 9 files.
+- Read `builder-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1103-core-reach-geometry/20261229-231149/`. Make the changes 1 to 6 of its LEAD-REQUESTS. Do not build the rule again.
+- The lead accepts the new ball size of a devoured target (change 5).
+- Then make the picture of an active hit that the last run could not make, run `pnpm verify`, and write a full new report for all items.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `4`, and the sections before it give each rule and each table.
 - For this task only, the lead gives you these lead-only paths: `src/core/geometry.ts`.
 - The task `1102-content-reach-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1102-content-reach-data/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/geometry.ts`, `src/core/hits.ts`, `src/core/objects.ts`, `src/drivers/*.ts`, `tests/core-reach.test.ts` (new), `tests/core-*.test.ts`, `tests/drivers-*.test.ts`, `tests/golden/hashes.json`.
+The files of this task: `src/core/geometry.ts`, `src/core/hits.ts`, `src/core/objects.ts`, `src/drivers/*.ts`, `tests/core-reach.test.ts` (new), `tests/core-*.test.ts`, `tests/drivers-*.test.ts`, `tests/golden/hashes.json`, `src/shell/view.ts`, `src/shell/effects.ts`, `src/shell/feel.ts`, `src/shell/sound-cues.ts`, `tests/shell-effects.test.ts`, `tests/shell-anim-shots.test.ts`, `tests/shell-anim-slime.test.ts`, `tests/core.test.ts`, `docs/CONTRACT.md`.
 
 The acceptance items, from the design text:
 
@@ -94,10 +105,9 @@ The acceptance items, from the design text:
 
 ## Open questions
 
-## Runner report (2026-12-30T02:30:51.842Z)
+## Runner report (2026-12-30T03:21:51.625Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: blocked
-- Run folder: runs/task-1103-core-reach-geometry/20261229-231149
-- Time: 19.0 min. Tokens: 3.90 M.
-- The branch task/1103-core-reach-geometry stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-001638-verify-375883 (312.2 s, 430.1 CPU s))
+- Run folder: runs/task-1103-core-reach-geometry/20261229-235826
+- Time: 23.4 min. Tokens: 2.18 M.
