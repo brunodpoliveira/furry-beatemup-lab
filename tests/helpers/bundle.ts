@@ -20,7 +20,7 @@ export function testRules(): Rules {
       followJump: { ticks: 10, gapTmm: 3500, belowTmm: 2000, minSpeedY: 1250, maxSpeedY: 1900, maxSpeedX: 1200 },
     },
     input: { bufferTicks: 6, motionStepTicks: 10, motionButtonTicks: 10, chargeTicks: 40, circleStepTicks: 12, historySize: 32, multiPressTicks: 3 },
-    easy: { special: ['mp', 'hp'], hyper: ['mk', 'hk'] },
+    easy: { special: ['mp', 'hp'], special2: ['mp', 'mk'], hyper: ['mk', 'hk'] },
     hit: {
       hitStop: { light: 6, medium: 9, heavy: 12, special: 9, hyper: 16 },
       knockdownTicks: 30, getupTicks: 20, scaleFromHit: 3, scaleStepPermille: 100, scaleMinPermille: 300, hyperScaleMinPermille: 500,
@@ -199,9 +199,9 @@ export function planMoves(): Move[] {
   const special = { group: 'special', strength: 'special', chainStep: null, cancels: [] } as const;
   const grabs = { ...special, cancels: [], type: 'grab', active: 1, hits: [] } as const;
   return [
-    // The devour. It comes before the moves of its two buttons.
+    // The devour. It comes before the moves of its two buttons. No easy chord has these two buttons.
     testMove({
-      ...grabs, id: 'p-devour', name: 'Plan devour', hits: [], cancels: [], input: { motion: 'none', buttons: ['mp', 'mk'] }, startup: 6, recovery: 20,
+      ...grabs, id: 'p-devour', name: 'Plan devour', hits: [], cancels: [], input: { motion: 'none', buttons: ['mp', 'hk'] }, startup: 6, recovery: 20,
       grab: {
         rangeTmm: 8000, damage: 0, holdTicks: 40, attackerWaits: true, hide: true, pull: { ticks: 2, x: 0, y: 0 },
         holdHits: { count: 5, firstTick: 8, gapTicks: 8, damage: 15 }, throw: { vx: 700, vy: 900 },

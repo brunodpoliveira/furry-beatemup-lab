@@ -49,14 +49,14 @@ function withTestEasy(moves: Move[], ground: Partial<EasyPart>, air: Partial<Eas
   return problemsOf(testBundle({ moves, styles: [{ id: 'brawler', name: 'Brawler', moves: moves.map((m) => m.id), easy }] }));
 }
 
-function withChords(chords: Partial<Record<'special' | 'hyper', [Button, Button]>>, moves = testMoves()): Problems {
+function withChords(chords: Partial<Record<'special' | 'special2' | 'hyper', [Button, Button]>>, moves = testMoves()): Problems {
   const rules = testRules();
   return problemsOf(testBundle({ moves, rules: { ...rules, easy: { ...rules.easy, ...chords } } }));
 }
 
 describe('the easy blocks', () => {
-  it('the rules have the two chords, and the test rules have the same ones', () => {
-    expect(real.rules.easy).toEqual({ special: ['mp', 'hp'], hyper: ['mk', 'hk'] });
+  it('the rules have the three chords, and the test rules have the same ones', () => {
+    expect(real.rules.easy).toEqual({ special: ['mp', 'hp'], special2: ['mp', 'mk'], hyper: ['mk', 'hk'] });
     expect(testRules().easy).toEqual(real.rules.easy);
   });
 
@@ -75,6 +75,9 @@ describe('the easy blocks', () => {
     expect(parse({ ground }).join()).toMatch(/air/);
     const { easy: _easy, ...rules } = testRules();
     expect(checkContent({ ...testBundle(), rules }).problems.map((p) => p.message).join()).toMatch(/easy/);
+    expect(parse({ ground: { ...ground, special2: { left: 'jab' } }, air }).join()).toMatch(/left/);
+    const { special2: _special2, ...two } = testRules().easy;
+    expect(checkContent({ ...testBundle(), rules: { ...testRules(), easy: two } }).problems.map((p) => p.message).join()).toMatch(/special2/);
   });
 });
 
@@ -126,6 +129,42 @@ describe('the rules of the easy table: each fault gives one problem', () => {
   it('rule 4: a map with an entry has the slot "neutral"', () => {
     expect(withPart('ground', { hyper: { side: 'nine-tail-flare', up: 'fang-ladder', down: 'wildfire-chase' } }))
       .toEqual(['styles.json: brawler: easy rule 4: ground.hyper: a map with an entry needs the slot "neutral"']);
+  });
+
+  it('the map special2: an empty map and no map are the same, and a family can move from special to it', () => {
+    expect(withPart('ground', { special2: {} })).toEqual([]);
+    const { up, ...others } = special;
+    expect(withPart('ground', { special: others, special2: { neutral: up } })).toEqual([]);
+    expect(withPart('ground', { special: {}, special2: special })).toEqual([]);
+  });
+
+  it('the map special2: the rules 1, 2 and 4 apply to it', () => {
+    const { up, ...others } = special;
+    const second = (special2: EasyPart['special']): Problems => withPart('ground', { special: others, special2 });
+    // The family with no entry gives no second problem while an entry of one of the two maps has a fault.
+    expect(second({ neutral: 'nothing' })).toEqual(['styles.json: brawler: easy rule 1: ground.special2.neutral: "nothing" is not a move of the style']);
+    expect(second({ neutral: 'air-knee' })).toEqual(['styles.json: brawler: easy rule 1: ground.special2.neutral: "air-knee" has the stance "air"']);
+    for (const [id, group] of [['jab', 'normal'], ['nine-tail-flare', 'hyper']] as const) {
+      expect(second({ neutral: id }))
+        .toEqual([`styles.json: brawler: easy rule 2: ground.special2.neutral: "${id}" has the group "${group}", and it must have the group "special"`]);
+    }
+    expect(second({ side: up })).toEqual(['styles.json: brawler: easy rule 4: ground.special2: a map with an entry needs the slot "neutral"']);
+  });
+
+  it('rule 3: a hyper family needs the map hyper, and an entry in special2 does not count for it', () => {
+    const { side, ...others } = hyper;
+    const { up, ...specials } = special;
+    expect(withPart('ground', { special: specials, special2: { neutral: up, side }, hyper: others })).toEqual([
+      'styles.json: brawler: easy rule 2: ground.special2.side: "fang-ladder" has the group "hyper", and it must have the group "special"',
+      'styles.json: brawler: easy rule 3: ground.hyper: no slot has a move of the family "Fang ladder"',
+    ]);
+  });
+
+  it('rule 10: no special family has an entry in the two maps', () => {
+    const twice = ['styles.json: brawler: easy rule 10: the family "Rising fang" has an entry in ground.special and in ground.special2'];
+    expect(withPart('ground', { special2: { neutral: 'rising-fang-m' } })).toEqual(twice);
+    // Another strength is the same family. Two slots of the second map with this family give one problem.
+    expect(withPart('ground', { special2: { neutral: 'rising-fang-h', side: 'rising-fang-l' } })).toEqual(twice);
   });
 
   it('rule 5: an auto entry is a normal, a command move or a special, and only the last one can be the jump', () => {
@@ -183,10 +222,25 @@ describe('the rules of the easy table: each fault gives one problem', () => {
     expect(withChords({ hyper: ['hp', 'hk'] })).toEqual(['rules.json: easy rule 8: the two chords share the button "hp"']);
   });
 
+  it('rule 8: special2 has two different attack buttons, and it shares one button at most with each other chord', () => {
+    const wrong = (first: Button, second: Button): Problems =>
+      [`rules.json: easy rule 8: easy.special2 needs two different attack buttons, and it has "${first}" and "${second}"`];
+    expect(withChords({ special2: ['mp', 'mp'] })).toEqual(wrong('mp', 'mp'));
+    expect(withChords({ special2: ['mp', 'guard'] })).toEqual(wrong('mp', 'guard'));
+    const both = (name: string, first: Button, second: Button): Problems =>
+      [`rules.json: easy rule 8: easy.special2 and easy.${name} share the two buttons "${first}" and "${second}"`];
+    expect(withChords({ special2: ['mp', 'hp'] })).toEqual(both('special', 'mp', 'hp'));
+    expect(withChords({ special2: ['hp', 'mp'] })).toEqual(both('special', 'hp', 'mp'));
+    expect(withChords({ special2: ['mk', 'hk'] })).toEqual(both('hyper', 'mk', 'hk'));
+    expect(withChords({ special2: ['hp', 'hk'] })).toEqual([]);
+  });
+
   it('rule 9: no move has the two buttons of a chord in its own input', () => {
     // The throw of the test moves has the light punch and the light kick.
     expect(withChords({ special: ['lk', 'lp'] })).toEqual(['rules.json: easy rule 9: "t-throw" has the two buttons of easy.special in its own input']);
     const pair = testMove({ id: 't-pair', group: 'command', input: { motion: 'none', buttons: ['hk', 'lp', 'mk'] }, chainStep: null, cancels: [] });
     expect(withChords({}, [...testMoves(), pair])).toEqual(['rules.json: easy rule 9: "t-pair" has the two buttons of easy.hyper in its own input']);
+    const second = testMove({ id: 't-second', group: 'command', input: { motion: 'none', buttons: ['mk', 'mp'] }, chainStep: null, cancels: [] });
+    expect(withChords({}, [...testMoves(), second])).toEqual(['rules.json: easy rule 9: "t-second" has the two buttons of easy.special2 in its own input']);
   });
 });

@@ -393,7 +393,7 @@ describe('a grab where the attacker waits', () => {
 
 describe('the guard', () => {
   it.each([
-    ['p-reach', ['mp'], 15000], ['p-snare', ['hk'], 15000], ['p-devour', ['mp', 'mk'], 7000], ['t-throw', ['lp', 'lk'], 6000],
+    ['p-reach', ['mp'], 15000], ['p-snare', ['hk'], 15000], ['p-devour', ['mp', 'hk'], 7000], ['t-throw', ['lp', 'lk'], 6000],
   ] as const)('does not stop the grab %s', (id, buttons, gap) => {
     const sim = new Sim({ gap });
     sim.guard();
@@ -715,7 +715,7 @@ describe('"on hit, grab"', () => {
 describe('the devour', () => {
   function devour(): Sim {
     const sim = new Sim({ gap: 7000 });
-    sim.press('mp', 'mk');
+    sim.press('mp', 'hk');
     sim.untilEvent('grab_connected');
     return sim;
   }

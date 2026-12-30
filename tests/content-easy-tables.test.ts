@@ -42,7 +42,9 @@ describe.each(styles.map((s) => s.id))('the easy table of %s', (styleId) => {
     for (const stance of ['ground', 'air'] as const) {
       for (const group of ['special', 'hyper'] as const) {
         const families = new Set(movesOf(styleId).filter((m) => m.group === group && m.stance === stance).map((m) => m.name));
-        const entries = Object.values(easy[stance][group]).map((id) => move(id ?? '').name);
+        // A special family has its entry in one of the two maps of the specials.
+        const maps = [easy[stance][group], group === 'special' ? easy[stance].special2 ?? {} : {}];
+        const entries = maps.flatMap((map) => Object.values(map)).map((id) => move(id ?? '').name);
         expect(new Set(entries), `${stance}.${group}`).toEqual(families);
         // Two slots with one family would hide a slot that is free.
         expect(entries, `${stance}.${group}`).toHaveLength(families.size);

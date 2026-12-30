@@ -2,7 +2,7 @@
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule, each field name and each value in this file.
 
-The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). Task 0708 built the chords in the core (section 5). Task 0710 built the auto step (section 6).
+The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). Task 0708 built the chords in the core (section 5). Task 0710 built the auto step (section 6). Task 0736 added the chord `special2` to the data and to the check. The core does not read this chord yet.
 
 ## 1. The words
 
@@ -19,10 +19,10 @@ The easy mode lets a player start a special or a hyper with two buttons and no m
 
 **Proposal, not confirmed by Bruno.**
 
-The block `easy` of `content/rules.json` holds the two chords. Each style uses the same chords.
+The block `easy` of `content/rules.json` holds the three chords. Each style uses the same chords.
 
 ```json
-"easy": { "special": ["mp", "hp"], "hyper": ["mk", "hk"] }
+"easy": { "special": ["mp", "hp"], "special2": ["mp", "mk"], "hyper": ["mk", "hk"] }
 ```
 
 The block `easy` of a style in `content/styles.json` holds the table of that style. This is the table of the brawler:
@@ -42,12 +42,21 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 }
 ```
 
-- `special` and `hyper` map a slot to a move id. `auto` is the auto list.
+- `special`, `special2` and `hyper` map a slot to a move id. `auto` is the auto list.
 - The block needs the two parts `ground` and `air`. Each part needs `special`, `hyper` and `auto`. Each of the three can be empty.
+- A part can also have the map `special2`. A part with no such map counts as a part with an empty map.
 - A slot with no entry uses the entry of `neutral`.
 - `side` is left or right, also with up or down.
 - The word `jump` in an auto list is the jump of a `jump` cancel. It is not a move id.
 - A style can have no block. Such a style has no easy input.
+
+### The second map of specials
+
+**Proposal, not confirmed by Bruno.** Only the pair MP + MK is canon (`docs/RULINGS.md`, round 25).
+
+- The chord `special2` reads the map `special2`. This map is for the special families that have no slot in `special`.
+- The two maps have four slots each. So a style has eight ground special families at most.
+- No style has an entry in `special2` now.
 
 ## 3. The rules of the content check
 
@@ -55,15 +64,16 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 
 `pnpm fb content-check` proves these rules. Each problem starts with the number of its rule, for example `easy rule 4`.
 
-1. Each id is a move of the style, and its stance is the stance of its part.
-2. An id under `special` has the group `special`. An id under `hyper` has the group `hyper`.
-3. Each special family and each hyper family of the style has an entry. The entry is in the part of its stance.
+1. Each id is a move of the style, and its stance is the stance of its part. An entry is not a part of a series.
+2. An id under `special` or `special2` has the group `special`. An id under `hyper` has the group `hyper`.
+3. Each special family of the style has an entry in `special` or in `special2`. Each hyper family has an entry in `hyper`. The entry is in the part of its stance. A part of a series is no family of its own.
 4. A map with an entry has the slot `neutral`.
 5. An entry of `auto` is a normal, a command move or a special, or the word `jump`. Only the last entry can be `jump`.
 6. No id is in an `auto` list two times. No hyper is in an `auto` list, because a combo spends no meter by itself.
 7. Each entry of `auto` after the first one has its cancel in the data of the entry before it.
-8. Each chord has two different attack buttons. The two chords share no button.
-9. No move has the two buttons of a chord in its own input.
+8. Each chord has two different attack buttons. `special` and `hyper` share no button. `special2` shares one button at most with each of them.
+9. No move has the two buttons of a chord in its own input. This rule covers the three chords.
+10. No special family has an entry in the two maps `special` and `special2`.
 
 ### The cancel of rule 7
 
@@ -79,7 +89,8 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 
 ### One fault gives one problem
 
-- Rule 3 does not run for a map with an entry that breaks rule 1 or rule 2. The wrong entry can be the family that rule 3 does not find.
+- Rule 3 does not run for a map with an entry that breaks rule 1 or rule 2. The wrong entry can be the family that rule 3 does not find. For this, `special` and `special2` count as one map.
+- For a special family, the problem of rule 3 names the map `special`. The entry can also go into `special2`.
 - Rule 7 does not read an entry that breaks another rule.
 - Rule 9 does not run for a chord that has not two different attack buttons.
 - So a second problem can show after the repair of the first one. Run the check again after each repair.

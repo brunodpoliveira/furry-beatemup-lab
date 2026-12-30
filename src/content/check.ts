@@ -363,6 +363,11 @@ type Report = (message: string) => void;
 /** Rule 1 for one entry. It gives the move, or undefined after a problem. */
 type MoveAt = (where: string, moveId: string) => Move | undefined;
 
+/** One map of an easy table. `where` is its place in a message, for example `ground.special2`. */
+interface EasyMap { readonly where: string; readonly slots: EasyPart['special'] }
+/** The maps of an easy part that can hold the families of each group. */
+const EASY_MAPS = [['special', ['special', 'special2']], ['hyper', ['hyper']]] as const;
+
 /** The moves of a family have the same name, group, stance, motion and `onlyFrom`. They are the strengths of one move. */
 function familyOf(m: Move): string {
   return [m.name, m.group, m.stance, m.input.motion, m.onlyFrom ?? ''].join('|');
@@ -379,7 +384,7 @@ function hasCancelTo(from: Move, to: Move | typeof AUTO_JUMP): boolean {
 }
 
 /**
- * The rules 1 to 7 of the easy table of a style (docs/styles/EASY.md, section 3). An entry with a fault gives one problem:
+ * The rules 1 to 7 and 10 of the easy table of a style (docs/styles/EASY.md, section 3). An entry with a fault gives one problem:
  * the rules that compare it with another move do not look at it.
  */
 function checkEasy(style: Style, moves: ReadonlyMap<string, Move>, at: Report): void {
@@ -395,35 +400,51 @@ function checkEasy(style: Style, moves: ReadonlyMap<string, Move>, at: Report): 
       else return m;
       return undefined;
     };
-    for (const group of ['special', 'hyper'] as const) {
+    for (const [group, names] of EASY_MAPS) {
       // A part of a series is no family of its own: its head has the entry.
       const needed = ownMoves.filter((m) => m.group === group && m.stance === stance && !isPart(m));
-      checkEasySlots(`${stance}.${group}`, part[group], group, needed, moveAt, at);
+      const maps = names.map((name) => ({ where: `${stance}.${name}`, slots: part[name] ?? {} }));
+      checkEasySlots(maps, group, needed, moveAt, at);
     }
     checkEasyAuto(`${stance}.auto`, part.auto, moveAt, at);
   }
 }
 
-/** The rules 2, 3 and 4. `needed` holds the moves of the style with this group and this stance. */
-function checkEasySlots(
-  where: string, slots: EasyPart['special'], group: 'special' | 'hyper', needed: readonly Move[], moveAt: MoveAt, at: Report,
-): void {
-  const used = EASY_SLOTS.filter((slot) => slots[slot] !== undefined);
-  const reached = new Set<string>();
+/**
+ * The rules 2, 3, 4 and 10 for the maps of one group and one stance. `needed` holds the moves of the style with this group and
+ * this stance. The problem of a family with no entry names the first map.
+ */
+function checkEasySlots(maps: readonly EasyMap[], group: Move['group'], needed: readonly Move[], moveAt: MoveAt, at: Report): void {
+  /** The first map with an entry of the family, by the key of the family. */
+  const reached = new Map<string, string>();
+  /** The families that have a problem of rule 10. */
+  const twice = new Set<string>();
   let allFit = true;
-  for (const slot of used) {
-    const m = moveAt(`${where}.${slot}`, slots[slot] ?? '');
-    if (m?.group === group) {
-      reached.add(familyOf(m));
-      continue;
+  for (const { where, slots } of maps) {
+    for (const slot of EASY_SLOTS) {
+      const moveId = slots[slot];
+      if (moveId === undefined) continue;
+      const m = moveAt(`${where}.${slot}`, moveId);
+      if (m?.group !== group) {
+        allFit = false;
+        if (m) at(`easy rule 2: ${where}.${slot}: "${m.id}" has the group "${m.group}", and it must have the group "${group}"`);
+        continue;
+      }
+      const family = familyOf(m);
+      const first = reached.get(family) ?? where;
+      reached.set(family, first);
+      if (first === where || twice.has(family)) continue;
+      twice.add(family);
+      at(`easy rule 10: the family "${m.name}" has an entry in ${first} and in ${where}`);
     }
-    allFit = false;
-    if (m) at(`easy rule 2: ${where}.${slot}: "${m.id}" has the group "${m.group}", and it must have the group "${group}"`);
   }
-  // The missing family can be the one that a wrong entry means, so rule 3 waits until each entry fits.
+  // The missing family can be the one that a wrong entry means, so rule 3 waits until each entry of the maps fits.
   const missing = new Map(needed.filter((m) => !reached.has(familyOf(m))).map((m) => [familyOf(m), m.name]));
-  for (const name of allFit ? missing.values() : []) at(`easy rule 3: ${where}: no slot has a move of the family "${name}"`);
-  if (used.length > 0 && !used.includes('neutral')) at(`easy rule 4: ${where}: a map with an entry needs the slot "neutral"`);
+  for (const name of allFit ? missing.values() : []) at(`easy rule 3: ${maps[0]?.where}: no slot has a move of the family "${name}"`);
+  for (const { where, slots } of maps) {
+    const used = EASY_SLOTS.filter((slot) => slots[slot] !== undefined);
+    if (used.length > 0 && !used.includes('neutral')) at(`easy rule 4: ${where}: a map with an entry needs the slot "neutral"`);
+  }
 }
 
 /** The rules 5, 6 and 7. */
@@ -465,9 +486,9 @@ function checkPlanes({ planes, room }: Rules, at: Report): void {
   }
 }
 
-/** The rules 8 and 9 of docs/styles/EASY.md: the two chords. */
+/** The rules 8 and 9 of docs/styles/EASY.md: the three chords. */
 function checkChords(easy: Rules['easy'], moves: readonly Move[], at: Report): void {
-  for (const name of ['special', 'hyper'] as const) {
+  for (const name of ['special', 'special2', 'hyper'] as const) {
     const [first, second] = easy[name];
     if (first === second || !easy[name].every(isAttackButton)) {
       at(`easy rule 8: easy.${name} needs two different attack buttons, and it has "${first}" and "${second}"`);
@@ -480,6 +501,13 @@ function checkChords(easy: Rules['easy'], moves: readonly Move[], at: Report): v
   }
   const shared = easy.special.find((b) => easy.hyper.includes(b));
   if (shared) at(`easy rule 8: the two chords share the button "${shared}"`);
+  const [first, second] = easy.special2;
+  for (const name of ['special', 'hyper'] as const) {
+    // With one button two times, `special2` has its own problem above.
+    if (first !== second && easy.special2.every((b) => easy[name].includes(b))) {
+      at(`easy rule 8: easy.special2 and easy.${name} share the two buttons "${first}" and "${second}"`);
+    }
+  }
 }
 
 export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): ContentResult {
