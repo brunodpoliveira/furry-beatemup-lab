@@ -17,6 +17,11 @@ import type { SpeedStatus } from './speed.ts';
 export const HISTORY_ROWS = 20;
 /** A longer hold shows as this number. */
 export const MAX_HELD = 999;
+// Proposal, not confirmed by Bruno: the answer to a hyper that does not start, because the meter is too low.
+/** The meter bar has its warning colors for this many ticks. */
+export const METER_FLASH_TICKS = 20;
+/** The text stays longer than the flash, because a player needs time to read it. */
+export const METER_TEXT_TICKS = 90;
 
 export type Contact = 'hit' | 'guard' | 'grab';
 /** air: a move that ends on landing is past its active frames and did not land yet. */
@@ -54,9 +59,11 @@ export interface HudMemory {
   readonly accepted: Accepted | null;
   /** The plane where the last plane change of each fighter started. The state has only the plane where the change ends. */
   readonly changeFrom: Readonly<Record<number, number>>;
+  /** The last hyper of the player that did not start, because the meter was too low: the first tick that shows it, and the cost in points. */
+  readonly meterShort: { readonly tick: number; readonly cost: number } | null;
 }
 
-export const EMPTY_MEMORY: HudMemory = { last: null, ended: null, accepted: null, changeFrom: {} };
+export const EMPTY_MEMORY: HudMemory = { last: null, ended: null, accepted: null, changeFrom: {}, meterShort: null };
 
 export interface FrameCell {
   readonly phase: Phase;
@@ -91,6 +98,10 @@ export interface HudModel {
     readonly fullBars: number;
     /** The fill of each bar, from 0 to 1. */
     readonly bars: readonly number[];
+    /** True: the meter bar flashes, because a hyper needs more meter. */
+    readonly meterFlash: boolean;
+    /** What that hyper needs, or null. */
+    readonly meterNeeds: string | null;
   };
   readonly dummy: {
     readonly name: string;
@@ -120,6 +131,7 @@ export interface HudModel {
     readonly kind: 'live' | 'ended' | 'none';
     readonly hits: number;
     readonly damage: number;
+    /** The damage scale of the next hit that is not of a hyper. All hits of one hyper use one scale, and it can be another one. */
     readonly nextScalePercent: number;
   };
   readonly accepted: Accepted | null;
@@ -161,7 +173,7 @@ function inputName(move: Move, easy: unknown, ctx: StepContext): string {
 
 /** Takes the events of one tick. `state` is the state after that tick. */
 export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: GameState, ctx: StepContext): HudMemory {
-  let { last, ended, accepted, changeFrom } = memory;
+  let { last, ended, accepted, changeFrom, meterShort } = memory;
   let contact: Contact | null = null; // The contact of the last move on this tick.
 
   const touch = (e: GameEvent, kind: Contact): void => {
@@ -180,8 +192,12 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
         if (d.fighter !== PLAYER || !move) break;
         last = { moveId: move.id, frame: 0, endedTick: null, recoveryFrom: null, contact: null, advantage: null, marks: [] };
         accepted = { input: inputName(move, d.easy, ctx), name: move.name };
+        if (move.group === 'hyper') meterShort = null;
         break;
       }
+      case 'meter_short':
+        if (d.fighter === PLAYER) meterShort = { tick: state.tick, cost: Number(d.cost) };
+        break;
       case 'dash_started':
         if (d.fighter !== PLAYER) break;
         accepted = d.back === true
@@ -216,6 +232,7 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
         // The reset command stops a move and a combo with no `move_ended` and no `combo_ended`.
         if (d.cause !== 'command') break;
         ended = null;
+        meterShort = null;
         if (last && last.endedTick === null) last = { ...last, endedTick: e.time };
         break;
       case 'fighter_changed':
@@ -223,6 +240,7 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
         if (d.fighter !== PLAYER) break;
         last = null;
         accepted = null;
+        meterShort = null;
         break;
       default:
     }
@@ -231,7 +249,7 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
   const playing = state.fighters[PLAYER]?.move;
   if (last && last.endedTick === null && playing?.moveId === last.moveId) last = { ...last, frame: playing.frame };
   if (last && contact) last = { ...last, marks: [...last.marks, { frame: last.frame, contact }] };
-  return { last, ended, accepted, changeFrom };
+  return { last, ended, accepted, changeFrom, meterShort };
 }
 
 /** One cell for each frame of the move. A move that ends on landing gets its landing frame from the play. */
@@ -309,6 +327,22 @@ function planeText(f: FighterState, { changeFrom }: HudMemory, ctx: StepContext)
   return `${word(from)} → ${word(f.planeTo)}`;
 }
 
+/**
+ * The damage scale of a hit that is not of a hyper, after this number of hits. It is the rule `scaleAfter` of `src/core/hits.ts`.
+ * `combo.scalePermille` is the scale of the next hyper: the hits of a hyper do not change it, so it is too high after a hyper.
+ */
+function nextScale(hits: number, ctx: StepContext): number {
+  const { scaleFromHit, scaleStepPermille, scaleMinPermille } = ctx.content.rules.hit;
+  return Math.max(1000 - Math.max(hits + 2 - scaleFromHit, 0) * scaleStepPermille, scaleMinPermille);
+}
+
+function meterWarning({ meterShort }: HudMemory, tick: number, barPoints: number): Pick<HudModel['player'], 'meterFlash' | 'meterNeeds'> {
+  const age = meterShort ? tick - meterShort.tick : Infinity;
+  if (!meterShort || age >= METER_TEXT_TICKS) return { meterFlash: false, meterNeeds: null };
+  const bars = meterShort.cost / barPoints;
+  return { meterFlash: age < METER_FLASH_TICKS, meterNeeds: `HYPER NEEDS ${bars} BAR${bars === 1 ? '' : 'S'}` };
+}
+
 /** The whole display, from the state and the memory. */
 export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext): HudModel | null {
   const player = state.fighters[PLAYER];
@@ -329,6 +363,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
       meter: player.meter,
       fullBars: Math.floor(player.meter / barPoints),
       bars: Array.from({ length: bars }, (_, i) => Math.min(Math.max(player.meter / barPoints - i, 0), 1)),
+      ...meterWarning(memory, state.tick, barPoints),
     },
     dummy: {
       name: nameOf(dummy.fighterId),
@@ -350,7 +385,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
       kind: live ? 'live' : memory.ended ? 'ended' : 'none',
       hits: combo?.hits ?? 0,
       damage: combo?.damage ?? 0,
-      nextScalePercent: dummy.combo.scalePermille / 10,
+      nextScalePercent: nextScale(dummy.combo.hits, ctx) / 10,
     },
     accepted: memory.accepted,
   };
@@ -423,13 +458,19 @@ const CSS = `
 #hud .track { flex: 1; height: 10px; background: #2b303c; border-radius: 2px; overflow: hidden; }
 #hud .fill { height: 100%; width: 0; background: #d28e05; }
 #hud .fill.full { background: #ffd257; }
+#hud .bars.short .track { background: #b3261e; box-shadow: 0 0 0 2px #ff9a7a; }
+#hud .needs { color: #ff9a7a; }
 #hud .health .track { height: 14px; }
 #hud .health .fill { background: #0aac23; }
-#hud .big { font-size: 24px; line-height: 1.2; }
+/* The longest move list ends over the frame data. So the two panels over it are low: each has its title beside its text. */
+#hud .side { display: flex; gap: 8px; align-items: baseline; }
+#hud .side .title { width: 42px; }
+#hud .big { font-size: 18px; line-height: 1; width: 78px; }
+#hud .small { font-size: 12px; }
 #hud .now { color: #ffd257; }
 #hud .wrap { white-space: normal; }
-/* The longest motion with its button fits on one line. A second line pushes a long move list over the frame data. */
-#hud .motion { font-size: 12px; }
+/* The longest motion with its button fits on one line. The line is always there, so the move list stays at its place. */
+#hud .motion { font-size: 12px; min-height: 16px; }
 #hud .row { display: flex; line-height: 16px; height: 16px; }
 #hud .row :nth-child(1) { width: 34px; text-align: right; color: #9aa2b4; }
 #hud .row :nth-child(2) { width: 34px; text-align: center; }
@@ -506,13 +547,15 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
   const dummyNow = add(dummyBox, 'now');
 
   const comboBox = add(right, 'panel');
-  const comboTitle = add(comboBox, 'title');
-  const comboHits = add(comboBox, 'big');
-  const comboText = add(comboBox, '');
+  const comboRow = add(comboBox, 'side');
+  const comboTitle = add(comboRow, 'title');
+  const comboHits = add(comboRow, 'big');
+  const comboText = add(comboRow, 'small');
 
   const motionBox = add(right, 'panel wrap');
-  add(motionBox, 'title', 'MOTION');
-  const acceptedName = add(motionBox, '');
+  const motionRow = add(motionBox, 'side');
+  add(motionRow, 'title', 'MOTION');
+  const acceptedName = add(motionRow, '');
   const acceptedInput = add(motionBox, 'motion');
 
   const clock = add(root, 'panel tc');
@@ -564,7 +607,9 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
       setWidth(el, `${part * 100}%`);
       setClass(el, part >= 1 ? 'fill full' : 'fill');
     });
-    setText(meterText, `meter ${player.fullBars} / ${player.bars.length}   ${player.meter} pt`);
+    setClass(meterBars, player.meterFlash ? 'bars short' : 'bars');
+    setClass(meterText, player.meterNeeds === null ? '' : 'needs');
+    setText(meterText, player.meterNeeds ?? `meter ${player.fullBars} / ${player.bars.length}   ${player.meter} pt`);
 
     rows.forEach(({ row, held, arrow, buttons }, i) => {
       const entry = model.inputs[i];
@@ -580,9 +625,9 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     // The longest move list leaves one free line over the frame data, and the plane has it. So the height is on the line of the meter mode.
     setText(dummyInfo, `health ${dummy.health} / ${dummy.healthMax}\nmode ${dummy.mode}\nheight ${dummy.height}   meter ${dummy.meterMode}`);
 
-    setText(comboTitle, combo.kind === 'ended' ? 'LAST COMBO' : 'COMBO');
+    setText(comboTitle, combo.kind === 'ended' ? 'LAST' : 'COMBO');
     setText(comboHits, combo.kind === 'none' ? '-' : `${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'}`);
-    setText(comboText, `damage ${combo.damage}\n${combo.kind === 'ended' ? 'ended' : `next hit ${combo.nextScalePercent}%`}`);
+    setText(comboText, `damage ${combo.damage}\n${combo.kind === 'ended' ? 'ended' : `next normal ${combo.nextScalePercent}%`}`);
 
     setText(acceptedName, accepted?.name ?? '-');
     setText(acceptedInput, accepted?.input ?? '');

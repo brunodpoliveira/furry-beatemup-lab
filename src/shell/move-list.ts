@@ -44,16 +44,6 @@ function groupOf(move: Move): MoveGroup {
   return move.onlyFrom && move.group === 'normal' ? 'command' : move.group;
 }
 
-/** The kind of a hyper from the type of its move. */
-function hyperKind(move: Move): MoveKind {
-  switch (move.type) {
-    case 'rush': return 'beatdown';
-    case 'grab': return 'grab';
-    case 'beam': return 'beam';
-    default: return 'martial';
-  }
-}
-
 /** The kinds that say how the move touches its target. The word of a hyper takes their place. */
 const CONTACT_KINDS: ReadonlySet<MoveKind> = new Set(['throw', 'air-grab', 'grab', 'beam', 'shot', 'rush']);
 
@@ -79,7 +69,8 @@ export function kindsOf(family: readonly Move[]): MoveKind[] {
   ];
   const kinds = table.filter(([, fits]) => fits).map(([kind]) => kind);
   const [first] = family;
-  if (first?.group === 'hyper') return [hyperKind(first), ...kinds.filter((kind) => !CONTACT_KINDS.has(kind))];
+  // The type does not tell the kind of a hyper: a ball that rolls has the type "beam", and it is a martial hyper.
+  if (first?.group === 'hyper') return [first.hyperKind ?? 'martial', ...kinds.filter((kind) => !CONTACT_KINDS.has(kind))];
   return kinds.length > 0 ? kinds : ['strike'];
 }
 

@@ -908,6 +908,92 @@ describe('the hue of the pattern (rule L20)', () => {
   });
 });
 
+describe('the floor shakes of the hypers', () => {
+  interface Tick {
+    readonly events: readonly GameEvent[];
+    readonly cues: readonly FeelCue[];
+    readonly state: GameState;
+    /** The move of the picture from its place with no shake, in metres. */
+    readonly shake: { readonly x: number; readonly y: number };
+  }
+
+  /** Plays a hyper from its real input, with the dummy at a distance in metres. */
+  function playHyper(id: string, metres: number): Tick[] {
+    const move = ctx.moveById.get(id);
+    const fighter = ctx.content.fighters.find((f) => ctx.styleById.get(f.styleId)?.moves.includes(id));
+    if (!move || !fighter) throw new Error(`no fighter for ${id}`);
+    let state = createGame({ seed: 1, playerFighter: fighter.id, playerMeter: 3000 }, ctx);
+    const [player, dummy] = state.fighters;
+    if (!player || !dummy) throw new Error('no fighters');
+    dummy.pos.x = player.pos.x + player.facing * Math.round(metres * 10000);
+    const bits = move.input.buttons.reduce((mask, b) => mask | (1 << BUTTON_ORDER.indexOf(b)), 0);
+    const inputs: Readonly<Record<number, readonly [0 | 1, 0 | 1, number]>> = { 0: [0, 1, 0], 3: [1, 1, 0], 6: [1, 0, 0], 9: [1, 0, bits], 11: [0, 0, 0] };
+    const feel = createFeel(ctx, state);
+    const live: FeelCue[] = [];
+    return Array.from({ length: 260 }, (_, i) => {
+      const input = inputs[i];
+      const result = step(state, input ? [{ kind: 'input', fighter: PLAYER, x: input[0], z: input[1], buttons: input[2] }] : [], ctx);
+      state = result.state;
+      const cues = feel.note(result.events, state);
+      live.push(...cues);
+      return { events: result.events, cues, state, shake: shakeAt(live, state.tick) };
+    });
+  }
+  const has = (t: Tick, name: GameEvent['name']): boolean => t.events.some((e) => e.name === name);
+
+  it.each(['mooring-knot', 'cordwood-stack'])('%s: shakes the picture at each hit of the hold and at the slam that ends it', (id) => {
+    const ticks = playHyper(id, 0.9);
+    const blows = ticks.filter((t) => t.events.some((e) => e.name === 'hit' && e.detail.hold === true));
+    expect(blows).toHaveLength(ctx.moveById.get(id)?.grab?.holdHits?.count ?? -1);
+    for (const { shake } of blows) expect(size(shake)).toBeGreaterThan(0.02);
+    const [end, ...others] = ticks.filter((t) => t.cues.some((c) => c.kind === 'slam'));
+    expect(others).toEqual([]);
+    if (!end) throw new Error('no slam');
+    expect(has(end, 'grab_ended')).toBe(true);
+    // The first move of a slam goes down.
+    expect(end.shake.y).toBeLessThan(-0.05);
+  });
+
+  it('gives no slam cue for a hold that ends in another way, and none for a move that is not a hyper', () => {
+    const ended = (moveId: string, end: string): CueKind[] =>
+      cuesOf([event('grab_ended', { attacker: PLAYER, target: DUMMY, moveId, hide: false, end })]).map((c) => c.kind);
+    expect(ended('cordwood-stack', 'slam')).toEqual(['slam']);
+    expect(ended('cordwood-stack', 'broken')).toEqual([]);
+    expect(ended('wildfire-chase', 'throw')).toEqual([]);
+    expect(ended('scruff-toss', 'slam')).toEqual([]);
+  });
+
+  it.each([['on a near target', 0.6], ['with no hit', 9]] as const)('shakes the picture for the crash and for the ring of Summit collapse, one time each, %s', (_, metres) => {
+    const ticks = playHyper('summit-collapse', metres);
+    const breaks = ticks.filter((t) => t.cues.some((c) => c.kind === 'crash'));
+    expect(breaks.map((t) => t.state.fighters[PLAYER]?.move?.frame)).toEqual([3, 16]);
+    expect(breaks.flatMap((t) => t.cues.filter((c) => c.kind === 'crash').map((c) => c.window))).toEqual([0, 1]);
+    for (const { shake } of breaks) expect(size(shake)).toBeGreaterThan(0.05);
+    const [crash, ring] = breaks.flatMap((t) => t.cues.filter((c) => c.kind === 'crash'));
+    if (!crash || !ring) throw new Error('no crash');
+    expect(peak(crash)).toBeGreaterThan(peak(ring));
+    expect(crash.ticks).toBeLessThanOrEqual(MAX_SHAKE_TICKS);
+    expect(shakeAt([crash], crash.tick, 0).y).toBeCloseTo(0);
+  });
+
+  it('gives one cue for each later hit window of a hyper, with no flash, no dust and no shake', () => {
+    const ticks = playHyper('five-wells', 0.7);
+    const cues = ticks.flatMap((t) => t.cues.filter((c) => c.kind === 'window'));
+    expect(cues.map((c) => c.window)).toEqual([1, 2, 3, 4]);
+    expect(dustOf(cues)).toEqual([]);
+    for (const cue of cues) {
+      expect(cue).toMatchObject({ fighter: PLAYER, flashTicks: 0, stopTicks: 0 });
+      expect(shakeAt([cue], cue.tick)).toEqual({ x: 0, y: 0 });
+      expect(bodyFeel([cue], PLAYER, cue.tick)).toEqual({ flash: null, shakeX: 0 });
+    }
+  });
+
+  it('tells a hit in a hold from another hit', () => {
+    expect(one([event('hit', { ...hit('wildfire-chase', 35, 0).detail, hold: true })]).hold).toBe(true);
+    expect(one([hit('wildfire-chase', 50)]).hold).toBe(false);
+  });
+});
+
 describe('the module', () => {
   // The lint scan of the module is in lint-pure-modules.test.ts.
   it('keeps the place of a projectile that is gone', () => {

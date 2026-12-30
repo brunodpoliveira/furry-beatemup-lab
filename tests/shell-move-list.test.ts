@@ -66,6 +66,24 @@ describe('moveList', () => {
     }
   });
 
+  it.each(styles)('%s: one row for each of the three hypers, with the kind of the data, its pair and its bars, and no row for a part', (style) => {
+    const moves = (ctx.movesByStyle.get(style) ?? []).filter((m) => m.group === 'hyper');
+    const heads = moves.filter((m) => m.onlyFrom !== 'link');
+    const rows = moveList(style, ctx).filter((r) => r.group === 'hyper');
+    expect(rows).toHaveLength(3);
+    const shown = rows.map((r) => ({ name: r.name, kind: r.kinds[0], buttons: r.buttons, bars: r.bars, motion: r.motion }));
+    expect(shown).toEqual(heads.map((m) => ({ name: m.name, kind: m.hyperKind, buttons: m.input.buttons, bars: m.meterCost / 1000, motion: 'qcf' })));
+    expect(rows.map((r) => inputText(r, 1, ARROWS).join(' ')).sort()).toEqual(['↓↘→ A+S', '↓↘→ D+C', '↓↘→ Z+X']);
+  });
+
+  it('the kind comes from the data and not from the type: a ball and a scan have the type of a beam', () => {
+    for (const [style, name] of [['feral', 'Thornball tumble'], ['beamtech', 'Raster sweep']] as const) {
+      expect(ctx.movesByStyle.get(style)?.find((m) => m.name === name && m.onlyFrom !== 'link')?.type).toBe('beam');
+      expect(rowOf(style, name).kinds).toEqual(['martial']);
+    }
+    expect(rowOf('shadow', 'Owl-light volley').kinds).toEqual(['martial']);
+  });
+
   it('the ooze has two rows that devour', () => {
     const rows = moveList('ooze', ctx).filter((r) => r.kinds[0] === 'devour');
     expect(rows.map((r) => r.name)).toEqual(['Gulp lunge', 'Swallow whole']);
