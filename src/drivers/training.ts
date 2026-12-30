@@ -166,10 +166,10 @@ export class TrainingBot implements Driver {
     const fits = (x: Move): boolean => x.meterCost === 0 && x.grab?.targets !== 'air';
     const m = must(grabs.slice(0, 1).find(fits) ?? grabs.find((x) => x.group === 'throw' && fits(x)) ?? grabs.find(fits) ?? grabs[0], 'a throw');
     yield* this.reset();
-    yield [{ kind: 'set-dummy-mode', mode: 'guard-all' }];
+    yield [{ kind: 'set-dummy-mode', mode: 'guard-all' }, { kind: 'set-dummy-height', height: 'match' }];
     yield* this.walkTo(this.startDistance(m));
     yield* this.solo(m);
-    yield [{ kind: 'set-dummy-mode', mode: 'stand' }];
+    yield [{ kind: 'set-dummy-mode', mode: 'stand' }, { kind: 'set-dummy-height', height: 'stand' }];
   }
 
   /** A chain of 3 or 4 normals, a special, then the first hyper that fits under the cap. `quickest` is a form that fits. */

@@ -91,10 +91,10 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `grab_ended` | attacker, target, moveId, hide, end (`throw`, `slam`, `release`, `pin`, or `broken`: a hit took the move of the attacker) | core: hits |
 | `plane_change_started` | fighter, from, to (plane numbers: 0 back, 1 middle, 2 front). Tick 1 of a plane change. | core: movement. See "The plane change" below. |
 | `plane_changed` | fighter, from, to. Tick 7 of a plane change. It also comes on the tick when a shove or the pull of a hold moves a target to another plane. | core: movement. Not yet for a shove and a hold. |
-| `plane_change_ended` | fighter, plane (where it is), reason (`done`: tick 17, or a move that starts from tick 12, `hit`, `grab`, `guard`: a press of the guard button in the startup, `move`: the start of a shove in the startup) | core: movement (`done`, `guard`), moves (`done` for a move that starts). Not yet: `hit`, `grab` and `move`. |
+| `plane_change_ended` | fighter, plane (where it is), reason (`done`: tick 17, or a move that starts from tick 12, `hit`, `grab`, `guard`: a press of the guard button in the startup, `move`: the start of a shove in the startup) | core: movement (`done`, `guard`), moves (`done` for a move that starts), hits (`hit`, `grab`). Not yet: `move`. |
 | `plane_change_refused` | fighter, side (`back` or `front`). A press toward a plane that is not there. It comes on the first tick on which a change can start. | core: movement |
 | `plane_miss` | attacker, target, moveId. The box of a strike crosses the body in x and y, but not in z. It comes on the first active frame of the hit window. It changes no state. | core, not yet |
-| `guard_failed` | attacker, target, moveId, level (`low`: it beats the stand guard, `over`: it beats the crouch guard). It comes before the `hit` event of that hit. | core, not yet |
+| `guard_failed` | attacker, target, moveId, level (`low`: it beats the stand guard, `over`: it beats the crouch guard). It comes before the `hit` event of that hit, on the same tick. | core: hits. See "The levels and the two guards" below. |
 | `shoved` | attacker, target, moveId, from, to (plane numbers), slide (`moved`, `edge`: the target is on the last plane of that side, `combo`: a second shove in one combo). It comes on the tick of the hit. With `edge` and `combo`, the target gets a knockdown and no slide. With `edge`, `to` is equal to `from`. A guarded hit, a hit that armor takes and a hit on a target in the air give no `shoved`. | core, not yet |
 | `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
 | `training_setting_changed` | setting (dummy-mode, dummy-plane, dummy-height, meter-mode, input-mode), value, fighter (only for `input-mode`) | core: training |
@@ -236,7 +236,7 @@ Proposal, not confirmed by Bruno (task 1101). The seven events from `plane_chang
 
 ### The plane change
 
-Proposal, not confirmed by Bruno (task 1106). Only two numbers have his word: 17 ticks with no guard, and an attack from tick 12 (`docs/RULINGS.md`, round 24). No rule adds state, so the state version stays 14.
+Proposal, not confirmed by Bruno (tasks 1106 and 1108). Only two numbers have his word: 17 ticks with no guard, and an attack from tick 12 (`docs/RULINGS.md`, round 24). No rule adds state, so the state version stays 14.
 
 The code is in `src/core/movement.ts`. The start of a move in the recovery is in `src/core/moves.ts`. The times are `rules.planes.change`.
 
@@ -256,7 +256,7 @@ The code is in `src/core/movement.ts`. The start of a move in the recovery is in
 - With presses of the two buttons on two ticks, the older press counts first.
 - A new press of the guard button in the startup ends the change. The press must come with the plane press or after it. A press in a freeze or a hit stop counts on the first tick after it.
 - A move that starts in the recovery keeps the facing and ends the change.
-- `pushTick` sets `planeTo` to -1 for a fighter with another status. So it is -1 on the next tick after a hit or a grab, also in a hit stop. The fighter stays at its z then, and no `plane_change_ended` comes. A later task adds the two.
+- A hit or a grab ends the change on its tick. The fighter goes to the nearer plane, and at the exact middle to the plane of `planeTo`. `planeTo` is -1 at once. A hit that armor takes does not end the change. On tick 17, the reason is `done`, because the change ended before the hit.
 - `startPoint` in `src/core/training.ts` reads `rules.planes.startPlane`. So a `training-reset` puts each fighter on the start plane.
 
 ### The crouch
@@ -271,6 +271,27 @@ Proposal, not confirmed by Bruno (task 1117). The code is in `src/core/movement.
 - The content check refuses a crouch box that is higher than the stand box.
 - `rules.crouch.minHeightTmm` is the least height of a crouch box after the body scale. The check uses it for each body that stands higher than that.
 - The mode `crouch` of `tools/planes-data.ts` writes the boxes: 62 percent of the stand height, but not under the least height.
+
+### The levels and the two guards
+
+Proposal, not confirmed by Bruno (task 1121). Only two points have his word: the game has a high and a low guard, and an attack from the air beats the crouch guard (`docs/RULINGS.md`, rounds 24 and 26). The code is in `src/core/posture.ts` and `src/core/hits.ts`. No rule adds state, so the state version stays 16.
+
+| Level | Stand, no guard | Stand guard | Crouch, no guard | Crouch guard | In the air |
+|---|---|---|---|---|---|
+| `high` | hit | guarded | it passes over | it passes over | hit, if the box touches |
+| `mid` | hit | guarded | hit | guarded | hit, if the box touches |
+| `low` | hit | the guard fails | hit | guarded | hit, if the box touches |
+| `over` | hit | guarded | hit | the guard fails | hit, if the box touches |
+
+- The guard is one button, and its status is `guard` for the two forms. With the stick at Down it is the crouch guard. In each other case it is the stand guard.
+- The stick decides the form on the tick of each hit, also in a guard stun and in a hit stop. The state stores no form.
+- `isLow` is true for the status `crouch`. It is also true for `guard` and `blockstun` while the stick is at Down. So a crouch guard has the crouch box.
+- In a guard stun with no guard button, the fighter does not guard. With the stick at Down, its body is still low.
+- "It passes over" means that the hit does not touch the body, also when `reachDown` brings its box down to it. No `hit` and no `guarded` comes. The hit window stays open, so the hit can touch a target that stands up in it.
+- "The guard fails" means a full hit from the data, with no chip rule. `guard_failed` comes before the `hit`, on the same tick.
+- `touchesBody` in `src/core/hits.ts` decides the touch for a strike, a projectile and a beam. A grab reads no level, because no guard stops a grab.
+- The guard comes before the armor. When the guard fails, the armor rule applies to the full hit.
+- A guard check of a bot sets the dummy height `match`, so the dummy stops each level.
 
 ### The jump startup
 
@@ -361,6 +382,7 @@ A change that makes verify use more CPU time than the budget needs faster tests,
 - A box of a move: `x` is the near edge from the fighter toward its facing, `y` is the bottom edge from the feet. `placeBox` puts it in the room.
 - `reach` of that box is how many planes a hit touches past its own plane: 0, 1 or 2. `placeBox` makes the z band from `reach` and `rules.planes`. The band of a body is `bodyBandTmm` to each side of its z. No body scale changes a band. A grab uses the same rule, and a grab with no `reach` has 0. The core does not read `depth` of a box or `depthTmm` of a grab. Proposal, not confirmed by Bruno (task 1103).
 - `reachDown` of a hit moves the bottom edge of its box down. `hitBox` in `src/core/geometry.ts` gives the box that touches a body. The spark stays at the height of `box`.
+- `level` of a hit is `high`, `mid`, `low` or `over`. The mode `level` of `tools/planes-data.ts` writes it, and `levelHits` in `src/content/check.ts` gives the edges of each hit. The core reads it: see "The levels and the two guards" in section 3. Proposal, not confirmed by Bruno (tasks 1119 and 1121).
 - A fighter can replace some values of `rules.movement`. Core code reads each movement value through `movementOf` in `src/core/context.ts`, and never from the rules.
 - A frame of a move counts from 1. Frame 1 is the first tick of the move. The first active frame is `startup + 1`.
 - Buttons in a mask: bit 0 to bit 7 are lp, mp, hp, lk, mk, hk, jump, guard. Bit 8 is `plane-back` and bit 9 is `plane-front` (task 1105. The two names are a proposal, not confirmed by Bruno).

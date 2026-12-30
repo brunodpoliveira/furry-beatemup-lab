@@ -5,10 +5,9 @@ import { startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import type { Move } from '../content/schema.ts';
 import type { ActiveMove, BeamState, FighterState, GameState, ProjectileState, StepContext } from './contracts/types.ts';
-import { hasBody } from './context.ts';
 import { emit } from './emit.ts';
-import { bodyScale, hitBox, hurtBox, overlap, placeBox, type WorldBox } from './geometry.ts';
-import { applyHit, raiseResult, type HitData, type HitResult } from './hits.ts';
+import { bodyScale, hitBox, placeBox, type WorldBox } from './geometry.ts';
+import { applyHit, raiseResult, touchesBody, type HitData, type HitResult } from './hits.ts';
 import { drainTick, type DrainHit } from './meter.ts';
 
 /**
@@ -126,7 +125,7 @@ function hitAll(
   let firstHit: FighterState | null = null;
   const hitBefore = cast?.result === 'hit';
   for (const target of state.fighters) {
-    if (target === owner || !hasBody(target, ctx) || !overlap(box, hurtBox(target, ctx))) continue;
+    if (target === owner || !touchesBody(box, hit, target, ctx)) continue;
     const result = applyHit(state, owner, target, move, hit, { x: fromX, attackerStops: false }, ctx, events, drains);
     if (result === 'miss') continue;
     if (result === 'hit') firstHit ??= target;

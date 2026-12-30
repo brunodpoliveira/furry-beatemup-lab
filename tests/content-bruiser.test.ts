@@ -302,7 +302,8 @@ class Sim {
     this.f.facing = facing;
     this.dummy.pos.x = 60000 + facing * (options.distance ?? half + slack);
     this.dummy.facing = facing === 1 ? -1 : 1;
-    this.tick(2, [{ kind: 'set-dummy-mode', mode }]);
+    // With `match`, the guard stops each level: the dummy holds Down for a low hit.
+    this.tick(2, [{ kind: 'set-dummy-mode', mode }, { kind: 'set-dummy-height', height: mode === 'guard-all' ? 'match' : 'stand' }]);
   }
 
   get f(): FighterState {

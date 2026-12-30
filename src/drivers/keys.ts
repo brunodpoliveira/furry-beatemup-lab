@@ -206,11 +206,21 @@ class TrainingFingers implements KeyPlayer {
     return this.dummy.control === 'player';
   }
 
-  /** The modes of the dummy as inputs. The core plays them only for a dummy that takes no inputs. */
+  /** The mode and the height of the dummy as inputs. The core plays them only for a dummy that takes no inputs. */
   private dummyInput(): InputState {
-    const { dummyMode } = this.state.training;
+    const { dummyMode, dummyHeight } = this.state.training;
+    const isLow = dummyHeight === 'crouch' || (dummyHeight === 'match' && this.lowHitCanCome());
     const jumps = dummyMode === 'jump' && this.dummy.status === 'neutral' && this.dummy.statusTicks >= this.ctx.content.rules.training.dummyJumpGapTicks;
-    return { x: 0, z: 0, buttons: buttonMask(dummyMode === 'guard-all' ? ['guard'] : jumps ? ['jump'] : []) };
+    return { x: 0, z: isLow && dummyMode !== 'jump' ? 1 : 0, buttons: buttonMask(dummyMode === 'guard-all' ? ['guard'] : jumps ? ['jump'] : []) };
+  }
+
+  /** True: the player plays a move with a low hit, or an object of the player with a low hit is in the room. */
+  private lowHitCanCome(): boolean {
+    const objects = [...this.state.projectiles, ...this.state.beams].filter((o) => o.owner === PLAYER);
+    return [this.player.move, ...objects].some((source) => {
+      const m = source && this.ctx.moveById.get(source.moveId);
+      return m ? [...m.hits, m.projectile?.hit, m.beam?.hit].some((h) => h?.level === 'low') : false;
+    });
   }
 
   private *run(): Script {
@@ -306,10 +316,21 @@ class TrainingFingers implements KeyPlayer {
    */
   private *guardedPart(m: Move): Script {
     yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
-    yield* this.tapTraining('Digit3');
+    yield* this.guardOn();
     yield* this.approach(m);
     yield* this.settle();
+    yield* this.guardOff();
+  }
+
+  /** The dummy guards, and its height `match` stops each level. */
+  private *guardOn(): Script {
+    yield* this.tapTraining('Digit3');
+    yield* this.setHeight('match');
+  }
+
+  private *guardOff(): Script {
     yield* this.tapTraining('Digit1');
+    yield* this.setHeight('stand');
   }
 
   /** One move from the other side of the dummy, so the fighter faces left. */
@@ -350,11 +371,11 @@ class TrainingFingers implements KeyPlayer {
     const grabs = this.moves().filter((x) => x.type === 'grab');
     const fits = (x: Move): boolean => x.meterCost === 0 && !takesAirOnly(x);
     const m = must(grabs.slice(0, 1).find(fits) ?? grabs.find((x) => x.group === 'throw' && fits(x)) ?? grabs.find(fits), 'a throw');
-    yield* this.tapTraining('Digit3');
+    yield* this.guardOn();
     yield* this.walkTo(this.startDistance(m));
     yield* this.solo(m);
     yield* this.settle();
-    yield* this.tapTraining('Digit1');
+    yield* this.guardOff();
   }
 
   /** The full ground combo when it fits under the cap of a status. If not, its two parts (`combos.ts`). */
@@ -758,6 +779,11 @@ class TrainingFingers implements KeyPlayer {
 
   private *setMeter(mode: MeterMode): Script {
     if (this.state.training.meterMode !== mode) yield* this.tapTraining('KeyM');
+  }
+
+  /** Taps the key of the dummy height until the height is there. A room with no training keys keeps its height, so the taps have a limit. */
+  private *setHeight(height: DummyHeight): Script {
+    for (let i = 1; i < DUMMY_HEIGHTS.length && this.state.training.dummyHeight !== height; i++) yield* this.tapTraining('BracketRight');
   }
 
   private *hold(x: Sign, z: Sign, buttons: readonly Button[], ticks: number): Script {

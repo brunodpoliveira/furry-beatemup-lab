@@ -1,6 +1,6 @@
 // The structural driver of the training room and the check of its scenario (milestone M2).
 import { describe, expect, it } from 'vitest';
-import type { GameEvent } from '../src/core/index.ts';
+import { PLAYER, type GameEvent } from '../src/core/index.ts';
 import { checkTraining, findScenario, runScenario, type SimResult } from '../src/drivers/index.ts';
 import { loadContext } from './helpers/context.ts';
 import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
@@ -49,8 +49,23 @@ describe('the training driver', () => {
   it('is structural, and it sends only input and training commands with no cheat', () => {
     expect(scenario.makeDriver?.(1).structural).toBe(true);
     const kinds = new Set(first.inputs.map((c) => c.command.kind));
-    expect([...kinds].sort()).toEqual(['input', 'set-dummy-mode', 'set-meter-mode', 'training-reset']);
+    expect([...kinds].sort()).toEqual(['input', 'set-dummy-height', 'set-dummy-mode', 'set-meter-mode', 'training-reset']);
     expect(first.events.some((e) => e.name === 'driver_assist')).toBe(false);
+  });
+
+  it.each(['training', 'training-keys', 'training-keys-slime', 'roster'])('%s sets the height match for each guard check, and stand after it', (name) => {
+    const { events } = runScenario(findScenario(name), 1, { ctx });
+    const dummy: Record<string, unknown> = { 'dummy-mode': 'stand', 'dummy-height': 'stand' };
+    let guards = 0;
+    for (const { name: event, time, detail } of events) {
+      if (event === 'training_setting_changed') dummy[String(detail.setting)] = detail.value;
+      if (event !== 'move_started' || detail.fighter !== PLAYER) continue;
+      const isGuard = dummy['dummy-mode'] === 'guard-all';
+      expect(dummy['dummy-height'], `the height at tick ${time}`).toBe(isGuard ? 'match' : 'stand');
+      if (isGuard) guards += 1;
+    }
+    expect(guards).toBeGreaterThan(0);
+    expect(events.filter((e) => e.name === 'guard_failed')).toEqual([]);
   });
 
   it('gives the same run for the same seed, and a different order for a different seed', () => {
