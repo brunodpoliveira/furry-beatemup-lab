@@ -271,6 +271,11 @@ export const GrabSchema = z.strictObject({
   holdHits: z.strictObject({ count: pos, firstTick: pos, gapTicks: pos, damage: nat }).optional(),
   /** True: the target has no body box in the hold, and the shell does not show it. */
   hide: z.boolean().optional(),
+  /**
+   * The mass points that the attacker gets when the hold comes to its end. No rule reads it yet.
+   * Proposal, not confirmed by Bruno.
+   */
+  feed: pos.optional(),
   // The end of the hold. A grab has exactly one of these four.
   /** The target flies. vx is toward the facing of the attacker. */
   throw: z.strictObject({ vx: int, vy: pos }).optional(),
@@ -319,6 +324,17 @@ export const BuffSchema = z.strictObject({
   speedPermille: pos.optional(),
   flight: FlightSchema.optional(),
   borrow: BorrowSchema.optional(),
+});
+
+/**
+ * What a move needs of the mass of its fighter. The content check wants one of the two values. No rule reads them yet.
+ * Proposal, not confirmed by Bruno.
+ */
+export const MoveMassSchema = z.strictObject({
+  /** The move starts only at this step or above. Steps count from 1. */
+  minStep: pos.optional(),
+  /** The points that the start of the move takes. With fewer points, the move does not start. */
+  cost: pos.optional(),
 });
 
 export const MoveSchema = z.strictObject({
@@ -392,6 +408,8 @@ export const MoveSchema = z.strictObject({
    * damage as health, after the damage scale of the combo. `meter`: these points go from the target to the attacker.
    */
   drain: z.strictObject({ healPermille: pos.optional(), meter: pos.optional() }).optional(),
+  /** The step and the points that the move needs. Each fighter with a style that lists the move has mass data. */
+  mass: MoveMassSchema.optional(),
   cancels: z.array(CancelSchema),
   /**
    * Type "projectile": one object leaves at the first active frame, or a volley from that frame on.
@@ -472,6 +490,26 @@ export const FighterMovementSchema = MovementSchema.pick({
   airDash: z.strictObject({ speed: pos, backSpeed: pos, ticks: pos, max: pos }),
 }).partial();
 
+/**
+ * The mass of a fighter: a number of points from 0 to `max` (GDD, section 7: "The mass"). The step of the fighter is the last one
+ * whose `from` is not above its points. `src/core/mass.ts` reads it. Proposal, not confirmed by Bruno.
+ */
+export const FighterMassSchema = z.strictObject({
+  /** The points at the start of a room. */
+  start: nat,
+  max: pos,
+  steps: z.array(z.strictObject({
+    /** The least points of the step. The first step has 0. */
+    from: nat,
+    /** The box scale of the step. It multiplies the scale of the body type. */
+    scalePermille: pos,
+    /** The part of the speed of the walk, the dash, the run and the back dash. */
+    speedPermille: pos,
+  })).min(1),
+  /** The points that each knockdown takes. Absent: a knockdown takes nothing. No rule reads it yet. */
+  loss: z.strictObject({ knockdown: nat }).optional(),
+});
+
 export const FighterSchema = z.strictObject({
   id,
   name: z.string().min(1),
@@ -495,6 +533,8 @@ export const FighterSchema = z.strictObject({
   }),
   /** The core reads the result with `movementOf` (src/core/context.ts). */
   movement: FighterMovementSchema.optional(),
+  /** Absent: the fighter has 0 points, the scale 1000 and the speed part 1000. */
+  mass: FighterMassSchema.optional(),
 });
 
 export const CONTENT_FILES = {
@@ -531,6 +571,7 @@ export type EasySlot = (typeof EASY_SLOTS)[number];
 export type EasyPart = z.infer<typeof EasyPartSchema>;
 export type Style = z.infer<typeof StyleSchema>;
 export type FighterDef = z.infer<typeof FighterSchema>;
+export type FighterMass = z.infer<typeof FighterMassSchema>;
 
 export interface ContentBundle {
   rules: Rules;

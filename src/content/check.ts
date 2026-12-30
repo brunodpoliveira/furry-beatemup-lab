@@ -4,7 +4,8 @@
 import { z } from 'zod';
 import {
   AUTO_JUMP, CONTENT_FILES, EASY_SLOTS, PLANE_BUTTONS,
-  type Box, type Buff, type Button, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type Grab, type Hit,
+  type Box, type Buff, type Button, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type FighterMass, type Grab,
+  type Hit,
   type HitLevel, type Move, type Movement, type Rules, type Style,
 } from './schema.ts';
 
@@ -114,6 +115,7 @@ function checkMove(m: Move, gravity: number, at:(message: string) => void): void
   if (m.warp) checkWarp(m, m.warp, at);
   if (m.buff) checkBuff(m, m.buff, gravity, at);
   if (m.drain) checkDrain(m, m.drain, at);
+  if (m.mass && m.mass.minStep === undefined && m.mass.cost === undefined) at('mass: it needs minStep or cost');
   if (m.airRecovery !== undefined) checkAirRecovery(m, m.airRecovery, at);
   for (const [i, c] of m.cancels.entries()) {
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
@@ -359,6 +361,34 @@ function checkFighterMovement(own: NonNullable<FighterDef['movement']>, shared: 
   if (own.dashTicks !== undefined) at('movement.dashTicks has no use with a run');
 }
 
+/** The rules between the values of the mass of one fighter. */
+function checkFighterMass({ start, max, steps }: FighterMass, at: (message: string) => void): void {
+  if (start > max) at(`mass.start ${start} must not be more than mass.max ${max}`);
+  const [first] = steps;
+  if (first && first.from !== 0) at(`mass.steps: the first step must have "from" 0, and it has ${first.from}`);
+  for (const [i, { from }] of steps.entries()) {
+    const before = steps[i - 1];
+    if (before && from === before.from) at(`mass.steps: two steps have the same "from" ${from}`);
+    else if (before && from < before.from) at(`mass.steps: "from" must rise, and ${from} comes after ${before.from}`);
+  }
+  const last = steps.at(-1);
+  if (last && last.from > max) at(`mass.steps: the last "from" ${last.from} must not be more than mass.max ${max}`);
+}
+
+/** Each fighter that has the move in its style has mass data, and it can get to the step and to the points of the move. */
+function checkMoveMass(m: Move, users: readonly FighterDef[], at: (message: string) => void): void {
+  if (!m.mass) return;
+  const { minStep = 1, cost = 0 } = m.mass;
+  for (const { id, mass } of users) {
+    if (!mass) {
+      at(`"${m.id}" has mass data, but the fighter "${id}" has none`);
+      continue;
+    }
+    if (minStep > mass.steps.length) at(`"${m.id}" needs the step ${minStep}, but the fighter "${id}" has ${mass.steps.length}`);
+    if (cost > mass.max) at(`"${m.id}" costs ${cost} points of mass, but the fighter "${id}" has at most ${mass.max}`);
+  }
+}
+
 type Report = (message: string) => void;
 /** Rule 1 for one entry. It gives the move, or undefined after a problem. */
 type MoveAt = (where: string, moveId: string) => Move | undefined;
@@ -584,6 +614,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       }
       if (m.group !== 'special' || m.stance !== 'ground') at(`lends: "${moveId}" must have the group "special" and the stance "ground"`);
       if (m.buff) at(`lends: "${moveId}" has a buff, so it would end the borrow`);
+      if (m.mass) at(`lends: "${moveId}" has mass data, and the fighter that borrows it can have none`);
       if (isPart(m)) at(`lends: "${moveId}" is a part of a series, and no input starts it`);
       if (m.onlyFrom === 'run') at(`lends: "${moveId}" starts only from a run, and the fighter that borrows it can have no run`);
     }
@@ -595,6 +626,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       if (m?.stance === 'air' && m.airRecovery === undefined) at(`"${moveId}" needs an airRecovery, because "${flies}" gives a flight`);
     }
     const users = bundle.fighters.filter((f) => f.styleId === s.id);
+    for (const m of s.moves.flatMap((moveId) => moves.get(moveId) ?? [])) checkMoveMass(m, users, at);
     const fromRun = s.moves.find((moveId) => moves.get(moveId)?.onlyFrom === 'run');
     if (fromRun && users.length > 0 && !users.some((f) => f.movement?.run)) at(`"${fromRun}" starts only from a run, but no fighter of the style has a run`);
   }
@@ -606,6 +638,7 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
     if (!styles.has(f.styleId)) at(`unknown style "${f.styleId}"`);
     checkCrouchBox(f, bundle.rules, at);
     if (f.movement) checkFighterMovement(f.movement, bundle.rules.movement, at);
+    if (f.mass) checkFighterMass(f.mass, at);
   }
   for (const need of REQUIRED_FIGHTERS) {
     if (!bundle.fighters.some((f) => f.id === need)) problems.push({ file: 'fighters.json', message: `the fighter "${need}" is missing` });

@@ -12,6 +12,7 @@ import { reject } from './emit.ts';
 import { clamp } from './geometry.ts';
 import { hitsTick, stunTick } from './hits.ts';
 import { inputCommand, inputTick, stopTick } from './input.ts';
+import { startMass } from './mass.ts';
 import { movementTick, pushTick } from './movement.ts';
 import { isInLaunch, moveSelect, moveTick } from './moves.ts';
 import { objectsTick } from './objects.ts';
@@ -42,6 +43,7 @@ function createFighter(id: number, fighterId: string, control: FighterState['con
     health: def.health,
     meter: 0,
     meterShortTick: -1,
+    mass: startMass(def),
     move: null,
     moveFromRun: 0,
     waitTicks: 0,
@@ -73,7 +75,7 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
   player.inputMode = config.playerInputMode ?? 'manual';
   player.meter = clamp(config.playerMeter ?? 0, 0, bars * barPoints);
   return {
-    version: 16,
+    version: 17,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),

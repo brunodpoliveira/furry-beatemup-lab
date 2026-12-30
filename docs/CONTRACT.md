@@ -6,7 +6,7 @@ The lead owns this file. Agents read it before every task and ask for changes in
 
 | Module | Paths | Owner | Notes |
 |---|---|---|---|
-| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `easy.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `planes.ts`, `posture.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
+| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `easy.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `mass.ts`, `planes.ts`, `posture.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
 | core: skeleton | `src/core/game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` | lead only | The step order, the lookup tables, the box rules, the status change, the hash and the generator |
 | core: contracts | `src/core/contracts/` | lead only | State types, event names, command types |
 | content: data | `content/*.json` | furry-beatemup-content | `rules.json`, `moves.json`, `styles.json`, `fighters.json` |
@@ -82,6 +82,7 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `combo_ended` | target, hits, damage | core: hits |
 | `drained` | attacker, target, moveId, health (that the attacker got back), meter (points that the target lost). It comes only when one of the two is above 0. It follows the `hit` events of its tick. | core: meter |
 | `meter_changed` | fighter, from, to, cause (hit, guard, cost, refill, drain). `drain` comes after `drained`: one for the target that lost points, and one for the attacker that got points. An attacker with a full meter gets none, and the target still loses its points. | core: meter, moves, training |
+| `mass_changed` | fighter, from, to (points of mass), cause (`feed`, `cost`, `knockdown`, `command`), stepFrom, stepTo (steps count from 1), moveId (null for `knockdown` and `command`). A change of 0 points gives no event. A `training_reset` with the cause `command` gives the start points with no event. | core: training (`command`). Not yet: hits (`feed`, `knockdown`), moves (`cost`). See "The mass" below. |
 | `projectile_spawned` | id, owner, moveId. A volley emits it for each object. | core: objects |
 | `projectile_ended` | id, reason (hit, guard, wall, floor, life). `floor` is only for a shot with a speed down. | core: objects |
 | `beam_started` | id, owner, moveId | core: objects |
@@ -342,6 +343,21 @@ Proposal, not confirmed by Bruno (task 1120). The code is in `src/core/training.
 - The two settings work only for a fighter with the control `dummy`.
 - The training key `[` (`BracketLeft`) goes through `middle`, `front`, `back` and `follow`. The key `]` (`BracketRight`) goes through `stand`, `crouch` and `match`.
 - The state version is 16 since this change.
+
+### The mass
+
+Proposal, not confirmed by Bruno (task 0740). `docs/GDD.md`, section 7, has the rule ("The mass"). This task adds the data, the state and the command. No rule of a fight reads the mass yet.
+
+- `FighterState.mass` is the points of mass, an integer from 0 to `mass.max` of the fighter. A fighter with no mass data has 0.
+- The state holds no step. The functions of `src/core/mass.ts` give the step, the scale and the speed part from the points and the data.
+- With no mass data, the step is 1, the scale is 1000 and the speed part is 1000.
+- In a game, code changes the points only through `changeMass`. It keeps them from 0 to the maximum, and it emits `mass_changed`.
+- `createGame`, a `training-reset` and a `select-fighter` give each fighter its start points, with no event.
+- The reset of the dummy after a combo does not change the points.
+- The command `{ kind: 'set-mass', fighter, mass }` sets the points of the player or of the dummy.
+- For a place with no fighter, the core rejects the command with the reason `no_such_fighter`. For a fighter with no mass data, the reason is `no_mass_data`.
+- The schema has `feed` of a grab, `mass` of a move and `mass.loss` of a fighter. No rule of the core reads them yet.
+- The state version is 17 since this change.
 
 ## 4. Budgets
 

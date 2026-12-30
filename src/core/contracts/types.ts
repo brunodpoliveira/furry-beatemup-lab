@@ -196,6 +196,11 @@ export interface FighterState {
   meter: number;
   /** The tick of the newest press that a `meter_short` event told about, or -1. */
   meterShortTick: number;
+  /**
+   * The mass points, from 0 to `mass.max` of the fighter. 0 for a fighter with no mass data. `src/core/mass.ts` gives the step from
+   * them, so the state holds no step. Proposal, not confirmed by Bruno.
+   */
+  mass: number;
   move: ActiveMove | null;
   /**
    * 1: the move of now, or the first move before its cancels, started from a run.
@@ -292,7 +297,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 16;
+  version: 17;
   seed: number;
   tick: number;
   rng: RngState;
@@ -318,6 +323,8 @@ export type Command =
   | { readonly kind: 'set-meter-mode'; readonly mode: MeterMode }
   /** The input mode of a fighter with the control "player". The core rejects it for a dummy: a dummy always has "manual". */
   | { readonly kind: 'set-input-mode'; readonly fighter: number; readonly mode: InputMode }
+  /** The mass points of a fighter (an integer). The core keeps them from 0 to the maximum, and rejects a fighter with no mass data. */
+  | { readonly kind: 'set-mass'; readonly fighter: number; readonly mass: number }
   /** The fighter in the place `fighter` (PLAYER or DUMMY) becomes this one of fighters.json, and the room starts again. */
   | { readonly kind: 'select-fighter'; readonly fighter: number; readonly fighterId: string };
 export type CommandKind = Command['kind'];

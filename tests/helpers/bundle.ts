@@ -2,7 +2,7 @@
 // Core tests use it so they do not break when the content agent changes the real data.
 // Lead-owned. A task that needs a different move makes it in its own test with `testMove`.
 
-import type { Box, ContentBundle, FighterDef, Hit, HitLevel, Move, Rules } from '../../src/content/schema.ts';
+import type { Box, ContentBundle, FighterDef, FighterMass, Hit, HitLevel, Move, Rules } from '../../src/content/schema.ts';
 import { makeContext, type StepContext } from '../../src/core/index.ts';
 
 export function testRules(): Rules {
@@ -732,6 +732,58 @@ export function seriesMoves(): Move[] {
 /** The test bundle with `seriesMoves`. `change` can change a move. */
 export function seriesBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
   return testBundle({ moves: [...testMoves(), ...seriesMoves()].map(change), ...(fighters ? { fighters } : {}) });
+}
+
+/** Three steps: from 0, 2 and 4 points, with a maximum of 6. A knockdown takes 1 point. Change what the test needs. */
+export function testMass(overrides: Partial<FighterMass> = {}): FighterMass {
+  return {
+    start: 0, max: 6,
+    steps: [
+      { from: 0, scalePermille: 1000, speedPermille: 1000 },
+      { from: 2, scalePermille: 1300, speedPermille: 850 },
+      { from: 4, scalePermille: 1600, speedPermille: 700 },
+    ],
+    loss: { knockdown: 1 },
+    ...overrides,
+  };
+}
+
+/**
+ * The moves for the mass (GDD, section 7: "The mass"): a grab and a rush that feed, a move with a step, a move with a cost, and a
+ * move with the two. The inputs do not collide with `testMoves`.
+ */
+export function massMoves(): Move[] {
+  const special = { group: 'special', strength: 'special', chainStep: null, cancels: [] } satisfies Partial<Move>;
+  return [
+    testMove({
+      ...special, id: 'g-gulp', name: 'Mass gulp', type: 'grab', input: { motion: 'qcf', buttons: ['mp'] }, startup: 5, active: 1, recovery: 24, hits: [],
+      grab: { rangeTmm: 10000, damage: 40, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 }, feed: 1 },
+    }),
+    testMove({
+      ...special, id: 'g-lunge', name: 'Mass lunge', type: 'rush', input: { motion: 'qcf', buttons: ['mk'] }, startup: 6, active: 6, recovery: 20,
+      hits: [testHit({ fromFrame: 7, toFrame: 12, push: 0, grabs: true })], selfMotion: [{ fromFrame: 7, toFrame: 12, vx: 500, vy: 0 }],
+      grab: { damage: 0, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 }, feed: 1 },
+    }),
+    testMove({ ...special, id: 'g-gate', name: 'Mass gate', input: { motion: 'qcb', buttons: ['mp'] }, mass: { minStep: 2 } }),
+    testMove({ ...special, id: 'g-cost', name: 'Mass cost', input: { motion: 'qcb', buttons: ['hp'] }, mass: { cost: 1 } }),
+    testMove({ ...special, id: 'g-both', name: 'Mass both', input: { motion: 'qcb', buttons: ['hk'] }, mass: { minStep: 2, cost: 1 } }),
+  ];
+}
+
+/**
+ * The test bundle with `massMoves`. The fox has mass data and the style with these moves. The dummy has no mass data, so it has the
+ * style `plain` with `testMoves` only. `change` can change a move.
+ */
+export function massBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  const own = [...testMoves(), ...massMoves()];
+  return testBundle({
+    moves: own.map(change),
+    styles: [
+      { id: 'brawler', name: 'Brawler', moves: own.map((m) => m.id) },
+      { id: 'plain', name: 'Plain', moves: testMoves().map((m) => m.id) },
+    ],
+    fighters: fighters ?? [testFighter('fox', { mass: testMass() }), testFighter('dummy', { styleId: 'plain' })],
+  });
 }
 
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
