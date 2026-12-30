@@ -3,10 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Box, Button, Grab, Hit, Move } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type FighterState, type GameEvent, type GameState, type StepContext,
 } from '../src/core/index.ts';
 import { testBundle, testFighter, testHit, testMove, testMoves } from './helpers/bundle.ts';
+import { refuseFloats } from './helpers/state-check.ts';
 
 type Reach = Box['reach'];
 const PLANE_Z = [5000, 15000, 25000] as const;
@@ -109,7 +110,7 @@ function attack(context: StepContext, { from = 1, to = 2, at, tick, target = PLA
     );
   }
   expect(sim.attacker.move?.frame).toBe(STARTUP + 1);
-  hashState(sim.state); // It refuses a float.
+  refuseFloats(sim.state); // It refuses a float.
   return sim;
 }
 

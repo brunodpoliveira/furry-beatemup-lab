@@ -10,6 +10,7 @@ import {
 } from '../src/core/index.ts';
 import { touchDown } from '../src/core/movement.ts';
 import { mobileBundle, mobileMoves, rosterBundle, rosterMoves, testFighter, testHit, testMoves } from './helpers/bundle.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = makeContext(mobileBundle());
 const { rules } = ctx.content;
@@ -66,7 +67,7 @@ class Sim {
       const result = step(this.state, i === 0 ? commands : [], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      this.hashes.push(hashState(this.state)); // It refuses a float.
+      noteState(this.state, this.hashes); // It refuses a float.
     }
   }
 
@@ -1090,7 +1091,7 @@ describe('determinism', () => {
       sim.tick(120);
       return sim;
     };
-    const [one, two] = [run(), run()];
+    const [one, two] = [withHashes(run), withHashes(run)];
     expect(one.started()).toEqual(['m-glide', 'm-slip', 'm-swipe', 'm-dart']);
     expect(one.all('warped')).toHaveLength(1);
     expect(one.dashEnds()).toEqual(['move']);

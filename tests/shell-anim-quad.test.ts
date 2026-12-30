@@ -18,7 +18,8 @@ import { quadSource } from '../src/shell/rig/quad-model.ts';
 import { QUAD_LEGS } from '../src/shell/rig/quad-skeleton.ts';
 import { sampleQuad, SWAY_FRAMES, type QuadKey, type QuadPose } from '../src/shell/rig/quad-sampler.ts';
 import { BODIES } from '../src/shell/rig/skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { expectSame } from './helpers/same.ts';
 
 const ctx = loadContext();
 /** The compiler wants every status here, so a new status needs a clip. */
@@ -144,9 +145,9 @@ describe('the pose for a core state', () => {
       if (!before || !now) throw new Error('no dummy');
       seen.add(now.status);
       const pose = quadPoseOf(now, ctx);
-      expect(quadPoseOf(structuredClone(now), ctx)).toEqual(pose);
+      expectSame(quadPoseOf(structuredClone(now), ctx), pose);
       if (before.hitStop > 0 && now.hitStop === before.hitStop - 1 && now.status === before.status) {
-        expect(pose).toEqual(quadPoseOf(before, ctx));
+        expectSame(pose, quadPoseOf(before, ctx));
         holds += 1;
       }
     }
@@ -231,8 +232,12 @@ describe('the hold of a grab', () => {
   const holders = (ctx.content.styles.find((s) => s.id === 'feral')?.moves ?? [])
     .map((id) => ctx.moveById.get(id)).filter((m) => m !== undefined).filter((m) => m.grab);
   /** The same data with 9 decimals: a turn of 0 between two key poses changes the last digit of a rotation. */
-  const rounded = (data: unknown): unknown =>
-    JSON.parse(JSON.stringify(data, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0 : v)));
+  const rounded = (data: unknown): unknown => {
+    if (typeof data === 'number') return Math.round(data * 1e9) / 1e9 + 0;
+    if (Array.isArray(data)) return data.map(rounded);
+    if (typeof data !== 'object' || data === null) return data;
+    return Object.fromEntries(Object.entries(data).map(([key, v]) => [key, rounded(v)]));
+  };
   /** The pose of a fighter, for each body plan. The tail lags behind the key pose, so it does not count. */
   const rotOf = (f: FighterState): unknown => {
     const plan = ctx.fighterById.get(f.fighterId)?.bodyPlan;
@@ -297,7 +302,7 @@ describe('the hold of a grab', () => {
         const lying = rotOf({ ...target(held[0] as GameState), status: 'knockdown', heldBy: -1, heldMove: -1, ticksLeft: 0 });
         for (const s of [...held, ...after]) {
           expect(target(s).pos.x, `${m.id} on ${id}`).toBe(player(s).pos.x);
-          expect(rotOf(target(s)), `${m.id} on ${id}, tick ${s.tick}`).toEqual(lying);
+          expectSame(rotOf(target(s)), lying, `${m.id} on ${id}, tick ${s.tick}`);
         }
       }
     }

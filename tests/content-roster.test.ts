@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { ContentBundle, FighterDef } from '../src/content/schema.ts';
 import { goesOver } from '../src/drivers/roster.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { testBundle, testFighter, testHit, testMoves } from './helpers/bundle.ts';
 
 const { content, movesByStyle } = loadContext();

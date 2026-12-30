@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { Button } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type ActiveMove, type Command, type Facing, type FighterState, type GameConfig, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { hyperBundle, leechBundle, testFighter, testMove } from './helpers/bundle.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = makeContext(hyperBundle());
 const { multiPressTicks } = ctx.content.rules.input;
@@ -38,7 +39,7 @@ class Sim {
     const result = step(this.state, commands, this.ctx);
     this.state = result.state;
     this.events.push(...result.events);
-    this.hashes.push(hashState(this.state));
+    noteState(this.state, this.hashes);
   }
 
   tick(count = 1): void {
@@ -344,10 +345,10 @@ describe('determinism', () => {
       }
       return sim;
     };
-    const first = play();
+    const first = withHashes(play);
     // The three hypers cost 4000 points, so each start meter is too low for one of them or more.
     expect(first.all('meter_short').length).toBeGreaterThan(0);
     expect(first.all('freeze_started').length > 0).toBe(playerMeter > 0);
-    expect(play().hashes).toEqual(first.hashes);
+    expect(withHashes(play).hashes).toEqual(first.hashes);
   });
 });

@@ -1,7 +1,7 @@
 // Hyper 1 of each style (GDD, section 7, "Hyper 1 of each style"), with the real content.
 
 import { describe, expect, it } from 'vitest';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 

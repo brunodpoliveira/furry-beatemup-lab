@@ -6,7 +6,7 @@ import type { MoveGroup } from '../src/content/schema.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { inputText, layoutNames, moveList, PAD_NAMES, type MoveKind, type MoveRow } from '../src/shell/move-list.ts';
 import { COLUMN_LETTERS, nextView, panelModel, type PanelModel, type PanelView } from '../src/shell/move-panel.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const styles = ctx.content.styles.map((s) => s.id);

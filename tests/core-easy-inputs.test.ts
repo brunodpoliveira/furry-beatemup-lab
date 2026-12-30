@@ -7,7 +7,7 @@ import {
   BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, pushBox, step,
   type ActiveMove, type FighterState, type GameEvent, type GameState, type InputMode, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const { rules, styles, fighters } = ctx.content;

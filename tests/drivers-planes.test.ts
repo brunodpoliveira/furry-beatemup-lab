@@ -1,16 +1,19 @@
 // The bots and the three planes: they change the plane with the two plane buttons. They push Up in a flight, with the guard button,
 // or for a move that wins over the jump.
+// This file runs each scenario with seed 1. So it also checks the golden hash of that run and the state copy of each tick in it.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BUTTON_ORDER, DUMMY, flightOf, PLAYER, pushBox, type GameEvent, type GameState, type InputState, type StepContext,
+  BUTTON_ORDER, DUMMY, flightOf, PLAYER, pushBox, snapshot, type GameEvent, type GameState, type InputState, type StepContext,
 } from '../src/core/index.ts';
 import { findScenario, runScenario, SCENARIOS, type Scenario, type SimResult } from '../src/drivers/index.ts';
-import { loadContext } from '../tools/content.ts';
-import { DEPTH_WALK_KEY } from '../tools/planes-data.ts';
+import { loadContext } from './helpers/context.ts';
+import { copyFault, isDeepCopy } from './helpers/copy-check.ts';
+import { storedHashes } from './helpers/golden.ts';
 
 const ctx = loadContext();
+const stored = storedHashes();
 const { startPlane } = ctx.content.rules.planes;
 const GUARD = 1 << BUTTON_ORDER.indexOf('guard');
 const PLANE_BUTTONS = (1 << BUTTON_ORDER.indexOf('plane-back')) | (1 << BUTTON_ORDER.indexOf('plane-front'));
@@ -19,6 +22,8 @@ interface Watched {
   readonly result: SimResult;
   /** Each push to Up with no guard button of a fighter outside a flight. `last` is the last tick of the hold. */
   readonly bareUps: readonly BareUp[];
+  /** The ticks whose state copy the run checked, and the first fault of a copy. */
+  readonly copies: { ticks: number; fault: string };
 }
 
 interface BareUp {
@@ -37,17 +42,23 @@ const PLANNED_UPS: Readonly<Record<string, number>> = {
 
 const memo = new Map<string, Watched>();
 
-/** One run with seed 1. It looks at the held input of each fighter on each tick, with the state that the bot saw. */
+/** One run with seed 1. On each tick, it looks at the held input of each fighter with the state that the bot saw, and at the copy of that state. */
 function watch(scenario: Scenario): Watched {
   const known = memo.get(scenario.name);
   if (known) return known;
   const bareUps: BareUp[] = [];
+  const copies = { ticks: 0, fault: '' };
   const makeDriver: Scenario['makeDriver'] = (seed) => {
     const driver = scenario.makeDriver?.(seed) ?? scenario.driver;
     return {
       name: driver.name,
       structural: driver.structural,
       commands(state, context, events) {
+        copies.ticks += 1;
+        if (!copies.fault) {
+          const copy = snapshot(state);
+          if (!isDeepCopy(state, copy)) copies.fault = `tick ${state.tick}: ${copyFault(state, copy) || 'the fast check and the check with text do not agree'}`;
+        }
         const commands = driver.commands(state, context, events);
         for (const f of state.fighters) {
           let held: InputState = f.input.held;
@@ -62,7 +73,7 @@ function watch(scenario: Scenario): Watched {
       },
     };
   };
-  const watched = { result: runScenario({ ...scenario, makeDriver }, 1, { ctx }), bareUps };
+  const watched = { result: runScenario({ ...scenario, makeDriver }, 1, { ctx }), bareUps, copies };
   memo.set(scenario.name, watched);
   return watched;
 }
@@ -75,6 +86,25 @@ function changesNear(events: readonly GameEvent[], tick: number): string[] {
   return events.filter((e) => e.name === 'plane_changed' && e.detail.fighter === PLAYER && e.time >= from && e.time < to)
     .map((e) => `${e.detail.from} to ${e.detail.to}`);
 }
+
+describe('each scenario with seed 1', () => {
+  // The list has each scenario of the game, so a new part of the state that a scenario uses is in this check too.
+  it.each(SCENARIOS)('copies the state of each tick of the scenario $name', (scenario) => {
+    const { copies } = watch(scenario);
+    expect(copies.fault).toBe('');
+    expect(copies.ticks).toBe(scenario.ticks);
+  });
+
+  // determinism.test.ts has the other seeds. It leaves seed 1 to this file.
+  it.each(SCENARIOS)('matches the stored golden hash of $name@1', (scenario) => {
+    expect(stored[`${scenario.name}@1`]).toBeDefined();
+    expect(watch(scenario).result.hash).toBe(stored[`${scenario.name}@1`]);
+  });
+
+  it.each(SCENARIOS.filter((s) => s.check))('passes the check of its scenario in $name@1', (scenario) => {
+    expect(scenario.check?.(watch(scenario).result)).toEqual([]);
+  });
+});
 
 describe('the bots and the planes', () => {
   it.each(SCENARIOS)('$name: no bot holds Up with no guard button outside a flight, but for a move that wins over the jump', (scenario) => {
@@ -122,10 +152,13 @@ describe('the bots and the planes', () => {
   });
 
   it('no bot, and no other file of the source, the content and the tests, has the walk speed in depth', () => {
+    // An import of the data script also loads the TypeScript compiler, so this reads the key in its text.
+    const key = /DEPTH_WALK_KEY = '(\w+)'/.exec(readFileSync('tools/planes-data.ts', 'utf8'))?.[1] ?? '';
+    expect(key).toMatch(/^walkSpeed.$/);
     const files = ['src', 'content', 'tests'].flatMap((folder) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((file) => join(folder, file)))
       .filter((file) => /\.(ts|json)$/.test(file));
     expect(files).toEqual(expect.arrayContaining(['src/drivers/keys.ts', 'content/rules.json', 'tests/helpers/bundle.ts']));
-    expect(files.filter((file) => readFileSync(file, 'utf8').includes(DEPTH_WALK_KEY))).toEqual([]);
+    expect(files.filter((file) => readFileSync(file, 'utf8').includes(key))).toEqual([]);
   });
 });
 

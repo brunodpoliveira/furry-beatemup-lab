@@ -16,7 +16,7 @@ import { slimeSource } from '../src/shell/rig/slime-model.ts';
 import { SKINS, skinOf, type Skin } from '../src/shell/rig/skins.ts';
 import { tentacleSource } from '../src/shell/rig/tentacle-model.ts';
 import { createView, type View } from '../src/shell/view.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const FIGHTERS = [...ctx.fighterById.values()];

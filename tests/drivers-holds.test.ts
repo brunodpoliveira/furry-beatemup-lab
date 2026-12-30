@@ -6,7 +6,7 @@ import {
   checkCannotNames, checkHolds, checkRange, checkTrainingKeys, findScenario, measureMoves, needNames, runScenario,
   type CannotDo, type SimResult,
 } from '../src/drivers/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const scenario = findScenario('training-keys-tentacle');

@@ -17,7 +17,7 @@ import {
 } from '../src/shell/rig/quad-skeleton.ts';
 import { PLAN_RIGS } from '../src/shell/rig/registry.ts';
 import { BODIES } from '../src/shell/rig/skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const JOINTS = Object.keys(QUAD_SKELETON) as QuadJoint[];

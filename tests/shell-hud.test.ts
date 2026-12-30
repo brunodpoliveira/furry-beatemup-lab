@@ -10,7 +10,7 @@ import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
 import { clockLine, clockModel, EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
 
 const ctx = testContext();

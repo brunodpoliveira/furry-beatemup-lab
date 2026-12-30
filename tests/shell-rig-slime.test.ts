@@ -14,7 +14,7 @@ import { slimeSource, type SlimeModel } from '../src/shell/rig/slime-model.ts';
 import { SLIME_STANCE, SLIME_STAND } from '../src/shell/rig/slime-poses.ts';
 import { sampleSlime, type SlimeMotion, type SlimePose } from '../src/shell/rig/slime-sampler.ts';
 import { SLIME_BASE, SLIME_BODY, SLIME_BONES, SLIME_HEIGHT, SLIME_SEGMENT } from '../src/shell/rig/slime-skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const NORMAL = BODIES.normal;

@@ -16,7 +16,7 @@ import { sampleTentacle, type TentacleMotion, type TentaclePose } from '../src/s
 import {
   CHAIN_NAMES, CORE, LEG_NAMES, TENTACLE_CHAINS, TENTACLE_SEGMENTS, tentacleHeight, tentacleRadius,
 } from '../src/shell/rig/tentacle-skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const NORMAL = BODIES.normal;

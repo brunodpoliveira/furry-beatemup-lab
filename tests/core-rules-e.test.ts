@@ -3,10 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_FILES, type Button } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type DummyMode, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { circleBundle, testFighter, testRules } from './helpers/bundle.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = makeContext(circleBundle());
 const { circleStepTicks, motionButtonTicks, motionStepTicks } = ctx.content.rules.input;
@@ -59,7 +60,7 @@ class Sim {
       const result = step(this.state, i === 0 ? commands : [], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      this.hashes.push(hashState(this.state)); // It refuses a float.
+      noteState(this.state, this.hashes); // It refuses a float.
     }
   }
 
@@ -401,7 +402,7 @@ describe('determinism', () => {
       sim.tick(60);
       return sim;
     };
-    const [one, two] = [run(), run()];
+    const [one, two] = [withHashes(run), withHashes(run)];
     expect(one.read()).toEqual([...DROP, ...WHIRL]);
     expect(one.hashes).toEqual(two.hashes);
     expect(one.events).toEqual(two.events);

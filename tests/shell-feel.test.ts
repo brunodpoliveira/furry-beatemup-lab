@@ -17,7 +17,7 @@ import {
 import { COLOR_SETS } from '../src/shell/rig/palette.ts';
 import { toHsv } from '../src/shell/rig/tones.ts';
 import { soundCues } from '../src/shell/sound-cues.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const M = 1 / 10000;

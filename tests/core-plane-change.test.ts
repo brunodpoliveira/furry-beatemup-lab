@@ -3,11 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Button } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { testBundle, testContext, testRules } from './helpers/bundle.ts';
+import { refuseFloats } from './helpers/state-check.ts';
 
 const ctx = testContext();
 const FAR_X = 100000; // A place for the other fighter where it touches nobody.
@@ -48,7 +49,7 @@ class Sim {
     this.state = result.state;
     this.events.push(...result.events);
     this.trace.push(this.player);
-    hashState(this.state); // It refuses a float.
+    refuseFloats(this.state); // It refuses a float.
     return this;
   }
 

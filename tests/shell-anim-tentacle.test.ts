@@ -12,7 +12,8 @@ import { heldTarget } from '../src/shell/anim/held-target.ts';
 import { TENTACLE_MOVE_CLIPS } from '../src/shell/anim/tentacle-moves.ts';
 import { length, normalize, rotate, sub, type Vec } from '../src/shell/rig/math.ts';
 import { TENTACLE_SWAY_FRAMES } from '../src/shell/rig/tentacle-sampler.ts';
-import { CHAIN_NAMES, LEG_NAMES, TENTACLE_SEGMENTS, tentacleRadius, type ChainName } from '../src/shell/rig/tentacle-skeleton.ts';import { loadContext } from '../tools/content.ts';
+import { CHAIN_NAMES, LEG_NAMES, TENTACLE_SEGMENTS, tentacleRadius, type ChainName } from '../src/shell/rig/tentacle-skeleton.ts';import { loadContext } from './helpers/context.ts';
+import { expectSame } from './helpers/same.ts';
 
 const ctx = loadContext();
 /** The compiler wants every status here, so a new status needs a clip. */
@@ -202,9 +203,9 @@ describe('the pose of the tentacle creature for a core state', () => {
       if (!before || !now) throw new Error('no dummy');
       seen.add(now.status);
       const shown = tentaclePoseOf(now, ctx);
-      expect(tentaclePoseOf(structuredClone(now), ctx)).toEqual(shown);
+      expectSame(tentaclePoseOf(structuredClone(now), ctx), shown);
       if (before.hitStop > 0 && now.hitStop === before.hitStop - 1 && now.status === before.status) {
-        expect(shown).toEqual(tentaclePoseOf(before, ctx));
+        expectSame(shown, tentaclePoseOf(before, ctx));
         holds += 1;
       }
     }

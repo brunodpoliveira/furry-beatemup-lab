@@ -10,7 +10,7 @@ import {
   BAR_FRAME, barDots, FRAME_HEIGHT, FRAME_WIDTH, HUD_COLORS, LIFE_BAR, lineArea, MARGIN, METER_BAR, type Box, type Line,
 } from '../src/shell/arcade/screen-parts.ts';
 import { buttonBit } from '../src/shell/input.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const core = loadContext();
 const checked = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), core.content);

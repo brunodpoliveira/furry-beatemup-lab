@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { Button, EasyPart, Move } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { seriesBundle, seriesMoves, testBundle, testHit, testMoves } from './helpers/bundle.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 /** The place of the third fighter in the state. */
 const THIRD = 2;
@@ -65,7 +66,7 @@ class Sim {
       const result = step(this.state, i === 0 ? commands : [], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      this.hashes.push(hashState(this.state));
+      noteState(this.state, this.hashes);
     }
   }
 
@@ -124,9 +125,9 @@ class Sim {
 
 /** Two runs of the same script give the same hash on each tick. */
 function expectSameHashes(play: () => Sim): void {
-  const first = play();
+  const first = withHashes(play);
   expect(first.hashes.length).toBeGreaterThan(20);
-  expect(play().hashes).toEqual(first.hashes);
+  expect(withHashes(play).hashes).toEqual(first.hashes);
 }
 
 it('the test content passes the content check', () => {

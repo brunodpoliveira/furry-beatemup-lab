@@ -6,7 +6,7 @@ import {
   BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
   type Command, type DummyMode, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { testContext, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
 
 const ctx = testContext();

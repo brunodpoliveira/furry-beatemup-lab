@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Box } from '../src/content/schema.ts';
 import { testBundle, testContext } from './helpers/bundle.ts';
+import { noteState, refuseFloats, withHashes } from './helpers/state-check.ts';
 import {
   chance, createGame, createRng, DUMMY, hashState, hurtBox, mulPermille, nextInt, nextU32, overlap, placeBox, PLAYER, snapshot,
   stableStringify, step, TICK_HZ,
@@ -48,6 +49,42 @@ describe('hash', () => {
 
   it('refuses floats in state', () => {
     expect(() => hashState({ amount: 1.5 })).toThrow(/non-integer/);
+  });
+
+  // The test rooms use `refuseFloats` on each tick in place of a hash.
+  it('has a fast check that refuses the same values, at each depth of the state', () => {
+    const state = createGame({ seed: 1 }, testContext());
+    expect(() => refuseFloats(state)).not.toThrow();
+    const values: unknown[] = [0, -1, 2 ** 31, 'a', '', true, null, [], {}, 1.5, NaN, Infinity, undefined, () => 1, 1n, Symbol('a')];
+    const refused = (check: (value: unknown) => unknown, value: unknown): string => {
+      try {
+        check(value);
+        return '';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    for (const value of values) {
+      for (const part of [value, { a: 1, b: value }, [1, value], { ...state, fighters: [state.fighters[0], { ...state.fighters[1], pos: { x: 0, y: value } }] }]) {
+        expect(refused(refuseFloats, part)).toBe(refused(hashState, part));
+      }
+    }
+    expect(values.filter((value) => refused(refuseFloats, [value]) !== '')).toHaveLength(7);
+  });
+
+  it('keeps the hash of each tick for a determinism test only', () => {
+    const run = (): { hashes: string[] } => {
+      const hashes: string[] = [];
+      noteState({ a: 1 }, hashes);
+      return { hashes };
+    };
+    expect(run().hashes).toEqual([]);
+    expect(withHashes(run).hashes).toEqual([hashState({ a: 1 })]);
+    expect(run().hashes).toEqual([]);
+    expect(() => withHashes(() => ({ hashes: [] }))).toThrow(/no hashes/);
+    // An error in a run ends the mode too.
+    expect(run().hashes).toEqual([]);
+    expect(() => noteState({ a: 0.5 }, [])).toThrow(/non-integer/);
   });
 });
 

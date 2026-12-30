@@ -8,7 +8,7 @@ import { buttonBit, DEFAULT_LAYOUT, inputFromKeys, LAYOUTS, RESERVED_KEYS } from
 import { createSettingsStore, type SettingsStore } from '../src/shell/settings-store.ts';
 import { nextSpeed } from '../src/shell/speed.ts';
 import { layoutKeys, nextTrainingLayout, saveLayout, savePlay, startCommands, startConfig, trainingStart } from '../src/shell/training-settings.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const { value: data } = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), ctx.content);

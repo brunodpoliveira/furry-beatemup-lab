@@ -10,7 +10,7 @@ import {
   BACK_COLORS, backdropDots, CELL_COLORS, FRAME_HEIGHT, FRAME_WIDTH, HERO_IDS, lineArea, MARGIN, rayPart, RAYS, rayTone,
   type BackColor, type Backdrop, type Line,
 } from '../src/shell/arcade/screen-parts.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const core = loadContext();
 const raw = JSON.parse(readFileSync('content/arcade.json', 'utf8')) as ArcadeData;

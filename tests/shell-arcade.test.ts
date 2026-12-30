@@ -20,7 +20,7 @@ import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN } from '../src/shell/arcade
 import { createRecords, STORE_KEY, type TextStore } from '../src/shell/arcade/storage.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
 import { buttonBit, KEYMAP, LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 /** The real content with four fighters on the select screen. A new fighter of the content changes no test here. */
 const { content } = loadContext();

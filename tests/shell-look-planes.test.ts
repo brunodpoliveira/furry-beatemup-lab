@@ -12,7 +12,7 @@ import type { LoadedModel } from '../src/shell/rig/registry.ts';
 import { dullColor, toHsv, tonesGlsl, type Rgb } from '../src/shell/rig/tones.ts';
 import { setStageTones, toonMaterial } from '../src/shell/rig/toon.ts';
 import { createView, type View } from '../src/shell/view.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 type PlaneButton = 'plane-back' | 'plane-front';

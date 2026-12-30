@@ -11,7 +11,7 @@ import { CITY, CITY_COLORS, CITY_TONES, SHADOW, type StageColor } from '../src/s
 import { toHsv, type Rgb } from '../src/shell/rig/tones.ts';
 import { setStageTones, toonMaterial } from '../src/shell/rig/toon.ts';
 import { createView, type View } from '../src/shell/view.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const M = 1 / 10000;

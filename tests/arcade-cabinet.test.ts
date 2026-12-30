@@ -9,7 +9,7 @@ import {
 import { DUMMY, makeContext, PLAYER, stableStringify, type GameEvent } from '../src/core/index.ts';
 import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { buttonBit } from '../src/shell/input.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 /** The real content with four fighters on the select screen. A new fighter of the content changes no test here. */
 const { content } = loadContext();

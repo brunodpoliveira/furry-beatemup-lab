@@ -14,7 +14,8 @@ import { SLIME_MOVE_CLIPS } from '../src/shell/anim/slime-moves.ts';
 import { SLIME_CLIPS } from '../src/shell/anim/slime-statuses.ts';
 import { BODIES } from '../src/shell/rig/skeleton.ts';
 import { sampleSlime, SLIME_SWAY_FRAMES } from '../src/shell/rig/slime-sampler.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { expectSame } from './helpers/same.ts';
 
 const ctx = loadContext();
 /** The compiler wants every status here, so a new status needs a clip. */
@@ -179,9 +180,9 @@ describe('the pose of the slime for a core state', () => {
       if (!before || !now) throw new Error('no dummy');
       seen.add(now.status);
       const shown = slimePoseOf(now, ctx);
-      expect(slimePoseOf(structuredClone(now), ctx)).toEqual(shown);
+      expectSame(slimePoseOf(structuredClone(now), ctx), shown);
       if (before.hitStop > 0 && now.hitStop === before.hitStop - 1 && now.status === before.status) {
-        expect(shown).toEqual(slimePoseOf(before, ctx));
+        expectSame(shown, slimePoseOf(before, ctx));
         holds += 1;
       }
     }

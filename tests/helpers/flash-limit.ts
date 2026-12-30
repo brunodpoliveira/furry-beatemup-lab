@@ -32,7 +32,7 @@ export function corners(p: FxPart): Point[] {
 }
 
 /** Where the edges of a shape cross a horizontal line, from left to right. */
-function edgesAt(points: readonly Point[], y: number): number[] {
+export function edgesAt(points: readonly Point[], y: number): number[] {
   const xs: number[] = [];
   points.forEach(([x0, y0], i) => {
     const [x1, y1] = points[(i + 1) % points.length] ?? [0, 0];
@@ -41,7 +41,14 @@ function edgesAt(points: readonly Point[], y: number): number[] {
   return xs.sort((a, b) => a - b);
 }
 
-export const inside = (points: readonly Point[], x: number, y: number): boolean => edgesAt(points, y).filter((edge) => x < edge).length % 2 === 1;
+/** True when the x is in the shape whose edges on this line are `edges`: an odd number of them is at its right side. */
+export function insideRow(edges: readonly number[], x: number): boolean {
+  let odd = false;
+  for (const edge of edges) if (x < edge) odd = !odd;
+  return odd;
+}
+
+export const inside = (points: readonly Point[], x: number, y: number): boolean => insideRow(edgesAt(points, y), x);
 
 export interface FlashOptions {
   /** The height of the 4:3 picture in metres. */
@@ -67,41 +74,52 @@ export function flashPart(drawings: readonly (readonly FxPart[])[], { height, fr
     lights.set(color, light);
     return light;
   };
-  /** The light at each point of the grid: a later part covers an earlier one. */
-  const pictures = drawings.map((parts) => {
-    const picture = new Float64Array(wide * tall);
+  const cells = wide * tall;
+  /** The light at each point of the grid in the drawing of now, row by row: a later part covers an earlier one. */
+  const picture = new Float64Array(cells);
+  // For each point: its light after its last change, the way of that change, the number of its changes and the drawings of the last ones.
+  const last = new Float64Array(cells);
+  const way = new Int8Array(cells);
+  const count = new Uint32Array(cells);
+  const times = new Int32Array(cells * MOST_CHANGES);
+  const flashes = new Uint8Array(cells);
+
+  drawings.forEach((parts, at) => {
+    picture.fill(0);
     for (const p of [...parts].sort((a, b) => drawOrder(a) - drawOrder(b))) {
       const points = corners(p);
       const light = lightOf(p.color);
-      const ys = points.map(([, y]) => y);
-      const top = Math.min(tall - 1, Math.floor((Math.max(...ys) - low) / step));
-      for (let j = Math.max(0, Math.ceil((Math.min(...ys) - low) / step)); j <= top; j++) {
+      let [least, most] = [Infinity, -Infinity];
+      for (const [, y] of points) [least, most] = [Math.min(least, y), Math.max(most, y)];
+      const top = Math.min(tall - 1, Math.floor((most - low) / step));
+      for (let j = Math.max(0, Math.ceil((least - low) / step)); j <= top; j++) {
         // A line of the grid is in the part from its first edge to its second one, and so on.
         const edges = edgesAt(points, low + j * step);
         for (let e = 0; e + 1 < edges.length; e += 2) {
           const [left = 0, right = 0] = [edges[e], edges[e + 1]];
-          for (let i = Math.max(0, Math.ceil((left - from) / step)); i < wide && from + i * step < right; i++) picture[i * tall + j] = light;
+          for (let i = Math.max(0, Math.ceil((left - from) / step)); i < wide && from + i * step < right; i++) picture[j * wide + i] = light;
         }
       }
     }
-    return picture;
+    for (let cell = 0; cell < cells; cell++) {
+      const change = picture[cell]! - last[cell]!;
+      if (Math.abs(change) < CHANGE) continue;
+      last[cell] = picture[cell]!;
+      const now = Math.sign(change);
+      if (now === way[cell]) continue;
+      way[cell] = now;
+      // The slot of this change holds the change that came `MOST_CHANGES` before it.
+      const slot = cell * MOST_CHANGES + (count[cell]! % MOST_CHANGES);
+      if (count[cell]! >= MOST_CHANGES && at - times[slot]! < perSecond) flashes[cell] = 1;
+      times[slot] = at;
+      count[cell]! += 1;
+    }
   });
 
   const columns = Array.from({ length: wide }, (_, i) => {
-    let flashes = 0;
-    for (let j = 0; j < tall; j++) {
-      let [last, way] = [0, 0];
-      const changes: number[] = [];
-      pictures.forEach((picture, at) => {
-        const light = picture[i * tall + j] ?? 0;
-        if (Math.abs(light - last) < CHANGE) return;
-        const now = Math.sign(light - last);
-        if (now !== way) changes.push(at);
-        [last, way] = [light, now];
-      });
-      if (changes.some((at, k) => (changes[k + MOST_CHANGES] ?? Infinity) - at < perSecond)) flashes++;
-    }
-    return flashes;
+    let sum = 0;
+    for (let j = 0; j < tall; j++) sum += flashes[j * wide + i]!;
+    return sum;
   });
   const shown = Math.ceil((height * (4 / 3)) / step);
   const worst = Math.max(...columns.map((_, i) => columns.slice(i, i + shown).reduce((sum, n) => sum + n, 0)));
