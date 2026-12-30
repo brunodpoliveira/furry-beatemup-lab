@@ -22,6 +22,8 @@ owns:
   - tests/golden/hashes.json
   - tests/*.test.ts
   - src/shell/anim/shot-looks.ts
+  - content/arcade.json
+  - docs/styles/EASY.md
 depends: [0727-content-hypers-b]
 merge: authorized
 timeout_min: 120
@@ -46,7 +48,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `9`, and the sections before it give each rule and each table.
 - The task `0727-content-hypers-b` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0727-content-hypers-b/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-shadow.test.ts`, `tests/content-beamtech.test.ts`, `tests/content-leech.test.ts`, `tests/content-roster.test.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/leech-moves.ts`, `tests/shell-anim-shadow.test.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-leech.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/shadow.md`, `docs/styles/beamtech.md`, `docs/styles/leech.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `src/shell/anim/shot-looks.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-shadow.test.ts`, `tests/content-beamtech.test.ts`, `tests/content-leech.test.ts`, `tests/content-roster.test.ts`, `src/shell/anim/shadow-moves.ts`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/leech-moves.ts`, `tests/shell-anim-shadow.test.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-leech.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/shadow.md`, `docs/styles/beamtech.md`, `docs/styles/leech.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `src/shell/anim/shot-looks.ts`, `content/arcade.json`, `docs/styles/EASY.md`.
 
 The acceptance items, from the design text:
 
@@ -96,3 +98,10 @@ The acceptance items, from the design text:
 - The script cannot calculate a reach any more: write `reach` in the data by hand. A new move with `reach: 1` also needs its id in the list `WIDE` of `tests/content.test.ts`.
 
 ## Open questions
+
+## Runner report (2026-12-30T12:01:25.870Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-085846-verify-562391 (159.0 s, 373.8 CPU s))
+- Run folder: runs/task-0728-content-hypers-c/20261230-083626
+- Time: 25.0 min. Tokens: 11.03 M.
