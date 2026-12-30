@@ -59,5 +59,13 @@ The acceptance items, from the design text:
 - Keep the scale of the depth in one function, with one test for it. Bruno asked for three fixed planes in place of the free depth, after the other tasks (the ledger, round 18). That change removes the function.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 - **The planes are in `main` now** (tasks 1100 to 1123). A box has `reach` (0, 1 or 2) and no depth. So the mass scales the width and the height of a box only, and never its `reach`. It also scales the crouch box. This note replaces each older line about the scale of the depth.
+- The hold point of a grab scales with the step since the task `0741-core-mass-body`, and no test covers it. Add that test here.
 
 ## Open questions
+
+## Runner report (2026-12-30T16:31:55.848Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-132741-verify-630584 (253.8 s, 454.4 CPU s))
+- Run folder: runs/task-0742-core-mass-grab/20261230-131541
+- Time: 16.2 min. Tokens: 3.02 M.
