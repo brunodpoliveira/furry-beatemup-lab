@@ -102,3 +102,10 @@ The acceptance items, from the design text:
 - The comment of `FighterStatus` in `src/core/contracts/types.ts` says that no rule sets the statuses `plane`, `jumpstart` and `crouch`. Correct it for your `main`.
 
 ## Open questions
+
+## Runner report (2026-12-30T08:38:47.390Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-053625-verify-499547 (142.0 s, 343.1 CPU s))
+- Run folder: runs/task-1120-core-dummy-settings/20261230-052026
+- Time: 18.4 min. Tokens: 7.53 M.
