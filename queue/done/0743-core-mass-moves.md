@@ -63,3 +63,10 @@ The acceptance items, from the design text:
 - For this task only, the lead gives you the lead-only path `src/content/check.ts`.
 
 ## Open questions
+
+## Runner report (2026-12-30T18:38:53.411Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-153003-verify-717036 (529.6 s, 488.1 CPU s))
+- Run folder: runs/task-0743-core-mass-moves/20261230-150912
+- Time: 29.7 min. Tokens: 2.63 M.
