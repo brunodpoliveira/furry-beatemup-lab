@@ -28,11 +28,10 @@ function onlyHit(m: Move): Hit {
 }
 
 /**
- * A box of the design, in centimetres: the near and the far edge, the low and the high edge, and the half width.
- * No box here is of a hyper, so only the half width gives the reach.
+ * A box of the design, in centimetres: the near and the far edge, the low and the high edge. The last value is the reach, in planes.
  */
-const cm = (x0: number, x1: number, y0: number, y1: number, depth = 30): Hit['box'] =>
-  ({ x: x0 * 100, y: y0 * 100, w: (x1 - x0) * 100, h: (y1 - y0) * 100, depth: depth * 100, reach: depth >= 50 ? 1 : 0 });
+const cm = (x0: number, x1: number, y0: number, y1: number, reach: Hit['box']['reach'] = 0): Hit['box'] =>
+  ({ x: x0 * 100, y: y0 * 100, w: (x1 - x0) * 100, h: (y1 - y0) * 100, reach });
 
 // id, name, button, startup, active, recovery, damage, advantage on hit, advantage on guard, box, reach down.
 // The order is the chain.
@@ -42,8 +41,8 @@ const GROUND: readonly NormalRow[] = [
   ['heel-nick', 'Heel nick', 'lk', 5, 3, 9, 35, 3, -2, cm(10, 85, 15, 55), 0],
   ['hungry-paw', 'Hungry paw', 'mp', 6, 4, 12, 50, 2, -3, cm(10, 95, 105, 140), 4500],
   ['gaunt-kick', 'Gaunt kick', 'mk', 7, 4, 14, 55, 2, -4, cm(10, 105, 70, 110), 1000],
-  ['famine-claw', 'Famine claw', 'hp', 9, 5, 18, 80, 0, -6, cm(10, 110, 100, 155, 35), 4000],
-  ['winter-heel', 'Winter heel', 'hk', 11, 5, 20, 95, 0, -7, cm(10, 125, 95, 160, 35), 3500],
+  ['famine-claw', 'Famine claw', 'hp', 9, 5, 18, 80, 0, -6, cm(10, 110, 100, 155), 4000],
+  ['winter-heel', 'Winter heel', 'hk', 11, 5, 20, 95, 0, -7, cm(10, 125, 95, 160), 3500],
 ];
 
 // id, name, button, startup, active, landing recovery, damage, box. The order is the chain.
@@ -53,15 +52,15 @@ const AIR: readonly AirRow[] = [
   ['lean-knee', 'Lean knee', 'lk', 5, 6, 4, 35, cm(0, 80, 30, 80)],
   ['hungry-swipe', 'Hungry swipe', 'mp', 6, 6, 5, 50, cm(0, 85, 50, 100)],
   ['gaunt-spin', 'Gaunt spin', 'mk', 7, 6, 5, 55, cm(0, 95, 25, 75)],
-  ['famine-drop', 'Famine drop', 'hp', 8, 6, 6, 75, cm(0, 90, 30, 110, 35)],
-  ['winter-stamp', 'Winter stamp', 'hk', 9, 6, 6, 80, cm(0, 110, -10, 70, 35)],
+  ['famine-drop', 'Famine drop', 'hp', 8, 6, 6, 75, cm(0, 90, 30, 110)],
+  ['winter-stamp', 'Winter stamp', 'hk', 9, 6, 6, 80, cm(0, 110, -10, 70)],
 ];
 
 // id, name, button, startup, active, recovery, damage, box
 type CommandRow = readonly [string, string, Button, number, number, number, number, Hit['box']];
 const COMMAND: readonly CommandRow[] = [
-  ['hackle-raise', 'Hackle raise', 'hp', 8, 5, 22, 80, cm(5, 85, 60, 190, 35)],
-  ['hock-cut', 'Hock cut', 'hk', 10, 5, 24, 75, cm(5, 125, 0, 35, 60)],
+  ['hackle-raise', 'Hackle raise', 'hp', 8, 5, 22, 80, cm(5, 85, 60, 190)],
+  ['hock-cut', 'Hock cut', 'hk', 10, 5, 24, 75, cm(5, 125, 0, 35, 1)],
 ];
 
 interface SpecialRow {
@@ -89,7 +88,7 @@ const SPECIALS: readonly SpecialRow[] = [
   },
   {
     id: 'bone-picker', name: 'Bone picker', type: 'strike', motion: 'qcf', buttons: KICKS,
-    frames: [[10, 5, 20], [12, 5, 22], [14, 5, 24]], damage: [[60], [70], [80]], box: cm(10, 140, 20, 90, 45),
+    frames: [[10, 5, 20], [12, 5, 22], [14, 5, 24]], damage: [[60], [70], [80]], box: cm(10, 140, 20, 90),
     drain: [{ meter: 100 }, { meter: 150 }, { meter: 200 }], buff: NONE,
   },
   {
@@ -202,7 +201,7 @@ describe('leech: the tables of the design', () => {
       name: 'Rag shake', type: 'grab', group: 'throw', strength: 'medium', stance: 'ground', startup: 5, active: 1, recovery: 24,
       input: { motion: 'none', buttons: ['lp', 'lk'] }, drain: { meter: 30 },
       grab: {
-        rangeTmm: 7500, depthTmm: 3000, damage: 40, holdTicks: 30, attackerWaits: true,
+        rangeTmm: 7500, damage: 40, holdTicks: 30, attackerWaits: true,
         holdHits: { count: 3, firstTick: 8, gapTicks: 8, damage: 20 }, throw: { vx: 450, vy: 750 },
       },
     });

@@ -8,10 +8,10 @@
     "styleId": "brawler",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     }
   },
   {
@@ -23,10 +23,10 @@
     "styleId": "brawler",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     }
   },
   {
@@ -38,10 +38,10 @@
     "styleId": "feral",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 12000, "h": 10500, "depth": 2000 },
+      "stand": { "w": 12000, "h": 10500 },
       "crouch": { "w": 12000, "h": 7000 },
-      "air": { "w": 12000, "h": 8000, "depth": 2000 },
-      "push": { "w": 9000, "depth": 2000 }
+      "air": { "w": 12000, "h": 8000 },
+      "push": { "w": 9000 }
     },
     "movement": {
       "walkSpeedX": 500,
@@ -59,10 +59,10 @@
     "styleId": "ooze",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 8800, "h": 7800, "depth": 4400 },
+      "stand": { "w": 8800, "h": 7800 },
       "crouch": { "w": 8800, "h": 7000 },
-      "air": { "w": 7500, "h": 7800, "depth": 3800 },
-      "push": { "w": 8000, "depth": 4000 }
+      "air": { "w": 7500, "h": 7800 },
+      "push": { "w": 8000 }
     },
     "movement": {
       "walkSpeedX": 260,
@@ -79,10 +79,10 @@
     "styleId": "tendril",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 6000, "h": 11600, "depth": 3000 },
+      "stand": { "w": 6000, "h": 11600 },
       "crouch": { "w": 6000, "h": 7100 },
-      "air": { "w": 6000, "h": 10000, "depth": 3000 },
-      "push": { "w": 5500, "depth": 3000 }
+      "air": { "w": 6000, "h": 10000 },
+      "push": { "w": 5500 }
     }
   },
   {
@@ -94,10 +94,10 @@
     "styleId": "beamtech",
     "health": 900,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     },
     "movement": {
       "walkSpeedX": 360,
@@ -115,10 +115,10 @@
     "styleId": "leech",
     "health": 950,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     },
     "movement": { "walkSpeedX": 420 }
   },
@@ -131,10 +131,10 @@
     "styleId": "bruiser",
     "health": 1100,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     },
     "movement": {
       "walkSpeedX": 300,
@@ -151,10 +151,10 @@
     "styleId": "shadow",
     "health": 850,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     },
     "movement": {
       "walkSpeedX": 460,
@@ -172,10 +172,10 @@
     "styleId": "grappler",
     "health": 1200,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     },
     "movement": {
       "walkSpeedX": 280,
@@ -192,10 +192,10 @@
     "styleId": "brawler",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     }
   },
   {
@@ -207,10 +207,10 @@
     "styleId": "brawler",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 5000, "h": 17000, "depth": 2500 },
+      "stand": { "w": 5000, "h": 17000 },
       "crouch": { "w": 5000, "h": 10500 },
-      "air": { "w": 5000, "h": 12000, "depth": 2500 },
-      "push": { "w": 4500, "depth": 2500 }
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
     }
   },
   {
@@ -222,10 +222,10 @@
     "styleId": "feral",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 12000, "h": 10500, "depth": 2000 },
+      "stand": { "w": 12000, "h": 10500 },
       "crouch": { "w": 12000, "h": 7000 },
-      "air": { "w": 12000, "h": 8000, "depth": 2000 },
-      "push": { "w": 9000, "depth": 2000 }
+      "air": { "w": 12000, "h": 8000 },
+      "push": { "w": 9000 }
     },
     "movement": {
       "walkSpeedX": 500,
@@ -243,10 +243,10 @@
     "styleId": "feral",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 12000, "h": 10500, "depth": 2000 },
+      "stand": { "w": 12000, "h": 10500 },
       "crouch": { "w": 12000, "h": 7000 },
-      "air": { "w": 12000, "h": 8000, "depth": 2000 },
-      "push": { "w": 9000, "depth": 2000 }
+      "air": { "w": 12000, "h": 8000 },
+      "push": { "w": 9000 }
     },
     "movement": {
       "walkSpeedX": 500,
@@ -264,10 +264,10 @@
     "styleId": "ooze",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 8800, "h": 7800, "depth": 4400 },
+      "stand": { "w": 8800, "h": 7800 },
       "crouch": { "w": 8800, "h": 7000 },
-      "air": { "w": 7500, "h": 7800, "depth": 3800 },
-      "push": { "w": 8000, "depth": 4000 }
+      "air": { "w": 7500, "h": 7800 },
+      "push": { "w": 8000 }
     },
     "movement": {
       "walkSpeedX": 260,
@@ -284,10 +284,10 @@
     "styleId": "ooze",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 8800, "h": 7800, "depth": 4400 },
+      "stand": { "w": 8800, "h": 7800 },
       "crouch": { "w": 8800, "h": 7000 },
-      "air": { "w": 7500, "h": 7800, "depth": 3800 },
-      "push": { "w": 8000, "depth": 4000 }
+      "air": { "w": 7500, "h": 7800 },
+      "push": { "w": 8000 }
     },
     "movement": {
       "walkSpeedX": 260,
@@ -304,10 +304,10 @@
     "styleId": "tendril",
     "health": 1000,
     "boxes": {
-      "stand": { "w": 6000, "h": 11600, "depth": 3000 },
+      "stand": { "w": 6000, "h": 11600 },
       "crouch": { "w": 6000, "h": 7100 },
-      "air": { "w": 6000, "h": 10000, "depth": 3000 },
-      "push": { "w": 5500, "depth": 3000 }
+      "air": { "w": 6000, "h": 10000 },
+      "push": { "w": 5500 }
     }
   }
 ]

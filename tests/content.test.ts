@@ -97,7 +97,7 @@ describe('content check', () => {
       type: 'rush', beam: null, endsOnGuard: true, hits: [testHit({ fromFrame: 9, toFrame: 20, grabs: true })],
       grab: { damage: 0, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 } },
     } satisfies Partial<Move>;
-    const grab = { type: 'grab', beam: null, grab: { rangeTmm: 9000, depthTmm: 3000, damage: 50, holdTicks: 20, throw: { vx: 300, vy: 700 } } } satisfies Partial<Move>;
+    const grab = { type: 'grab', beam: null, grab: { rangeTmm: 9000, damage: 50, holdTicks: 20, throw: { vx: 300, vy: 700 } } } satisfies Partial<Move>;
     const data: Record<(typeof HYPER_KINDS)[number], Partial<Move>> = { beam: {}, beatdown: rush, grab, martial: {} };
     const beam = testMoves().find((m) => m.id === 't-beam')!;
     for (const hyperKind of HYPER_KINDS) {
@@ -113,13 +113,20 @@ describe('content check', () => {
     const boxesOf = ({ hits, projectile, beam }: Move): Box[] =>
       [...hits.map((h) => h.box), ...(projectile ? [projectile.hit.box] : []), ...(beam ? [beam.box] : [])];
 
-    it.each([
-      ['the content', () => loadAndCheckContent().bundle?.moves ?? []],
-      ['the test helper', () => [
+    /** Each move of the content with a box that reaches the next plane, and no other plane: a sweep, a spin, a quake or a ring. */
+    const WIDE = [
+      'tail-sweep', 'crescent-tail-l', 'crescent-tail-m', 'crescent-tail-h', 'brush-whirl-l', 'brush-whirl-m', 'brush-whirl-h',
+      'skirt-flare', 'slick-spill', 'puddle-ring-l', 'puddle-ring-m', 'puddle-ring-h', 'seabed-scythe', 'eddy-wheel-l', 'eddy-wheel-m', 'eddy-wheel-h',
+      'tremor-stomp', 'creeping-fault-l', 'creeping-fault-m', 'creeping-fault-h', 'rolling-log', 'ground-loop', 'hock-cut',
+    ];
+
+    it.each<[string, readonly string[], () => Move[]]>([
+      ['the content', WIDE, () => loadAndCheckContent().bundle?.moves ?? []],
+      ['the test helper', ['t-spin'], () => [
         ...testMoves(), ...planMoves(), ...rosterMoves(), ...mobileMoves(), ...buffMoves(), ...leechMoves(), ...lentMoves(), ...circleMoves(),
         ...hyperMoves(), ...contactMoves(), ...seriesMoves(),
       ]],
-    ])('has the values of the rule in %s: 2 for a hyper, and 1 for each other box with a depth of 5000 or more', (_name, movesOf) => {
+    ])('has the values of the rule in %s: 2 for a hyper, 1 for each box of a wide move, and 0 for each other box', (_name, wide, movesOf) => {
       const moves = movesOf();
       const [hypers, others] = [moves.filter((m) => m.group === 'hyper'), moves.filter((m) => m.group !== 'hyper')];
       for (const m of hypers) {
@@ -127,13 +134,14 @@ describe('content check', () => {
         if (m.grab) expect(m.grab.reach, m.id).toBe(2);
       }
       for (const m of others) {
-        for (const box of boxesOf(m)) expect(box.reach, m.id).toBe(box.depth >= 5000 ? 1 : 0);
+        for (const box of boxesOf(m)) expect(box.reach, m.id).toBe(wide.includes(m.id) ? 1 : 0);
         if (m.grab) expect(m.grab, m.id).not.toHaveProperty('reach');
       }
       // Each case is there.
       expect(hypers.flatMap(boxesOf).length).toBeGreaterThan(0);
       expect(hypers.filter((m) => m.grab).length).toBeGreaterThan(0);
       expect(new Set(others.flatMap(boxesOf).map((box) => box.reach))).toEqual(new Set([0, 1]));
+      expect(others.filter((m) => wide.includes(m.id) && boxesOf(m).length > 0)).toHaveLength(wide.length);
     });
 
     it('is 0, 1 or 2. A box needs it, and a grab can have it', () => {
@@ -147,8 +155,8 @@ describe('content check', () => {
       }
     });
 
-    it('stays the same when the data script runs again', () => {
-      expect(runMode('reach', false).at(-1)).toMatch(/^reach: 0 of \d+ files to change$/);
+    it.each(['reach', 'drop'])('stays the same when the data script runs again in the mode %s', (mode) => {
+      expect(runMode(mode, false).at(-1)).toMatch(new RegExp(`^${mode}: 0 of \\d+ files to change$`));
     });
   });
 

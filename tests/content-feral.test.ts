@@ -285,7 +285,7 @@ describe('feral: balance and bodies', () => {
     const { box } = onlyHit(move(`brush-whirl-${x}`));
     expect(box.x).toBeLessThan(-quad.boxes.stand.w / 2);
     expect(box.x + box.w).toBeGreaterThan(quad.boxes.stand.w / 2);
-    expect(box.depth).toBeGreaterThanOrEqual(2 * onlyHit(move('buck-kick')).box.depth);
+    expect([box.reach, onlyHit(move('buck-kick')).box.reach]).toEqual([1, 0]);
   });
 });
 

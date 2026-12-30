@@ -578,7 +578,7 @@ describe('rule 5, the air recovery: the edge cases', () => {
   it('rule 5, armor: an armored hit in the air recovery changes nothing but the hit stop', () => {
     const plain = swipe(14000, { context: withLargeFox });
     plain.untilEvent('move_ended');
-    const sim = swipe(14000, { gap: 6000, context: withMoveAndLargeFox('m-swipe', { hits: [testHit({ fromFrame: 5, toFrame: 5, box: { x: 0, y: 90000, w: 1, h: 1, depth: 1, reach: 0 } })] }) });
+    const sim = swipe(14000, { gap: 6000, context: withMoveAndLargeFox('m-swipe', { hits: [testHit({ fromFrame: 5, toFrame: 5, box: { x: 0, y: 90000, w: 1, h: 1, reach: 0 } })] }) });
     sim.strike('t-jab', 13);
     expect(sim.one('hit').detail).toMatchObject({ attacker: DUMMY, armor: true });
     const end = sim.untilEvent('move_ended');

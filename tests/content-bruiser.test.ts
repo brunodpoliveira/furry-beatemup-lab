@@ -172,7 +172,7 @@ describe('bruiser: the tables of the design', () => {
     expect(move('quarry-toss')).toMatchObject({
       name: 'Quarry toss', type: 'grab', group: 'throw', strength: 'medium', stance: 'ground', startup: 7, active: 1, recovery: 28,
       input: { motion: 'none', buttons: ['lp', 'lk'] },
-      grab: { rangeTmm: 8500, depthTmm: 3000, damage: 120, holdTicks: 24, throw: { vx: 400, vy: 700 } },
+      grab: { rangeTmm: 8500, damage: 120, holdTicks: 24, throw: { vx: 400, vy: 700 } },
     });
   });
 
@@ -642,7 +642,7 @@ describe('bruiser in play: the ground quake (section 5.4 of the design)', () => 
 
   it.each(quakes)('%s knocks down a target that is far to the side in the depth', (id) => {
     const sim = new Sim({ distance: 12000 });
-    // More than the depth of a normal of Scoria finds (0.5 m and the body).
+    // A normal of Scoria has the reach 0, and it finds no target at 0.5 m or more.
     sim.dummy.pos.z += 7100;
     sim.input(move(id));
     sim.settle();

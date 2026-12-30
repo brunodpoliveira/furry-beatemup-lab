@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createGame, makeContext, PLAYER, type GameState } from '../src/core/index.ts';
+import { createGame, PLAYER, type GameState } from '../src/core/index.ts';
 import { createFeel } from '../src/shell/feel.ts';
 import { BAND_TONES, bandTone, planeBands, tonedColor } from '../src/shell/look/planes.ts';
 import { buildStage, cityParts, type StagePart } from '../src/shell/look/stage.ts';
@@ -246,18 +246,9 @@ describe('the view', () => {
     return new THREE.Box3().setFromObject(shadow).getSize(new THREE.Vector3());
   };
 
-  it('does not read the depth of a body box for the shadow, and each shadow fits in the band of its plane', () => {
+  it('gives each fighter a shadow that fits in the band of its plane', () => {
     const gap = (BANDS[0]?.to ?? 0) - (BANDS[0]?.from ?? 0);
-    for (const { id, boxes: { stand } } of ctx.content.fighters) {
-      const size = (depth: number): THREE.Vector3 => {
-        const fighters = ctx.content.fighters.map((f) => (f.id === id ? { ...f, boxes: { ...f.boxes, stand: { ...stand, depth } } } : f));
-        const own = makeContext({ ...ctx.content, fighters });
-        return shadowSize(start('', own, id).children);
-      };
-      const real = size(stand.depth);
-      expect(size(stand.depth * 3), id).toEqual(real);
-      expect(real.z, id).toBeLessThan(gap);
-    }
+    for (const { id } of ctx.content.fighters) expect(shadowSize(start('', ctx, id).children).z, id).toBeLessThan(gap);
   });
 
   it('keeps the shadow on the floor at the z of the body: in a plane change and in a jump', () => {

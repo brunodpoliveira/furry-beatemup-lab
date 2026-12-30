@@ -276,7 +276,7 @@ describe('rule 2: a guard stops a move with endsOnGuard', () => {
   it('a move in the air keeps its fall, and it ends with its landing', () => {
     const sim = new Sim({
       gap: 9000,
-      context: withMove('t-air', { endsOnGuard: true, hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 0, y: -4000, w: 9000, h: 12000, depth: 3000, reach: 0 } })] }),
+      context: withMove('t-air', { endsOnGuard: true, hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 0, y: -4000, w: 9000, h: 12000, reach: 0 } })] }),
     });
     sim.hold(DUMMY, 0, 0, 'guard');
     Object.assign(sim.f, { status: 'air', grounded: false, vel: { x: 300, y: -100, z: 0 } });

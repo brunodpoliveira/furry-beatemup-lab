@@ -41,7 +41,7 @@ describe('the check of a grab', () => {
     ['two ends', 'p-reach', { pin: {} }, /exactly one end .* it has throw, pin/],
     ['a release with no pull', 'p-snare', { pull: undefined }, /need a pull/],
     ['a slam with no bounce', 'p-air-reach', { slam: { vx: 0, speedDown: 1500, bounceSpeed: 0 } }, /bounceSpeed/],
-    ['no range', 'p-reach', { rangeTmm: undefined }, /needs rangeTmm and depthTmm/],
+    ['no range', 'p-reach', { rangeTmm: undefined }, /the type "grab" needs rangeTmm$/m],
     ['a near edge past the range', 'p-reach', { nearTmm: 30000 }, /nearTmm 30000 must be less than rangeTmm 30000/],
     ['air targets with no height', 'p-air-reach', { height: undefined }, /the targets "air" need a height/],
     ['an unknown target', 'p-reach', { targets: 'water' }, /targets/],

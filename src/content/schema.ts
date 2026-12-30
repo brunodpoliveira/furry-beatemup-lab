@@ -182,15 +182,15 @@ export const RulesSchema = z.strictObject({
 
 /**
  * How many planes a hit or a grab touches past its own plane. 0: its own plane only. 1: the next plane too. 2: each plane.
- * `tools/planes-data.ts` writes it. The core does not read it yet. Proposal, not confirmed by Bruno.
+ * `reachHalf` (src/core/planes.ts) makes the z band from it. Proposal, not confirmed by Bruno.
  */
 export const ReachSchema = z.union([z.literal(0), z.literal(1), z.literal(2)]);
 
 /**
  * A box relative to a fighter. x: the near edge, measured from the fighter position toward its facing (negative is behind).
- * y: the bottom edge, measured from the feet. w and h: the size. depth: the half width in z.
+ * y: the bottom edge, measured from the feet. w and h: the size. reach: the planes that it touches.
  */
-export const BoxSchema = z.strictObject({ x: int, y: int, w: pos, h: pos, depth: pos, reach: ReachSchema });
+export const BoxSchema = z.strictObject({ x: int, y: int, w: pos, h: pos, reach: ReachSchema });
 
 /** Frames count from 1. Frame 1 is the first tick of the move. */
 export const HitSchema = z.strictObject({
@@ -228,9 +228,8 @@ export const GRAB_TARGETS = ['ground', 'air', 'both'] as const;
  * Hold tick 1 is the first tick after the grab connects. Hold tick `holdTicks` is the last one, and the end comes after it.
  */
 export const GrabSchema = z.strictObject({
-  /** The far edge and the half width of the grab box, measured to the position of the target. Only for the type "grab". */
+  /** The far edge of the grab box, measured to the position of the target. Only for the type "grab". */
   rangeTmm: pos.optional(),
-  depthTmm: pos.optional(),
   /** The planes that the grab touches. Default: 0. The grab of each hyper has 2, also a grab that a hit window starts. */
   reach: ReachSchema.optional(),
   /** The near edge of the grab box. Default: 0, the position of the attacker. */
@@ -462,18 +461,18 @@ export const FighterSchema = z.strictObject({
   bodyPlan: z.enum(BODY_PLANS),
   styleId: id,
   health: pos,
-  /** Boxes of the normal body. `rules.bodyScalePermille` scales them. */
+  /** Boxes of the normal body. `rules.bodyScalePermille` scales them. The z band of each one is `rules.planes.bodyBandTmm` to each side. */
   boxes: z.strictObject({
     /** The body on the ground: a box with its centre on the fighter position. */
-    stand: z.strictObject({ w: pos, h: pos, depth: pos }),
+    stand: z.strictObject({ w: pos, h: pos }),
     /**
-     * The low body on the ground (`isLow` in src/core/posture.ts). It has the depth of the stand box.
+     * The low body on the ground (`isLow` in src/core/posture.ts).
      * `tools/planes-data.ts` writes it. Proposal, not confirmed by Bruno.
      */
     crouch: z.strictObject({ w: pos, h: pos }),
-    air: z.strictObject({ w: pos, h: pos, depth: pos }),
+    air: z.strictObject({ w: pos, h: pos }),
     /** Keeps two fighters apart on the ground. */
-    push: z.strictObject({ w: pos, depth: pos }),
+    push: z.strictObject({ w: pos }),
   }),
   /** The core reads the result with `movementOf` (src/core/context.ts). */
   movement: FighterMovementSchema.optional(),

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Move } from '../src/content/schema.ts';
 import { movementOf } from '../src/core/context.ts';
-import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState } from '../src/core/index.ts';
+import { createGame, DUMMY, PLAYER, reachHalf, step, type FighterState, type FighterStatus, type GameEvent, type GameState } from '../src/core/index.ts';
 import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
 import { LOW_TICKS } from '../src/shell/anim/animate.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
@@ -249,11 +249,12 @@ describe('the moves of the tentacle creature', () => {
     for (const m of tendril) {
       const beam = m.beam ? [{ fromFrame: m.startup + 1, toFrame: m.startup + m.active, box: m.beam.box }] : [];
       for (const { fromFrame, toFrame, box } of [...m.hits, ...beam]) {
-        const [x0, x1, y0, y1, depth] = [box.x, box.x + box.w, box.y, box.y + box.h, box.depth].map((v) => v * M) as [number, number, number, number, number];
+        const [x0, x1, y0, y1, half] = [box.x, box.x + box.w, box.y, box.y + box.h, reachHalf(box.reach, ctx)].map((v) => v * M) as [number, number, number, number, number];
         for (let frame = fromFrame; frame <= toFrame; frame++) {
           const s = inMove(m, frame);
+          // In z, the band of the reach counts. A limb of a thin move can be 0.40 m to the side.
           const inside = CHAIN_NAMES.flatMap((name) => [...s.chains[name].points])
-            .filter((p) => p.y > y0 - NEAR && p.y < y1 + NEAR && Math.abs(p.z) < depth + NEAR).map((p) => p.x);
+            .filter((p) => p.y > y0 - NEAR && p.y < y1 + NEAR && Math.abs(p.z) < half + 1.5 * NEAR).map((p) => p.x);
           const [far, back] = [Math.max(...inside), Math.min(...inside)];
           // The end of the limb is in the last quarter of the box, or near to it.
           if (far < x0 + (x1 - x0) * 0.75 - NEAR || far > x1 + NEAR) misses.push(`${m.id} frame ${frame}: ${far.toFixed(2)} for ${x0} to ${x1}`);

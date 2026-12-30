@@ -231,8 +231,8 @@ describe('the hang after an air hit', () => {
     // The punch still hangs when a second window hits a fighter on the ground.
     const two = testMove({
       id: 't-two', stance: 'air', input: { motion: 'none', buttons: ['mk'] }, startup: 4, active: 12, recovery: 4, endsOnLanding: true,
-      hits: [testHit({ fromFrame: 5, toFrame: 6, box: { x: 0, y: 0, w: 7000, h: 6000, depth: 3000, reach: 0 } }),
-        testHit({ fromFrame: 12, toFrame: 16, box: { x: 0, y: -9000, w: 7000, h: 12000, depth: 3000, reach: 0 } })],
+      hits: [testHit({ fromFrame: 5, toFrame: 6, box: { x: 0, y: 0, w: 7000, h: 6000, reach: 0 } }),
+        testHit({ fromFrame: 12, toFrame: 16, box: { x: 0, y: -9000, w: 7000, h: 12000, reach: 0 } })],
       cancels: [],
     });
     const sim = new Sim({ context: withRules(() => {}, [two]) }).bothInAir(4000);

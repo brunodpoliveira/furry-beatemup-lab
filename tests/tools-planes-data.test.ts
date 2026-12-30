@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FighterMovementSchema, MovementSchema } from '../src/content/schema.ts';
-import { crouch, crouchHeight, DEPTH_WALK_KEY as KEY, reach, reachOf, runMode, walk } from '../tools/planes-data.ts';
-import { testRules } from './helpers/bundle.ts';
+import { BoxSchema, FighterMovementSchema, FighterSchema, GrabSchema, MovementSchema, RulesSchema } from '../src/content/schema.ts';
+import { crouch, crouchHeight, DEPTH_WALK_KEY as KEY, drop, reach, reachOf, runMode, walk } from '../tools/planes-data.ts';
+import { testFighter, testHit, testMoves, testRules } from './helpers/bundle.ts';
 
 describe('the mode walk', () => {
   it.each([
@@ -142,6 +142,43 @@ const g = "${box(5)}"; // ${box(5)}
   });
 });
 
+describe('the mode drop', () => {
+  const json = (text: string): ReturnType<typeof drop> => drop(text, { file: 'moves.json' });
+  const code = (text: string): ReturnType<typeof drop> => drop(text, { file: 'one.test.ts' });
+  const NONE = { boxes: 0, 'body boxes': 0, grabs: 0 };
+
+  it('removes the depth of each box, body box and grab, and keeps the room and the other text', () => {
+    const text = (d: readonly string[]): string => `[
+  { "hits": [{ "box": { "x": 1, "y": -2, "w": 3, "h": 4${d[0]}, "reach": 0 }, "damage": 1 }, { "box": {${d[1]}"x":1,"y":2,"w":3,"h":4} }],
+    "grab": { "rangeTmm": 1${d[2]}, "damage": 0 } },\r
+  { "beam": { "box": { "x": 1, "y": 2, "w": 3, "h": 4${d[3]} } }, "grab": { ${d[4]}"damage": 0 } },
+  { "boxes": { "stand": { "w": 3, "h": 4${d[5]} }, "crouch": { "w": 3, "h": 2 }, "air": { "w": 3, "h": 4${d[6]} }, "push": { "w": 3${d[7]} } } },
+  { "room": { "lengthTmm": 9, "depthTmm": 8 } }
+]
+`;
+    const before = text([
+      ', "depth": 3000', '"depth":5000,', ', "depthTmm": 6', ',\n    "depth": 1', '"depthTmm": 4, ', ', "depth": 5', ', "depth": 6', ', "depth": 7',
+    ]);
+    const after = text(['', '', '', '', '', '', '', '']);
+    expect(json(before)).toEqual({ text: after, counts: { boxes: 3, 'body boxes': 3, grabs: 2 } });
+    expect(json(after)).toEqual({ text: after, counts: NONE });
+  });
+
+  it('stops at a value that it cannot remove', () => {
+    expect(() => json('[{ "x": 1, "y": 2, "w": 3, "h": 4, "depth": 5, "depth": 6 }]')).toThrow(/does not remove exactly the depth/);
+    expect(() => json('[{ "grab": { "depthTmm": "far" } }]')).toThrow(/does not remove exactly the depth/);
+  });
+
+  it('changes a box of a test file, and skips a depth that the code makes, another object, a string and a comment', () => {
+    const text = (box: string, grab: string): string => `const a = { ...b, x: 1, y: 2, w: 3, h: 4${box}, reach: 0 };
+const c = { grab: { rangeTmm: 1${grab} }, room: { lengthTmm: 9, depthTmm: 8 } };
+const d = [{ x: 1, y: 2, w: 3, h: 4, depth }, { x: 1, y: 2, w: 3, h: 4, depth: 10 * e }, { depth: 5 }];
+const g = '{ x: 1, y: 2, w: 3, h: 4, depth: 5 }'; // { x: 1, y: 2, w: 3, h: 4, depth: 5 }
+`;
+    expect(code(text(', depth: 5', ', depthTmm: 6'))).toEqual({ text: text('', ''), counts: { ...NONE, boxes: 1, grabs: 1 } });
+  });
+});
+
 describe('a run of the script', () => {
   const before = `[\n  { "a": 1, "${KEY}": 5 },\n  { "${KEY}": 6, "b": 2 }\n]\n`;
   let dir = '';
@@ -164,10 +201,10 @@ describe('a run of the script', () => {
     expect(runMode('walk', true, dir)).toEqual([`one.json: ${KEY} 0`, `two.json: ${KEY} 0`, 'walk: 0 of 2 files changed']);
   });
 
-  it('changes the test helper and the test files only in the mode reach, and names a test file only when it has a box', () => {
+  it('changes the test helper and the test files only in the modes reach and drop, and names a test file only when it has a box', () => {
     const tests = join(dir, 'tests');
     mkdirSync(join(tests, 'helpers'), { recursive: true });
-    const box = (value = ''): string => `f({ x: 1, y: 2, w: 3, h: 4, depth: 5000${value} });\n`;
+    const box = (value = '', depth = ', depth: 5000'): string => `f({ x: 1, y: 2, w: 3, h: 4${depth}${value} });\n`;
     writeFileSync(join(tests, 'helpers', 'bundle.ts'), box());
     writeFileSync(join(tests, 'helpers', 'other.ts'), box());
     writeFileSync(join(tests, 'a.test.ts'), box());
@@ -180,6 +217,11 @@ describe('a run of the script', () => {
     for (const file of ['helpers/bundle.ts', 'a.test.ts']) expect(read(`tests/${file}`)).toBe(box(', reach: 1'));
     expect(read('tests/helpers/other.ts')).toBe(box());
     expect(runMode('reach', true, dir, tests).at(-1)).toBe('reach: 0 of 5 files changed');
+
+    expect(runMode('drop', true, dir, tests).at(-1)).toBe('drop: 2 of 5 files changed');
+    for (const file of ['helpers/bundle.ts', 'a.test.ts']) expect(read(`tests/${file}`)).toBe(box(', reach: 1', ''));
+    expect(read('tests/helpers/other.ts')).toBe(box());
+    expect(runMode('drop', true, dir, tests).at(-1)).toBe('drop: 0 of 5 files changed');
   });
 
   it('changes no file when one file fails', () => {
@@ -194,6 +236,23 @@ describe('a run of the script', () => {
 });
 
 describe('the schemas', () => {
+  it('refuse the depth of a box, of a grab and of a body box, and keep the depth of the room', () => {
+    const { box } = testHit();
+    const { grab } = testMoves().find((m) => m.id === 't-throw')!;
+    const fighter = testFighter('fox');
+    const refused = (key: string): object => ({ success: false, error: { issues: [{ code: 'unrecognized_keys', keys: [key] }] } });
+    expect(BoxSchema.safeParse(box).success).toBe(true);
+    expect(BoxSchema.safeParse({ ...box, depth: 3000 })).toMatchObject(refused('depth'));
+    expect(GrabSchema.safeParse(grab).success).toBe(true);
+    expect(GrabSchema.safeParse({ ...grab, depthTmm: 3000 })).toMatchObject(refused('depthTmm'));
+    expect(FighterSchema.safeParse(fighter).success).toBe(true);
+    for (const name of ['stand', 'crouch', 'air', 'push'] as const) {
+      const boxes = { ...fighter.boxes, [name]: { ...fighter.boxes[name], depth: 2500 } };
+      expect(FighterSchema.safeParse({ ...fighter, boxes }), name).toMatchObject(refused('depth'));
+    }
+    expect(RulesSchema.parse(testRules()).room.depthTmm).toBe(30000);
+  });
+
   it('refuse the walk speed in depth, in the rules and in a fighter', () => {
     const { movement } = testRules();
     expect(MovementSchema.safeParse(movement).success).toBe(true);

@@ -182,7 +182,7 @@ describe('grappler: the tables of the design', () => {
   it('windthrow', () => {
     expect(move('windthrow')).toMatchObject({
       name: 'Windthrow', type: 'grab', group: 'throw', strength: 'medium', stance: 'ground', startup: 6, active: 1, recovery: 26,
-      input: { motion: 'none', buttons: ['lp', 'lk'] }, grab: { rangeTmm: 8500, depthTmm: 3000, holdTicks: 22, throw: { vx: 450, vy: 800 } },
+      input: { motion: 'none', buttons: ['lp', 'lk'] }, grab: { rangeTmm: 8500, holdTicks: 22, throw: { vx: 450, vy: 800 } },
     });
     expect(fullDamage(move('windthrow'))).toBe(110);
   });
@@ -193,7 +193,7 @@ describe('grappler: the tables of the design', () => {
       name: 'Heartwood crush', type: 'grab', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 3, active: 1, recovery: 44,
       freezeTicks: 30, meterCost: 1000, hyperKind: 'grab', input: { motion: 'qcf', buttons: ['lp', 'mp'] },
       armor: { fromFrame: 1, toFrame: 3, hits: 2, strengths: ['light', 'medium', 'heavy', 'special'] },
-      grab: { rangeTmm: 13000, depthTmm: 4500, reach: 2, targets: 'both', damage: 120, holdTicks: 60, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 } },
+      grab: { rangeTmm: 13000, reach: 2, targets: 'both', damage: 120, holdTicks: 60, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 } },
     });
     expect(m.armor!.toFrame).toBeLessThan(m.startup + m.active);
   });
