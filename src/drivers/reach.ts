@@ -59,9 +59,25 @@ function shotSpans(shot: NonNullable<Move['projectile']>, from: { x: number; y: 
   return out;
 }
 
-/** The distances at which the first hit of the move reaches a standing body. A grab gives its own range. Empty: no hit, or none that reaches. */
+/**
+ * The distances from which a grab takes its target: its own range on each active frame, and the way that it ran before that frame.
+ * The push box of the target stops the run, so the near edge does not move.
+ */
+function grabSpans(m: Move): Span[] {
+  const { nearTmm = 0, rangeTmm = 0 } = m.grab ?? {};
+  const spans: Span[] = [];
+  let x = 0;
+  for (let frame = 1; frame <= m.startup + m.active; frame++) {
+    if (frame > m.startup) spans.push({ near: nearTmm, far: rangeTmm + x });
+    // The speed of a frame moves the fighter on the next tick.
+    x += motionOn(m, frame)?.vx ?? 0;
+  }
+  return join(spans);
+}
+
+/** The distances at which the first hit of the move reaches a standing body. A grab gives its range with its run. Empty: no hit, or none that reaches. */
 export function hitSpans(m: Move, start: ReachStart, body: ReachBody): Span[] {
-  if (m.type === 'grab') return [{ near: m.grab?.nearTmm ?? 0, far: m.grab?.rangeTmm ?? 0 }];
+  if (m.type === 'grab') return grabSpans(m);
   const { scalePermille: scale, gravity } = start;
   const first: Hit | undefined = m.hits[0];
   const spans: (Span | null)[] = [];

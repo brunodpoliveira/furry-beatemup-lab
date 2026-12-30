@@ -5,6 +5,7 @@
 // Two exceptions: after the double jump it looks at the height of the body to choose its normal. After a spike it waits in the
 // bounce until the body comes down to the height of its hit.
 // When the dummy takes inputs (`withOpponent`), the script gives them too: a hit or a shot that the player answers.
+// In a fight of the cabinet, the training keys do nothing. There the player reads its meter, and it uses a hyper by its kind.
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
@@ -21,7 +22,8 @@ import type { Driver } from './driver.ts';
 import { AIR_COMBO, checkHolds, need, reachesFromStart, type CannotDo } from './holds.ts';
 import { hitSpans, isInSpans, type ReachBody, type Span } from './reach.ts';
 import {
-  airShots, armoredMoves, borrowMoves, flightMoves, healingMoves, hitsForArmor, lentMove, warpsThrough,
+  airShots, armoredMoves, borrowMoves, checkHypers, flightMoves, healingMoves, hitsForArmor, hyperHeads, lentMove, needsMiss, runsToGrab,
+  warpsThrough,
 } from './signature.ts';
 import type { SimResult } from './sim.ts';
 import { bothFree, checkTraining, contactOf, partsFor, planesBeside } from './training.ts';
@@ -76,6 +78,10 @@ const ARMOR_DEPTH = 4;
 const SHOT_GAP = 3500;
 /** The distance to the dummy for a dash in the air that goes into a normal. */
 const AIR_DASH_START: Range = [14500, 16500];
+/** The player starts this far outside the reach of a move that must miss. */
+const MISS_MARGIN = 2000;
+/** After this many moves in a row into the guard of the opponent, the player takes a grab for its hyper. */
+const GUARDS_FOR_GRAB = 2;
 /** The lowest height for a shot from a flight. */
 const FLIGHT_SHOT_Y = 7000;
 
@@ -186,6 +192,13 @@ class TrainingFingers implements KeyPlayer {
   private ctx!: StepContext;
   /** What the opponent holds on these ticks. On the other ticks it does what the mode of the dummy says. */
   private readonly opponentPlan = new Map<number, InputState>();
+  /** True: the training keys work here. Null: the player did not try one yet. */
+  private hasTraining: boolean | null = null;
+  /** The hyper that the player saves its meter for in a fight. */
+  private wanted: Move | null = null;
+  /** The moves in a row that the opponent guarded, and the result of the move of the last tick. */
+  private guards = 0;
+  private lastResult: string | undefined;
 
   /** `combosFirst`: the script starts with the parts that show a combo, and the other parts follow. */
   constructor(seed: number, private readonly combosFirst = false) {
@@ -195,6 +208,7 @@ class TrainingFingers implements KeyPlayer {
   next(state: GameState, ctx: StepContext): KeyFrame {
     this.state = state;
     this.ctx = ctx;
+    this.countGuards();
     this.script ??= this.run();
     const next = this.script.next();
     const frame = next.done ? RELEASED : next.value;
@@ -236,10 +250,14 @@ class TrainingFingers implements KeyPlayer {
       ...this.turnParts(),
       ...(this.combosFirst ? [] : combos),
       ...this.moves().filter((m) => seriesOf(m, this.allMoves()).some(needsGuard)).map((m) => () => this.guardedPart(m)),
+      ...this.moves().filter(needsMiss).map((m) => () => this.missPart(m)),
+      ...hyperHeads(this.moves()).slice(0, 1).map((m) => () => this.meterShortPart(m)),
       ...this.signatureParts(),
     ];
     for (const part of [...(this.combosFirst ? this.shuffle(combos) : []), ...this.shuffle(parts)]) {
       yield* this.tapTraining('KeyR');
+      yield* this.turnToDummy();
+      yield* this.fightHyper();
       yield* part();
       yield* this.settle();
     }
@@ -276,8 +294,83 @@ class TrainingFingers implements KeyPlayer {
 
   /** One move on the standing dummy, from the start points. */
   private *soloPart(m: Move): Script {
-    yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
-    yield* this.approach(m);
+    if (!(yield* this.payFor(m))) return;
+    const far = runsToGrab(m) ? this.runDistance(m) : 0;
+    if (far === 0 || this.distance < far) return yield* this.approach(m);
+    yield* this.walkTo(far);
+    // A short walk and the forward step of the motion are two taps, and two quick taps are a dash.
+    yield* this.rest(movementOf(this.player, this.ctx).dashTapTicks);
+    yield* this.solo(m);
+  }
+
+  /** A distance to the dummy from which only the run of a grab reaches it, also after the steps of the motion. */
+  private runDistance(m: Move): number {
+    const near = (m.grab?.rangeTmm ?? 0) + this.longestWay(m);
+    return this.int(near, Math.max(near, Math.min(this.farOf(m) - REACH_MARGIN, this.ctx.content.rules.training.startGapTmm)));
+  }
+
+  /** One move from a place that is too far away for its whole run, so it plays all its active frames. */
+  private *missPart(m: Move): Script {
+    if (!(yield* this.canTrain()) || !(yield* this.payFor(m))) return;
+    yield* this.goTo(this.farOf(m) + this.longestWay(m) + MISS_MARGIN);
+    yield* this.input(m);
+  }
+
+  /** The input of a hyper with an empty meter. The core tells it with `meter_short`, and the special of the first button plays. */
+  private *meterShortPart(m: Move): Script {
+    if (!(yield* this.canTrain())) return;
+    yield* this.setMeter('normal');
+    // The key M does not empty a full meter, and a reset does.
+    yield* this.tapTraining('KeyR');
+    yield* this.input(m);
+  }
+
+  // --- a fight ----------------------------------------------------------------------------------------------------
+
+  /**
+   * One hyper, when the meter has its cost. In the training room the meter is empty here, because the reset came one moment before.
+   * So this is only for a room where the training keys do nothing. The player picks a hyper and saves its meter for it.
+   * An opponent that guards again and again gets a grab, because no guard stops it.
+   */
+  private *fightHyper(): Script {
+    const heads = hyperHeads(this.moves());
+    const ready = heads.filter((m) => this.canPay(m));
+    if (this.state.training.meterMode !== 'normal' || ready.length === 0) return;
+    const grabs = ready.filter((m) => m.type === 'grab');
+    this.wanted ??= this.pick(heads);
+    const m = this.guards >= GUARDS_FOR_GRAB && grabs.length > 0 ? this.pick(grabs) : this.wanted;
+    if (!this.canPay(m)) return;
+    const { meter } = this.player;
+    yield* this.useHyper(m);
+    yield* this.settle();
+    if (this.player.meter < meter) this.wanted = null;
+  }
+
+  /** One tap to the opponent when the fighter faces away. A reset of the training room does this, and in a fight a move can cross the opponent. */
+  private *turnToDummy(): Script {
+    const side = Math.sign(this.dummy.pos.x - this.player.pos.x) as Sign;
+    if (side === 0 || side === this.player.facing) return;
+    yield* this.hold(side, 0, [], MIN_HOLD_TICKS);
+    yield* this.rest(movementOf(this.player, this.ctx).dashTapTicks);
+  }
+
+  /** A beatdown and a martial hyper end a chain that hit. A beam does that too, or it comes alone in its reach. A grab comes alone. */
+  private *useHyper(m: Move): Script {
+    const inChain = m.hyperKind === 'beatdown' || m.hyperKind === 'martial' || (m.hyperKind === 'beam' && this.int(0, 1) === 1);
+    const own = seriesOf(m, this.allMoves());
+    // A special that holds its target after a hit takes no cancel, so the hyper would come too late.
+    const moves = this.allMoves().filter((x) => (x.group === 'hyper' ? own.includes(x) : !cutsItself(x)));
+    const form = inChain ? shortForm(moves, this.ctx.content.rules, STATUS_CAP) : null;
+    if (form) yield* this.shortHyperPart(form, true);
+    else yield* this.approach(m);
+  }
+
+  /** Counts the moves in a row that the opponent guarded. A hit starts the count again. */
+  private countGuards(): void {
+    const result = this.player.move?.result;
+    if (result !== this.lastResult && result === 'guard') this.guards += 1;
+    if (result === 'hit') this.guards = 0;
+    this.lastResult = result;
   }
 
   /** Goes to a place where the move reaches the dummy, and does it. */
@@ -312,10 +405,10 @@ class TrainingFingers implements KeyPlayer {
   /**
    * One move into the guard. A hit of "on hit, grab" cuts the active frames, because the hold starts.
    * The guard stops the grab, so the move plays all its frames, and the check measures them.
-   * A move with `endsOnGuard` stops at the guard, and the check measures that stop.
+   * A move with `endsOnGuard` stops at the guard, and the check measures that stop. A grab hyper takes the dummy that guards.
    */
   private *guardedPart(m: Move): Script {
-    yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
+    if (!(yield* this.payFor(m))) return;
     yield* this.guardOn();
     yield* this.approach(m);
     yield* this.settle();
@@ -335,7 +428,7 @@ class TrainingFingers implements KeyPlayer {
 
   /** One move from the other side of the dummy, so the fighter faces left. */
   private *leftPart(m: Move): Script {
-    yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
+    if (!(yield* this.payFor(m))) return;
     const distance = this.startDistance(m);
     // The push boxes stop a walk through the dummy, so the player passes it on another plane.
     const { dashTapTicks } = movementOf(this.player, this.ctx);
@@ -356,7 +449,7 @@ class TrainingFingers implements KeyPlayer {
 
   /** The turn ends at Up, so the startup of a jump starts. The button comes in it, and the grab takes the place of the jump. */
   private *freeTurnPart(m: Move): Script {
-    yield* this.setMeter(m.meterCost > 0 ? 'refill' : 'normal');
+    if (!(yield* this.payFor(m))) return;
     yield* this.walkTo(this.startDistance(m));
     const forward = this.player.facing;
     for (const [x, z] of FREE_TURN) yield* this.hold((x * forward || 0) as Sign, z, [], this.int(...QUICK_TAP));
@@ -407,19 +500,22 @@ class TrainingFingers implements KeyPlayer {
     yield* this.combo([...early, normal, special]);
   }
 
-  /** The hyper after the longest chain that keeps the combo under the cap of a status. */
-  private *shortHyperPart({ normals, special, hypers }: ShortForm): Script {
+  /** The hyper after the longest chain that keeps the combo under the cap of a status. In a fight, it comes only after a hit of the chain. */
+  private *shortHyperPart({ normals, special, hypers }: ShortForm, isFight = false): Script {
     const hyper = this.pick(hypers);
+    const goesOn = (): boolean => !isFight || this.dummy.combo.hits > 0;
     yield* this.setMeter('refill');
+    if (!this.canPay(hyper)) return;
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
     if (special?.input.motion === 'charge') {
       const ready = yield* this.chargedChain(normals, special);
-      yield* this.input(hyper, ready);
+      if (goesOn()) yield* this.input(hyper, ready);
     } else if (special) {
-      yield* this.combo([...normals, special, hyper]);
+      const ready = yield* this.combo([...normals, special]);
+      if (goesOn()) yield* this.input(hyper, ready);
     } else {
       const ready = yield* this.combo(normals.slice(0, -1));
-      yield* this.rollInto(must(normals.at(-1), 'a normal'), hyper, ready);
+      if (normals.length === 1 || goesOn()) yield* this.rollInto(must(normals.at(-1), 'a normal'), hyper, ready);
     }
   }
 
@@ -474,7 +570,8 @@ class TrainingFingers implements KeyPlayer {
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
     const hypers = hypersThatFit([...chain, special], moves, rules, STATUS_CAP);
     const form = hypers.length > 0 ? { chain, special, hypers } : fullForm(moves, rules, STATUS_CAP, [special]) ?? quickest;
-    yield* this.combo([...form.chain, form.special, this.pick(form.hypers)]);
+    const hyper = this.pick(form.hypers);
+    yield* this.combo([...form.chain, form.special, ...(this.canPay(hyper) ? [hyper] : [])]);
   }
 
   /** The launcher, the follow jump, four air normals, the double jump, two air normals, the spike, then a ground normal in the bounce. */
@@ -781,6 +878,27 @@ class TrainingFingers implements KeyPlayer {
     if (this.state.training.meterMode !== mode) yield* this.tapTraining('KeyM');
   }
 
+  /** Sets the meter for a move of the script. False: the move needs meter, and no key fills it here. In a fight, `fightHyper` does the hypers. */
+  private *payFor(m: Move): Script<boolean> {
+    const mode = m.meterCost > 0 ? 'refill' : 'normal';
+    yield* this.setMeter(mode);
+    return mode === 'normal' || this.state.training.meterMode === mode;
+  }
+
+  private canPay(m: Move): boolean {
+    return this.player.meter >= m.meterCost;
+  }
+
+  /** True: the training keys work in this room. The first call finds it with the key M. */
+  private *canTrain(): Script<boolean> {
+    if (this.hasTraining === null) {
+      const { meterMode } = this.state.training;
+      yield* this.tapTraining('KeyM');
+      this.hasTraining = this.state.training.meterMode !== meterMode;
+    }
+    return this.hasTraining;
+  }
+
   /** Taps the key of the dummy height until the height is there. A room with no training keys keeps its height, so the taps have a limit. */
   private *setHeight(height: DummyHeight): Script {
     for (let i = 1; i < DUMMY_HEIGHTS.length && this.state.training.dummyHeight !== height; i++) yield* this.tapTraining('BracketRight');
@@ -895,12 +1013,17 @@ class TrainingFingers implements KeyPlayer {
     return cancelTicks(m, this.ctx.content.rules);
   }
 
+  /** The farthest distance at which the first hit of the move reaches the standing dummy. */
+  private farOf(m: Move): number {
+    return Math.max(...this.spansOf(m).map((s) => s.far));
+  }
+
   /** A distance to the dummy where the first hit of the move reaches it. */
   private startDistance(m: Move): number {
     const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
     const near = contactOf(this.state, this.ctx).x + 300;
     const box = m.hits[0]?.box;
-    const reach = m.grab?.rangeTmm ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
+    const reach = m.grab?.rangeTmm ? this.farOf(m) : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
     const distance = this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
     // The back steps of a motion are a walk away from the dummy. The player starts nearer when they would take it out of reach.
     const { walkSpeedX, lockWalkPermille } = movementOf(this.player, this.ctx);
@@ -931,6 +1054,11 @@ class TrainingFingers implements KeyPlayer {
   /** The forward steps of a motion bring the fighter this much nearer before the move starts. */
   private stepWay(m: Move, ticks: number): number {
     return m.stance === 'air' ? 0 : this.wayOf(m.input.motion, this.player, ticks);
+  }
+
+  /** The longest way to the dummy before the move starts: the end of a walk, the slowest steps, and a last button that comes late. */
+  private longestWay(m: Move): number {
+    return this.stepWay(m, MAX_STEP_TICKS) + (MAX_LATE_TICKS + 3) * this.walkSpeed;
   }
 
   /** The ticks that step `i` of a motion lasts longer than a normal step, so its shortest time is the time of the charge. */
@@ -992,9 +1120,9 @@ function cutsItself(m: Move): boolean {
   return m.hits.some((h) => h.grabs);
 }
 
-/** True: a guard shows something of this move that a hit does not show. */
+/** True: a guard shows something of this move that a hit does not show. No guard stops a grab hyper. */
 function needsGuard(m: Move): boolean {
-  return cutsItself(m) || m.endsOnGuard === true;
+  return cutsItself(m) || m.endsOnGuard === true || (m.type === 'grab' && m.group === 'hyper');
 }
 
 /**
@@ -1044,6 +1172,7 @@ export function checkTrainingKeys(result: SimResult, moves: readonly Move[], can
     ...checkFacings(result.events, moves),
     ...checkTurns(result, moves),
     ...checkFrameData(result.events, moves),
+    ...checkHypers(result.events, moves),
     ...checkStuck(result),
   ];
 }
@@ -1293,15 +1422,11 @@ function checkFrameData(events: readonly GameEvent[], moves: readonly Move[]): s
   const plays = measureMoves(events, moves);
   for (const m of moves) {
     const mine = plays.filter((p) => p.moveId === m.id);
-    // A hit and a guard both cut the active frames of these moves. Only a miss shows all of them, and the script plays none.
-    // So the short form is the proof.
-    const onlyShort = m.active > 1 && mine.some((p) => (m.type === 'grab' && p.recoveryAfterHold === true) || (cutsItself(m) && p.recoveryAfterGuard === true));
     const phases: readonly Phase[] = m.endsOnLanding ? ['startup', 'recovery'] : ['startup', 'active', 'recovery'];
     // A move with an air recovery ends with it or with the landing recovery, so a run does not always show both.
     const inAir: readonly Phase[] = m.airRecovery === undefined ? [] : ['active', 'airRecovery'];
     for (const phase of phases) {
       if (phase === 'recovery' && inAir.length > 0 && mine.some((p) => p.phases.airRecovery !== undefined)) continue;
-      if (phase === 'active' && onlyShort) continue;
       if (mine.every((p) => p.phases[phase] === undefined)) failures.push(`${m.id}: nothing measured the ${phase}`);
     }
     if (m.endsOnGuard && mine.every((p) => p.recoveryAfterGuard === null)) failures.push(`${m.id}: nothing measured the stop on a guard`);

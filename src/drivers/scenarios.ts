@@ -113,21 +113,21 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: 'training-keys',
     description: 'M4: real inputs. The script of the training room through the key layout of the shell, with human limits.',
-    // The script takes about 5600 ticks. After it, the driver holds no key.
-    ticks: 110 * TICK_HZ,
+    // The script takes about 6300 ticks. After it, the driver holds no key.
+    ticks: 115 * TICK_HZ,
     driver: makeTrainingKeysDriver(1),
     makeDriver: makeTrainingKeysDriver,
     check: (result) => checkTrainingKeys(result, playerMoves(result)),
   },
-  // The scripts take about 7000, 7400 and 5800 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+  // The scripts take about 7300, 7900 and 6100 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
   trainingKeysOf('quad', 130 * TICK_HZ),
-  trainingKeysOf('slime', 135 * TICK_HZ),
+  trainingKeysOf('slime', 140 * TICK_HZ),
   trainingKeysOf('tentacle', 110 * TICK_HZ),
-  // The scripts of these five take 6400 to 9200 ticks. An entry in `cannot` asks for the two shorter forms of the combo in its place.
+  // The scripts of these five take 6500 to 10,000 ticks. An entry in `cannot` asks for the two shorter forms of the combo in its place.
   // The dragon and the wolf have no special for `linkSpecials`. Their short form has three normals and a special, so it is a full ground combo.
   trainingKeysOf('dragon', 160 * TICK_HZ),
   // The only special that a chain of the bear can start is long-haul, and it holds and then throws its target.
-  trainingKeysOf('bear', 160 * TICK_HZ, [{
+  trainingKeysOf('bear', 175 * TICK_HZ, [{
     what: GROUND_COMBO,
     cause: 'the shortest full form is one status of 245 ticks, and the cap is 240: the chain 43, long-haul-l 22 and its hold 34, sawmill-spin 146',
   }]),
