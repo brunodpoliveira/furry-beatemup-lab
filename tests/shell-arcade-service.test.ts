@@ -17,7 +17,7 @@ import type { PadSource } from '../src/shell/gamepad.ts';
 import { buttonBit, KEYMAP, LAYOUTS, type KeyLayout, type PresetId } from '../src/shell/input.ts';
 import { createSettingsStore, type SettingsStore } from '../src/shell/settings-store.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const core = loadContext();
 const checked = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), core.content);

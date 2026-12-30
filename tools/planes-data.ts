@@ -333,14 +333,15 @@ function deleteKey(value: unknown, key: string): number {
 
 /**
  * Runs a mode on each content file, and a mode of `MODES_WITH_TESTS` also on the test files. With `write`, it changes the files
- * after each of them passed. Returns the lines to print. A test file with only zeros gets no line.
+ * after each of them passed. Returns the lines to print. A test file with only zeros gets no line. With `helperOnly`, the mode reads
+ * the test helper and no test file: that is fast.
  */
-export function runMode(name: string, write: boolean, dir = CONTENT_DIR, testsDir = TESTS_DIR): string[] {
+export function runMode(name: string, write: boolean, dir = CONTENT_DIR, testsDir = TESTS_DIR, helperOnly = false): string[] {
   const mode = Object.hasOwn(MODES, name) ? MODES[name] : undefined;
   if (!mode) throw new Error(`unknown mode "${name}". Known: ${Object.keys(MODES).join(', ')}`);
   const paths = readdirSync(dir).filter((file) => file.endsWith('.json')).sort().map((file) => ({ file, path: join(dir, file) }));
   if (MODES_WITH_TESTS.has(name)) {
-    const tests = readdirSync(testsDir).filter((file) => file.endsWith('.test.ts')).sort();
+    const tests = helperOnly ? [] : readdirSync(testsDir).filter((file) => file.endsWith('.test.ts')).sort();
     paths.push(...[TEST_HELPER, ...tests].map((file) => ({ file, path: join(testsDir, file) })));
   }
   const texts = paths.map(({ file, path }) => ({ file, path, before: readFileSync(path, 'utf8') }));

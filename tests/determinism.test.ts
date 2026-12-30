@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findScenario, runScenario, SCENARIOS, type SimResult } from '../src/drivers/index.ts';
-import { GOLDEN_FILE, GOLDEN_SEEDS } from '../tools/fb.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
 
 const ctx = loadContext();
-const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+const stored = storedHashes();
 
 /**
  * These test files run a scenario for their own tests, so they check its golden hashes too.
@@ -18,10 +18,13 @@ const GOLDEN_ELSEWHERE: Readonly<Record<string, { file: string; seeds?: readonly
   'training-keys': { file: 'drivers-keys.test.ts' },
   roster: { file: 'drivers-roster.test.ts', seeds: [1] },
 };
+/** This file runs each scenario with seed 1 and checks the golden hash and the check of the scenario. Only idle, the shortest one, stays here too. */
+const SEED_1_FILE = 'drivers-planes.test.ts';
 
 const pairs = SCENARIOS.flatMap((scenario) =>
   (scenario.goldenSeeds ?? GOLDEN_SEEDS).map((seed) => ({ key: `${scenario.name}@${seed}`, scenario, seed })));
 const here = pairs.filter(({ scenario, seed }) => {
+  if (seed === 1 && scenario.name !== 'idle') return false;
   const other = GOLDEN_ELSEWHERE[scenario.name];
   return other === undefined || (other.seeds !== undefined && !other.seeds.includes(seed));
 });
@@ -56,6 +59,15 @@ describe('determinism', () => {
     const list = seeds === undefined ? 'scenario.goldenSeeds ?? GOLDEN_SEEDS' : `[${seeds.join(', ')}]`;
     expect(source).toContain(`findScenario('${name}')`);
     expect(source).toContain(`it.each(${list})('matches the stored golden hash of seed %i'`);
+  });
+
+  it('leaves seed 1 to the file that runs each scenario, and that file checks the hash and the check of the scenario', () => {
+    const source = readFileSync(new URL(SEED_1_FILE, import.meta.url), 'utf8');
+    expect(source).toContain("it.each(SCENARIOS)('matches the stored golden hash of $name@1'");
+    expect(source).toContain("it.each(SCENARIOS.filter((s) => s.check))('passes the check of its scenario in $name@1'");
+    // Each other pair is here, or in a file of `GOLDEN_ELSEWHERE`.
+    const left = pairs.filter((p) => !here.includes(p) && p.seed !== 1).map((p) => p.scenario.name);
+    expect([...new Set(left)].sort()).toEqual(['training', 'training-keys']);
   });
 
   it('gives the same hash for the same seed twice', () => {

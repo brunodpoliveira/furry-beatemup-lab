@@ -6,7 +6,7 @@ import {
   BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, pushBox, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { testContext, testFighter, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
 
 const OFF = { followTicks: 0, followSpeedX: 0, followStopX: 0 };

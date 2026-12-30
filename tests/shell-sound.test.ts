@@ -10,7 +10,7 @@ import {
   beamPan, cueGain, LIMIT, limitSample, RECIPES, SOUND_NAMES, soundCues, soundLength, type SoundCue, type SoundName,
 } from '../src/shell/sound-cues.ts';
 import { createSound } from '../src/shell/sound.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { testContext } from './helpers/bundle.ts';
 
 const ctx = loadContext();

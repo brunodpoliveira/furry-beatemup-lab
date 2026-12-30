@@ -1,15 +1,14 @@
 // The structural driver of the roster, the check of its scenario, and the fighter ids of a run (task 0401).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createGame, makeContext, step, type GameEvent } from '../src/core/index.ts';
 import type { FighterDef } from '../src/content/schema.ts';
 import { checkRoster, checkSpecies, fighterKeyCommand, findScenario, kindsOf, runScenario, speciesPairs, type SimResult } from '../src/drivers/index.ts';
 import { checkStuck } from '../src/drivers/keys.ts';
-import { loadContext } from '../tools/content.ts';
-import { GOLDEN_FILE } from '../tools/fb.ts';
+import { loadContext } from './helpers/context.ts';
+import { storedHashes } from './helpers/golden.ts';
 import { testFighter } from './helpers/bundle.ts';
 
-const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+const stored = storedHashes();
 const ctx = loadContext();
 const scenario = findScenario('roster');
 const first = runScenario(scenario, 1, { ctx });

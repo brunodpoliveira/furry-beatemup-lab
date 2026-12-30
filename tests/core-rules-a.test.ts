@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { Button, ContentBundle, Move } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { rosterBundle, testFighter } from './helpers/bundle.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = makeContext(rosterBundle());
 const { rules } = ctx.content;
@@ -65,7 +66,7 @@ class Sim {
       const result = step(this.state, i === 0 ? commands : [], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      this.hashes.push(hashState(this.state)); // It refuses a float.
+      noteState(this.state, this.hashes); // It refuses a float.
     }
   }
 
@@ -633,7 +634,7 @@ describe('determinism', () => {
       sim.tick(120);
       return sim;
     };
-    const [one, two] = [run(), run()];
+    const [one, two] = [withHashes(run), withHashes(run)];
     expect(one.armor()).toEqual([['move', 0], [undefined, undefined], ['move', 1]]);
     expect(one.hashes).toEqual(two.hashes);
     expect(one.events).toEqual(two.events);

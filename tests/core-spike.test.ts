@@ -6,7 +6,7 @@ import {
   BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { testContext, testHit, testMove, testMoves } from './helpers/bundle.ts';
 
 const SPIKE = { vx: 40, speedDown: 1500, bounceSpeed: 1400 };

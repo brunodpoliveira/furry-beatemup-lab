@@ -6,7 +6,7 @@ import { bodyScale, createGame, DUMMY, PLAYER, step, type FighterState, type Gam
 import { motionFrame, poseOf } from '../src/shell/anim/animate.ts';
 import type { Sample } from '../src/shell/rig/sampler.ts';
 import type { Joint } from '../src/shell/rig/skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const M = 1 / 10000;

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { EasyPart, Style } from '../src/content/schema.ts';
 import { BUTTON_ORDER, makeContext, PLAYER, type GameEvent } from '../src/core/index.ts';
 import { autoPlays, checkEasy, findScenario, MIN_AUTO_HITS, runScenario, type RosterContent, type SimResult } from '../src/drivers/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const { content } = ctx;

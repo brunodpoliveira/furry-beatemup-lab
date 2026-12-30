@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import { BoxSchema, GrabSchema, HYPER_KINDS, PLANE_BUTTONS, type Box, type ContentBundle, type FighterDef, type Move } from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
-import { loadAndCheckContent } from '../tools/content.ts';
+import { CONTENT_DIR, loadAndCheckContent, loadContext as loadChecked } from '../tools/content.ts';
 import { runMode } from '../tools/planes-data.ts';
 import {
   buffMoves, circleMoves, contactMoves, hyperMoves, hyperReach, leechMoves, lentMoves, mobileMoves, planMoves, rosterMoves, seriesMoves,
   testBundle, testFighter, testHit, testMove, testMoves, testRules,
 } from './helpers/bundle.ts';
+import { loadContext } from './helpers/context.ts';
 
 function problemsOf(overrides: Partial<ContentBundle>): string[] {
   return checkContent({ ...testBundle(overrides) }).problems.map((p) => `${p.file}: ${p.message}`);
@@ -17,6 +18,10 @@ function problemsOf(overrides: Partial<ContentBundle>): string[] {
 function withMove(id: string, change: Parameters<typeof testMove>[0]): ContentBundle['moves'] {
   return testMoves().map((m) => (m.id === id ? { ...m, ...change } : m));
 }
+
+it('the context that the other test files read, with no check, is the checked one', () => {
+  expect(loadContext()).toStrictEqual(loadChecked());
+});
 
 describe('content check', () => {
   it('passes the real content', () => {
@@ -155,8 +160,11 @@ describe('content check', () => {
       }
     });
 
+    // The two modes are done, and the schema refuses the old fields. So this reads the content and the test helper, and no test file.
     it.each(['reach', 'drop'])('stays the same when the data script runs again in the mode %s', (mode) => {
-      expect(runMode(mode, false).at(-1)).toMatch(new RegExp(`^${mode}: 0 of \\d+ files to change$`));
+      const lines = runMode(mode, false, CONTENT_DIR, 'tests', true);
+      expect(lines.at(-1)).toMatch(new RegExp(`^${mode}: 0 of \\d+ files to change$`));
+      expect(lines.some((line) => line.startsWith('moves.json: '))).toBe(true);
     });
   });
 

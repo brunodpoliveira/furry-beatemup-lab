@@ -13,7 +13,7 @@ import { checkStuck, checkTurns, STATUS_CAP } from '../src/drivers/keys.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
 import type { Move } from '../src/content/schema.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const { rules } = ctx.content;

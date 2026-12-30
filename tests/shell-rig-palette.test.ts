@@ -13,7 +13,7 @@ import type { LoadedModel } from '../src/shell/rig/registry.ts';
 import { textureBase, toHsv, type Rgb } from '../src/shell/rig/tones.ts';
 import { outlineMaterial, readSurface, toonMaterial, wearColorSet, type Painted } from '../src/shell/rig/toon.ts';
 import { createView } from '../src/shell/view.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const rgb = (hex: number): Rgb => ({ r: ((hex >> 16) & 255) / 255, g: ((hex >> 8) & 255) / 255, b: (hex & 255) / 255 });
 const grey = (v: number): Rgb => ({ r: v, g: v, b: v });

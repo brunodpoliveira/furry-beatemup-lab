@@ -9,7 +9,7 @@ import {
 import { comboHypers, comboTicks, fullTicks, hypersThatFit, seriesOf, shortForm, withoutParts } from '../src/drivers/combos.ts';
 import { checkRange, checkTraining, checkTrainingKeys, findScenario, measureMoves, runScenario, type SimResult } from '../src/drivers/index.ts';
 import { STATUS_CAP } from '../src/drivers/keys.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { contactBundle, contactMoves, hyperBundle, hyperReach, seriesBundle, seriesMoves, testBundle, testMove, testMoves } from './helpers/bundle.ts';
 
 const START_X = 40000;

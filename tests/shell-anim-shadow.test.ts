@@ -12,7 +12,7 @@ import { AIR_DASH, AIR_DASH_BACK, STATUS_CLIPS } from '../src/shell/anim/statuse
 import { buttonBit } from '../src/shell/input.ts';
 import type { Sample } from '../src/shell/rig/sampler.ts';
 import type { Joint } from '../src/shell/rig/skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const M = 1 / 10000;

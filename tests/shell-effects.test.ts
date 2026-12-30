@@ -18,8 +18,8 @@ import {
 } from '../src/shell/look/fx-shapes.ts';
 import { hyperTone, luminance, PATTERN_TONES, patternTones, shownHue } from '../src/shell/look/hyper-back.ts';
 import { createView, type View } from '../src/shell/view.ts';
-import { loadContext } from '../tools/content.ts';
-import { corners, flashPart, inside, rgbOf, SMALL_PART } from './helpers/flash-limit.ts';
+import { loadContext } from './helpers/context.ts';
+import { corners, edgesAt, flashPart, inside, insideRow, rgbOf, SMALL_PART } from './helpers/flash-limit.ts';
 
 const ctx = loadContext();
 const KINDS: readonly FxKind[] = ['hit', 'guarded', 'dust'];
@@ -418,41 +418,39 @@ describe('the flash limit (rule L17)', () => {
         return { light: luminance(rgbOf(p.color)), points, left, right, low, high: low + height };
       }));
     const FREEZE = 30;
-    const lights = new Map<string, number>();
     /** The light at a point in the freeze: the ring over the rays. */
     const freezeLight = (x: number, y: number, tick: number): number => {
-      const key = `${x} ${y} ${tick}`;
       const [px, py] = [(x - center.x) * half, (y - center.y) * half];
-      const light = lights.get(key)
-        ?? ring[tick / 2]?.find((p) => px >= p.left && px <= p.right && py >= p.low && py <= p.high && inside(p.points, px, py))?.light
+      return ring[tick / 2]?.find((p) => px >= p.left && px <= p.right && py >= p.low && py <= p.high && inside(p.points, px, py))?.light
         ?? tones[hyperTone('rays', { x, y }, tick, center, 1)] ?? 0;
-      lights.set(key, light);
-      return light;
     };
     // The dark room of now, and a pale stage. The shortest hyper (a grab that misses) and a long one. The lines start at each part of their round.
     const cases = [0.01, 0.6].flatMap((stage) => [48, 88].flatMap((acts) => [0, 16, 32, 48, 64, 80].map((clock) => ({ stage, acts, clock }))));
-    const flickers = cases.map(({ stage, acts, clock }) => {
-      let [bad, all] = [0, 0];
-      for (let x = -1.75; x <= 1.75; x += 0.07) {
-        for (let y = -0.97; y < 1; y += 0.07) {
+    const bad = cases.map(() => 0);
+    let all = 0;
+    for (let x = -1.75; x <= 1.75; x += 0.07) {
+      for (let y = -0.97; y < 1; y += 0.07) {
+        // The cases share the light of a point: the freeze is the same in each one, and the lines depend only on the sum of clock and tick.
+        const freeze = Array.from({ length: FREEZE / 2 }, (_, d) => freezeLight(x, y, 2 * d));
+        const lines: number[] = [];
+        cases.forEach(({ stage, acts, clock }, c) => {
           let [last, way] = [stage, 0];
           const turns: number[] = [];
           for (let tick = 0; tick <= FREEZE + acts; tick += 2) {
             let light = stage;
-            if (tick < FREEZE) {
-              light = freezeLight(x, y, tick);
-            } else if (tick < FREEZE + acts) light = tones[hyperTone('lines', { x, y }, clock + tick, center, 1)] ?? 0;
+            if (tick < FREEZE) light = freeze[tick / 2] ?? 0;
+            else if (tick < FREEZE + acts) light = lines[clock + tick] ??= tones[hyperTone('lines', { x, y }, clock + tick, center, 1)] ?? 0;
             if (Math.abs(light - last) < 0.1) continue;
             const now = Math.sign(light - last);
             if (now !== way) turns.push(tick);
             [last, way] = [light, now];
           }
-          all++;
-          if (turns.some((at, i) => (turns[i + 3] ?? Infinity) - at < 60)) bad++;
-        }
+          if (turns.some((at, i) => (turns[i + 3] ?? Infinity) - at < 60)) bad[c]! += 1;
+        });
+        all++;
       }
-      return { stage, acts, clock, part: bad / all };
-    });
+    }
+    const flickers = cases.map((c, i) => ({ ...c, part: bad[i]! / all }));
     expect(flickers.filter(({ part }) => part >= SMALL_PART)).toEqual([]);
   });
 
@@ -594,11 +592,13 @@ describe('the arc and the dust of a plane change', () => {
   /** The part of the 4:3 picture that the parts cover. */
   function covered(parts: readonly FxPart[], height: number): number {
     const STEP = 0.04;
-    const shapes = parts.map((p) => ({ points: corners(p), ...bounds([p]) }));
+    const shapes = parts.map((p) => ({ points: corners(p) }));
     let count = 0;
-    for (let x = (-height * 2) / 3; x < (height * 2) / 3; x += STEP) {
-      const near = shapes.filter((s) => x >= s.left && x <= s.right);
-      if (near.length > 0) for (let y = -height / 2; y < height / 2; y += STEP) if (near.some((s) => inside(s.points, x, y))) count++;
+    for (let y = -height / 2; y < height / 2; y += STEP) {
+      // The edges of each shape on this row: a point is in the shape when an odd number of them is at its right side.
+      const rows = shapes.map((s) => edgesAt(s.points, y)).filter((edges) => edges.length > 0);
+      if (rows.length === 0) continue;
+      for (let x = (-height * 2) / 3; x < (height * 2) / 3; x += STEP) if (rows.some((edges) => insideRow(edges, x))) count++;
     }
     return (count * STEP * STEP) / (height ** 2 * (4 / 3));
   }

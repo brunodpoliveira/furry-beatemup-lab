@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { replayArcade, rosterOf, runArcade, type ArcadeContext, type ArcadeRun } from '../src/arcade/index.ts';
 import { arcadeChoice, cmdArcade, loadArcadeContext, runArcadeAndRecord } from '../tools/arcade.ts';
-import { main } from '../tools/fb.ts';
+import { GOLDEN_FILE, GOLDEN_SEEDS, main } from '../tools/fb.ts';
 import { readSummary } from '../tools/lib/runfolder.ts';
+import * as golden from './helpers/golden.ts';
 
 const full = loadArcadeContext();
 /** The real data with a game of 5 seconds, so a test is fast. */
@@ -28,6 +29,10 @@ async function quiet(args: string[]): Promise<{ code: number; text: string }> {
     log.mockRestore();
   }
 }
+
+it('the golden hashes of `fb hashes` have the place and the seeds that the tests read', () => {
+  expect({ file: golden.GOLDEN_FILE, seeds: golden.GOLDEN_SEEDS }).toEqual({ file: GOLDEN_FILE, seeds: GOLDEN_SEEDS });
+});
 
 describe('the options', () => {
   it('have two games, and no coin mode and no fighter, as the default', () => {

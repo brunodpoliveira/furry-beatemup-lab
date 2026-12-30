@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { Button, ContentBundle, Move } from '../src/content/schema.ts';
 import {
-  applyHit, BUTTON_ORDER, createGame, createRng, DUMMY, hashState, inputCommand, makeContext, nextInt, PLAYER, pushBox, step,
+  applyHit, BUTTON_ORDER, createGame, createRng, DUMMY, inputCommand, makeContext, nextInt, PLAYER, pushBox, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { buffBundle, rosterMoves, testBundle, testFighter, testHit, testMove } from './helpers/bundle.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const AIR_DASH = { speed: 1100, backSpeed: 950, ticks: 9, max: 2 };
 const ctx = makeContext(buffBundle());
@@ -68,7 +69,7 @@ class Sim {
       const result = step(this.state, i === 0 ? commands : [], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      this.hashes.push(hashState(this.state)); // It refuses a float.
+      noteState(this.state, this.hashes); // It refuses a float.
     }
   }
 
@@ -974,7 +975,7 @@ describe('determinism', () => {
       sim.tick(120);
       return sim;
     };
-    const [one, two] = [run(), run()];
+    const [one, two] = [withHashes(run), withHashes(run)];
     expect(one.all('buff_started').map((e) => e.detail.moveId)).toEqual(['b-fang', 'b-focus', 'b-soar']);
     expect(one.ends()).toEqual(['replaced', 'replaced', 'input']);
     expect(one.hashes).toEqual(two.hashes);

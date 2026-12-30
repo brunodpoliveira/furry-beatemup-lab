@@ -3,10 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Button, ContentBundle } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type Facing, type FighterState, type GameConfig, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { circleBundle, hyperBundle, planBundle, testBundle } from './helpers/bundle.ts';
+import { refuseFloats } from './helpers/state-check.ts';
 
 const START = 4;
 
@@ -54,7 +55,7 @@ class Sim {
     const result = step(this.state, commands, this.ctx);
     this.state = result.state;
     this.events.push(...result.events);
-    hashState(this.state); // It refuses a float.
+    refuseFloats(this.state); // It refuses a float.
     return this;
   }
 

@@ -1,16 +1,15 @@
 // The structural driver of the training room and the check of its scenario (milestone M2).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '../src/core/index.ts';
 import { checkTraining, findScenario, runScenario, type SimResult } from '../src/drivers/index.ts';
-import { loadContext } from '../tools/content.ts';
-import { GOLDEN_FILE, GOLDEN_SEEDS } from '../tools/fb.ts';
+import { loadContext } from './helpers/context.ts';
+import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
 
 const ctx = loadContext();
 const scenario = findScenario('training');
 const moves = ctx.movesByStyle.get('brawler') ?? [];
 const run = (seed: number): SimResult => runScenario(scenario, seed, { ctx });
-const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+const stored = storedHashes();
 
 const memo = new Map<number, SimResult>();
 /** Each seed runs one time, and the tests read the result. */

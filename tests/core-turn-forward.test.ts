@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { PLANE_BUTTONS, type Button, type Motion, type Move } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, flightOf, hashState, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, flightOf, PLAYER, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type InputSample, type Sign,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = loadContext();
 const { rules } = ctx.content;
@@ -59,7 +60,7 @@ class Sim {
     const result = step(this.state, commands, ctx);
     this.state = result.state;
     this.events.push(...result.events);
-    this.hashes.push(hashState(this.state));
+    noteState(this.state, this.hashes);
     return result.events;
   }
 
@@ -399,7 +400,7 @@ describe('determinism', () => {
     const [styleId, moveId, move] = RISES[0]!;
     const run = (): Sim => new Sim(styleId).hold(BEHIND).hold(REST).hold(BEHIND, [], HOLD).hold(AHEAD).hold(DOWN)
       .hold([1, 1], move.input.buttons).hold(REST, [], 60);
-    const [one, two] = [run(), run()];
+    const [one, two] = [withHashes(run), withHashes(run)];
     expect(one.started).toEqual([moveId]);
     expect(one.turns).toEqual([-1, 1]);
     expect(one.hashes).toEqual(two.hashes);

@@ -1,5 +1,4 @@
 // The real-input driver of the training room and the check of its scenario (milestone M4).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   createGame, hashState, isActiveFrame, PLAYER, step,
@@ -11,13 +10,13 @@ import {
   trainingKeyCommand, type Driver, type KeyFrame, type SimResult,
 } from '../src/drivers/index.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
-import { loadContext } from '../tools/content.ts';
-import { GOLDEN_FILE, GOLDEN_SEEDS } from '../tools/fb.ts';
+import { loadContext } from './helpers/context.ts';
+import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
 
 const ctx = loadContext();
 const scenario = findScenario('training-keys');
 const moves = ctx.movesByStyle.get('brawler') ?? [];
-const stored = JSON.parse(readFileSync(GOLDEN_FILE, 'utf8')) as Record<string, string>;
+const stored = storedHashes();
 
 interface Watched {
   readonly result: SimResult;

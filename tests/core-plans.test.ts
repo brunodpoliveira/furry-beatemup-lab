@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import type { Button, Grab, Move } from '../src/content/schema.ts';
 import { hasBody, holdOf } from '../src/core/context.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, overlap, PLAYER, pushBox, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, overlap, PLAYER, pushBox, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { planBundle } from './helpers/bundle.ts';
+import { refuseFloats } from './helpers/state-check.ts';
 
 const ctx = makeContext(planBundle());
 const { rules } = ctx.content;
@@ -64,7 +65,7 @@ class Sim {
       const result = step(this.state, i === 0 ? commands : [], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      hashState(this.state); // It refuses a float.
+      refuseFloats(this.state); // It refuses a float.
     }
   }
 

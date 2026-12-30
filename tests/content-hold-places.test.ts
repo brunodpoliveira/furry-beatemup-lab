@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FighterDef, Move } from '../src/content/schema.ts';
 import { createGame, DUMMY, hurtBox, PLAYER, step, type FighterState, type GameState } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const { fighters, moves, styles } = ctx.content;

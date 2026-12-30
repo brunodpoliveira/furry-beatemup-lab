@@ -1,15 +1,17 @@
 // The proof tests of the core review of 2026-12-28 (task 0620), its two note tests, and its random test with invariants.
 // Each test name starts with the number of its finding. The rules are in docs/GDD.md, section 7, and docs/CONTRACT.md, section 3.
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { Button, ContentBundle, Grab, Move } from '../src/content/schema.ts';
 import { holdOf } from '../src/core/context.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, pushBox, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, pushBox, step,
   type Command, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 import { planBundle } from './helpers/bundle.ts';
+import { refuseFloats } from './helpers/state-check.ts';
 
 type Place = 0 | 1;
 interface Held { x: Sign; z: Sign; buttons: readonly Button[] }
@@ -507,16 +509,16 @@ function* randomInputs(rand: () => number, me: () => FighterState, opp: () => Fi
 
 /** A character with the ids of the other place, to compare a run and its swap run. */
 function swapped(f: FighterState): FighterState {
-  const copy = structuredClone(f);
   const other = (id: number): number => (id < 0 ? id : 1 - id);
-  Object.assign(copy, { id: other(f.id), heldBy: other(f.heldBy), bounceBy: other(f.bounceBy) });
-  copy.move?.hitLog.forEach((l) => { l.target = other(l.target); });
-  return copy;
+  return {
+    ...f, id: other(f.id), heldBy: other(f.heldBy), bounceBy: other(f.bounceBy),
+    move: f.move && { ...f.move, hitLog: f.move.hitLog.map((l) => ({ ...l, target: other(l.target) })) },
+  };
 }
 
 /** The fields of a character that are not the same in its swap run. */
 function differences(here: FighterState, there: FighterState): string[] {
-  if (JSON.stringify(here) === JSON.stringify(there)) return [];
+  if (isDeepStrictEqual(here, there)) return [];
   return (Object.keys(here) as (keyof FighterState)[])
     .map((key) => [key, JSON.stringify(here[key]), JSON.stringify(there[key])] as const)
     .filter(([, a, b]) => a !== b)
@@ -527,7 +529,7 @@ function differences(here: FighterState, there: FighterState): string[] {
 function brokenRules(state: GameState, before: GameState, events: readonly GameEvent[], thrownFor: number[]): string[] {
   const { rules } = real.content;
   const found: string[] = [];
-  hashState(state); // It refuses a float.
+  refuseFloats(state); // It refuses a float.
   for (const f of state.fighters) {
     const need = (ok: boolean, what: string): void => {
       if (!ok) found.push(`f${f.id} (${f.fighterId}): ${what}`);

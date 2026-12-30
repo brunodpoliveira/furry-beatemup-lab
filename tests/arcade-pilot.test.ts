@@ -7,7 +7,7 @@ import {
 } from '../src/arcade/index.ts';
 import { PLAYER, stableStringify, type Command, type GameEvent } from '../src/core/index.ts';
 import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const core = loadContext();
 const checked = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), core.content);

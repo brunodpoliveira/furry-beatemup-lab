@@ -1,60 +1,11 @@
 // The state copy of `step` (`snapshot` in src/core/game.ts): it is equal to the state, and it shares nothing with it.
+// tests/drivers-planes.test.ts checks the copy of the state of each tick of each scenario, because it runs each one.
 import { describe, expect, it } from 'vitest';
 import { createGame, DUMMY, PLAYER, snapshot, type GameState } from '../src/core/index.ts';
-import { runScenario, SCENARIOS, type Driver, type Scenario } from '../src/drivers/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { copyFault, isDeepCopy } from './helpers/copy-check.ts';
 
 const ctx = loadContext();
-
-/**
- * The first fault of a copy against its source, or '' for a good copy.
- * A good copy has the same fields and the same values, and each object and each array in it is a new one.
- */
-function copyFault(source: unknown, copy: unknown, path = '$'): string {
-  if (source === null || typeof source !== 'object') {
-    return Object.is(source, copy) ? '' : `${path}: the copy has ${String(copy)}, the state has ${String(source)}`;
-  }
-  if (copy === null || typeof copy !== 'object') return `${path}: the copy has ${String(copy)}, the state has an object`;
-  if (source === copy) return `${path}: the copy shares this object with the state`;
-  if (Array.isArray(source) || Array.isArray(copy)) {
-    if (!Array.isArray(source) || !Array.isArray(copy)) return `${path}: only one of the two is an array`;
-    if (source.length !== copy.length) return `${path}: the copy has ${copy.length} items, the state has ${source.length}`;
-    for (let i = 0; i < source.length; i++) {
-      const fault = copyFault(source[i], copy[i], `${path}[${i}]`);
-      if (fault) return fault;
-    }
-    return '';
-  }
-  const a = source as Record<string, unknown>;
-  const b = copy as Record<string, unknown>;
-  const keys = Object.keys(a);
-  for (const key of keys) {
-    if (!Object.hasOwn(b, key)) return `${path}.${key}: the copy does not have this field`;
-    const fault = copyFault(a[key], b[key], `${path}.${key}`);
-    if (fault) return fault;
-  }
-  const extra = Object.keys(b).find((key) => !Object.hasOwn(a, key));
-  return extra === undefined ? '' : `${path}.${extra}: only the copy has this field`;
-}
-
-/** The same check as `copyFault` without the text of the fault. A run with many ticks uses it, because it is fast. */
-function isDeepCopy(source: unknown, copy: unknown): boolean {
-  if (source === null || typeof source !== 'object') return Object.is(source, copy);
-  if (copy === null || typeof copy !== 'object' || source === copy) return false;
-  if (Array.isArray(source) || Array.isArray(copy)) {
-    if (!Array.isArray(source) || !Array.isArray(copy) || source.length !== copy.length) return false;
-    for (let i = 0; i < source.length; i++) if (!isDeepCopy(source[i], copy[i])) return false;
-    return true;
-  }
-  const a = source as Record<string, unknown>;
-  const b = copy as Record<string, unknown>;
-  let fields = 0;
-  for (const key in a) {
-    fields += 1;
-    if (!Object.hasOwn(b, key) || !isDeepCopy(a[key], b[key])) return false;
-  }
-  return Object.keys(b).length === fields;
-}
 
 /** The paths of each empty array and each null in a value. */
 function emptyParts(value: unknown, path = '$'): string[] {
@@ -84,24 +35,6 @@ function fullState(): GameState {
   state.projectiles = [{ id: 1, owner: PLAYER, moveId: 'fireball', pos: { x: 100, y: 200, z: 300 }, facing: 1, ticksLeft: 40 }];
   state.beams = [{ id: 2, owner: PLAYER, moveId: 'beam', ticksLeft: 30, nextHitIn: 4 }];
   return state;
-}
-
-/** The same scenario with a driver that checks the copy of the state of each tick. */
-function watched(scenario: Scenario, seen: { ticks: number; fault: string }): Scenario {
-  const wrap = (inner: Driver): Driver => ({
-    name: inner.name,
-    structural: inner.structural,
-    commands(state, stepCtx, assists) {
-      seen.ticks += 1;
-      if (!seen.fault) {
-        const copy = snapshot(state);
-        if (!isDeepCopy(state, copy)) seen.fault = `tick ${state.tick}: ${copyFault(state, copy) || 'the fast check and the check with text do not agree'}`;
-      }
-      return inner.commands(state, stepCtx, assists);
-    },
-  });
-  const make = scenario.makeDriver;
-  return { ...scenario, driver: wrap(scenario.driver), ...(make ? { makeDriver: (seed: number) => wrap(make(seed)) } : {}) };
 }
 
 describe('the check of a copy', () => {
@@ -169,14 +102,4 @@ describe('snapshot', () => {
     state.training.dummyMode = 'jump';
     expect(copy).toEqual(before);
   });
-
-  // Each scenario of the game is here, so a new part of the state that a scenario uses is in this check too.
-  for (const scenario of SCENARIOS) {
-    it(`copies the state of each tick of the scenario ${scenario.name}`, () => {
-      const seen = { ticks: 0, fault: '' };
-      runScenario(watched(scenario, seen), 1, { ctx });
-      expect(seen.fault).toBe('');
-      expect(seen.ticks).toBe(scenario.ticks);
-    });
-  }
 });

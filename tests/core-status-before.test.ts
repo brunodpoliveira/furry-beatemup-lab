@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createGame, DUMMY, PLAYER, setStatus, step, type Command, type FighterState, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const playerOf = (s: GameState): FighterState => s.fighters[PLAYER]!;

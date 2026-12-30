@@ -8,7 +8,7 @@ import {
   type Facing, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
 import { hitSpans } from '../src/drivers/reach.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const { fighters, rules, styles } = ctx.content;

@@ -3,10 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Button, Motion, Move } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, PLAYER, step,
   type Command, type FighterState, type GameState, type Sign,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = loadContext();
 const { circleStepTicks, motionStepTicks } = ctx.content.rules.input;
@@ -47,7 +48,7 @@ class Sim {
     for (let i = 0; i < ticks; i++) {
       const result = step(this.state, i === 0 ? [command] : [], ctx);
       this.state = result.state;
-      this.hashes.push(hashState(this.state));
+      noteState(this.state, this.hashes);
       for (const e of result.events) {
         if (e.name === 'move_started' && e.detail.fighter === PLAYER) this.started.push(String(e.detail.moveId));
       }
@@ -156,7 +157,7 @@ describe('determinism', () => {
       sim.hold([0, 0], [], 60);
       return sim;
     };
-    const [one, two] = [run(), run()];
+    const [one, two] = [withHashes(run), withHashes(run)];
     expect(one.started).toEqual([moveId]);
     expect(one.hashes).toEqual(two.hashes);
   });

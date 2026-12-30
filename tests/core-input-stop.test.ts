@@ -3,10 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Button, CancelTarget, Move } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, pushBox, step,
+  BUTTON_ORDER, createGame, DUMMY, PLAYER, pushBox, step,
   type Command, type FighterState, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = loadContext();
 const { rules } = ctx.content;
@@ -81,7 +82,7 @@ class Sim {
       const result = step(this.state, commands, ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      this.hashes.push(hashState(this.state)); // It refuses a float.
+      noteState(this.state, this.hashes); // It refuses a float.
     }
     return this;
   }
@@ -213,7 +214,7 @@ describe('a freeze and no stop', () => {
     const chain = (): Sim => near([press(HEAVY, 0), ...special(SPECIAL, hit + 2)]);
     const frozen = (): Sim => freeze([press(LIGHT, 1)]).sim;
     for (const run of [chain, frozen]) {
-      const [one, two] = [run(), run()];
+      const [one, two] = [withHashes(run), withHashes(run)];
       expect(one.at(PLAYER).input.stopTicks).toBeGreaterThan(0);
       expect(one.hashes).toEqual(two.hashes);
       expect(one.events).toEqual(two.events);

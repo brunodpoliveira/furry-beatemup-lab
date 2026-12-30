@@ -17,7 +17,7 @@ import { BEAM_BANDS, beamParts } from '../src/shell/look/beam.ts';
 import { FX_WHITE, shotParts, type FxPart } from '../src/shell/look/fx-shapes.ts';
 import type { LoadedModel } from '../src/shell/rig/registry.ts';
 import { createView, type View } from '../src/shell/view.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
 const M = 1 / 10000;

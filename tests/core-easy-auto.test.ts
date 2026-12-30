@@ -4,10 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { PLANE_BUTTONS, type Button, type CancelCause, type Move, type Style } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, pushBox, step,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, pushBox, step,
   type Command, type FighterState, type GameEvent, type GameState, type InputMode, type StepContext,
 } from '../src/core/index.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = loadContext();
 const { rules, styles, fighters } = ctx.content;
@@ -59,7 +60,7 @@ class Sim {
     const result = step(this.state, commands, this.context);
     this.state = result.state;
     this.events.push(...result.events);
-    this.hashes.push(hashState(this.state));
+    noteState(this.state, this.hashes);
   }
 
   tick(count = 1): void {
@@ -155,9 +156,10 @@ describe('repeated presses of lp', () => {
   });
 
   it('give the same hash on each tick of two runs', () => {
-    const first = playLists('fox');
+    const run = (): Sim => playLists('fox');
+    const first = withHashes(run);
     expect(first.autoSteps().length).toBeGreaterThan(5);
-    expect(playLists('fox').hashes).toEqual(first.hashes);
+    expect(withHashes(run).hashes).toEqual(first.hashes);
   });
 });
 

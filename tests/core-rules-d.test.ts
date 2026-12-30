@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
 import type { Button, ContentBundle, Move } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, createRng, DUMMY, hashState, inputCommand, makeContext, nextInt, PLAYER, step,
+  BUTTON_ORDER, createGame, createRng, DUMMY, inputCommand, makeContext, nextInt, PLAYER, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { leechBundle, testFighter, testHit } from './helpers/bundle.ts';
+import { noteState, withHashes } from './helpers/state-check.ts';
 
 const ctx = makeContext(leechBundle());
 const { rules } = ctx.content;
@@ -61,7 +62,7 @@ class Sim {
       const result = step(this.state, i === 0 ? commands : [], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      this.hashes.push(hashState(this.state)); // It refuses a float.
+      noteState(this.state, this.hashes); // It refuses a float.
     }
   }
 
@@ -739,7 +740,7 @@ describe('determinism', () => {
       sim.tick(120);
       return sim;
     };
-    const [one, two] = [run(), run()];
+    const [one, two] = [withHashes(run), withHashes(run)];
     expect(one.all('drained').length).toBe(4);
     expect(one.all('move_started').map((e) => e.detail.moveId)).toEqual(['d-gorge', 'w-light', 'l-shot']);
     expect(one.hashes).toEqual(two.hashes);

@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Button } from '../src/content/schema.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, flightOf, freshPresses, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, flightOf, freshPresses, makeContext, PLAYER, step,
   type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { buffBundle, circleBundle, testContext } from './helpers/bundle.ts';
+import { refuseFloats } from './helpers/state-check.ts';
 
 const ctx = testContext();
 const { input, movement } = ctx.content.rules;
@@ -42,7 +43,7 @@ class Sim {
       const result = step(this.state, [{ kind: 'input', fighter: PLAYER, x, z, buttons: mask(buttons) }], this.ctx);
       this.state = result.state;
       this.events.push(...result.events);
-      hashState(this.state); // It refuses a float.
+      refuseFloats(this.state); // It refuses a float.
     }
     return this;
   }

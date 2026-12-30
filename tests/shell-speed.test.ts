@@ -6,7 +6,7 @@ import { checkArcade, SPEEDS } from '../src/arcade/index.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { MAX_TICKS_PER_FRAME, ticksDue } from '../src/shell/loop.ts';
 import { frameTicks, nextSpeed, speedStatus } from '../src/shell/speed.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 const { value: data } = checkArcade(JSON.parse(readFileSync('content/arcade.json', 'utf8')), loadContext().content);
 if (!data) throw new Error('content/arcade.json is DIRTY');

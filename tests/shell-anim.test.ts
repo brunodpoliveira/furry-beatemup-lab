@@ -36,7 +36,7 @@ import { sampleSlime } from '../src/shell/rig/slime-sampler.ts';
 import { TENTACLE_STAND } from '../src/shell/rig/tentacle-poses.ts';
 import { sampleTentacle } from '../src/shell/rig/tentacle-sampler.ts';
 import { CHAIN_NAMES } from '../src/shell/rig/tentacle-skeleton.ts';
-import { loadContext } from '../tools/content.ts';
+import { loadContext } from './helpers/context.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
 const STYLES_WITH_CLIPS = ['brawler', 'bruiser', 'grappler', 'feral', 'ooze', 'tendril', 'shadow', 'beamtech', 'leech'] as const;

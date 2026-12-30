@@ -1,40 +1,88 @@
 // The lint scans of the pure shell modules. They are in one file, because each `ESLint` object loads the parser and the config again.
 // One object serves each rule set. The comment over each suite names the test file of its modules.
 import { ESLint, type Linter } from 'eslint';
-import { readdirSync } from 'node:fs';
-import { relative } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
-type Scan = (files: readonly string[]) => Promise<ESLint.LintResult[]>;
+interface Bans {
+  /** The names that no module can use as a global. */
+  readonly globals: readonly string[];
+  /** True: no import of three. */
+  readonly three?: true;
+  /** True: no `Math.random`. */
+  readonly random?: true;
+}
+interface Scan {
+  (files: readonly string[]): Promise<ESLint.LintResult[]>;
+  /** The scan of one text, as if it were a file. */
+  text(code: string): Promise<ESLint.LintResult>;
+}
 
-/** A scan with one rule set. Two suites can name the same file: it runs one time, and both read its result. */
-function scanWith(rules: Linter.RulesRecord): Scan {
-  const eslint = new ESLint({ cwd: process.cwd(), overrideConfig: { rules } });
-  const known = new Map<string, ESLint.LintResult>();
-  return async (files) => {
-    const left = files.filter((file) => !known.has(file));
-    if (left.length > 0) for (const result of await eslint.lintFiles(left)) known.set(relative(process.cwd(), result.filePath), result);
-    return files.map((file) => known.get(file)).filter((result) => result !== undefined);
+/**
+ * A scan with one rule set. Two suites can name the same file: it runs one time, and both read its result.
+ * It loads the parser and these rules only. The step `lint` of `pnpm verify` checks each file with the rules of the project.
+ *
+ * The parse of a file with key poses is slow. Each rule of the set looks for a word: the name of a global, `random`, or a path with
+ * `three` right after a quote or a slash. So a text with none of these words cannot break a rule, and ESLint does not read it.
+ * A word can also hide behind an escape (`\u` or `\x`), so ESLint reads a text with an escape too.
+ */
+function scanWith({ globals, three, random }: Bans): Scan {
+  const rules: Linter.RulesRecord = {
+    'no-restricted-globals': ['error', ...globals],
+    ...(three ? { 'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }] } : {}),
+    ...(random ? { 'no-restricted-properties': ['error', { object: 'Math', property: 'random' }] } : {}),
   };
+  const eslint = new ESLint({
+    cwd: process.cwd(), overrideConfigFile: true,
+    overrideConfig: { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, linterOptions: { reportUnusedDisableDirectives: 'off' }, rules },
+  });
+  const suspect = new RegExp(`\\b(?:${[...globals, ...(random ? ['random'] : [])].join('|')})\\b|\\\\[ux]${three ? '|[\'"`/]three' : ''}`);
+  const scanText = async (code: string, filePath: string): Promise<ESLint.LintResult> => {
+    const clean = { filePath, messages: [], suppressedMessages: [], errorCount: 0, fatalErrorCount: 0, warningCount: 0, fixableErrorCount: 0, fixableWarningCount: 0, usedDeprecatedRules: [] };
+    if (!suspect.test(code)) return clean;
+    const [result] = await eslint.lintText(code, { filePath });
+    if (!result) throw new Error(`no result for ${filePath}`);
+    return result;
+  };
+  const known = new Map<string, Promise<ESLint.LintResult>>();
+  const scan = (files: readonly string[]): Promise<ESLint.LintResult[]> => Promise.all(files.map((file) => {
+    const result = known.get(file) ?? scanText(readFileSync(file, 'utf8'), file);
+    known.set(file, result);
+    return result;
+  }));
+  return Object.assign(scan, { text: (code: string) => scanText(code, 'src/shell/bad.ts') });
 }
 
 /** No Three.js, no DOM and no clock. */
-const scanPure = scanWith({
-  'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-  'no-restricted-globals': ['error', 'window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'],
-});
+const PURE: Bans = { three: true, globals: ['window', 'document', 'performance', 'fetch', 'Date', 'requestAnimationFrame'] };
+const scanPure = scanWith(PURE);
 
 /** The same with no timer and no random source. */
-const scanStrict = scanWith({
-  'no-restricted-imports': ['error', { patterns: ['three', 'three/*'] }],
-  'no-restricted-globals': ['error', 'window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
-  'no-restricted-properties': ['error', { object: 'Math', property: 'random' }],
-});
+const STRICT: Bans = {
+  three: true, random: true, globals: ['window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
+};
+const scanStrict = scanWith(STRICT);
 
 /** The rule set of the sound cues: no audio node too. */
-const scanSound = scanWith({
-  'no-restricted-globals': ['error', 'window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'AudioContext', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
-  'no-restricted-properties': ['error', { object: 'Math', property: 'random' }],
+const SOUND: Bans = {
+  random: true, globals: ['window', 'document', 'navigator', 'performance', 'fetch', 'Date', 'AudioContext', 'requestAnimationFrame', 'setTimeout', 'setInterval'],
+};
+const scanSound = scanWith(SOUND);
+
+describe('the scans', () => {
+  it.each([['pure', PURE, scanPure], ['strict', STRICT, scanStrict], ['sound', SOUND, scanSound]] as const)('%s: find each thing that the rule set refuses', async (_, bans, scan) => {
+    const bad: [code: string, rule: string][] = bans.globals.map((name) => [`export const x = ${name};\n`, 'no-restricted-globals']);
+    // The word hides behind an escape.
+    bad.push(['export const x = \\u0064ocument;\n', 'no-restricted-globals']);
+    if (bans.random) bad.push(['export const x = Math.random();\n', 'no-restricted-properties'], ["export const x = Math['random']();\n", 'no-restricted-properties']);
+    if (bans.three) {
+      for (const path of ['three', 'three/addons/loaders/GLTFLoader.js', '../three/x.ts']) bad.push([`import { x } from '${path}';\nexport const y = x;\n`, 'no-restricted-imports']);
+      bad.push(['export * from "three";\n', 'no-restricted-imports']);
+    }
+    for (const [code, rule] of bad) expect((await scan.text(code)).messages.map((m) => m.ruleId), code).toEqual([rule]);
+    expect((await scan.text('export const windows: number = 1; // three planes\n')).messages).toEqual([]);
+  });
 });
 
 // shell-anim.test.ts
