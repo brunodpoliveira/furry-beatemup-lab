@@ -1,8 +1,8 @@
 // The move list of the training room (GDD, section 10), with the real content. No DOM: only the pure parts.
 
 import { describe, expect, it } from 'vitest';
-import { createGame, PLAYER, type GameState, type InputMode } from '../src/core/index.ts';
-import type { MoveGroup } from '../src/content/schema.ts';
+import { createGame, makeContext, PLAYER, type GameState, type InputMode, type StepContext } from '../src/core/index.ts';
+import type { EasySlot, MoveGroup } from '../src/content/schema.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { inputText, layoutNames, moveList, PAD_NAMES, type MoveKind, type MoveRow } from '../src/shell/move-list.ts';
 import { COLUMN_LETTERS, nextView, panelModel, type PanelModel, type PanelView } from '../src/shell/move-panel.ts';
@@ -13,8 +13,8 @@ const styles = ctx.content.styles.map((s) => s.id);
 const ARROWS = layoutNames(LAYOUTS.arrows);
 const CLASSIC = layoutNames(LAYOUTS.classic);
 
-function rowOf(styleId: string, name: string): MoveRow {
-  const row = moveList(styleId, ctx).find((r) => r.name === name);
+function rowOf(styleId: string, name: string, on = ctx): MoveRow {
+  const row = moveList(styleId, on).find((r) => r.name === name);
   if (!row) throw new Error(`no row "${name}" in ${styleId}`);
   return row;
 }
@@ -26,8 +26,8 @@ function room(playerFighter: string, facing: 1 | -1 = 1, playerInputMode: InputM
   return state;
 }
 
-function panel(view: PanelView, state: GameState, names = ARROWS): PanelModel {
-  const model = panelModel(view, state, ctx, names);
+function panel(view: PanelView, state: GameState, names = ARROWS, on = ctx): PanelModel {
+  const model = panelModel(view, state, on, names);
   if (!model) throw new Error('no panel');
   return model;
 }
@@ -105,7 +105,7 @@ describe('moveList', () => {
 
 describe('the easy input of a row', () => {
   it.each(ctx.content.styles)('$id: each family that the table names has its slot and its chord, and no other row has one', ({ id, easy }) => {
-    const entries = [easy?.ground, easy?.air].flatMap((part) => (['special', 'hyper'] as const).flatMap((chord) =>
+    const entries = [easy?.ground, easy?.air].flatMap((part) => (['special', 'special2', 'hyper'] as const).flatMap((chord) =>
       Object.entries(part?.[chord] ?? {}).map(([slot, moveId]) => ({ name: ctx.moveById.get(moveId ?? '')?.name, slot, chord }))));
     const rows = moveList(id, ctx).flatMap((r) => (r.easy ? [{ name: r.name, slot: r.easy.slot, chord: r.easy.chord }] : []));
     const sorted = (list: readonly object[]): string[] => list.map((e) => JSON.stringify(e)).sort();
@@ -124,6 +124,35 @@ describe('the easy input of a row', () => {
     expect(text('Rising fang', -1)).toBe('↑ S+D');
     expect(text('Fox fire', 1, CLASSIC)).toBe('I+O');
     expect(text('Fox fire', 1, PAD_NAMES)).toBe('Y+LT');
+  });
+});
+
+describe('the third chord, in a copy with one family of the brawler in `special2`', () => {
+  /** The family of the slot `down` of `special` goes to this slot of `special2`. */
+  function withThird(slot: EasySlot): StepContext {
+    const styles = ctx.content.styles.map((style) => {
+      if (style.id !== 'brawler' || !style.easy) return style;
+      const { down, ...special } = style.easy.ground.special;
+      return { ...style, easy: { ...style.easy, ground: { ...style.easy.ground, special, special2: { [slot]: down } } } };
+    });
+    return makeContext({ ...ctx.content, styles });
+  }
+  const easyOf = (on: StepContext, facing: 1 | -1, names = ARROWS, mode: InputMode = 'easy'): string | undefined =>
+    panel('moves', room('fox', facing, mode), names, on).moves.flatMap((s) => s.rows).find((r) => r.name === 'CRESCENT TAIL')?.easy;
+
+  it.each([
+    ['neutral', 'S+X', 'S+X', 'Y+B'], ['side', '→ S+X', '← S+X', '→ Y+B'], ['up', '↑ S+X', '↑ S+X', '↑ Y+B'], ['down', '↓ S+X', '↓ S+X', '↓ Y+B'],
+  ] as const)('the slot %s has its two buttons and its arrow in the column EASY', (slot, right, left, pad) => {
+    const on = withThird(slot);
+    expect(rowOf('brawler', 'Crescent tail', on).easy).toEqual({ slot, chord: 'special2', buttons: ['mp', 'mk'] });
+    expect([easyOf(on, 1), easyOf(on, -1), easyOf(on, 1, PAD_NAMES)]).toEqual([right, left, pad]);
+    expect(easyOf(on, 1, ARROWS, 'manual')).toBe('');
+    for (const names of [ARROWS, CLASSIC, PAD_NAMES]) expect([...(easyOf(on, 1, names) ?? '')].length).toBeLessThanOrEqual(COLUMN_LETTERS.easy);
+  });
+
+  it('changes no other row', () => {
+    const others = (on: StepContext): MoveRow[] => moveList('brawler', on).filter((r) => r.name !== 'Crescent tail');
+    expect(others(withThird('neutral'))).toEqual(others(ctx));
   });
 });
 

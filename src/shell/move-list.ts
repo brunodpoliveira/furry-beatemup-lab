@@ -15,7 +15,7 @@ export type MoveKind =
 /** The input of a move in the easy mode: a stick direction with a chord, which is two buttons together. */
 export interface EasyInput {
   readonly slot: EasySlot;
-  readonly chord: 'special' | 'hyper';
+  readonly chord: 'special' | 'special2' | 'hyper';
   readonly buttons: readonly Button[];
 }
 
@@ -87,9 +87,9 @@ function easyInputs(styleId: string, ctx: StepContext): ReadonlyMap<string, Easy
   const table = ctx.styleById.get(styleId)?.easy;
   const inputs = new Map<string, EasyInput>();
   for (const part of table ? [table.ground, table.air] : []) {
-    for (const chord of ['special', 'hyper'] as const) {
+    for (const chord of ['special', 'special2', 'hyper'] as const) {
       for (const slot of EASY_SLOTS) {
-        const id = part[chord][slot];
+        const id = part[chord]?.[slot];
         // The first slot counts for a move that has two.
         if (id !== undefined && !inputs.has(id)) inputs.set(id, { slot, chord, buttons: ctx.content.rules.easy[chord] });
       }

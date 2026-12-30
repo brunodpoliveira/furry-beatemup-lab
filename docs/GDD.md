@@ -808,7 +808,7 @@ A playtest must tune every number in this section.
 | Meter | The hyper meter of the fighter |
 | Input mode | EASY or MANUAL, in the panel of the player |
 | Clock | The tick, and the game speed with its ticks in one second |
-| Motion | The name of the motion or the move that the parser accepted. For an easy input, the two buttons |
+| Motion | The name of the motion or the move that the parser accepted. For an easy input, the two buttons of its chord: `easy MP+HP`, `easy MP+MK` or `easy MK+HK` |
 | Move list | Each move of the fighter of the player, with its input, its meter cost and its kind |
 
 ### The move list
@@ -823,6 +823,7 @@ A playtest must tune every number in this section.
 - The panel shows the fighter of the player. It changes with the fighter, the facing, the key layout and the input mode.
 - In the easy mode, the moves have one more column: EASY has the easy input, and MANUAL has the motion. In the manual mode, the column EASY is not there.
 - An easy input shows its direction and its two keys: `S+D`, `→ S+D`, `↑ S+D` or `↓ S+D`. The sign `→` also means the other side: the move goes to the side of the stick.
+- The third chord shows in the same column, also with its direction: `S+X`, `→ S+X`, `↑ S+X` or `↓ S+X`. On a controller, its two buttons are `Y+B`. No style has a move for it yet.
 - The normals have no easy input, so their list has no such column.
 - The key line names the key 9, also while the panel is hidden.
 - While a controller is connected, the panel shows the controller names. With the URL option `bot=1`, it shows the keys of the bot.
