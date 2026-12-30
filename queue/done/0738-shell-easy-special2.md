@@ -15,6 +15,10 @@ owns:
   - tests/arcade*.test.ts
   - docs/GDD.md
   - docs/ARCADE.md
+  - tests/*.test.ts
+  - src/shell/arcade/screen-parts.ts
+  - src/shell/arcade/screens.ts
+  - src/arcade/data.ts
 depends: [0737-core-easy-special2, 0709-shell-easy-training, 0718-arcade-move-list, 0822-arcade-screens-bold]
 merge: authorized
 timeout_min: 120
@@ -40,7 +44,7 @@ Start:
 - The task `0718-arcade-move-list` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0718-arcade-move-list/` (the newest folder, `builder-report.md`).
 - The task `0822-arcade-screens-bold` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0822-arcade-screens-bold/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/move-list.ts`, `src/shell/move-panel.ts`, `src/shell/hud.ts`, `src/shell/arcade/moves-model.ts`, `src/shell/arcade/controls-model.ts`, `src/shell/arcade/screen-model.ts`, `content/arcade.json`, `tests/shell-move-list.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `docs/GDD.md`, `docs/ARCADE.md`.
+The files of this task: `src/shell/move-list.ts`, `src/shell/move-panel.ts`, `src/shell/hud.ts`, `src/shell/arcade/moves-model.ts`, `src/shell/arcade/controls-model.ts`, `src/shell/arcade/screen-model.ts`, `content/arcade.json`, `tests/shell-move-list.test.ts`, `tests/shell-hud.test.ts`, `tests/shell-arcade*.test.ts`, `tests/arcade*.test.ts`, `docs/GDD.md`, `docs/ARCADE.md`, `tests/*.test.ts`, `src/shell/arcade/screen-parts.ts`, `src/shell/arcade/screens.ts`, `src/arcade/data.ts`.
 
 The acceptance items, from the design text:
 
@@ -87,3 +91,10 @@ The acceptance items, from the design text:
 - Facts of this task that can be stale: The move list model, the move panel and the HUD of the training page. The cabinet list is a file of the hands task 0718. The look task 0822 changes the screens of the cabinet. The hyper task 0733 changes the move list and the HUD too, before this task or after it. On 2026-12-28 the page HOW TO PLAY has three lines in the cabinet words, and none names a chord. On that day the page starts at tick 2,160 of the attract loop.
 
 ## Open questions
+
+## Runner report (2026-12-30T14:57:55.037Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-115452-verify-607310 (182.1 s, 417.1 CPU s))
+- Run folder: runs/task-0738-shell-easy-special2/20261230-114119
+- Time: 16.6 min. Tokens: 3.55 M.
