@@ -93,5 +93,14 @@ The acceptance items, from the design text:
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 - The list `owns` has `tests/*.test.ts`, because an old test can break where your rule changes the base of the game: a time, a status, a place or a new row of a table. Change an old test only where your change breaks it, and keep the rule that it tests. Never make a test weaker. Name each such file in the report, with the reason in one sentence.
 - For this task only, the lead gives you `docs/CONTRACT.md`. The task `1101-core-plane-contract` wrote "core, not yet" in the column "Emitted by" for the events that no code sends yet. Your task sends `guard_failed`: write the module there. Also add a row or a word for each new file of `src/core/` that this task makes.
+- `docs/CONTRACT.md` has three old places from the task `1108-core-plane-hits`. Correct them as its newest `builder-report.md` says under LEAD-REQUESTS (folder `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1108-core-plane-hits/`).
+- `docs/CONTRACT.md`, section 6, also needs a line for `level`: take the proposed text from LEAD-REQUESTS of the newest `builder-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1119-content-levels/`, and say that the core reads it now. Most `high` hits have a `reachDown` of 3500 to 5000, so they still touch a low body: a high hit must pass over it.
 
 ## Open questions
+
+## Runner report (2026-12-30T08:57:24.672Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-055500-verify-504022 (143.7 s, 346.0 CPU s))
+- Run folder: runs/task-1121-core-guard-levels/20261230-054048
+- Time: 16.6 min. Tokens: 3.85 M.
