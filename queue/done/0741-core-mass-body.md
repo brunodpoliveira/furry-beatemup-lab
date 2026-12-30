@@ -7,6 +7,8 @@ owns:
   - tests/core-mass-body.test.ts
   - tests/*.test.ts
   - tests/golden/hashes.json
+  - src/core/index.ts
+  - src/core/mass.ts
 depends: [0740-core-mass-data]
 merge: authorized
 timeout_min: 120
@@ -29,7 +31,7 @@ Start:
 - For this task only, the lead gives you these lead-only paths: `src/core/geometry.ts`.
 - The task `0740-core-mass-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0740-core-mass-data/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/geometry.ts`, `src/core/buff.ts`, `tests/core-mass-body.test.ts` (new), `tests/*.test.ts`, `tests/golden/hashes.json`.
+The files of this task: `src/core/geometry.ts`, `src/core/buff.ts`, `tests/core-mass-body.test.ts` (new), `tests/*.test.ts`, `tests/golden/hashes.json`, `src/core/index.ts`, `src/core/mass.ts`.
 
 The acceptance items, from the design text:
 
@@ -62,5 +64,13 @@ The acceptance items, from the design text:
 - Keep the scale of the depth in one function, with one test for it. Bruno asked for three fixed planes in place of the free depth, after the other tasks (the ledger, round 18). That change removes the function.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 - **The planes are in `main` now** (tasks 1100 to 1123). A box has `reach` (0, 1 or 2) and no depth. So the mass scales the width and the height of a box only, and never its `reach`. It also scales the crouch box. This note replaces each older line about the scale of the depth.
+- For this task only, the lead also gives you `src/core/index.ts`. Export `massStep`, `massScale` and `massSpeed` there. The drivers and the shell need them, and lint lets them import the core only from that file (report of the task `0740-core-mass-data`).
 
 ## Open questions
+
+## Runner report (2026-12-30T16:13:38.818Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-131026-verify-626155 (191.8 s, 432.4 CPU s))
+- Run folder: runs/task-0741-core-mass-body/20261230-130057
+- Time: 12.7 min. Tokens: 2.02 M.
