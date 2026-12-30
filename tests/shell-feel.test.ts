@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { STRENGTHS } from '../src/content/schema.ts';
-import { createGame, DUMMY, hashState, PLAYER, step, type GameEvent, type GameState } from '../src/core/index.ts';
+import { BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, planeZ, step, type Command, type GameEvent, type GameState } from '../src/core/index.ts';
 import { findScenario, runScenario } from '../src/drivers/index.ts';
-import { dustOf, effectsOf } from '../src/shell/effects.ts';
+import { dustOf, effectAge, effectsOf, type Effect } from '../src/shell/effects.ts';
 import {
   bodyFeel, CAMERA_FOV, CAMERA_STEP, createFeel, feelCues, FLASH_LIMIT, FLINCH_TICKS, hitPower, MAX_SHAKE_TICKS, nearBy, shakeAt, shakeSize, shakeTicks,
   trackProjectiles, type CameraPose, type CueKind, type FeelCue,
@@ -16,6 +16,7 @@ import {
 } from '../src/shell/look/hyper-back.ts';
 import { COLOR_SETS } from '../src/shell/rig/palette.ts';
 import { toHsv } from '../src/shell/rig/tones.ts';
+import { soundCues } from '../src/shell/sound-cues.ts';
 import { loadContext } from '../tools/content.ts';
 
 const ctx = loadContext();
@@ -657,6 +658,107 @@ describe('the framing of a fight', () => {
       feel.note([], state);
     }
     expect(distance()).toBeCloseTo(start, 1);
+  });
+});
+
+describe('a plane change', () => {
+  interface Tick {
+    readonly state: GameState;
+    readonly events: readonly GameEvent[];
+    readonly cues: readonly FeelCue[];
+    readonly effects: readonly Effect[];
+    readonly sounds: readonly string[];
+    readonly camera: CameraPose;
+    readonly body: ReturnType<typeof bodyFeel>;
+  }
+
+  /** Plays the core with one press on each tick of `presses`. Tick 1 is the first one. `apart` is the way between the fighters. */
+  function playPresses(presses: Readonly<Record<number, 'plane-back' | 'plane-front'>>, ticks: number, apart = 20000, plane = 1): Tick[] {
+    let state = createGame({ seed: 1 }, ctx);
+    state.fighters.forEach((f, i) => (f.pos = { x: 60000 + (i === PLAYER ? -apart / 2 : apart / 2), y: 0, z: planeZ(i === PLAYER ? plane : 1, ctx) }));
+    const feel = createFeel(ctx, state);
+    return Array.from({ length: ticks }, (_, i) => {
+      const button = presses[i + 1];
+      const input = (buttons: number): Command => ({ kind: 'input', fighter: PLAYER, x: 0, z: 0, buttons });
+      const result = step(state, [input(button ? 1 << BUTTON_ORDER.indexOf(button) : 0)], ctx);
+      state = result.state;
+      const { events } = result;
+      const cues = feel.note(events, state);
+      return {
+        state, events, cues, effects: effectsOf(events, state, new Map(), ctx, cues), sounds: soundCues(events, cues, state, ctx).map((c) => c.name),
+        camera: feel.camera(), body: feel.body(PLAYER),
+      };
+    });
+  }
+  const four = { 1: 'plane-front', 18: 'plane-back', 35: 'plane-back', 52: 'plane-front' } as const;
+
+  it('starts with the dust of a dash at the feet, in the small cloud', () => {
+    const [first] = playPresses({ 1: 'plane-front' }, 1);
+    if (!first) throw new Error('no tick');
+    const player = first.state.fighters[PLAYER];
+    const [dust] = dustOf(first.cues);
+    expect(first.cues).toHaveLength(1);
+    expect(dust).toMatchObject({ kind: 'dust', at: { x: player?.pos.x, y: 0, z: planeZ(1, ctx) }, cue: { kind: 'plane-change', small: true, flashTicks: 0 } });
+    // The drawings are those of the small cloud of a dash. The size is a little smaller (rule L17).
+    const [dash] = cuesOf([event('dash_started', { fighter: PLAYER, back: false })], first.state).map((c) => ({ ...c, small: true }));
+    if (!dash || !dust?.cue) throw new Error('no dust');
+    expect(dust.size / (dustOf([dash])[0]?.size ?? 0)).toBeGreaterThan(0.75);
+    expect(dust.size / (dustOf([dash])[0]?.size ?? 0)).toBeLessThan(1);
+    for (let age = 0; age < 18; age += 2) expect(fxParts('dust', dust.cue, age)).toEqual(fxParts('dust', dash, age));
+  });
+
+  it('gives 4 arcs and 4 sounds for 4 changes in a row in 68 ticks, and no cue for a large flash', () => {
+    const played = playPresses(four, 68);
+    const named = (name: GameEvent['name']): number[] => played.flatMap((t, i) => (t.events.some((e) => e.name === name) ? [i + 1] : []));
+    expect(named('plane_change_started')).toEqual([1, 18, 35, 52]);
+    expect(named('plane_change_ended')).toEqual([17, 34, 51, 68]);
+    const arcs = played.flatMap((t) => t.effects);
+    expect(arcs.map((a) => a.kind)).toEqual(Array.from({ length: 4 }, () => 'plane_arc'));
+    // Each arc shows on the ticks 4 to 11 of its change.
+    const from = (played[0]?.state.tick ?? 0) - 1;
+    arcs.forEach((arc, i) => {
+      const shown = Array.from({ length: 68 }, (_, t) => t + 1).filter((t) => effectAge(arc, from + t) !== null);
+      expect(shown).toEqual(Array.from({ length: 8 }, (_, t) => 17 * i + 4 + t));
+    });
+    expect(played.flatMap((t) => t.sounds)).toEqual(Array.from({ length: 4 }, () => 'plane-change'));
+    expect(played.flatMap((t, i) => (t.sounds.length > 0 ? [i + 1] : []))).toEqual(named('plane_changed'));
+    const cues = played.flatMap((t) => t.cues);
+    expect(cues).toHaveLength(4);
+    for (const cue of cues) expect(cue).toMatchObject({ flashTicks: 0, small: true, stopTicks: 0 });
+    expect(played.every((t) => t.body.flash === null && t.body.shakeX === 0)).toBe(true);
+  });
+
+  it.each([20000, 50000, 110000])('does not move the camera, with %i between the fighters', (apart) => {
+    const played = playPresses(four, 68, apart);
+    expect(new Set(played.map((t) => t.state.fighters[PLAYER]?.pos.z)).size).toBeGreaterThan(8);
+    const [first] = played;
+    for (const { camera } of played) {
+      for (const point of ['eye', 'look'] as const) {
+        for (const axis of ['x', 'y', 'z'] as const) expect(camera[point][axis], `${point} ${axis}`).toBeCloseTo(first?.camera[point][axis] ?? NaN, 9);
+      }
+    }
+  });
+
+  it.each([[0, 'plane-back'], [2, 'plane-front']] as const)('gives a refused change from the plane %i one dull sound and a small shake of the body only', (plane, button) => {
+    const played = playPresses({ 1: button }, 20, 20000, plane);
+    expect(played[0]?.events.map((e) => e.name)).toEqual(['plane_change_refused']);
+    expect(played.flatMap((t) => t.sounds)).toEqual(['plane-refused']);
+    expect(played.flatMap((t) => [...t.effects, ...dustOf(t.cues)])).toEqual([]);
+    const shakes = played.map((t) => t.body.shakeX);
+    expect(shakes.some((x) => x > 0) && shakes.some((x) => x < 0)).toBe(true);
+    expect(shakes.slice(8).every((x) => x === 0)).toBe(true);
+    // At least one dot of the picture (1.2 cm), and not more than a light hit.
+    const most = Math.max(...shakes.map(Math.abs));
+    expect(most).toBeGreaterThan(0.012);
+    expect(most).toBeLessThanOrEqual(bodyFeel([LIGHT], DUMMY, LIGHT.tick).shakeX);
+    for (const { camera, body } of played) {
+      expect(camera).toEqual(played[0]?.camera);
+      expect(body.flash).toBeNull();
+    }
+    const cue = played[0]?.cues[0];
+    if (!cue) throw new Error('no cue');
+    expect(bodyFeel([cue], DUMMY, cue.tick).shakeX).toBe(0);
+    expect(bodyFeel([cue], PLAYER, cue.tick, 0).shakeX).toBeCloseTo(0);
   });
 });
 

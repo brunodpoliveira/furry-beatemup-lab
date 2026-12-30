@@ -248,12 +248,12 @@ function guardDrawing(cue: FxCue, drawing: number): FxPart[] {
   return [...back, band(1, GUARD_TONES.strong, LAYER.strong), band(0.74, GUARD_TONES.light, LAYER.light), band(0.44, FX_WHITE, LAYER.core)];
 }
 
-/** Lumps of dust that go out along the floor. The dust of a dash stays behind the body. */
+/** Lumps of dust that go out along the floor. The dust of a dash stays behind the body, and so does the dust of a plane change. */
 function dustDrawing(cue: FxCue, drawing: number): FxPart[] {
   const t = drawing / (DUST_GROWTH.length - 1);
   const out = 1 - (1 - t) * (1 - t); // Fast at the start, then slow.
   const growth = pick(cue.small ? SMALL_GROWTH : DUST_GROWTH, drawing);
-  const dash = cue.kind === 'dash' ? cue.dir : 0;
+  const dash = cue.kind === 'dash' || cue.kind === 'plane-change' ? cue.dir : 0;
   return DUST_PLACES.flatMap(([along, up, size], i) => {
     const outline = pick(LUMPS, i + cue.tick);
     const radius = 0.34 * size * growth;
@@ -311,6 +311,14 @@ interface BeamStartFx {
   /** The height of the hit box. */
   readonly h: number;
 }
+/** The arc of a plane change. Its place is the floor under the body at the start of the change. */
+interface PlaneArcFx {
+  readonly kind: 'plane_arc';
+  /** The side to which the arc bends. */
+  readonly dir: -1 | 1;
+  /** The way to the new plane. Above 0: away from the camera. */
+  readonly way: number;
+}
 /** What the drawings of each other effect read. Lengths are in metres. */
 export type StyleFx =
   | { readonly kind: 'armor'; readonly armorLeft: number }
@@ -322,13 +330,18 @@ export type StyleFx =
   | { readonly kind: 'projectile_ended'; readonly look: ShotLook }
   | StrikeFx
   | BeamStartFx
+  | PlaneArcFx
   | { readonly kind: 'launched' | 'knocked_down' | 'freeze_started' };
 export type StyleKind = StyleFx['kind'];
 
-/** The life of each other effect in ticks. The data of the move can replace the life of a warp and of a strike. */
+/**
+ * The life of each other effect in ticks. The data of the move can replace the life of a warp and of a strike. The rules give the life
+ * of the arc of a plane change: it is the travel.
+ */
 export const STYLE_TICKS: Readonly<Record<StyleKind, number>> = {
   armor: 18, warp_sink: 8, warp_out: 10, warp_in: 12, air_dash: 14, air_dash_ended: 10, buff_started: 30, buff_ended: 18, drained: 26,
   shot_spark: 10, projectile_ended: 14, strike: 16, launched: 18, knocked_down: 20, beam_started: 16, freeze_started: 30,
+  plane_arc: 8,
 };
 /** The light of a strike gets thin in these ticks after the last active frame. */
 export const STRIKE_END_TICKS = 8;
@@ -418,17 +431,25 @@ interface Hoop {
   readonly plane?: FxPlane;
 }
 
+type Spot = readonly [x: number, y: number];
+
+/** One straight piece of a ring or of an arc, between two points. `x`, `y` and `z` are the place of the whole shape. */
+function piece(
+  tones: Tones, [x0, y0]: Spot, [x1, y1]: Spot,
+  { thick, fill = 1, x = 0, y = 0, z = 0, plane }: Pick<Hoop, 'thick' | 'x' | 'y' | 'z'> & { readonly fill?: number; readonly plane: FxPlane },
+  inner: Inner = [0.62, 0.28],
+): FxPart[] {
+  const place = { x: x + (x0 + x1) / 2, y: y + (y0 + y1) / 2, z, plane, turn: Math.atan2(y1 - y0, x1 - x0) };
+  return bands(DASH, tones, { ...place, scaleX: Math.hypot(x1 - x0, y1 - y0) * 0.58 * fill, scaleY: thick }, inner, [1, 1]);
+}
+
 /** A ring of straight pieces. At its end, the pieces get short and thin. */
 function hoop(tones: Tones, { x = 0, y = 0, z = 0, rx, ry, thick, count, fill, half = Math.PI, plane = 'over' }: Hoop): FxPart[] {
-  const at = (k: number): readonly [number, number] => {
+  const at = (k: number): Spot => {
     const a = ((2 * k) / count - 1) * half;
     return [Math.cos(a) * rx, Math.sin(a) * ry];
   };
-  return Array.from({ length: count }, (_, i) => {
-    const [[x0, y0], [x1, y1]] = [at(i), at(i + 1)];
-    const place = { x: x + (x0 + x1) / 2, y: y + (y0 + y1) / 2, z, plane, turn: Math.atan2(y1 - y0, x1 - x0) };
-    return bands(DASH, tones, { ...place, scaleX: Math.hypot(x1 - x0, y1 - y0) * 0.58 * fill, scaleY: thick }, [0.62, 0.28], [1, 1]);
-  }).flat();
+  return Array.from({ length: count }, (_, i) => piece(tones, at(i), at(i + 1), { thick, fill, x, y, z, plane })).flat();
 }
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
@@ -661,6 +682,30 @@ function fallDrawing({ t }: Moment): FxPart[] {
   return hoop(DUST_TONES, { rx: r, ry: r, thick: 0.26 * shrink(t), count: 14, fill: shrink(t), plane: 'floor' });
 }
 
+// Proposal, not confirmed by Bruno: the arc of a plane change (the rules S12, S13 and S16 of the planes design).
+/**
+ * `bow` is how far the arc bends along the stage, and `thick` is its width at its front end, in metres. The camera is low, so the depth
+ * of the floor is short in the picture. The bend and the width along the stage make the arc easy to see.
+ * `inner` keeps the strong edge about one dot wide, because the floor is pale.
+ * `drawings` has the part of the way that each drawing shows, from the old plane (0) to the new one (1), and the part of the width.
+ */
+const PLANE_ARC = {
+  bow: 0.76, thick: 0.34, inner: [0.5, 0.2], pieces: 10,
+  drawings: [[0, 0.55, 1], [0, 1, 1], [0.45, 1, 0.8], [0.86, 1, 0.45]],
+} as const;
+
+/** One flat arc on the floor. It opens from the old plane to the new one, and then its old end follows. The last drawing is small. */
+function planeArcDrawing(way: number, { t }: Moment): FxPart[] {
+  const { bow, thick, inner, pieces, drawings } = PLANE_ARC;
+  const [from, to, wide] = pick(drawings, Math.round(t * (drawings.length - 1)));
+  const at = (k: number): Spot => {
+    const s = from + ((to - from) * k) / pieces;
+    return [bow * Math.sin(s * Math.PI), way * s];
+  };
+  return Array.from({ length: pieces }, (_, i) =>
+    piece(STYLE_TONES.air, at(i), at(i + 1), { thick: thick * wide * (0.35 + (0.65 * (i + 1)) / pieces), plane: 'floor' }, inner)).flat();
+}
+
 function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
   const { t } = now;
   switch (fx.kind) {
@@ -682,6 +727,7 @@ function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
     case 'knocked_down': return fallDrawing(now);
     case 'beam_started': return beamStartDrawing(fx, now);
     case 'freeze_started': return freezeDrawing(now);
+    case 'plane_arc': return planeArcDrawing(fx.way, now);
   }
 }
 

@@ -14,6 +14,7 @@ export const SOUND_NAMES = [
   'fire', 'fire-hit', 'beam', 'beam-hit', 'freeze',
   'armor', 'warp', 'air-dash', 'air-stop', 'buff', 'buff-end', 'flight', 'flight-end', 'drain', 'pillar',
   'dart', 'dart-hit', 'bolt', 'bolt-hit', 'quake', 'quake-hit',
+  'plane-change', 'plane-refused',
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
 
@@ -28,7 +29,7 @@ export interface SoundCue {
 /** The feel cues that have one sound. A hit depends on its move. A launch and a spike come with a hit, so they add no sound. */
 const FEEL_SOUNDS: Readonly<Partial<Record<CueKind, SoundName>>> = {
   guard: 'guard', hyper: 'freeze', land: 'land', fall: 'fall', bounce: 'bounce', jump: 'jump', dash: 'dash',
-  'air-dash': 'air-dash',
+  'air-dash': 'air-dash', 'plane-refused': 'plane-refused',
 };
 /** The start and the hit of a shot, by its shape. */
 const SHOT_SOUNDS: Readonly<Record<ShotShape, { readonly start: SoundName; readonly hit: SoundName }>> = {
@@ -50,6 +51,7 @@ const AIR_STOP_POWER = 150;
 const BUFF_POWER = 600;
 const BUFF_END_POWER = 300;
 const DRAIN_POWER = 450;
+const PLANE_CHANGE_POWER = 300;
 /** The part of the strength that one more hit of the same move keeps. A beam gives many. */
 const REPEAT_PART = 0.6;
 
@@ -135,6 +137,10 @@ export function soundCues(
         break;
       case 'beam_started':
         add('beam', BEAM_POWER);
+        break;
+      case 'plane_changed':
+        // The start of the change has only dust, so each change has one sound.
+        add('plane-change', PLANE_CHANGE_POWER);
         break;
       case 'jumped':
         // The feel cues have no jump in the air: it touches no floor.
@@ -336,6 +342,16 @@ export const RECIPES: Readonly<Record<SoundName, readonly Layer[]>> = {
     { source: 'noise', filter: 'lowpass', from: 1500, to: 240, peak: 0.9, attack: 0.001, decay: 0.16 },
     { source: 'square', from: 120, to: 46, peak: 0.3, attack: 0.001, decay: 0.12 },
     { source: 'noise', from: 900, to: 500, q: 1.2, peak: 0.5, delay: 0.08, attack: 0.004, decay: 0.12 },
+  ],
+  // Proposal, not confirmed by Bruno: a soft side step. A short brush on the floor, and a light tone that goes up a little.
+  'plane-change': [
+    { source: 'noise', from: 1100, to: 1900, q: 1.1, peak: 0.5, attack: 0.012, decay: 0.07 },
+    { source: 'triangle', from: 250, to: 340, peak: 0.3, attack: 0.006, decay: 0.08 },
+  ],
+  // Proposal, not confirmed by Bruno: a foot against a soft edge. Low, short and with no bright part.
+  'plane-refused': [
+    { source: 'noise', filter: 'lowpass', from: 320, to: 150, peak: 0.55, attack: 0.004, decay: 0.07 },
+    { source: 'sine', from: 112, to: 80, peak: 0.6, attack: 0.004, decay: 0.09 },
   ],
 };
 

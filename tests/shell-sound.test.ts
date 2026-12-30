@@ -53,6 +53,8 @@ describe('the sound cues', () => {
     ['a throw', event('grab_connected', { attacker: PLAYER, target: DUMMY, moveId: 'scruff-toss' }), 'throw'],
     ['the start of the fire ball', event('projectile_spawned', { id: 1, owner: PLAYER, moveId: 'fox-fire-l' }), 'fire'],
     ['the start of the beam', event('beam_started', { id: 1, owner: PLAYER, moveId: 'nine-tail-flare' }), 'beam'],
+    ['a plane change, at the middle of its travel', event('plane_changed', { fighter: PLAYER, from: 1, to: 2 }), 'plane-change'],
+    ['a plane change that cannot start', event('plane_change_refused', { fighter: PLAYER, side: 'back' }), 'plane-refused'],
     ['the freeze of the hyper', event('freeze_started', { fighter: PLAYER, moveId: 'nine-tail-flare', ticks: 30 }), 'freeze'],
   ] as const)('gives one sound for %s', (_, e, name) => {
     expect(names(e)).toEqual([name]);
@@ -85,6 +87,8 @@ describe('the sound cues', () => {
 
   it('gives no sound for an event with no sound', () => {
     expect(names(event('meter_changed', { fighter: PLAYER }), event('got_up', { target: DUMMY }), event('training_reset', { cause: 'command' }))).toEqual([]);
+    // Each plane change has one sound: that of `plane_changed`.
+    expect(names(event('plane_change_started', { fighter: PLAYER, from: 1, to: 2 }), event('plane_change_ended', { fighter: PLAYER, plane: 2, reason: 'done' }))).toEqual([]);
   });
 
   it('gets stronger from a light hit to a special', () => {
@@ -262,6 +266,14 @@ describe('the recipes', () => {
     }
     expect(Math.max(...starts('hit-armor'))).toBeLessThan(500);
     expect(soundLength('hit-armor')).toBeLessThan(0.2);
+  });
+
+  it('makes the sound of a plane change short, and that of a refused one short and dull', () => {
+    for (const name of ['plane-change', 'plane-refused'] as const) expect(soundLength(name), name).toBeLessThan(0.12);
+    const highest = (name: SoundName): number => Math.max(...RECIPES[name].map((l) => Math.max(l.from, l.to)));
+    expect(highest('plane-refused')).toBeLessThan(500);
+    expect(highest('plane-refused')).toBeLessThan(highest('plane-change') / 3);
+    expect(lowest('plane-refused')).toBeLessThan(lowest('plane-change'));
   });
 
   it('never lets the limit reach the clip level', () => {

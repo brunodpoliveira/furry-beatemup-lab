@@ -17,8 +17,10 @@ const M = 1 / 10000;
 /**
  * hit, guard: one hit on a body. launch, spike: the same hit also sends the body up or down. hyper: the first frame of a hyper.
  * land, fall, bounce, jump, dash: a body and the floor. air-dash: a dash that touches no floor.
+ * plane-change: a body starts to go to another plane. plane-refused: there is no plane on that side.
  */
-export type CueKind = 'hit' | 'guard' | 'launch' | 'spike' | 'hyper' | 'land' | 'fall' | 'bounce' | 'jump' | 'dash' | 'air-dash';
+export type CueKind = 'hit' | 'guard' | 'launch' | 'spike' | 'hyper' | 'land' | 'fall' | 'bounce' | 'jump' | 'dash' | 'air-dash'
+  | 'plane-change' | 'plane-refused';
 
 export interface FeelCue {
   readonly kind: CueKind;
@@ -32,7 +34,7 @@ export interface FeelCue {
   readonly fighter: number;
   /** From 0 to 1000. */
   readonly power: number;
-  /** Along the stage: away from the attacker for a hit, and the direction of travel for a dash. 0: no direction. */
+  /** Along the stage: away from the attacker for a hit, the way of a dash, and the facing for a plane change. 0: no direction. */
   readonly dir: -1 | 0 | 1;
   /** The move that caused it, and its strength. Null for a cue of the floor. */
   readonly moveId: string | null;
@@ -172,7 +174,15 @@ const FLOOR_CUES: Readonly<Partial<Record<GameEvent['name'], { kind: CueKind; po
   landed: { kind: 'land', power: 400 },
   jumped: { kind: 'jump', power: 350 },
   dash_started: { kind: 'dash', power: 300 },
+  // The dust of a dash (the rule S12 of the planes design), with less power. Proposal, not confirmed by Bruno.
+  // With the power of a dash, the clouds of 4 changes in a row flicker over more of the picture than rule L17 permits.
+  plane_change_started: { kind: 'plane-change', power: 40 },
 };
+/**
+ * A plane change that cannot start: the power of its cue, and the small shake of the body in metres and in ticks (rule S14).
+ * Proposal, not confirmed by Bruno.
+ */
+const REFUSED = { power: 250, size: 0.024, ticks: 8 } as const;
 const AIR_DASH_POWER = 300;
 const DUST_TICKS = 18;
 /** The camera stays near for these ticks. Then it goes back. */
@@ -253,12 +263,16 @@ export function feelCues(
         ...plain, kind: 'hyper', ticks: NEAR_TICKS.hyper, at: { ...f.pos }, fighter: f.id, power: BASE_POWER[move.strength], dir: 0,
         moveId: move.id, strength: move.strength,
       });
+    } else if (name === 'plane_change_refused') {
+      const f = state.fighters[Number(detail.fighter)];
+      if (f) cues.push({ ...plain, kind: 'plane-refused', power: REFUSED.power, ticks: REFUSED.ticks, at: { ...f.pos }, fighter: f.id, dir: 0 });
     } else {
       const floor = FLOOR_CUES[name];
       const f = state.fighters[Number(detail.fighter ?? detail.target)];
       // A jump in the air touches no floor.
       if (!floor || !f || (name === 'jumped' && detail.kind === 'air')) continue;
-      const dir = floor.kind === 'dash' ? ((detail.back === true ? -f.facing : f.facing) as Facing) : 0;
+      const isChange = floor.kind === 'plane-change';
+      const dir = floor.kind === 'dash' || isChange ? ((detail.back === true ? -f.facing : f.facing) as Facing) : 0;
       if (name === 'dash_started' && detail.air === true) {
         // It touches no floor, so it gives no dust. The place is the middle of the body.
         const body = hurtBox(f, ctx);
@@ -267,7 +281,8 @@ export function feelCues(
         continue;
       }
       // The dust of a fall comes with a hit. A body with no flash left in the window gets no large light cloud: it would be one more flash.
-      const small = !flashes || floor.kind === 'fall' || flashesOf(f.id, state.tick, [...recent, ...cues]).length >= FLASH_LIMIT.most;
+      // A fighter can change its plane 3.5 times in one second, so that dust is always the small cloud.
+      const small = !flashes || floor.kind === 'fall' || isChange || flashesOf(f.id, state.tick, [...recent, ...cues]).length >= FLASH_LIMIT.most;
       cues.push({ ...plain, ...floor, small, ticks: DUST_TICKS, at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, dir });
     }
   }
@@ -334,8 +349,16 @@ export interface BodyFeel {
 export function bodyFeel(cues: readonly FeelCue[], fighter: number, tick: number, percent = 100): BodyFeel {
   let flash: Flash | null = null;
   let shakeX = 0;
+  /** A shake goes to the two sides. Each side lasts 2 ticks. */
+  const sideOf = (age: number): 1 | -1 => ((age >> 1) % 2 === 0 ? 1 : -1);
   for (const c of cues) {
-    if (c.fighter !== fighter || (c.kind !== 'hit' && c.kind !== 'guard')) continue;
+    if (c.fighter !== fighter) continue;
+    if (c.kind === 'plane-refused') {
+      const age = ageOf(c, tick, c.ticks);
+      if (age !== null) shakeX = (sideOf(age) * REFUSED.size * (1 - age / c.ticks) * percent) / 100;
+      continue;
+    }
+    if (c.kind !== 'hit' && c.kind !== 'guard') continue;
     if (c.beam) {
       // The body leans away from the beam, and it stays there until the hits end.
       const held = ageOf(c, tick, BEAM_HOLD_TICKS + BEAM_BACK_TICKS);
@@ -356,7 +379,7 @@ export function bodyFeel(cues: readonly FeelCue[], fighter: number, tick: number
     const age = ageOf(c, tick, c.stopTicks);
     if (age === null) continue;
     const size = (0.015 + 0.05 * (c.power / 1000)) * (c.repeat ? 0.5 : 1) * (1 - age / c.stopTicks);
-    shakeX = (((age >> 1) % 2 === 0 ? 1 : -1) * (c.dir || 1) * size * percent) / 100;
+    shakeX = (sideOf(age) * (c.dir || 1) * size * percent) / 100;
   }
   return { flash, shakeX };
 }
@@ -434,6 +457,7 @@ export function nearBy(cues: readonly FeelCue[], tick: number, percent = 100): n
 function cameraGoal(state: GameState, near: number, ctx: StepContext): Aim {
   if (state.fighters.length === 0) return { x: 0, y: VIEW.aim, dist: REST };
   const middle = (ctx.content.rules.room.depthTmm * M) / 2;
+  const front = Math.max(...ctx.content.rules.planes.zTmm);
   const xs = state.fighters.map((f) => f.pos.x * M);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2;
   let top = 0;
@@ -444,10 +468,11 @@ function cameraGoal(state: GameState, near: number, ctx: StepContext): Aim {
     const next = f.grounded ? y : Math.max(0, y + f.vel.y * M * LEAD_TICKS);
     top = Math.max(top, Math.max(y, next) + (HEAD * bodyScale(f, ctx)) / 1000);
     low = Math.min(low, y, next);
-    // A body at the front of the belt is nearer to the camera, so it needs more distance.
+    // A body at the front of the belt is nearer to the camera, so it needs more distance. Each body gets the distance of the front plane.
+    // So a plane change does not move the camera in depth (rule S15 of the planes design. Proposal, not confirmed by Bruno).
     const nextX = clamp(f.pos.x + f.vel.x * LEAD_TICKS, 0, ctx.content.rules.room.lengthTmm) * M;
     const away = Math.max(Math.abs(f.pos.x * M - x), Math.abs(nextX - x));
-    wide = Math.max(wide, (away + VIEW.side) / (HALF * VIEW.aspect) + f.pos.z * M - middle);
+    wide = Math.max(wide, (away + VIEW.side) / (HALF * VIEW.aspect) + Math.max(f.pos.z, front) * M - middle);
   }
   // Back, until the floor and the top both fit. Then up. The two fighters always fit, in height and in width.
   const back = Math.min(top / (VIEW.freeTop + VIEW.freeLow) / HALF, VIEW.airDist);
