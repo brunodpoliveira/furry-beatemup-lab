@@ -68,5 +68,13 @@ The acceptance items:
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
+- Two requests of the task `1113-core-jump-startup` belong to files of this task. (1) `src/core/contracts/types.ts`: the comment of `moveFromRun` needs one more line: in the status `jumpstart`, 1 means that the jump started from a run. (2) `docs/CONTRACT.md`, section 3: a new part "The jump startup" with "Proposal, not confirmed by Bruno" at its top, with the rules J9 to J15. Take the four readings from the newest `builder-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1113-core-jump-startup/`.
 
 ## Open questions
+
+## Runner report (2026-12-30T00:06:29.638Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261229-210218-verify-280827 (250.3 s, 426.4 CPU s))
+- Run folder: runs/task-1159-core-status-before/20261229-203445
+- Time: 31.7 min. Tokens: 4.52 M.
