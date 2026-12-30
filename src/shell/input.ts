@@ -42,7 +42,7 @@ export function nextLayout(id: PresetId): PresetId {
 
 /** The keys that a layout cannot have: the pages, the browser or the system use them. */
 export const RESERVED_KEYS: ReadonlySet<string> = new Set([
-  'Enter', 'KeyP', 'KeyN', 'KeyV', 'KeyB', 'KeyR', 'KeyM', 'Minus', 'Equal',
+  'Enter', 'KeyP', 'KeyN', 'KeyV', 'KeyB', 'KeyR', 'KeyM', 'Minus', 'Equal', 'BracketLeft', 'BracketRight',
   ...Array.from({ length: 10 }, (_, i) => `Digit${i}`),
   ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
   'Escape', 'Tab', 'MetaLeft', 'MetaRight', 'ContextMenu',

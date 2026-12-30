@@ -424,6 +424,7 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cab
 | `look/beam.ts` | a task | The flat parts of a beam at a tick: bands, start and burst. Pure. |
 | `look/hyper-back.ts` | a task | Which flat pattern replaces the stage in a hyper, and its tone at a point and a tick. It also has the main hue of each fighter, and the shader text from the same table. Pure. |
 | `look/planes.ts` | a task | The bands of the three planes, the lit band of a state, and their tones. It also has the tone step of a fighter on another plane (`dullStep`) and the width of the ring. Pure. |
+| `look/levels.ts` | a task | The mark of a low hit and of an overhead: which move has one, when and where. Pure. |
 | `look/stage-table.ts` | a task | The colors and the layout of the city stage, its light and shade for the tones of the fighters, the bands of the floor, and the shadow. Pure. |
 | `look/stage.ts` | a task | The flat shapes of the stage (`cityParts`), and the one mesh that draws them (`buildStage`). It imports `three`. |
 
@@ -460,6 +461,8 @@ Proposal, not confirmed by Bruno.
 | `[` | The next plane of the dummy, with the command `set-dummy-plane` | nothing |
 | `]` | The next height of the dummy, with the command `set-dummy-height` | nothing |
 
+- No layout can have a key of this table, because each one is in `RESERVED_KEYS` of `src/shell/input.ts`. A stored custom layout with a reserved key does not count. Then the page starts with the default layout.
+- The page saves no setting of the dummy. After a reload, the dummy stands on the middle plane.
 - At its start, the page reads the record one time. A value that the record does not have comes from `content/arcade.json`. The default layout is `DEFAULT_LAYOUT` in `src/shell/input.ts`.
 - With no stored choice, the page starts with the layout `arrows`, in the easy mode and at normal speed.
 - The page always starts with the meter mode `refill` and a full meter. The M key changes the meter mode, and the page does not save it.
@@ -468,6 +471,15 @@ Proposal, not confirmed by Bruno.
 - The ticks in one second are `play.speeds` of `content/arcade.json`: 60, 72 and 84. A stored value replaces the value for turbo or turbo 2.
 - The core does not know the speed. One call of `step` is one tick at each speed, and the limit of 10 ticks in one frame stays.
 - The cabinet page uses `frameTicks` too. `loopTicks` in `src/shell/arcade/loop-speed.ts` gives its ticks in one second (`docs/ARCADE.md`, section 23).
+
+#### The planes in the training displays
+
+Proposal, not confirmed by Bruno (task 1123). The code is in `src/shell/hud.ts`.
+
+- The panel of each fighter shows its plane as one word: `back`, `middle` or `front`.
+- In each of the 17 ticks of a plane change, it shows the two words with an arrow, for example `middle → back`. The first word comes from the event `plane_change_started`.
+- The panel of the dummy shows its height setting as one word: `stand`, `crouch` or `match`.
+- The key line names the keys `[` and `]` with the values of their settings. The plane setting `follow` shows only there.
 
 ### The look
 
@@ -510,6 +522,16 @@ The effects, the shots and the beams:
 - A beam has three bands with teeth, a round start and a burst at its far end. A look with a rim tone has a fourth band.
 - In a hyper, a flat pattern of four tones replaces the stage: rays in the freeze, then lines of speed. Its hue is opposite to the hue that the fighter shows.
 - One body gets at most 3 flashes in 64 ticks, and the hits in a hold give at most 2 of them (`FLASH_LIMIT`).
+
+The signs of a low hit and of an overhead (proposal, not confirmed by Bruno, task 1122. The rules are in `look/levels.ts`, and the shapes are in `look/fx-shapes.ts`):
+
+- A move with a `low` hit shows the low mark: a cold arrow head on the floor before the feet. It points at the facing.
+- A move with an `over` hit shows the overhead mark: a warm triangle above the head. It points down.
+- A mark shows from the first startup frame to the last active frame. A landing that ends the active part also ends the mark. A hit stop holds the mark.
+- A mark is 0.5 m wide and covers less than 1 percent of the picture. The place and the form carry the meaning. The tone is the second sign.
+- `guard_failed` shows the word `LOW` or `OVERHEAD` over the target for 30 ticks, with the mark of that level at its left. A new word replaces the old word of that body.
+- There are three sounds. `low-sign` is a low tone, and `over-sign` is a high tone. They start with `move_started` of such a move. `guard-failed` starts with `guard_failed`.
+- The start of a move gives no sound for a fighter in `locals` of `soundCues`. The default is the player only. A page with a second local player must pass the two fighters.
 
 The settings `dot`, `twos` and `flashes` change this look (`docs/ARCADE.md`, section 23). They are in the part `look` of the settings record, and the two pages read them.
 

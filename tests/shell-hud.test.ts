@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, planeZ, step,
   type Command, type FighterState, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
@@ -364,7 +364,67 @@ describe('the buff, the flight, the armor and the borrow displays', () => {
   });
 });
 
+describe('the plane and the height displays', () => {
+  const planes = (room: Room): string[] => [room.model.player.plane, room.model.dummy.plane];
+  const { startupTicks, travelTicks, recoveryTicks } = ctx.content.rules.planes.change;
+  const CHANGE_TICKS = startupTicks + travelTicks + recoveryTicks;
+
+  it('shows the plane of each fighter as one word', () => {
+    const room = new Room(20000);
+    expect(planes(room)).toEqual(['middle', 'middle']);
+    for (const [plane, word] of ['back', 'middle', 'front'].entries()) {
+      const player = room.state.fighters[PLAYER];
+      if (player) player.pos.z = planeZ(plane, ctx);
+      expect(planes(room)).toEqual([word, 'middle']);
+    }
+  });
+
+  it.each([['plane-back', 'plane-front', 'back'], ['plane-front', 'plane-back', 'front']] as const)('shows the two words with an arrow in each tick of a change with %s', (button, other, word) => {
+    const room = new Room(20000);
+    const seen: string[][] = [];
+    room.hold(0, 0, [button]);
+    for (let i = 0; i < CHANGE_TICKS; i++) {
+      seen.push(planes(room));
+      room.hold(0, 0);
+    }
+    expect(seen).toEqual(Array.from({ length: CHANGE_TICKS }, () => [`middle → ${word}`, 'middle']));
+    expect(planes(room)).toEqual([word, 'middle']);
+    room.tap(other);
+    expect(planes(room)).toEqual([`${word} → middle`, 'middle']);
+  });
+
+  it('shows one word again when the guard ends a change', () => {
+    const room = new Room(20000);
+    room.hold(0, 0, ['plane-back']);
+    expect(planes(room)[0]).toBe('middle → back');
+    room.hold(0, 0, ['guard']);
+    expect(room.named('plane_change_ended')[0]?.detail.reason).toBe('guard');
+    expect(planes(room)[0]).toBe('middle');
+  });
+
+  it('shows the change of the dummy after a change of its plane setting', () => {
+    const room = new Room(20000);
+    room.tick([{ kind: 'set-dummy-plane', plane: 'front' }]);
+    room.until(() => room.named('plane_change_started').length === 1);
+    expect(planes(room)).toEqual(['middle', 'middle → front']);
+    room.until(() => room.state.fighters[DUMMY]?.status === 'neutral');
+    expect(planes(room)).toEqual(['middle', 'front']);
+  });
+
+  it('shows the height of the dummy as one word', () => {
+    const room = new Room(20000);
+    expect(room.model.dummy.height).toBe('stand');
+    for (const height of ['crouch', 'match', 'stand'] as const) {
+      room.tick([{ kind: 'set-dummy-height', height }]);
+      expect(room.model.dummy.height).toBe(height);
+    }
+  });
+});
+
 describe('the names of the fighters', () => {
+  /** The dummy settings at the start of a room. */
+  const START = { dummyPlane: 'middle', dummyHeight: 'stand' } as const;
+
   it('shows the name of each fighter, and the new name after a change', () => {
     const room = new Room();
     expect([room.model.player.name, room.model.dummy.name]).toEqual(['fox', 'dummy']);
@@ -373,7 +433,7 @@ describe('the names of the fighters', () => {
   });
 
   it('has both names in the key line, with the keys that change them', () => {
-    const [first] = keyLines(true, 'Bracken', 'Dollop').split('\n');
+    const [first] = keyLines(true, 'Bracken', 'Dollop', START).split('\n');
     expect(first).toContain('next fighter: 5 player (Bracken)  6 dummy (Dollop)');
   });
 
@@ -381,16 +441,26 @@ describe('the names of the fighters', () => {
     ['arrows', 'move ↑ ← ↓ →   punch A S D   kick Z X C   jump SPACE   guard + lock SHIFT   plane Q E   0 next key layout'],
     ['classic', 'move W A S D   punch U I O   kick J K L   jump SPACE   guard + lock SHIFT   plane Q E   0 next key layout'],
   ] as const)('names each key of the layout %s, and the key that changes the layout', (id, text) => {
-    expect(keyLines(true, 'Bracken', 'Dollop', LAYOUTS[id])).toContain(text);
+    expect(keyLines(true, 'Bracken', 'Dollop', START, LAYOUTS[id])).toContain(text);
   });
 
   it('names the plane keys of a custom layout', () => {
     const { KeyQ: _back, KeyE: _front, ...others } = LAYOUTS.arrows;
-    expect(keyLines(true, 'Bracken', 'Dollop', { ...others, KeyF: 'plane-back', KeyT: 'plane-front' })).toContain('   plane F T   ');
+    expect(keyLines(true, 'Bracken', 'Dollop', START, { ...others, KeyF: 'plane-back', KeyT: 'plane-front' })).toContain('   plane F T   ');
   });
 
   it('names the keys of the input mode, of the speed and of the move list in the key line', () => {
-    expect(keyLines(true, 'Bracken', 'Dollop').split('\n')[2]).toBe('7 easy or manual input   8 next speed   9 move list');
+    expect(keyLines(true, 'Bracken', 'Dollop', START).split('\n')[2]).toBe('7 easy or manual input   8 next speed   9 move list   dummy: [ plane (middle)  ] height (stand)');
+  });
+
+  it('names the keys [ and ] with the values of the two dummy settings in the key line', () => {
+    const room = new Room();
+    for (const plane of ['back', 'middle', 'front', 'follow'] as const) {
+      for (const height of ['stand', 'crouch', 'match'] as const) {
+        room.tick([{ kind: 'set-dummy-plane', plane }, { kind: 'set-dummy-height', height }]);
+        expect(keyLines(true, 'Bracken', 'Dollop', room.state.training)).toContain(`dummy: [ plane (${plane})  ] height (${height})`);
+      }
+    }
   });
 
   it('has the word of the input mode', () => {

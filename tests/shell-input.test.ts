@@ -78,7 +78,7 @@ describe('the key layouts', () => {
 
   it('reserves the keys of the pages, the browser and the system', () => {
     const codes = [
-      'Enter', 'KeyP', 'KeyN', 'KeyV', 'KeyB', 'KeyR', 'KeyM', 'Minus', 'Equal', 'Digit0', 'Digit1', 'Digit9', 'F1', 'F2', 'F12',
+      'Enter', 'KeyP', 'KeyN', 'KeyV', 'KeyB', 'KeyR', 'KeyM', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Digit0', 'Digit1', 'Digit9', 'F1', 'F2', 'F12',
       'Escape', 'Tab', 'MetaLeft', 'MetaRight', 'ContextMenu', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight',
       'CapsLock', 'NumLock', 'ScrollLock', ...Object.keys(FIGHTER_KEYS),
     ];
@@ -262,6 +262,15 @@ describe('the URL options', () => {
     expect(fighterErrors({ p1: 'slime', p2: 'fox' }, ids)).toEqual([]);
     expect(fighterErrors({ p1: 'nobody', p2: 'dummy' }, ids)).toEqual(['p1=nobody: there is no fighter with this id. Use one of: fox, dummy, slime']);
     expect(fighterErrors({ p1: '', p2: 'Slime' }, ids).map((e) => e.split(':')[0])).toEqual(['p1=', 'p2=Slime']);
+  });
+});
+
+describe('the two keys of the dummy settings', () => {
+  it('are reserved, so no layout can take them from the training room', () => {
+    const state = createGame({ seed: 1 }, testContext());
+    const codes = ['BracketLeft', 'BracketRight'];
+    expect(codes.map((code) => trainingKeyCommand(code, new Set(), state)?.kind)).toEqual(['set-dummy-plane', 'set-dummy-height']);
+    expect(codes.filter((code) => !RESERVED_KEYS.has(code))).toEqual([]);
   });
 });
 

@@ -4,8 +4,9 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, currentMove, DUMMY, flightOf, isLow, PLAYER,
+  BUTTON_ORDER, currentMove, DUMMY, flightOf, isLow, planeOf, PLAYER,
   type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputMode, type InputSample, type StepContext,
+  type TrainingState,
 } from '../core/index.ts';
 import { KEYMAP, keyNames, type KeyLayout } from './input.ts';
 import type { SpeedStatus } from './speed.ts';
@@ -51,9 +52,11 @@ export interface HudMemory {
   /** The totals of the last combo that ended. */
   readonly ended: { readonly hits: number; readonly damage: number } | null;
   readonly accepted: Accepted | null;
+  /** The plane where the last plane change of each fighter started. The state has only the plane where the change ends. */
+  readonly changeFrom: Readonly<Record<number, number>>;
 }
 
-export const EMPTY_MEMORY: HudMemory = { last: null, ended: null, accepted: null };
+export const EMPTY_MEMORY: HudMemory = { last: null, ended: null, accepted: null, changeFrom: {} };
 
 export interface FrameCell {
   readonly phase: Phase;
@@ -79,6 +82,8 @@ export interface HudModel {
     /** The name of the fighter. */
     readonly name: string;
     readonly now: FighterNow;
+    /** The plane as one word. In a plane change: the two words with an arrow between them. */
+    readonly plane: string;
     readonly status: FighterStatus;
     /** The word of the input mode. */
     readonly inputMode: string;
@@ -90,10 +95,14 @@ export interface HudModel {
   readonly dummy: {
     readonly name: string;
     readonly now: FighterNow;
+    /** As for the player. */
+    readonly plane: string;
     readonly status: FighterStatus;
     readonly health: number;
     readonly healthMax: number;
     readonly mode: string;
+    /** The setting `dummyHeight`. */
+    readonly height: string;
     readonly meterMode: string;
   };
   /** The newest entry is first. */
@@ -135,6 +144,9 @@ const DUMMY_MODE_NAMES: Readonly<Record<DummyMode, string>> = {
   stand: 'stand', jump: 'jump', 'guard-all': 'guard all', 'guard-after-first': 'guard after hit 1',
 };
 
+/** The words of the planes 0, 1 and 2. */
+const PLANE_NAMES: readonly string[] = ['back', 'middle', 'front'];
+
 const INPUT_MODE_NAMES: Readonly<Record<InputMode, string>> = { manual: 'MANUAL', easy: 'EASY' };
 
 const buttonNames = (buttons: readonly Button[]): string => buttons.map((b) => BUTTON_NAMES[b]).join('+');
@@ -149,7 +161,7 @@ function inputName(move: Move, easy: unknown, ctx: StepContext): string {
 
 /** Takes the events of one tick. `state` is the state after that tick. */
 export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: GameState, ctx: StepContext): HudMemory {
-  let { last, ended, accepted } = memory;
+  let { last, ended, accepted, changeFrom } = memory;
   let contact: Contact | null = null; // The contact of the last move on this tick.
 
   const touch = (e: GameEvent, kind: Contact): void => {
@@ -175,6 +187,9 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
         accepted = d.back === true
           ? { input: 'GRD + double tap back', name: d.air === true ? 'Air back dash' : 'Back dash' }
           : { input: 'double tap forward', name: d.air === true ? 'Air dash' : 'Dash' };
+        break;
+      case 'plane_change_started':
+        changeFrom = { ...changeFrom, [Number(d.fighter)]: Number(d.from) };
         break;
       case 'warped':
         if (d.fighter === PLAYER && last && last.moveId === d.moveId) last = { ...last, warped: true };
@@ -216,7 +231,7 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
   const playing = state.fighters[PLAYER]?.move;
   if (last && last.endedTick === null && playing?.moveId === last.moveId) last = { ...last, frame: playing.frame };
   if (last && contact) last = { ...last, marks: [...last.marks, { frame: last.frame, contact }] };
-  return { last, ended, accepted };
+  return { last, ended, accepted, changeFrom };
 }
 
 /** One cell for each frame of the move. A move that ends on landing gets its landing frame from the play. */
@@ -286,6 +301,14 @@ export function nowLines({ buff, borrow, armor }: FighterNow): string[] {
   ];
 }
 
+/** The plane of a fighter as a word, or `middle → back` in each tick of a plane change. Proposal, not confirmed by Bruno. */
+function planeText(f: FighterState, { changeFrom }: HudMemory, ctx: StepContext): string {
+  const word = (plane: number): string => PLANE_NAMES[plane] ?? '?';
+  const from = changeFrom[f.id];
+  if (f.status !== 'plane' || f.planeTo < 0 || from === undefined) return word(planeOf(f.pos.z, ctx));
+  return `${word(from)} → ${word(f.planeTo)}`;
+}
+
 /** The whole display, from the state and the memory. */
 export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext): HudModel | null {
   const player = state.fighters[PLAYER];
@@ -300,6 +323,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
     player: {
       name: nameOf(player.fighterId),
       now: fighterNow(player, ctx),
+      plane: planeText(player, memory, ctx),
       status: player.status,
       inputMode: INPUT_MODE_NAMES[player.inputMode],
       meter: player.meter,
@@ -309,10 +333,12 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
     dummy: {
       name: nameOf(dummy.fighterId),
       now: fighterNow(dummy, ctx),
+      plane: planeText(dummy, memory, ctx),
       status: dummy.status,
       health: dummy.health,
       healthMax: ctx.fighterById.get(dummy.fighterId)?.health ?? dummy.health,
       mode: DUMMY_MODE_NAMES[state.training.dummyMode],
+      height: state.training.dummyHeight,
       meterMode: state.training.meterMode,
     },
     inputs: inputRows(player.input.history, state.tick),
@@ -364,13 +390,21 @@ export interface Hud {
   draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout, speed: SpeedStatus): void;
 }
 
-/** The key line, with the key names of the layout. The keys 5 and 6 are `FIGHTER_KEYS` of the key driver. */
-export const keyLines = (soundOn: boolean, player: string, dummy: string, layout: KeyLayout = KEYMAP): string => [
+/** The two settings of the dummy that have one key each. */
+export type DummySettings = Pick<TrainingState, 'dummyPlane' | 'dummyHeight'>;
+
+/**
+ * The key line, with the key names of the layout and the values of the two dummy settings. The keys 5 and 6 are `FIGHTER_KEYS` of the
+ * key driver, and the keys [ and ] are in `trainingKeyCommand` there.
+ */
+export const keyLines = (
+  soundOn: boolean, player: string, dummy: string, { dummyPlane, dummyHeight }: DummySettings, layout: KeyLayout = KEYMAP,
+): string => [
   `move ${keyNames(layout, 'up', 'left', 'down', 'right')}   punch ${keyNames(layout, 'lp', 'mp', 'hp')}   kick ${keyNames(layout, 'lk', 'mk', 'hk')}`
   + `   jump ${keyNames(layout, 'jump')}   guard + lock ${keyNames(layout, 'guard')}   plane ${keyNames(layout, 'plane-back', 'plane-front')}   0 next key layout`
   + `   next fighter: 5 player (${player})  6 dummy (${dummy})`,
   `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
-  '7 easy or manual input   8 next speed   9 move list',
+  `7 easy or manual input   8 next speed   9 move list   dummy: [ plane (${dummyPlane})  ] height (${dummyHeight})`,
 ].join('\n');
 
 /** The inner width of the frame bar in px. A long move gets thin cells. */
@@ -523,7 +557,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     if (!model) return;
     const { player, dummy, combo, accepted } = model;
 
-    setText(playerText, `PLAYER  ${player.name}\n${player.now.doing}\ninput ${player.inputMode}`);
+    setText(playerText, `PLAYER  ${player.name}\n${player.now.doing}\nplane ${player.plane}\ninput ${player.inputMode}`);
     setText(playerNow, nowLines(player.now).join('\n'));
     meterFills.forEach((el, i) => {
       const part = player.bars[i] ?? 0;
@@ -540,10 +574,11 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
       setText(buttons, entry?.buttons ?? '');
     });
 
-    setText(dummyText, `DUMMY  ${dummy.name}\n${dummy.now.doing}`);
+    setText(dummyText, `DUMMY  ${dummy.name}\n${dummy.now.doing}\nplane ${dummy.plane}`);
     setText(dummyNow, nowLines(dummy.now).join('\n'));
     setWidth(healthFill, `${(dummy.health / Math.max(dummy.healthMax, 1)) * 100}%`);
-    setText(dummyInfo, `health ${dummy.health} / ${dummy.healthMax}\nmode ${dummy.mode}\nmeter mode ${dummy.meterMode}`);
+    // The longest move list leaves one free line over the frame data, and the plane has it. So the height is on the line of the meter mode.
+    setText(dummyInfo, `health ${dummy.health} / ${dummy.healthMax}\nmode ${dummy.mode}\nheight ${dummy.height}   meter ${dummy.meterMode}`);
 
     setText(comboTitle, combo.kind === 'ended' ? 'LAST COMBO' : 'COMBO');
     setText(comboHits, combo.kind === 'none' ? '-' : `${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'}`);
@@ -553,7 +588,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     setText(acceptedInput, accepted?.input ?? '');
 
     setText(clock, clockLine(clockModel(state, speed, boxes, paused, sound.played)));
-    setText(keyBox, keyLines(sound.on, player.name, dummy.name, layout));
+    setText(keyBox, keyLines(sound.on, player.name, dummy.name, state.training, layout));
     drawFrames(model.frames);
   }
 
