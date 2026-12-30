@@ -11,7 +11,7 @@ import { beamLook, CRASH_LOOKS, HOLD_LOOKS, shotLook, STRIKE_LOOKS, tonesOf } fr
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
 import { hasBurst } from './look/beam.ts';
 import {
-  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
+  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, fxTicks, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
   type BuffKind, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
 } from './look/fx-shapes.ts';
 import { levelMarks, standTop, type LevelMark, type MarkLevel } from './look/levels.ts';
@@ -75,6 +75,12 @@ export interface Effect {
 
 /** The name of the group of the burst at the start of a beam. `view.ts` hides it for a body that is its own beam. */
 export const beamBurstName = (owner: number): string => `beam burst ${owner}`;
+
+/**
+ * The name of the group of the ring of a freeze. `view.ts` keeps its place and its size in the picture, as it does for the rays behind it.
+ * The camera comes nearer in the freeze, and a ring that closes at the same time then changes each point at its edge many times (rule L17).
+ */
+export const FREEZE_RING_NAME = 'freeze ring';
 
 /** The size of the stone plate of an armored hit. It grows with the power of the blow. */
 function plateSize(cue: FeelCue): number {
@@ -162,7 +168,7 @@ const DUST: ReadonlySet<CueKind> = new Set<CueKind>(['land', 'fall', 'bounce', '
 
 /** The dust clouds of the cues of one tick. The cloud of a small cue is smaller and grows more slowly: no large light flash (rule L17). */
 export function dustOf(cues: readonly FeelCue[]): Effect[] {
-  return cues.filter((c) => DUST.has(c.kind)).map((cue) => {
+  return cues.filter((c) => DUST.has(c.kind) && !c.noDust).map((cue) => {
     const size = 0.5 + (cue.small ? 0.5 : 1) * (cue.power / 1000);
     return { kind: 'dust', at: cue.at, size, bornTick: cue.tick, cue };
   });
@@ -199,12 +205,14 @@ export function effectsOf(
         const attacker = state.fighters[Number(d.attacker)];
         const series = move !== undefined && inSeries(move, d.hold === true);
         // The marks of a series have no white first drawing, and one shape. So they do not flicker beside the bodies (rule L17).
-        const cue = series && blow ? { ...blow, repeat: true, small: true } : blow;
+        // The star of each hyper stands still. The body still goes white.
+        const calm = move?.group === 'hyper' ? { calm: true } as const : {};
+        const cue = blow && { ...blow, ...calm, ...(series ? { repeat: true, small: true } : {}) };
         const size = cue ? (series ? SERIES_SIZE : fxSize(cue)) : 1;
         const held = series && d.hold === true ? state.fighters[Number(d.target)] : undefined;
         const at = cue && held ? besideTarget(held, cue.dir, ctx)
           : cue && attacker && move?.beam ? beforeBeam(cue, size, beamStart(attacker, move.beam, ctx).at.x, attacker.facing) : cue?.at;
-        if (cue?.armorLeft === null && at) put(e.name, at, { size, cue });
+        if (cue?.armorLeft === null && at) put(e.name, at, { size, cue, ticks: fxTicks(e.name, cue) });
         else if (cue) put('armor', cue.at, { size: plateSize(cue), cue });
         break;
       }
@@ -258,14 +266,18 @@ export function effectsOf(
         const blow = blows.find((c) => c.fighter === target?.id);
         const launcher = cues.some((c) => c.kind === 'launch' && c.fighter === target?.id);
         // A series of a hyper has none: arrows for its blows hide the bodies and flicker (rule L17).
-        const by = ctx.moveById.get(String(events.find((h) => h.name === 'hit' && h.detail.target === d.target)?.detail.moveId));
-        if (target && !(by && inSeries(by, false)) && (launcher || !blow)) put(e.name, target.pos);
+        // The end of a hold sends the target too. It gives no `hit`.
+        const cause = events.find((h) => (h.name === 'hit' || h.name === 'grab_ended') && h.detail.target === d.target);
+        const by = ctx.moveById.get(String(cause?.detail.moveId));
+        if (target && !(by && inSeries(by, cause?.name === 'grab_ended')) && (launcher || !blow)) put(e.name, target.pos);
         break;
       }
       case 'knocked_down': {
         // In a hyper, the pattern hides the floor. The cloud of the fall shows, and a ring on no floor only adds to the flicker (rule L17).
         const target = state.fighters[Number(d.target)];
-        const inHyper = state.fighters.some((f) => f.move && ctx.moveById.get(f.move.moveId)?.group === 'hyper');
+        // The same is true just after the hyper: the cue of the fall is calm then.
+        const inHyper = state.fighters.some((f) => f.move && ctx.moveById.get(f.move.moveId)?.group === 'hyper')
+          || cues.some((c) => c.kind === 'fall' && c.calm && c.fighter === target?.id);
         if (target && !inHyper) put(e.name, target.pos);
         break;
       }
@@ -515,6 +527,13 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
         if (next) live.set(next, group);
         else if (group) scene.remove(group);
       }
+      // A burst with no beam is one more light shape. A hit on the attacker ends the beam before the burst is at its end.
+      const isOver = (e: Effect): boolean => e.kind === 'beam_started' && !state.beams.some((b) => b.owner === e.owner);
+      for (const [effect, group] of events.some((e) => e.name === 'beam_ended') ? [...live] : []) {
+        if (!isOver(effect)) continue;
+        live.delete(effect);
+        if (group) scene.remove(group);
+      }
       const all = [...dustOf(cues), ...effectsOf(events, state, tracks, ctx, cues), ...laterWindows(state, frames, ctx)];
       // The rocks of a crash take the place of the dust, also of the dust of the landing. The two together flicker (rule L17).
       const isDust = (e: Effect): boolean => e.kind === 'dust' || e.kind === 'knocked_down';
@@ -543,11 +562,14 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
         const group = old ?? new THREE.Group();
         if (!old) {
           if (effect.owner !== undefined) group.name = beamBurstName(effect.owner);
+          if (effect.kind === 'freeze_started') group.name = FREEZE_RING_NAME;
           group.scale.setScalar(effect.size);
           scene.add(group);
           live.set(effect, group);
         }
         group.position.set(effect.at.x * M, effect.at.y * M, effect.at.z * M);
+        // In a hyper, `view.ts` moves the effect along with the shake of the camera, from this place.
+        group.userData.effectAt = { x: group.position.x, y: group.position.y };
         // The wall of the room is at z 0.
         paint(group, effectParts(effect, tick - effect.bornTick), -group.position.z / effect.size);
       }

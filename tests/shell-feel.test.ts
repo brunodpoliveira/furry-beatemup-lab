@@ -553,11 +553,14 @@ describe('the camera', () => {
     expect(nearBy(cue, state.tick + 40)).toBe(0);
   });
 
-  it('is nearer in the freeze of a hyper, and back at its old distance later', () => {
+  it('is nearer in the freeze of a hyper, and back at its old distance after the hyper', () => {
     const at = normal.findIndex((s) => s.events.some((e) => e.name === 'freeze_started'));
+    const inHyper = (s: Shown): boolean => s.state.fighters.some((f) => f.move && ctx.moveById.get(f.move.moveId)?.group === 'hyper');
+    // The camera keeps its place in the whole hyper (rule L17), so it goes back later than after a launcher.
+    const end = normal.findIndex((s, i) => i > at && !inHyper(s));
     const far = (run: Shown[], i: number): number => (run[i]?.camera.eye.z ?? 0) - (run[i]?.camera.look.z ?? 0);
     expect(far(normal, at + 24)).toBeLessThan(far(calm, at + 24) - 0.6);
-    expect(far(normal, at + 80)).toBeCloseTo(far(calm, at + 80), 1);
+    expect(far(normal, end + 80)).toBeCloseTo(far(calm, end + 80), 1);
   });
 
   it('has no shake 20 ticks after the last hit', () => {
