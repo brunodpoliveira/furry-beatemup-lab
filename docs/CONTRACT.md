@@ -6,7 +6,7 @@ The lead owns this file. Agents read it before every task and ask for changes in
 
 | Module | Paths | Owner | Notes |
 |---|---|---|---|
-| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `easy.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `planes.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
+| core: rules | `src/core/input.ts`, `movement.ts`, `moves.ts`, `easy.ts`, `hits.ts`, `objects.ts`, `buff.ts`, `meter.ts`, `planes.ts`, `posture.ts`, `training.ts` | furry-beatemup-game | One module for each M2 task. No DOM, no clock, no `Math.random`. The exported signatures are part of the contract. |
 | core: skeleton | `src/core/game.ts`, `context.ts`, `geometry.ts`, `status.ts`, `emit.ts`, `hash.ts`, `rng.ts`, `index.ts` | lead only | The step order, the lookup tables, the box rules, the status change, the hash and the generator |
 | core: contracts | `src/core/contracts/` | lead only | State types, event names, command types |
 | content: data | `content/*.json` | furry-beatemup-content | `rules.json`, `moves.json`, `styles.json`, `fighters.json` |
@@ -259,6 +259,19 @@ The code is in `src/core/movement.ts`. The start of a move in the recovery is in
 - `pushTick` sets `planeTo` to -1 for a fighter with another status. So it is -1 on the next tick after a hit or a grab, also in a hit stop. The fighter stays at its z then, and no `plane_change_ended` comes. A later task adds the two.
 - `startPoint` in `src/core/training.ts` reads `rules.planes.startPlane`. So a `training-reset` puts each fighter on the start plane.
 
+### The crouch
+
+Proposal, not confirmed by Bruno (task 1117). The code is in `src/core/movement.ts`.
+
+- A free fighter on the ground has the status `crouch` while the stick is at Down, also with left or right. The guard button wins over it.
+- A crouching fighter does not walk. The stick x still turns it.
+- A normal, a special, a jump, a dash and a plane change start from the crouch on the tick of the press.
+- `isLow` of `src/core/posture.ts` says which body is low. No other code decides this.
+- On the ground, `hurtBox` of a low body uses the box `boxes.crouch` of the fighter. It has a width and a height, and the depth of the stand box. The push box does not change.
+- The content check refuses a crouch box that is higher than the stand box.
+- `rules.crouch.minHeightTmm` is the least height of a crouch box after the body scale. The check uses it for each body that stands higher than that.
+- The mode `crouch` of `tools/planes-data.ts` writes the boxes: 62 percent of the stand height, but not under the least height.
+
 ### The jump startup
 
 Proposal, not confirmed by Bruno (tasks 1113 and 1114). The code is in `src/core/movement.ts`. `canMoveFromJumpStart` in `src/core/moves.ts` decides which press wins over the jump.
@@ -356,7 +369,7 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cab
 | `sound-cues.ts` | a task | The sound cues: the name, the strength and the stereo position. It also holds the recipe of each sound. Pure: a test checks it. |
 | `sound.ts` | a task | Plays the cues with WebAudio nodes. It uses no audio file. |
 | `effects.ts` | a task | The records of the effects (`effectsOf`), their flat parts at a tick (`effectParts`), and the painter that the view uses too (`createPainter`). The shapes are in `look/fx-shapes.ts`. |
-| `view.ts` | a task | The Three.js scene: the stage, the fighters with their shadows, the boxes, the shots, the beams, the fire of a flight, and the pattern of a hyper. It also sets the size of the canvas from the grid of the dots. |
+| `view.ts` | a task | The Three.js scene: the stage, the bands of the planes, the fighters with their shadows, the ring of the player, the boxes, the shots, the beams, the fire of a flight, and the pattern of a hyper. It also sets the size of the canvas from the grid of the dots. |
 | `hud.ts` | a task | The training displays of GDD section 10. |
 | `rig/` | a task | The skeletons and the samplers (pure), the pose data (pure), the table of the models (pure), the model loaders, and the toon material with its outline and its color sets (`toon.ts`). |
 | `rig/tones.ts` | a task | The table of the four tones, the pure function and the shader text. Pure. |
@@ -367,6 +380,7 @@ The page is `index.html` at the root. `pnpm dev` serves it on port 5198. The cab
 | `look/fx-shapes.ts` | a task | All effects, shots and flight flames as flat parts at an age, with the tables of their tones and sizes. Pure. |
 | `look/beam.ts` | a task | The flat parts of a beam at a tick: bands, start and burst. Pure. |
 | `look/hyper-back.ts` | a task | Which flat pattern replaces the stage in a hyper, and its tone at a point and a tick. It also has the main hue of each fighter, and the shader text from the same table. Pure. |
+| `look/planes.ts` | a task | The bands of the three planes, the lit band of a state, and their tones. It also has the tone step of a fighter on another plane (`dullStep`) and the width of the ring. Pure. |
 | `look/stage-table.ts` | a task | The colors and the layout of the city stage, its light and shade for the tones of the fighters, the bands of the floor, and the shadow. Pure. |
 | `look/stage.ts` | a task | The flat shapes of the stage (`cityParts`), and the one mesh that draws them (`buildStage`). It imports `three`. |
 
@@ -430,8 +444,19 @@ The fighters:
 - A texture shows at most 8 base colors (`PALETTE_RULE`).
 - In a mirror match, the other fighter shows the second color set (`COLOR_SETS`). Each hue turns by 187 degrees. A grey main color becomes red.
 - A dummy that is not equal to the player has one flat color.
-- The shadow is one flat ellipse.
+- The shadow is one flat ellipse on the floor at the z of the body. It is 1.45 times as wide as the body. It is as deep as it is wide, but not deeper than 0.92 m (`SHADOW`).
 - A body shows a new pose on each second tick. Its place changes on each tick. A new move and a hit show at once.
+
+The planes (proposal, not confirmed by Bruno, tasks 1126 and 1127. The numbers are in `look/planes.ts`):
+
+- The floor has one band for each plane. A band is one gap deep, with its plane in the middle. The back band and the front band are 6 percent darker than the middle one.
+- The band of the player is lit: it is 8 percent lighter, and its two edge lines have the color of the player. It changes on the tick of `plane_changed`.
+- A line of one dot divides two bands. In a hyper, the pattern replaces the bands and their lines.
+- A fighter on another plane than the player is duller. Its shown tones go toward the shade color of the stage: 15 percent on the next plane, and 30 percent two planes away.
+- The tone reads only the two z values. It has 4 equal steps for each plane, so it changes on each second tick of the travel. The dull tones do not go back to the 16 steps of a color channel.
+- The outline of a duller body keeps its dark tone. The flash of a hit goes over the dull tone.
+- The player has a flat ring on the floor around its shadow. The ring is one dot thick, 1.15 times as wide as the shadow, and it has the color of the player. It stays in a hyper.
+- The view draws the floor, the lines of the bands, the shadows, the ring and then the bodies. The depth orders the bodies. The view adds no scale for a plane.
 
 The effects, the shots and the beams:
 
@@ -455,7 +480,7 @@ The settings `dot`, `twos` and `flashes` change this look (`docs/ARCADE.md`, sec
 | `boxes=1` | The boxes show at the start. |
 | `hud=0` | No training displays. |
 | `bot=1` | The real-input driver (`src/drivers/keys.ts`) plays the training script in place of the keyboard. |
-| `greybox=1` | Plain boxes for the fighters, and no model file. The grey room replaces the stage, and the tones have no stage color. |
+| `greybox=1` | Plain boxes for the fighters, and no model file. The grey room replaces the stage, and the tones have no stage color. The grey room shows the bands of the planes too, and a plain body on another plane is duller. |
 | `dot=1`, `dot=2`, `dot=3` | The size of a dot of the 3D picture, in pixels at 720 lines. Default 2. The cabinet page reads it too. |
 | `twos=0`, `twos=1` | With `twos=0`, a body shows a new pose on each tick. Default: on each second tick, `LOOK.twos`. It works on the two pages. |
 | `flashes=0`, `flashes=1` | With `flashes=0`, there are no large flashes: no white body, no white first drawing of a spark, only small dust clouds, and a hyper keeps the stage. Default: with them, `LOOK.flashes`. It works on the two pages. |

@@ -115,6 +115,13 @@ export function toneColor(base: Rgb, cosine: number, table: ToneTable = TONE_TAB
   return { r: step(1, 'r'), g: step(2 / 3, 'g'), b: step(1 / 3, 'b') };
 }
 
+/**
+ * A shown tone that goes `part` of the way to the shade color of the stage: a fighter on another plane (rule S8 of the planes design).
+ * It comes after the 16 steps of a channel. So the small steps of a plane change are equal, and the four tones stay flat.
+ */
+export const dullColor = (shown: Rgb, shade: Rgb, part: number): Rgb =>
+  ({ r: mix(shown.r, shade.r, part), g: mix(shown.g, shade.g, part), b: mix(shown.b, shade.b, part) });
+
 /** A number as GLSL: it always has a point. */
 export function glslNumber(n: number): string {
   const text = n.toFixed(6);
@@ -124,6 +131,7 @@ export function glslNumber(n: number): string {
 /**
  * The same functions as GLSL: `toneBase( color )` is `textureBase`, and `toneOf( base, cosine )` is `toneColor`.
  * `toneOnStage( base, cosine, light, shade, on )` is `toneColor` with a stage. With `on` at 0, there is no stage.
+ * `toneDull( shown, shade, part )` is `dullColor`.
  * The text uses only numbers, `vec3( )`, `.r .g .b`, `?:` and the functions `min max clamp mix fract floor abs`.
  * So a test can run it, and it proves that the two give the same colors.
  */
@@ -173,6 +181,9 @@ vec3 toneOnStage( vec3 base, float c, vec3 light, vec3 shade, float on ) {
   float warm = on * ${pick((t) => t.toLight)};
   float cold = on * ${pick((t) => t.toShade)};
   return toneSteps( vec3( tonePull( own.r, light.r, shade.r, warm, cold ), tonePull( own.g, light.g, shade.g, warm, cold ), tonePull( own.b, light.b, shade.b, warm, cold ) ) );
+}
+vec3 toneDull( vec3 shown, vec3 shade, float part ) {
+  return vec3( mix( shown.r, shade.r, part ), mix( shown.g, shade.g, part ), mix( shown.b, shade.b, part ) );
 }
 `;
 }
