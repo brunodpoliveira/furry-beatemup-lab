@@ -102,7 +102,7 @@ export interface FighterInput {
  * dash: a dash, or the run of a fighter with `movement.run`.
  * move: a move plays (`move` is set). launched: in the air after a hit, not free. thrown: a grab holds it.
  * plane: a plane change (`planeTo` is set). jumpstart: the startup of a jump, on the ground. crouch: the stick is at Down, free.
- * These three are a proposal, not confirmed by Bruno.
+ * movement.ts sets these three. They are a proposal, not confirmed by Bruno.
  */
 export type FighterStatus =
   | 'neutral' | 'dash' | 'backdash' | 'air' | 'guard' | 'move'
@@ -265,11 +265,25 @@ export interface BeamState {
 }
 
 export type DummyMode = 'stand' | 'jump' | 'guard-all' | 'guard-after-first';
+/** The plane of the dummy: the name of its own plane, or `follow`: the plane of the player. Proposal, not confirmed by Bruno. */
+export type DummyPlane = 'back' | 'middle' | 'front' | 'follow';
+/**
+ * When the dummy holds Down. stand: never. crouch: always. match: only while a low hit of an opponent can come.
+ * It has no effect in the dummy mode "jump". Proposal, not confirmed by Bruno.
+ */
+export type DummyHeight = 'stand' | 'crouch' | 'match';
 export type MeterMode = 'normal' | 'refill';
 export type DummyPlace = 'center' | 'wall';
 
 export interface TrainingState {
   dummyMode: DummyMode;
+  dummyPlane: DummyPlane;
+  dummyHeight: DummyHeight;
+  /**
+   * With the plane `follow`: the ticks in a row in which the player is on another plane than the dummy. At
+   * `rules.training.followTicks`, the dummy starts a plane change, and the count goes to 0. With another plane setting: 0.
+   */
+  dummyPlaneTicks: number;
   meterMode: MeterMode;
   dummyPlace: DummyPlace;
   /** The tick when the last combo on the dummy ended, or -1. The dummy resets `rules.training.resetTicks` later. */
@@ -278,7 +292,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 15;
+  version: 16;
   seed: number;
   tick: number;
   rng: RngState;
@@ -299,6 +313,8 @@ export type Command =
   /** Both fighters go to the start points, with full health. */
   | { readonly kind: 'training-reset'; readonly dummyPlace: DummyPlace }
   | { readonly kind: 'set-dummy-mode'; readonly mode: DummyMode }
+  | { readonly kind: 'set-dummy-plane'; readonly plane: DummyPlane }
+  | { readonly kind: 'set-dummy-height'; readonly height: DummyHeight }
   | { readonly kind: 'set-meter-mode'; readonly mode: MeterMode }
   /** The input mode of a fighter with the control "player". The core rejects it for a dummy: a dummy always has "manual". */
   | { readonly kind: 'set-input-mode'; readonly fighter: number; readonly mode: InputMode }

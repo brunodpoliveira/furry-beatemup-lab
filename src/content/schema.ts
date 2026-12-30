@@ -168,6 +168,11 @@ export const RulesSchema = z.strictObject({
     wallGapTmm: pos,
     /** Ticks on the ground between two jumps of the dummy in the "jump" mode. */
     dummyJumpGapTicks: pos,
+    /**
+     * For the dummy plane `follow`: the ticks in a row with the player on another plane before the dummy starts a plane change.
+     * Proposal, not confirmed by Bruno.
+     */
+    followTicks: pos,
   }),
   /** The scale of the boxes for each body type. */
   bodyScalePermille: z.strictObject({ cub: pos, normal: pos, large: pos }),

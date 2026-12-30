@@ -60,7 +60,8 @@
     "resetTicks": 60,
     "startGapTmm": 20000,
     "wallGapTmm": 8000,
-    "dummyJumpGapTicks": 20
+    "dummyJumpGapTicks": 20,
+    "followTicks": 45
   },
   "bodyScalePermille": { "cub": 750, "normal": 1000, "large": 1250 },
   "crouch": { "minHeightTmm": 7000 }

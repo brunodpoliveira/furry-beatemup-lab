@@ -97,7 +97,7 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `guard_failed` | attacker, target, moveId, level (`low`: it beats the stand guard, `over`: it beats the crouch guard). It comes before the `hit` event of that hit. | core, not yet |
 | `shoved` | attacker, target, moveId, from, to (plane numbers), slide (`moved`, `edge`: the target is on the last plane of that side, `combo`: a second shove in one combo). It comes on the tick of the hit. With `edge` and `combo`, the target gets a knockdown and no slide. With `edge`, `to` is equal to `from`. A guarded hit, a hit that armor takes and a hit on a target in the air give no `shoved`. | core, not yet |
 | `training_reset` | cause (command, combo_ended), dummyPlace | core: training |
-| `training_setting_changed` | setting (dummy-mode, meter-mode, input-mode), value, fighter (only for `input-mode`) | core: training |
+| `training_setting_changed` | setting (dummy-mode, dummy-plane, dummy-height, meter-mode, input-mode), value, fighter (only for `input-mode`) | core: training |
 | `fighter_changed` | fighter (the place), from, to (fighter ids). A `training_reset` with the cause `command` follows on the same tick. | core: training |
 
 Add an event here before code emits it. The M2 contract of 2026-12-27 added the rows from `motion_read` down.
@@ -302,6 +302,26 @@ Proposal, not confirmed by Bruno (task 1159).
 - The state keeps one status before this one. After a short status between the crouch and the status of now, the pose starts from the stand.
 - The state version is 15 since this change.
 
+### The plane and the height of the dummy
+
+Proposal, not confirmed by Bruno (task 1120). The code is in `src/core/training.ts`.
+
+- `TrainingState.dummyPlane` is `back`, `middle`, `front` or `follow`. The start value is `middle`. The command `{ kind: 'set-dummy-plane', plane }` sets it.
+- `TrainingState.dummyHeight` is `stand`, `crouch` or `match`. The start value is `stand`. The command `{ kind: 'set-dummy-height', height }` sets it.
+- Each command emits `training_setting_changed`, with the setting `dummy-plane` or `dummy-height`. A `training-reset` and a `select-fighter` keep the two settings.
+- With a plane name, a `training-reset` puts the dummy on that plane. With `follow`, it puts the dummy on the start plane.
+- With a plane name, a free dummy on another plane starts a plane change toward its plane.
+- With `follow`, `TrainingState.dummyPlaneTicks` counts the ticks in a row in which the player is on another plane. At `rules.training.followTicks` (45), the dummy starts a plane change toward the player, and the count goes to 0.
+- A dummy that is not free at that count starts on the first tick on which it is free. A freeze and a hit stop do not stop the count.
+- The dummy gets a press of a plane button, so its plane change has the rules of each fighter. A way of two planes needs two changes.
+- It gets no press in a freeze, a hit stop, a stun or a combo, or in the air.
+- With `crouch`, the dummy holds Down on each tick, also in a stun. With no guard, its status is `crouch` when it is free.
+- With `match`, it holds Down only while an opponent plays a move with a `low` hit, or while an object of an opponent with a `low` hit is in the room.
+- The height has no effect in the dummy mode `jump`.
+- The two settings work only for a fighter with the control `dummy`.
+- The training key `[` (`BracketLeft`) goes through `middle`, `front`, `back` and `follow`. The key `]` (`BracketRight`) goes through `stand`, `crouch` and `match`.
+- The state version is 16 since this change.
+
 ## 4. Budgets
 
 | Budget | Limit | Checked by |
@@ -415,6 +435,8 @@ Proposal, not confirmed by Bruno.
 | `7` | The other input mode, with the command `set-input-mode` | `play.inputMode` |
 | `8` | The next speed: normal, turbo, turbo 2 | `play.speed` |
 | `9` | The next view of the move list panel | nothing |
+| `[` | The next plane of the dummy, with the command `set-dummy-plane` | nothing |
+| `]` | The next height of the dummy, with the command `set-dummy-height` | nothing |
 
 - At its start, the page reads the record one time. A value that the record does not have comes from `content/arcade.json`. The default layout is `DEFAULT_LAYOUT` in `src/shell/input.ts`.
 - With no stored choice, the page starts with the layout `arrows`, in the easy mode and at normal speed.

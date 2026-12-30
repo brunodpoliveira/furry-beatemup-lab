@@ -157,6 +157,7 @@ describe('a projectile', () => {
   it.each([1, -1] as const)('that misses in depth flies to the wall, facing %i', (facing) => {
     const sim = new Sim({ facing });
     sim.dummy.pos.z = 2500;
+    sim.state.training.dummyPlane = 'back';
     sim.shoot();
     const spawned = sim.untilEvent('projectile_spawned').time;
     const ended = sim.untilEvent('projectile_ended');
@@ -172,6 +173,7 @@ describe('a projectile', () => {
     const lifeTicks = 20;
     const sim = new Sim({ context: withMove('t-shot', (m) => ({ projectile: { ...m.projectile!, lifeTicks } })) });
     sim.dummy.pos.z = 2500;
+    sim.state.training.dummyPlane = 'back';
     sim.shoot();
     const spawned = sim.untilEvent('projectile_spawned').time;
     const ended = sim.untilEvent('projectile_ended');
@@ -182,6 +184,7 @@ describe('a projectile', () => {
   it('stops a second one while it flies, and permits it after its end', () => {
     const sim = new Sim();
     sim.dummy.pos.z = 2500;
+    sim.state.training.dummyPlane = 'back';
     sim.shoot();
     sim.until(() => sim.f.move === null, 'the end of the move');
     expect(sim.state.projectiles).toHaveLength(1);

@@ -99,6 +99,7 @@ describe('frame data', () => {
   ])('%s plays its startup, active and recovery frames', (id, input) => {
     const sim = new Sim();
     sim.state.fighters[1]!.pos.z = 2500; // Out of the way: a hit adds hit stop.
+    sim.state.training.dummyPlane = 'back';
     input(sim);
     const m = ctx.moveById.get(id)!;
     const total = m.startup + m.active + m.recovery;
@@ -144,6 +145,7 @@ describe('self motion', () => {
     const sim = new Sim(facing);
     sim.f.pos.x = 60000;
     sim.state.fighters[1]!.pos.z = 2500; // Out of the way.
+    sim.state.training.dummyPlane = 'back';
     sim.qcf();
     sim.press('lk');
     const x = sim.f.pos.x;

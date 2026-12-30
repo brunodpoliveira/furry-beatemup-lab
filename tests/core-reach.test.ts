@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BodyType, Box, Button, Move, Rules } from '../src/content/schema.ts';
 import {
-  bodyScale, BUTTON_ORDER, createGame, DUMMY, hitBox, hurtBox, placeBox, PLAYER, pushBox, pushTick, step,
+  bodyScale, BUTTON_ORDER, createGame, DUMMY, hitBox, hurtBox, placeBox, planeOf, PLAYER, pushBox, pushTick, step,
   type FighterState, type GameEvent, type GameState, type StepContext,
 } from '../src/core/index.ts';
 import { testContext, testFighter, testMoves, testRules } from './helpers/bundle.ts';
@@ -41,6 +41,8 @@ function roomOf(ctx: StepContext, distance: number): GameState {
   const [player, dummy] = [state.fighters[PLAYER]!, state.fighters[DUMMY]!];
   player.pos = { x: 60000, y: 0, z: 2500 };
   dummy.pos = { x: 66000, y: 0, z: 2500 + distance };
+  // The plane where it is, so the dummy stays at this z.
+  state.training.dummyPlane = (['back', 'middle', 'front'] as const)[planeOf(dummy.pos.z, ctx)]!;
   return state;
 }
 
