@@ -66,6 +66,9 @@ Ten buttons and one stick or eight directions. Guard and facing lock are one but
 
 - In the easy mode, two buttons together start a special or a hyper. The stick chooses the move. `docs/styles/EASY.md` has the rules and the table of each style.
 - MP with HP gives a special, and MK with HK gives a hyper. With the layout `arrows`, these keys are S with D, and X with C.
+- The third chord is MP with MK. It gives a new special, and the stick chooses it. With the layout `arrows`, these keys are S with X. Bruno chose this pair (`docs/RULINGS.md`, round 25). The other rules of the chord are PROPOSED.
+- No style has a move for the third chord yet. In such a style, MP with MK gives a normal.
+- When the buttons fit two chords, the hyper comes first, then the old special, then the new special. The first move that can start wins. So MP, MK and HK with too little meter give the new special.
 - The manual inputs also work in the easy mode.
 - The training room starts in the stored mode. With no stored mode, it starts in the mode `play.inputMode` of `content/arcade.json`. The value is `easy` now.
 - The key 7 changes the mode: easy, then manual, then easy again. The page stores the choice.

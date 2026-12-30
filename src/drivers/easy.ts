@@ -1,6 +1,7 @@
 // The structural driver of the scenario `easy-keys` (design task T11) and its check.
 // The first fighter of each style with an easy table plays in the input mode `easy`. It presses each chord with each slot, one at a
-// time and with a full meter. Then it presses `lp` again and again next to the dummy, and the auto lists play.
+// time and with a full meter. It does not press a chord whose map has no entry. Then it presses `lp` again and again next to the
+// dummy, and the auto lists play.
 // The bot and the check read the tables from the content, so a new entry gets its turn with no change here.
 // Proposal, not confirmed by Bruno: the easy mode, and the 4 hits of the auto combo.
 
@@ -21,7 +22,7 @@ const AUTO_CAP = 600;
 /** The chord of the slot `up` on the ground comes this many ticks after the push to Up: on its tick, or in the startup of the jump. */
 const UP_LATE = [0, 3] as const;
 
-const CHORDS = ['special', 'hyper'] as const;
+const CHORDS = ['special', 'hyper', 'special2'] as const;
 const STANCES = ['ground', 'air'] as const;
 type Chord = (typeof CHORDS)[number];
 type Stance = (typeof STANCES)[number];
@@ -37,9 +38,9 @@ function easyStyles({ styles, fighters }: Pick<RosterContent, 'styles' | 'fighte
   return styles.flatMap((style) => (style.easy ? [{ style, easy: style.easy, fighter: fighters.find((f) => f.styleId === style.id) }] : []));
 }
 
-/** The move that a chord gives in a slot. A slot with no entry gives the move of `neutral`. */
+/** The move that a chord gives in a slot. A slot with no entry gives the move of `neutral`. A map with no entry gives no move. */
 function entryOf(part: EasyPart, chord: Chord, slot: EasySlot): string | undefined {
-  return part[chord][slot] ?? part[chord].neutral;
+  return part[chord]?.[slot] ?? part[chord]?.neutral;
 }
 
 /** The ticks between the stick and the chord that a slot needs. Null: one case, and its ticks do not count. */

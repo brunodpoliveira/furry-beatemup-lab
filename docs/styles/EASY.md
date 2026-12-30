@@ -2,7 +2,7 @@
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule, each field name and each value in this file.
 
-The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). Task 0708 built the chords in the core (section 5). Task 0710 built the auto step (section 6). Task 0736 added the chord `special2` to the data and to the check. The core does not read this chord yet.
+The easy mode lets a player start a special or a hyper with two buttons and no motion. This file has the data of that mode and the rules of the content check. Task 0705 built the schema and the check. Task 0707 gave each style its table (section 4). Task 0708 built the chords in the core (section 5). Task 0710 built the auto step (section 6). Task 0736 added the chord `special2` to the data and to the check. Task 0737 built this chord in the core (section 5).
 
 ## 1. The words
 
@@ -188,6 +188,29 @@ These rules apply only to a fighter with the input mode `easy` and a style with 
 - The core goes through the moves in the usual priority order. If the move of the chord cannot start, the two buttons can start a normal, as in manual mode.
 - A chord does not start a grab special from a cancel. This is the rule of each grab.
 
+### The order of the chords
+
+**Proposal, not confirmed by Bruno.** Only the pair MP + MK is canon (`docs/RULINGS.md`, round 25).
+
+`special2` shares `mp` with `special` and `mk` with `hyper`. So three buttons can fit two chords.
+
+- The order is `hyper`, `special`, `special2`. The first chord whose move can start gives the move.
+- A hyper with too little meter cannot start. The core still emits `meter_short` for it.
+- A chord with no entry in the stance of now starts nothing. So `mp` with `mk` gives a normal in a style with no entry in `special2`.
+- The order of the moves in the style does not decide between two chords.
+
+| The buttons | The move |
+|---|---|
+| `mp`, `hp` and `mk` on one tick | the move of `special` |
+| `mp`, `hp` and `mk` on one tick, and `special` has a grab that cannot start from a cancel | the move of `special2` |
+| `mp`, `mk` and `hk` on one tick | the hyper |
+| `mp`, `mk` and `hk` on one tick with too little meter | the move of `special2` |
+| `mp`, then `hp` and `mk` together 1 to 3 ticks later | the move of `special` |
+| the two buttons of a chord, then a third button | the move of the first two buttons only |
+
+- A chord replaces a normal or a command move only. So a third button never changes a special or a hyper that a chord started.
+- The manual input of a hyper keeps its own window for the second button (`docs/GDD.md`, section 7).
+
 ### The slot
 
 - The slot comes from the stick at the tick of the newest press of the chord. It does not read the facing.
@@ -205,18 +228,20 @@ These rules apply only to a fighter with the input mode `easy` and a style with 
 
 - While a move plays, a press of a chord button waits until it is `multiPressTicks` ticks old. Before that, it starts no normal, no command move and no auto step.
 - This time lets the other button of the chord come. With no such rule, the first button starts the next normal of the chain, and the special does not come.
+- `mp` waits when `special` or `special2` can start a move. `mk` waits when `hyper` or `special2` can start one. `hp` and `hk` have one chord each.
 - The age counts each tick, also the ticks of a hit stop. So an early press in a hit stop does not wait after it.
 - A free fighter does not wait. `lp` and `lk` are in no chord, so they never wait.
 - A chord button waits only when its chord can start a move in the stance of now. The core reads the table for this: the map of the chord in that stance has an entry.
-- So `mp` and `hp` wait in the air only for a style with an air special. No style has an air hyper now, so `mk` and `hk` never wait in the air.
+- So `mp` and `hp` wait in the air only for a style with an air special. No style has an air hyper or an entry in `special2` now, so `mk` and `hk` never wait in the air.
+- A part with no entry in `special2` makes no button wait for that chord.
 - The wait does not read the meter, the slot or the cancel rules. With an empty meter, `mk` and `hk` still wait on the ground.
 
 ### The event
 
-- `move_started` has the key `easy` with the value `special` or `hyper`. An auto step has the value `auto` (section 6). A manual start has no such key.
+- `move_started` has the key `easy` with the name of the chord: `special`, `special2` or `hyper`. An auto step has the value `auto` (section 6). A manual start has no such key.
 - An easy start emits no `motion_read`.
 
-The tests are in `tests/core-easy-inputs.test.ts`.
+The tests are in `tests/core-easy-inputs.test.ts`. The tests of `special2` use a copy of the content, because no style has an entry in it now.
 
 ## 6. The auto step in the core
 

@@ -2,7 +2,7 @@
 // A chord is two attack buttons together. The stick chooses the slot.
 
 import { describe, expect, it } from 'vitest';
-import type { Button, EasySlot, Motion, Move, Style } from '../src/content/schema.ts';
+import type { Button, EasyPart, EasySlot, Motion, Move, Style } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, hashState, makeContext, PLAYER, pushBox, step,
   type ActiveMove, type FighterState, type GameEvent, type GameState, type InputMode, type Sign, type StepContext,
@@ -13,6 +13,7 @@ const ctx = loadContext();
 const { rules, styles, fighters } = ctx.content;
 const { multiPressTicks } = rules.input;
 const FULL_METER = rules.meter.bars * rules.meter.barPoints;
+/** The chords with an entry in the content of now. The third chord has its own tests, with a copy of the content. */
 const CHORDS = ['special', 'hyper'] as const;
 type Stick = readonly [x: Sign, z: Sign];
 
@@ -34,6 +35,15 @@ function move(id: string | undefined): Move {
 function easyOf(style: Style): NonNullable<Style['easy']> {
   if (!style.easy) throw new Error(`the style "${style.id}" has no easy table`);
   return style.easy;
+}
+
+type Slots = EasyPart['special'];
+
+/** A copy of the content in which the easy table of one style has other maps. No style of the content has an entry in `special2` yet. */
+function withParts(style: Style, { ground, air }: { ground?: Partial<EasyPart>; air?: Partial<EasyPart> }): StepContext {
+  const old = easyOf(style);
+  const easy = { ground: { ...old.ground, ...ground }, air: { ...old.air, ...air } };
+  return makeContext({ ...ctx.content, styles: styles.map((s) => (s.id === style.id ? { ...s, easy } : s)) });
 }
 
 interface Options {
@@ -292,15 +302,20 @@ const MOTION_STEPS: Readonly<Record<Motion, readonly (readonly [Sign, Sign, numb
   full: [[1, 0, 2], [0, 1, 2], [-1, 0, 2], [0, -1, 1]],
 };
 
-/** The motion of the move, then its buttons. The held guard button keeps the facing and stops a dash. */
-function playManual(sim: Sim, m: Move): void {
+/** Plays the motion, and gives its last stick direction. The held guard button keeps the facing and stops a dash. */
+function playMotion(sim: Sim, motion: Motion): Stick {
   let stick: Stick = [0, 0];
-  for (const [x, z, ticks] of MOTION_STEPS[m.input.motion]) {
+  for (const [x, z, ticks] of MOTION_STEPS[motion]) {
     stick = [x, z];
     sim.hold(stick, 'guard');
     sim.tick(ticks - 1);
   }
-  sim.hold(stick, 'guard', ...m.input.buttons);
+  return stick;
+}
+
+/** The motion of the move, then its buttons. */
+function playManual(sim: Sim, m: Move): void {
+  sim.hold(playMotion(sim, m.input.motion), 'guard', ...m.input.buttons);
 }
 
 describe('an easy input in a cancel', () => {
@@ -357,11 +372,11 @@ describe('an easy input in a cancel', () => {
   });
 
   /** The ticks that this button waits in an air normal that hit, before the next air normal starts. */
-  function airWait(style: Style, button: Button): number {
+  function airWait(style: Style, button: Button, context = ctx): number {
     const first = move(easyOf(style).air.auto[0]);
     const next = (ctx.movesByStyle.get(style.id) ?? [])
       .find((m) => m.group === 'normal' && m.stance === 'air' && m.input.buttons.length === 1 && m.input.buttons[0] === button)!;
-    const sim = new Sim(style);
+    const sim = new Sim(style, { context });
     sim.jump();
     sim.press(...first.input.buttons);
     sim.press();
@@ -393,6 +408,34 @@ describe('an easy input in a cancel', () => {
     }
   });
 
+  it('in the air, the buttons of the chord "special2" wait when its map has an entry, and a button of no chord with an entry does not', () => {
+    for (const style of airSpecials) {
+      // The air special moves to the other map, so `special` has no entry and `hp` has no chord.
+      const { neutral } = easyOf(style).air.special;
+      const context = withParts(style, { air: { special: {}, special2: { neutral } } });
+      expect(easyOf(style).air.hyper.neutral).toBeUndefined();
+      const waits = (['mp', 'mk', 'hp', 'hk'] as const).map((button) => airWait(style, button, context));
+      expect(waits, style.id).toEqual([multiPressTicks, multiPressTicks, 0, 0]);
+    }
+  });
+
+  it('on the ground, `mk` waits for `special2` when the style has no hyper, and it does not wait when that map has no entry', () => {
+    const { special } = easyOf(brawler).ground;
+    const wait = (button: Button, special2: Slots | undefined): number => {
+      const context = withParts(brawler, { ground: { hyper: {}, special2 } });
+      const sim = new Sim(brawler, { near: true, context });
+      sim.hitWithFirstNormal(brawler);
+      sim.press(button);
+      let ticks = 0;
+      for (; sim.started().length === 1 && ticks < 20; ticks++) sim.tick();
+      return ticks;
+    };
+    expect(wait('mk', { neutral: special.down })).toBe(multiPressTicks);
+    expect(wait('hk', { neutral: special.down })).toBe(0);
+    expect(wait('mk', {})).toBe(0);
+    expect(wait('mk', undefined)).toBe(0);
+  });
+
   it('the hit stop counts for the age of the press, so an early press does not wait after it', () => {
     const starts = (['easy', 'manual'] as const).map((mode) => {
       const sim = new Sim(brawler, { near: true, mode });
@@ -418,6 +461,246 @@ describe('an easy input in a cancel', () => {
     sim.press();
     sim.tick(20);
     expect(sim.started()).toEqual([ground.auto[0], ground.special.side]);
+  });
+});
+
+/** The two buttons of `special2`, and the button that only `special` or only `hyper` has. */
+const [MP, MK] = rules.easy.special2;
+const HP = rules.easy.special.find((b) => b !== MP)!;
+const HK = rules.easy.hyper.find((b) => b !== MK)!;
+
+describe.each(byStyle)('the third chord of %s, in a copy with the family of the slot `down` in `special2`', (_id, style) => {
+  const { special, hyper, auto } = easyOf(style).ground;
+  const { down: entry, ...others } = special;
+  const context = withParts(style, { ground: { special: others, special2: { neutral: entry } } });
+  const start = { fighter: PLAYER, moveId: entry, cancelOf: null, easy: 'special2' };
+
+  it('the test has the real chords, and they share `mp` and `mk`', () => {
+    expect([MP, HP, MK, HK]).toEqual(['mp', 'hp', 'mk', 'hk']);
+  });
+
+  it('starts the move of `neutral` with each stick direction, because the other slots are empty', () => {
+    for (const stick of SLOTS.flatMap((slot) => STICKS[slot])) {
+      const sim = new Sim(style, { context });
+      sim.hold(stick, MP, MK);
+      expect(sim.all('move_started'), stick.join(',')).toEqual([start]);
+      expect(sim.all('motion_read')).toEqual([]);
+      sim.tick(20);
+      expect(sim.started(), stick.join(',')).toEqual([entry]);
+    }
+  });
+
+  it('starts the move of its own slot', () => {
+    const two = withParts(style, { ground: { special: { neutral: special.neutral, up: special.up }, special2: { neutral: entry, side: special.side } } });
+    for (const [slot, id] of [['neutral', entry], ['side', special.side], ['up', entry], ['down', entry]] as const) {
+      for (const stick of STICKS[slot]) {
+        const sim = new Sim(style, { context: two });
+        sim.hold(stick, MP, MK);
+        expect(sim.all('move_started'), stick.join(',')).toEqual([{ ...start, moveId: id }]);
+      }
+    }
+  });
+
+  it('starts nothing with no entry in the map: the presses give the events of a manual fighter', () => {
+    for (const empty of [ctx, withParts(style, { ground: { special2: {} } })]) {
+      const [easy, manual] = (['easy', 'manual'] as const).map((mode) => {
+        const sim = new Sim(style, { mode, context: empty });
+        sim.press(MP, MK);
+        sim.press();
+        sim.tick(60);
+        return sim;
+      });
+      expect(easy!.easyKeys()).toEqual([undefined]);
+      expect(easy!.events).toEqual(manual!.events);
+    }
+  });
+
+  it('does nothing for a manual fighter', () => {
+    const [copy, real] = [context, ctx].map((c) => {
+      const sim = new Sim(style, { mode: 'manual', context: c });
+      sim.press(MP);
+      sim.press(MP, MK);
+      sim.press();
+      sim.tick(60);
+      sim.press(MP, MK);
+      sim.tick(60);
+      return sim;
+    });
+    expect(copy!.easyKeys().every((key) => key === undefined)).toBe(true);
+    expect(copy!.events).toEqual(real!.events);
+  });
+
+  it('comes after `hyper` and `special`: three or four buttons on one tick', () => {
+    for (const [buttons, moveId, easy] of [
+      [[MP, HP, MK], special.neutral, 'special'],
+      [[MP, MK, HK], hyper.neutral, 'hyper'],
+      [[MP, HP, MK, HK], hyper.neutral, 'hyper'],
+    ] as const) {
+      const sim = new Sim(style, { context });
+      sim.press(...buttons);
+      expect(sim.all('move_started'), buttons.join('+')).toEqual([{ ...start, moveId, easy }]);
+      sim.press();
+      sim.tick(20);
+      expect(sim.started(), buttons.join('+')).toEqual([moveId]);
+    }
+  });
+
+  it('the order of the moves in the style does not decide between `special` and `special2`', () => {
+    for (const [first, second] of [[special.neutral, entry], [entry, special.neutral]]) {
+      const sim = new Sim(style, { context: withParts(style, { ground: { special: { neutral: first }, special2: { neutral: second } } }) });
+      sim.press(MP, HP, MK);
+      expect(sim.all('move_started')).toEqual([{ ...start, moveId: first, easy: 'special' }]);
+    }
+  });
+
+  it('with an empty meter, MP, MK and HK give the move of `special2`, and the core tells about the hyper', () => {
+    const sim = new Sim(style, { context, meter: 0 });
+    sim.press(MP, MK, HK);
+    expect(sim.all('move_started')).toEqual([start]);
+    expect(sim.all('meter_short')).toEqual([{ fighter: PLAYER, moveId: hyper.neutral, meter: 0, cost: move(hyper.neutral).meterCost }]);
+    sim.press();
+    sim.tick(20);
+    expect(sim.started()).toEqual([entry]);
+  });
+
+  it('the second button can come 1, 2 or 3 ticks late, in each order, and not later', () => {
+    expect(multiPressTicks).toBe(3);
+    for (const [first, second] of [[MP, MK], [MK, MP]] as const) {
+      const normal = singleOf(style, first);
+      for (const late of [1, 2, 3, 4]) {
+        const at = `${first}, then ${second} ${late} ticks late`;
+        const sim = new Sim(style, { context });
+        sim.press(first);
+        sim.tick(late - 1);
+        expect(sim.started(), at).toEqual([normal.id]);
+        sim.press(first, second);
+        if (late > multiPressTicks) {
+          expect(sim.started(), at).toEqual([normal.id]);
+          continue;
+        }
+        expect(sim.all('move_started').slice(1), at).toEqual([start]);
+        expect(sim.all('move_ended'), at).toEqual([{ fighter: PLAYER, moveId: normal.id, frames: late, reason: 'replace' }]);
+      }
+    }
+  });
+
+  it('MP, then HP and MK together one tick later: the move of `special` starts', () => {
+    const sim = new Sim(style, { context });
+    sim.press(MP);
+    sim.press(MP, HP, MK);
+    expect(sim.started()).toEqual([singleOf(style, MP).id, special.neutral]);
+    expect(sim.easyKeys()).toEqual([undefined, 'special']);
+    sim.press();
+    sim.tick(20);
+    expect(sim.started()).toHaveLength(2);
+  });
+
+  it('a chord never replaces the move of a chord: a third button one tick later starts nothing', () => {
+    for (const [pair, third, moveId] of [
+      [[MP, HP], MK, special.neutral], [[MP, MK], HP, entry], [[MP, MK], HK, entry], [[MK, HK], MP, hyper.neutral],
+    ] as const) {
+      const sim = new Sim(style, { context });
+      sim.press(...pair);
+      sim.press(...pair, third);
+      sim.press();
+      sim.tick(20);
+      expect(sim.started(), `${pair.join('+')}, then ${third}`).toEqual([moveId]);
+    }
+  });
+
+  it('the manual input of each hyper keeps its window for the second button', () => {
+    const hypers = Object.values(hyper).map(move).filter((m) => m.input.motion !== 'none' && m.input.buttons.length === 2);
+    expect(hypers.length).toBeGreaterThan(0);
+    for (const m of hypers) {
+      const [a, b] = m.input.buttons as [Button, Button];
+      for (const [first, second] of [[a, b], [b, a]] as const) {
+        for (const late of [1, multiPressTicks]) {
+          const [easy, manual] = (['easy', 'manual'] as const).map((mode) => {
+            const sim = new Sim(style, { mode, context });
+            const stick = playMotion(sim, m.input.motion);
+            sim.hold(stick, 'guard', first);
+            sim.tick(late - 1);
+            sim.hold(stick, 'guard', first, second);
+            return sim;
+          });
+          expect(easy!.started().at(-1), `${m.id}: ${first}, then ${second} ${late} ticks late`).toBe(m.id);
+          expect(easy!.events).toEqual(manual!.events);
+        }
+      }
+    }
+  });
+
+  it('starts in the startup of a jump, and no jump comes', () => {
+    const sim = new Sim(style, { context });
+    sim.hold([0, -1]);
+    sim.tick(2);
+    expect(sim.f.status).toBe('jumpstart');
+    sim.hold([0, -1], MP, MK);
+    expect(sim.all('move_started')).toEqual([start]);
+    sim.tick(10);
+    expect(sim.all('jumped').filter((d) => d.kind === 'ground')).toEqual([]);
+  });
+
+  it('starts from a crouch, also with the second button late', () => {
+    for (const late of [0, 1, multiPressTicks]) {
+      const sim = new Sim(style, { context });
+      sim.hold([0, 1]);
+      sim.tick(5);
+      expect(sim.f.status).toBe('crouch');
+      if (late > 0) {
+        sim.hold([0, 1], MP);
+        sim.tick(late - 1);
+      }
+      sim.hold([0, 1], MP, MK);
+      expect(sim.all('move_started').at(-1), `${late}`).toEqual(start);
+    }
+  });
+
+  it('in a cancel, starts with the two buttons together or late, in each order, and no normal starts between', () => {
+    for (const [first, second] of [[MP, MK], [MK, MP]] as const) {
+      for (const late of [0, 1, multiPressTicks]) {
+        const at = `${first}, then ${second} ${late} ticks late`;
+        const sim = new Sim(style, { near: true, context });
+        sim.hitWithFirstNormal(style);
+        if (late > 0) {
+          sim.press(first);
+          sim.tick(late - 1);
+          expect(sim.started(), at).toEqual([auto[0]]);
+        }
+        sim.press(first, second);
+        // A move of the type "grab" never comes from a cancel.
+        if (move(entry).type === 'grab') expect(sim.easyKeys(), at).not.toContain('special2');
+        else expect(sim.all('move_started').slice(1), at).toEqual([{ ...start, cancelOf: auto[0] }]);
+      }
+    }
+  });
+});
+
+describe('the third chord', () => {
+  it('starts when the move of `special` cannot start: a grab never comes from a cancel', () => {
+    const found = styles.filter((s) => move(easyOf(s).ground.special.neutral).type === 'grab');
+    expect(found.length).toBeGreaterThan(0);
+    for (const style of found) {
+      const { special, auto } = easyOf(style).ground;
+      const [slot, id] = Object.entries(special).find(([, m]) => move(m).type !== 'grab')!;
+      const context = withParts(style, { ground: { special: { ...special, [slot]: undefined }, special2: { neutral: id } } });
+      const sim = new Sim(style, { near: true, context });
+      sim.hitWithFirstNormal(style);
+      sim.press(MP, HP, MK);
+      expect(sim.all('move_started').at(-1), style.id).toEqual({ fighter: PLAYER, moveId: id, cancelOf: auto[0], easy: 'special2' });
+    }
+  });
+
+  it('starts the move of its map in the air', () => {
+    const found = styles.filter((s) => easyOf(s).air.special.neutral !== undefined);
+    expect(found.length).toBeGreaterThan(0);
+    for (const style of found) {
+      const { neutral } = easyOf(style).air.special;
+      const sim = new Sim(style, { context: withParts(style, { air: { special: {}, special2: { neutral } } }) });
+      sim.jump();
+      sim.press(MP, MK);
+      expect(sim.all('move_started'), style.id).toEqual([{ fighter: PLAYER, moveId: neutral, cancelOf: null, easy: 'special2' }]);
+    }
   });
 });
 
