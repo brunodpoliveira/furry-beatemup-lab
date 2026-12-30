@@ -502,7 +502,7 @@ const BOUGH_BREAKER: MoveClip = {
   recovery: LAND,
 };
 
-// --- throw and hyper --------------------------------------------------------------------------------------------
+// --- throw and hypers -------------------------------------------------------------------------------------------
 
 /** The paws take the shoulders of the target. The back turns to it, the hip goes in, and the turn sends it away. */
 const WINDTHROW: MoveClip = {
@@ -567,6 +567,113 @@ const HEARTWOOD_CRUSH: MoveClip = {
   ],
 };
 
+// The next two clips are first clips. A later task makes the real ones.
+/** The arms go straight out to the sides, and the legs turn with the body. `front` is the leg that steps: 1 is the far leg. */
+const sawBody = (front: 1 | -1): Pose => P({
+  ...LOG_ARMS, spine: [['x', 10]], chest: [['x', 6]], neck: [['x', -6]], head: [['x', -6]],
+  thighL: d(0.3, -0.92, 0.28 * front), shinL: d(0.08, -0.98, -0.2), footL: d(0.15, -0.28, 0.95), thighR: d(-0.3, -0.92, -0.28 * front), shinR: d(-0.08, -0.98, -0.2), footR: d(-0.15, -0.28, 0.95),
+});
+/** The two turns of the hyper, in degrees. The stance after them is the same stance, two turns on. */
+const TURNS = 720;
+/** Two turns with the arms out while the body walks. Then both arms come up from below. */
+const SAWMILL_SPIN: MoveClip = {
+  startup: [
+    {
+      at: 0, root: R(-0.04, 0, 20), pose: P({
+        ...CROUCH, spine: [['x', 12], ['y', -14]], chest: [['x', 6], ['y', -20]], head: [['y', 40]],
+        upperArmL: d(0.95, -0.25, 0.2), forearmL: d(0.9, 0, 0.4), upperArmR: d(-0.95, -0.25, -0.1), forearmR: d(-0.95, -0.1, 0.2),
+      }),
+    },
+  ],
+  // At a yaw of 180 degrees, the near arm points to the front.
+  active: [
+    { at: 0, e: 'lin', root: R(0.02, 0, 160), pose: sawBody(1) },
+    { at: 1, e: 'lin', root: R(0.03, 0, 215), pose: sawBody(1) },
+  ],
+  more: [
+    [
+      { at: 0, e: 'lin', root: R(0.05, 0, 520), pose: sawBody(-1) },
+      { at: 1, e: 'lin', root: R(0.06, 0, 575), pose: sawBody(-1) },
+    ],
+  ],
+  last: [
+    {
+      at: 0, e: 'in', root: R(0.12, 0, 84 + TURNS), pose: P({
+        ...STEP_IN, spine: [['x', 20]], chest: [['x', 12]], neck: [['x', -10]], head: [['x', -10]],
+        upperArmL: w(0.75, -0.6, -0.3), forearmL: w(0.95, -0.2, 0.1), upperArmR: w(0.75, -0.6, 0.3), forearmR: w(0.95, -0.2, -0.1),
+      }),
+    },
+    {
+      at: 1, e: 'out', root: R(0.16, 0, 88 + TURNS), pose: P({
+        ...ROOTED, spine: [['x', -2]], chest: [['x', -4]], neck: [['x', -6]], head: [['x', -8]],
+        upperArmL: w(0.95, 0.05, -0.25), forearmL: w(0.95, 0.25, 0.1), upperArmR: w(0.95, 0.05, 0.25), forearmR: w(0.95, 0.25, -0.1),
+      }),
+    },
+  ],
+  recovery: [
+    { at: 0.35, root: R(0.12, 0, 78 + TURNS), pose: P({ ...ROOTED, spine: [['x', -4]], chest: [['x', -4]], head: [['x', -4]], upperArmL: w(0.5, 0.75, -0.4), forearmL: w(0.2, 0.95, 0), upperArmR: w(0.45, 0.75, 0.45), forearmR: w(0.15, 0.95, 0) }) },
+    { at: 0.7, root: R(0.05, 0, 66 + TURNS), pose: P({ ...ROOTED, ...PAWS_OPEN, spine: [['x', 16]], chest: [['x', 8]] }) },
+    { at: 1, root: R(0, 0, 55 + TURNS), pose: P() },
+  ],
+};
+
+/** The arms are open wide in front of the run. `front` is the leg that is in front: 1 is the far leg. */
+const stackRun = (front: 1 | -1): Pose => {
+  const [fore, foreShin, rear, rearShin] = [w(0.8, -0.58, 0), w(-0.15, -0.98, 0), w(-0.45, -0.88, 0), w(-0.85, -0.5, 0)];
+  const legs: Partial<Pose> = front > 0 ? { thighL: fore, shinL: foreShin, thighR: rear, shinR: rearShin } : { thighR: fore, shinR: foreShin, thighL: rear, shinL: rearShin };
+  return P({
+    ...legs, spine: [['x', 20]], chest: [['x', 8]], neck: [['x', -12]], head: [['x', -12]],
+    upperArmL: w(0.55, -0.1, -0.82), forearmL: w(0.9, 0.2, -0.35), upperArmR: w(0.5, -0.1, 0.85), forearmR: w(0.9, 0.2, 0.4),
+  });
+};
+const STACK_GRIP: FreeKey = {
+  root: R(0.04, 0, 86), pose: P({ ...STEP_IN, spine: [['x', 20]], chest: [['x', 8]], neck: [['x', -6]], head: [['x', -6]], ...hug(-0.1, 0.5) }),
+};
+/** The arms lift the target. Then the back and the knees slam it down to one side. */
+const slam = (side: number): HoldClip['hits'][number] => ({
+  back: { e: 'out', root: R(0.04, 0, 86), pose: P({ ...ROOTED, hips: [['x', -8]], spine: [['x', -4]], chest: [['x', -4], ['y', -side]], neck: [['x', 0]], head: [['x', -4]], ...hug(0.4, 0.3) }) },
+  strike: { e: 'in', root: R(0, 0, 86), pose: P({ ...CROUCH, spine: [['x', 26], ['y', side]], chest: [['x', 14], ['y', side]], neck: [['x', -10]], head: [['x', -8]], ...hug(-0.35, 0.4) }) },
+});
+/** A heavy run with open arms, a lift, and one slam after the other to the two sides. The last slam comes with a jump. */
+const CORDWOOD_STACK: MoveClip = {
+  startup: [
+    {
+      at: 0, root: R(-0.08, 0, 68), pose: P({
+        ...CROUCH, spine: [['x', 22]], chest: [['x', 8]], neck: [['x', -12]], head: [['x', -12], ['y', 10]],
+        upperArmL: w(0.1, -0.35, -0.93), forearmL: w(0.65, 0.35, -0.65), upperArmR: w(-0.2, -0.35, 0.9), forearmR: w(0.55, 0.35, 0.75),
+      }),
+    },
+  ],
+  active: [
+    { at: 0, e: 'lin', root: R(0.02, 0, 84), pose: stackRun(1) },
+    { at: 0.5, e: 'lin', root: R(0.02, 0, 84), pose: stackRun(-1) },
+    { at: 1, e: 'lin', root: R(0.02, 0, 84), pose: stackRun(1) },
+  ],
+  hold: {
+    grip: [{ at: 0, ...STACK_GRIP }],
+    hits: [slam(12), slam(-12)],
+    end: [
+      {
+        at: 0.55, e: 'out', root: R(0, 0.22, 88), pose: P({
+          hips: [['x', -8]], spine: [['x', -4]], chest: [['x', -4]], neck: [['x', 0]], head: [['x', -6]], ...hug(0, 0.3),
+          thighL: w(0.6, -0.78, -0.2), shinL: w(-0.6, -0.8, 0), footL: w(0.1, -1, 0), thighR: w(0.35, -0.9, 0.22), shinR: w(-0.7, -0.7, 0), footR: w(-0.1, -1, 0),
+        }),
+      },
+      { at: 1, e: 'in', root: R(0, 0, 88), pose: P({ ...CROUCH, spine: [['x', 28]], chest: [['x', 16]], neck: [['x', -10]], head: [['x', -10]], ...hug(-0.4, 0.4) }) },
+    ],
+    after: [
+      { at: 0.12, e: 'out', root: R(0.08, 0, 88), pose: P({ ...CROUCH, hips: [['x', 26]], spine: [['x', 34]], chest: [['x', 20]], neck: [['x', -20]], head: [['x', -20]], upperArmL: w(0.6, -0.76, -0.25), forearmL: w(0.55, -0.82, 0), upperArmR: w(0.6, -0.76, 0.25), forearmR: w(0.55, -0.82, 0) }) },
+      { at: 0.55, root: R(0.06, 0, 74), pose: P({ ...CROUCH, ...PAWS_OPEN, spine: [['x', 26]], chest: [['x', 12]], neck: [['x', -10]], head: [['x', -8], ['y', 8]] }) },
+      stance(1),
+    ],
+  },
+  recovery: [
+    { at: 0.22, root: R(0.16, 0, 86), pose: P({ ...STEP_IN, spine: [['x', 32]], chest: [['x', 16]], head: [['x', 4]], upperArmL: w(0.65, -0.6, -0.1), forearmL: w(0.4, -0.2, 0.9), upperArmR: w(0.65, -0.6, 0.1), forearmR: w(0.4, -0.1, -0.9) }) },
+    { at: 0.62, root: R(0.08, 0, 70), pose: P({ ...CROUCH, ...PAWS_OPEN, spine: [['x', 24]], chest: [['x', 12]] }) },
+    stance(1),
+  ],
+};
+
 /** By move id. */
 export const GRAPPLER_MOVE_CLIPS: MoveClips = {
   'cuff': CUFF,
@@ -600,4 +707,6 @@ export const GRAPPLER_MOVE_CLIPS: MoveClips = {
   'bough-breaker-h': BOUGH_BREAKER,
   'windthrow': WINDTHROW,
   'heartwood-crush': HEARTWOOD_CRUSH,
+  'sawmill-spin': SAWMILL_SPIN,
+  'cordwood-stack': CORDWOOD_STACK,
 };

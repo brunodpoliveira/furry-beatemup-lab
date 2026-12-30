@@ -192,9 +192,9 @@ describe('the forms of the ground combo', () => {
 
   it('are one full form for a style that has the time for it, and two parts for the others', () => {
     expect(['fox', ...FIGHTERS].filter(fits)).toEqual(['fox', 'sergal', 'protogen']);
-    // No special of this style is a link of the full form, but its short form has all the parts.
-    expect(FIGHTERS.filter((f) => !fits(f) && shortIsFull(f))).toEqual(['wolf']);
-    expect(linkSpecials(movesOf('wolf'))).toEqual([]);
+    // No special of these two styles is a link of the full form, but their short form has all the parts.
+    expect(FIGHTERS.filter((f) => !fits(f) && shortIsFull(f))).toEqual(['dragon', 'wolf']);
+    for (const fighter of ['dragon', 'wolf']) expect(linkSpecials(movesOf(fighter)), fighter).toEqual([]);
     for (const fighter of FIGHTERS) {
       const listed = findScenario(`training-keys-${fighter}`).cannot?.some((c) => c.what === GROUND_COMBO) ?? false;
       expect(listed, fighter).toBe(!fits(fighter) && !shortIsFull(fighter));
@@ -211,37 +211,45 @@ describe('the forms of the ground combo', () => {
       const chain = ticks(normals).slice(0, 3).reduce((a, b) => a + b, 0);
       return [chain, ...ticks(into(moves)).slice(0, 1), fullTicks(comboHypers(moves)[0]!, rules)];
     };
-    expect(least('dragon', (moves) => moves.filter((m) => m.input.motion === 'charge'))).toEqual([45, 22, 174]);
-    // These two have no cause now: their hypers are short enough.
+    // The bear waits for the hold of its only special that a chain can start. No cancel comes before the end of the hold.
+    const haul = least('bear', (moves) => moves.filter((m) => m.group === 'special' && m.stance === 'ground' && m.type !== 'grab'));
+    const { holdTicks } = ctx.moveById.get('long-haul-l')!.grab!;
+    expect([...haul, holdTicks]).toEqual([43, 22, 146, 34]);
+    expect([...haul, holdTicks].reduce((a, b) => a + b, 0)).toBeGreaterThan(STATUS_CAP);
+    // These three have no cause now: their hypers are short enough.
+    expect(least('dragon', (moves) => moves.filter((m) => m.input.motion === 'charge'))).toEqual([45, 22, 124]);
     expect(least('sergal', linkSpecials)).toEqual([37, 10, 146]);
     expect(least('wolf', () => [])).toEqual([39, 154]);
-    expect(comboHypers(movesOf('bear'))).toEqual([]);
   });
 
+  /** The moves of the bear with no hyper but its grabs. No cancel goes into a grab. */
+  const noHyperCancel = movesOf('bear').filter((m) => m.group !== 'hyper' || m.type === 'grab');
+
   it('must come in the run when the full form cannot', () => {
-    const { result } = play('dragon');
-    const { cannot = [] } = findScenario('training-keys-dragon');
+    const { result } = play('bear');
+    const { cannot = [] } = findScenario('training-keys-bear');
     const none = { ...result, events: result.events.filter((e) => e.name !== 'combo_ended') };
-    expect(checkComboParts(result, movesOf('dragon'), cannot)).toEqual([]);
-    expect(checkComboParts(none, movesOf('dragon'), cannot))
+    expect(checkComboParts(result, movesOf('bear'), cannot)).toEqual([]);
+    expect(checkComboParts(none, movesOf('bear'), cannot))
       .toEqual(['no combo with a chain of 3 normals and a special', 'no combo with a ground normal and the hyper']);
     // The scenario asks for them, and a style with no entry does not need them.
-    expect(findScenario('training-keys-dragon').check!(none)).toContain('no combo with a ground normal and the hyper');
-    expect(checkComboParts(none, movesOf('dragon'), [])).toEqual([]);
-    // The bear has no hyper that a cancel can start, so it owes the chain only.
-    expect(checkComboParts(none, movesOf('bear'), cannot)).toEqual(['no combo with a chain of 3 normals and a special']);
+    expect(findScenario('training-keys-bear').check!(none)).toContain('no combo with a ground normal and the hyper');
+    expect(checkComboParts(none, movesOf('bear'), [])).toEqual([]);
+    // A style with no hyper that a cancel can start owes the chain only.
+    expect(checkComboParts(none, noHyperCancel, cannot)).toEqual(['no combo with a chain of 3 normals and a special']);
   });
 
   it('keep the short form under the cap, and it is null with no hyper that a cancel can start or that fits after one normal', () => {
-    expect(shortForm(movesOf('bear'), rules, STATUS_CAP)).toBeNull();
+    expect(comboHypers(noHyperCancel)).toEqual([]);
+    expect(shortForm(noHyperCancel, rules, STATUS_CAP)).toBeNull();
     // The quickest normal, the hyper, and its two buttons as late as they can come. The short form keeps one tick free under the cap.
     const wolf = movesOf('wolf');
     const least = Math.min(...wolf.filter((m) => m.group === 'normal' && m.stance === 'ground').map((m) => comboTicks([m], comboHypers(wolf)[0]!, rules)));
     expect(least).toBeLessThan(STATUS_CAP);
     expect(shortForm(wolf, rules, least)).toBeNull();
     expect(shortForm(wolf, rules, least + 1)?.normals).toHaveLength(1);
-    for (const fighter of ['sergal', 'wolf']) expect(findScenario(`training-keys-${fighter}`).cannot, fighter).toEqual([]);
-    for (const fighter of ['dragon', 'sergal', 'wolf']) {
+    for (const fighter of ['dragon', 'sergal', 'wolf']) expect(findScenario(`training-keys-${fighter}`).cannot, fighter).toEqual([]);
+    for (const fighter of ['dragon', 'bear', 'sergal', 'wolf']) {
       const form = shortForm(movesOf(fighter), rules, STATUS_CAP)!;
       const links = [...form.normals, ...(form.special ? [form.special] : [])];
       expect(form.normals.length, fighter).toBeGreaterThan(0);

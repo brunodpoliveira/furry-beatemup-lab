@@ -47,7 +47,7 @@ Speeds are in tenths of a millimetre for each tick.
 
 ## 3. Move list
 
-The list has 30 records. It has the shape of the brawler list.
+The list has 31 records. It has the shape of the brawler list.
 
 - One special uses the charge motion. One special is a shot along the floor.
 - The charge needs GRD, because back without GRD turns the fighter (GDD, section 7).
@@ -104,8 +104,13 @@ The throw needs a near target. It beats the guard.
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
 | Bedrock breaker | `bedrock-breaker` | QCF + LP and MP | strike | Both fists hit the floor four times, and rock flies up around the body. |
+| Caldera vent | `caldera-vent` | QCF + LK and MK | beam | The body leans back and breathes in. Then a hot blast comes from the mouth. |
+| Summit collapse | `summit-collapse`, `summit-collapse-2` | QCF + HP and HK | strike, a series | A leap straight up takes the target along. Both fists come down with the body, and a ring runs out along the floor. |
 
-It is hyper 1 of the style, and it costs one bar.
+- Bedrock breaker is hyper 1 of the style, and it costs one bar.
+- PROPOSED (task 0727): Caldera vent is hyper 2 and costs one bar. Summit collapse is hyper 3 and costs two bars.
+- The list has Caldera vent first. The bots take the first hyper of the list, and only this one fits in the full ground combo.
+- The second part of Summit collapse has no input of its own. The first part goes into it.
 
 ## 4. Data sketch
 
@@ -295,6 +300,48 @@ The body scale does not change the range of a grab. The range is the true distan
 It does 330 damage alone. The hyper of the brawler does 289 (measured in the core).
 The box is 3.25 m long after the body scale. It does not reach across the room, as a beam does.
 
+### Caldera vent (hyper 2)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0727).
+
+| Field | Value |
+|---|---|
+| Frames | `14 / 44 / 36, after a freeze of 30 ticks` |
+| Cost | `1 bar` |
+| Damage | `11 hits of 27, one each 4 ticks` |
+| Box of the beam | `x 0.30 to 4.50, y 0.40 to 1.30, each plane` |
+| On hit | `stun 18` |
+| On guard | `stun 14, with chip damage for each hit` |
+| Armor | `none. The body armor takes light and medium hits` |
+| Cancels | `none` |
+| Meter | `0` |
+
+It does 297 damage alone. The beam reaches 5.6 m after the body scale.
+A light hit on Scoria does not end the beam, because the body armor takes it. A heavy hit ends the beam.
+
+### Summit collapse (hyper 3)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0727).
+
+| Field | Part 1: the leap | Part 2: the landing |
+|---|---|---|
+| Frames | `10 / 8 / 1, after a freeze of 45 ticks` | `2 / 16 / 40` |
+| Cost | `2 bars` | `none` |
+| Self motion | `frame 11: up 1296` | `none` |
+| Ends on landing | `yes, and part 2 starts` | `no` |
+| Damage | `70` | `240, then the ring: 160` |
+| Hit frames | `11 to 18` | `3 to 5, ring 16 to 18` |
+| Box | `x -0.80 to 0.80, y 0.00 to 1.60, each plane` | `x -1.60 to 1.60, y 0.00 to 2.40. Ring: x -4.00 to 4.00, y 0.00 to 0.70. Each plane` |
+| On hit | `launch 0 / 1600, knockdown` | `spike 0 / 2000 / 800. Ring: launch 400 / 900, knockdown` |
+| On guard | `stun 18` | `stun 18` |
+| Safe frames | `1 to 40, against strikes` | `none` |
+| Armor | `none` | `3 hits, frames 1 to 18: light, medium, heavy, special` |
+| Cancels | `none` | `none` |
+| Meter | `0` | `0` |
+
+It does 470 damage alone. The three hits connect on a target 0.6 m away.
+The ring reaches 5 m to each side after the body scale. It hits a target 3.5 m behind. A target at the top of a jump is over it.
+
 ### Balance against the brawler
 
 - The full ground chain does `435` damage before the damage scale. The brawler does `360`. The difference is `+20.8` percent.
@@ -322,7 +369,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A move can have armor frames. In these frames, the move takes a set number of hits with no interrupt.
 - The data names the strengths that the armor takes. A grab is not a hit, so a throw beats the armor.
 - Core: it has this now: rule 1, `MoveSchema.armor` (task 0603).
-- Moves: Rubble run, Standing stone and Bedrock breaker.
+- Moves: Rubble run, Standing stone, Bedrock breaker and the second part of Summit collapse.
 
 ### 5.3 The charge motion
 
@@ -342,7 +389,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A ground move can leave the floor with a speed up. Its active frames end at the landing.
 - Core: it has this now: `MoveSchema.selfMotion` with `vy`, and `MoveSchema.endsOnLanding`.
-- Moves: Tumbling crag.
+- Moves: Tumbling crag and Summit collapse.
 
 ## 6. Combos
 

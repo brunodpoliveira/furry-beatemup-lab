@@ -123,7 +123,7 @@
       "kelp-helix-l", "kelp-helix-m", "kelp-helix-h",
       "eddy-wheel-l", "eddy-wheel-m", "eddy-wheel-h",
       "coil-heave",
-      "six-line-squall"
+      "six-line-squall", "mooring-knot", "riptide-reel"
     ],
     "easy": {
       "ground": {
@@ -134,7 +134,9 @@
           "down": "eddy-wheel-m"
         },
         "hyper": {
-          "neutral": "six-line-squall"
+          "neutral": "six-line-squall",
+          "side": "mooring-knot",
+          "down": "riptide-reel"
         },
         "auto": ["feeler-flick", "toe-lash", "long-spar", "keel-prod", "buoy-toss", "jump"]
       },
@@ -157,7 +159,7 @@
       "creeping-fault-l", "creeping-fault-m", "creeping-fault-h",
       "tumbling-crag-l", "tumbling-crag-m", "tumbling-crag-h",
       "quarry-toss",
-      "bedrock-breaker"
+      "caldera-vent", "bedrock-breaker", "summit-collapse", "summit-collapse-2"
     ],
     "lends": ["creeping-fault-l", "creeping-fault-m", "creeping-fault-h"],
     "easy": {
@@ -169,7 +171,9 @@
           "down": "standing-stone-m"
         },
         "hyper": {
-          "neutral": "bedrock-breaker"
+          "neutral": "bedrock-breaker",
+          "side": "caldera-vent",
+          "down": "summit-collapse"
         },
         "auto": ["stone-knuckle", "pebble-kick", "shale-palm", "ridge-kick", "crust-lifter", "jump"]
       },
@@ -193,7 +197,7 @@
       "canopy-catch-l", "canopy-catch-m", "canopy-catch-h",
       "bough-breaker-l", "bough-breaker-m", "bough-breaker-h",
       "windthrow",
-      "heartwood-crush"
+      "heartwood-crush", "sawmill-spin", "cordwood-stack"
     ],
     "lends": ["long-haul-l", "long-haul-m", "long-haul-h"],
     "easy": {
@@ -205,7 +209,9 @@
           "down": "salmon-scoop-m"
         },
         "hyper": {
-          "neutral": "heartwood-crush"
+          "neutral": "heartwood-crush",
+          "side": "sawmill-spin",
+          "down": "cordwood-stack"
         },
         "auto": ["cuff", "root-kick", "heavy-mitt", "trunk-knee", "shoulder-hoist", "jump"]
       },

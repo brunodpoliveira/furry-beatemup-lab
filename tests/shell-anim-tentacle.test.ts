@@ -342,8 +342,9 @@ describe('the grabs of the tentacle creature', () => {
     return limb !== undefined && 'grip' in limb;
   });
 
-  it('reach with one limb for each grab from far, and with two for the throw', () => {
-    for (const m of grabs) expect(grippers(m).length, m.id).toBe((m.grab?.rangeTmm ?? 0) > 20000 ? 1 : 2);
+  it('reach with one limb for each special from far, and with two for the throw and the hyper', () => {
+    expect(new Set(grabs.map((m) => m.group))).toEqual(new Set(['special', 'throw', 'hyper']));
+    for (const m of grabs) expect(grippers(m).length, m.id).toBe(m.group === 'special' ? 1 : 2);
   });
 
   const cases = grabs.flatMap((m) => ctx.content.fighters.map(({ id }) => [m.id, id, m] as const));

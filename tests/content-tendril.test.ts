@@ -82,13 +82,13 @@ const LINES: readonly (readonly [string, number, number, string])[] = [
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = ['six-line-squall'];
+const hyperIds = ['six-line-squall', 'mooring-knot', 'riptide-reel'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('tendril: the GDD tables', () => {
-  it('has 28 moves with ids and names of its own', () => {
+  it('has 30 moves with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'coil-heave', hyperIds);
-    expect(ids).toHaveLength(28);
+    expect(ids).toHaveLength(30);
     expect([...listed].sort()).toEqual([...ids].sort());
     const others = styles.filter((s) => s.id !== 'tendril').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -155,8 +155,8 @@ describe('tendril: the GDD tables', () => {
 });
 
 describe('tendril: the grab at range', () => {
-  it('only the undertow line and the throw hold a target, and nothing hides it', () => {
-    expect(listed.filter((id) => move(id).grab).sort()).toEqual([...LINES.map(([id]) => id), 'coil-heave'].sort());
+  it('only the undertow line, the throw and one hyper hold a target, and nothing hides it', () => {
+    expect(listed.filter((id) => move(id).grab).sort()).toEqual([...LINES.map(([id]) => id), 'coil-heave', 'mooring-knot'].sort());
     expect(listed.filter((id) => move(id).grab?.hide)).toEqual([]);
   });
 
@@ -165,8 +165,8 @@ describe('tendril: the grab at range', () => {
     expect(grab).toMatchObject({ rangeTmm, holdTicks, attackerWaits: true });
     expect((['throw', 'slam', 'release', 'pin'] as const).filter((e) => grab[e])).toEqual([end]);
     expect(grab.pull!.x).toBeLessThan(rangeTmm / 2);
-    // It reaches farther than each strike of the style, and more than two times as far as the throws of the other styles.
-    const strikes = listed.map(move).filter((m) => m.hits.length > 0);
+    // It reaches farther than each strike of the style that costs no bar, and more than two times as far as the throws of the other styles.
+    const strikes = listed.map(move).filter((m) => m.hits.length > 0 && m.group !== 'hyper');
     expect(rangeTmm).toBeGreaterThan(Math.max(...strikes.map(farEdge)));
     const throws = styles.flatMap((s) => s.moves).map(move).filter((m) => m.group === 'throw');
     expect(rangeTmm).toBeGreaterThan(2 * Math.max(...throws.map((m) => m.grab!.rangeTmm!)));
@@ -394,8 +394,8 @@ class Sim {
     return this.all('combo_ended').map((e) => e.detail.hits);
   }
 
-  fill(): this {
-    this.f.meter = rules.meter.barPoints;
+  fill(bars = 1): this {
+    this.f.meter = bars * rules.meter.barPoints;
     return this;
   }
 }
@@ -410,7 +410,7 @@ const large = fighters.find((f) => f.bodyType === 'large')!.id;
 describe.each([1, -1] as const)('tendril in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
-      const sim = new Sim({ dummy, facing }).fill();
+      const sim = new Sim({ dummy, facing }).fill(2);
       sim.input(move(id));
       sim.settle();
       expect(sim.started(), dummy).toEqual([id]);
@@ -515,6 +515,72 @@ describe('tendril in play: the grab at range', () => {
 
   it('a miss leaves the tentacle creature open for half a second or more', () => {
     for (const [id] of LINES) expect(move(id).recovery, id).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe('tendril in play: hyper 2 and hyper 3 (section 7.4 of the design of the hypers)', () => {
+  /** The status of a hyper has this many ticks more than the count of the design, or fewer. */
+  const LATE = 10;
+
+  /** Plays a hyper alone to its end. `metres` is the distance between the places of the two fighters. */
+  function play(id: string, metres: number, options: { dummy?: string; mode?: DummyMode } = {}): Sim {
+    const sim = new Sim(options).fill(2);
+    // The room is 12 m long. A target at the far end needs a player at the other end.
+    if (metres > 5) sim.f.pos.x = 20000;
+    sim.dummy.pos.x = sim.f.pos.x + metres * 10000;
+    sim.input(move(id));
+    sim.settle();
+    sim.until(() => sim.dummy.combo.hits === 0, 'the end of the combo');
+    expect(sim.started()).toEqual([id]);
+    expect(sim.f.meter).toBe(2 * rules.meter.barPoints - move(id).meterCost);
+    return sim;
+  }
+  const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+  const results = (sim: Sim): unknown[] => sim.all('combo_ended').map((e) => [e.detail.hits, e.detail.damage]);
+
+  it('have the pairs, the costs and the kinds of the design', () => {
+    expect(move('mooring-knot')).toMatchObject({
+      name: 'Mooring knot', type: 'grab', group: 'hyper', hyperKind: 'grab', freezeTicks: 30, meterCost: 1000, startup: 10, active: 1, recovery: 38,
+      input: { motion: 'qcf', buttons: ['lk', 'mk'] },
+      grab: { rangeTmm: 34000, targets: 'both', damage: 40, holdTicks: 62, holdHits: { count: 6, damage: 45 } },
+    });
+    expect(move('riptide-reel')).toMatchObject({
+      name: 'Riptide reel', type: 'strike', group: 'hyper', hyperKind: 'martial', freezeTicks: 45, meterCost: 2000, startup: 10, active: 38, recovery: 34,
+      input: { motion: 'qcf', buttons: ['hp', 'hk'] },
+    });
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 3], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('mooring knot: %s at %d m takes 7 hits, 310 damage and a slam', (dummy, metres) => {
+    const sim = play('mooring-knot', metres, { dummy });
+    expect(results(sim)).toEqual([[7, 310]]);
+    expect(sim.all('hit').filter((e) => e.detail.hold === true).map((e) => e.detail.damage)).toEqual(Array.from({ length: 6 }, () => 45));
+    expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['slam']);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(142 + LATE);
+  });
+
+  it('mooring knot beats the guard, and a miss is one grab_missed and the recovery', () => {
+    expect(results(play('mooring-knot', 1, { mode: 'guard-all' }))).toEqual([[7, 310]]);
+    const miss = play('mooring-knot', 7);
+    expect(miss.all('grab_missed')).toHaveLength(1);
+    expect([...miss.all('hit'), ...miss.all('grab_connected')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(30 + 10 + 1 + 38);
+  });
+
+  it.each([['dummy', 0.7], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('riptide reel: %s at %d m takes 4 hits and 450 damage', (dummy, metres) => {
+    const sim = play('riptide-reel', metres, { dummy });
+    expect(sim.all('hit').map((e) => e.detail.damage)).toEqual([85, 85, 100, 180]);
+    expect(results(sim)).toEqual([[4, 450]]);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(191 + LATE);
+  });
+
+  it('riptide reel plays in full on a guard and on a miss', () => {
+    const guard = play('riptide-reel', 0.7, { mode: 'guard-all' });
+    expect(guard.all('hit')).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(4);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(191 + LATE);
+    const miss = play('riptide-reel', 7);
+    expect([...miss.all('hit'), ...miss.all('guarded')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(45 + 10 + 38 + 34);
   });
 });
 

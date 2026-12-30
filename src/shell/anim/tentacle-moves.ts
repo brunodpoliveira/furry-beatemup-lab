@@ -8,7 +8,7 @@ import { TENTACLE_STANCE, TENTACLE_YAW } from '../rig/tentacle-poses.ts';
 import type { ReachPose } from '../rig/tentacle-reach.ts';
 import type { FreePose, TentaclePose } from '../rig/tentacle-sampler.ts';
 import type { ChainName } from '../rig/tentacle-skeleton.ts';
-import type { FreeKey, MoveClip, MoveClips, Part, PartKey } from './clip.ts';
+import type { FreeKey, HoldClip, MoveClip, MoveClips, Part, PartKey } from './clip.ts';
 import { free, R, stance, step, T, tilt, type Arms, type Legs } from './tentacle-pose.ts';
 
 type Clip = MoveClip<TentaclePose>;
@@ -452,7 +452,7 @@ const COIL_HEAVE: Clip = {
   ],
 };
 
-// --- the hyper --------------------------------------------------------------------------------------------------
+// --- the hypers -------------------------------------------------------------------------------------------------
 
 /** The order of the limbs in the storm, with the height and the depth of the tip of each one. An arm and a leg go in turns. */
 const STORM: readonly (readonly [ChainName, number, number])[] = [
@@ -491,6 +491,88 @@ const SIX_LINE_SQUALL: Clip = {
   recovery: [stand(1)],
 };
 
+// The next two clips are first clips. A later task makes the real ones.
+/** The two free limbs run low to the target, one from each side. `reach` is the distance of the tips. */
+const mooring = (reach: number): FreeKey<TentaclePose> => ({
+  root: R(0.1, -0.14), pose: S({
+    ...stance(1.15), hips: tilt(18), armL: grip(-1, 0.1, [reach, 0.6, -0.1], [0, 0, -0.2], [0, 0, -0.12]), armR: grip(1, -0.06, [reach, 0.5, 0.12], [0, 0, 0.2], [0, 0, 0.12]),
+  }),
+});
+/** One squeeze of the knot. `turn` turns the core, so two squeezes are not the same. */
+const knot = (turn: number): HoldClip<TentaclePose>['hits'][number] => ({
+  back: { root: R(-0.06, 0.04, TENTACLE_YAW + turn), pose: S({ ...stance(1.1), hips: tilt(-10), grow: 1.1, ...hug(0.3, 1) }) },
+  strike: { e: 'in', root: R(0.04, -0.08, TENTACLE_YAW - turn), pose: S({ ...stance(1.15), hips: tilt(6), grow: 0.88, ...hug(0.1, 1) }) },
+});
+/** Two limbs take the target from far, pull it in, tie it over the floor and squeeze it. Then they slam it down. */
+const MOORING_KNOT: Clip = {
+  // The first key holds in the freeze: the core is low, and the two limbs lie back on the floor.
+  startup: [
+    { at: 0, root: R(-0.16, -0.18), pose: S({ ...stance(1.2), hips: tilt(-14), grow: 0.9, armL: to([-0.6, 0.12, -0.5], [-0.1, 0.3, -0.2], [-0.1, 0.1, -0.1]), armR: to([-0.6, 0.12, 0.55], [-0.1, 0.3, 0.2], [-0.1, 0.1, 0.1]) }) },
+  ],
+  active: [{ at: 0, e: 'in', ...mooring(3.3) }],
+  hold: {
+    grip: [
+      { at: 0, ...mooring(3.3) },
+      { at: 0.6, e: 'out', root: R(-0.18, -0.12), pose: S({ ...stance(1.2), hips: tilt(-20), ...hug(0.2, 0.9) }) },
+    ],
+    hits: [knot(8), knot(-8)],
+    end: [
+      { at: 0.6, root: R(-0.12, 0.08), pose: S({ ...stance(1.15), hips: tilt(-18), grow: 1.16, ...hug(0.35, 1.1) }) },
+      { at: 1, e: 'in', root: R(0, 0.02), pose: S({ ...stance(1.15), hips: tilt(-2), grow: 1.08, ...hug(0.35, 1.1) }) },
+    ],
+    after: [
+      { at: 0.16, e: 'lin', root: R(0.14, -0.24), pose: S({ ...stance(1.2), hips: tilt(28), grow: 0.86, armL: to([0.95, 0.08, -0.15], [0.15, 0.4, -0.15], [0.25, 0.3, -0.05]), armR: to([0.98, 0.06, 0.16], [0.15, 0.4, 0.15], [0.25, 0.3, 0.05]) }) },
+      { at: 0.55, root: R(0.06, -0.1), pose: S({ hips: tilt(10), grow: 0.95, armL: to([0.75, 0.2, -0.3], [0.1, 0.3, -0.1], [0.15, 0.15, 0]), armR: to([0.8, 0.15, 0.3], [0.1, 0.3, 0.1], [0.15, 0.15, 0]) }) },
+      stand(1),
+    ],
+  },
+  // A miss: the two limbs close on nothing and slide back over the floor.
+  recovery: [
+    { at: 0.3, root: R(0.08, -0.12), pose: S({ ...stance(1.1), hips: tilt(14), armL: to([2, 0.12, 0.1], [0, 0.1, -0.15], [0, 0, -0.1]), armR: to([2, 0.12, -0.05], [0, 0.1, 0.15], [0, 0, 0.1]) }) },
+    { at: 0.68, root: R(-0.03, -0.04), pose: S({ hips: tilt(-5), armL: to([0.7, 0.3, -0.35], [0.1, 0.3, -0.1], [0.15, 0.2, 0]), armR: to([0.65, 0.35, 0.35], [0.1, 0.3, 0.1], [0.15, 0.2, 0]) }) },
+    stand(1),
+  ],
+};
+
+/** The free limbs behind the core. They wait for their lash, and a front leg stands under the lean. */
+const REEL_BACK: Arms & Pick<Legs, 'legFL'> = { legFL: FORE, armL: limb([-0.6, 0.8, -0.5], [-0.4, 0.9, -0.2]), armR: limb([-0.7, 0.7, 0.5], [-0.4, 0.9, 0.2]) };
+/** The two front legs and the two free limbs wind around one line to the front. `side` changes the limbs that are on top. */
+const twine = (side: 1 | -1): Partial<TentaclePose> => ({
+  armL: to([2.45, 0.85 + 0.25 * side, -0.14 * side], [0, 0.18 * side, -0.25], [0, -0.18 * side, 0.2]),
+  armR: to([2.45, 0.85 - 0.25 * side, 0.14 * side], [0, -0.18 * side, 0.25], [0, 0.18 * side, -0.2]),
+  legFL: to([2.05, 0.6 - 0.15 * side, -0.2 * side], [0, 0.1, -0.2], [0, 0.1, 0.15]),
+  legFR: to([2.05, 0.6 + 0.15 * side, 0.2 * side], [0, 0.1, 0.2], [0, 0.1, -0.15]),
+});
+/** A lash from the far side, one from the near side and one from above. Then the limbs go out together as one screw. */
+const RIPTIDE_REEL: Clip = {
+  startup: [
+    { at: 0, root: R(-0.18, -0.16, TENTACLE_YAW + 20), pose: S({ ...stance(1.2), hips: tilt(-16), grow: 0.92, ...REEL_BACK }) },
+  ],
+  active: [
+    { at: 0, e: 'in', root: R(0.1, -0.1, TENTACLE_YAW - 12), pose: S({ ...stance(1.15), ...REEL_BACK, hips: tilt(18), armL: to([2.48, 0.86, -0.18], [0, 0.1, -0.25], [0, 0.08, -0.15]) }) },
+    { at: 1, root: R(0.12, -0.12, TENTACLE_YAW - 18), pose: S({ ...stance(1.15), ...REEL_BACK, hips: tilt(20), armL: to([2.4, 0.74, 0.22], [0, 0.1, -0.2], [0, 0.08, -0.05]) }) },
+  ],
+  more: [
+    [
+      { at: 0, e: 'in', root: R(0.1, -0.1, TENTACLE_YAW + 12), pose: S({ ...stance(1.15), ...REEL_BACK, hips: tilt(18), armR: to([2.48, 0.86, 0.18], [0, 0.1, 0.25], [0, 0.08, 0.15]) }) },
+      { at: 1, root: R(0.12, -0.12, TENTACLE_YAW + 18), pose: S({ ...stance(1.15), ...REEL_BACK, hips: tilt(20), armR: to([2.4, 0.74, -0.22], [0, 0.1, 0.2], [0, 0.08, 0.05]) }) },
+    ],
+    [
+      { at: 0, e: 'in', root: R(0.12, -0.04), pose: S({ ...stance(1.15), legFL: FORE, hips: tilt(20), grow: 1.04, armL: to([2.4, 1.2, -0.12], [0, 0.4, -0.1], [0.05, 0.4, 0]), armR: to([2.45, 1.1, 0.14], [0, 0.4, 0.1], [0.05, 0.4, 0]) }) },
+      { at: 1, root: R(0.14, -0.14), pose: S({ ...stance(1.15), legFL: FORE, hips: tilt(28), grow: 0.94, armL: to([2.35, 0.4, -0.12], [0, 0.4, -0.1], [0.1, 0.35, 0]), armR: to([2.4, 0.34, 0.14], [0, 0.4, 0.1], [0.1, 0.35, 0]) }) },
+    ],
+  ],
+  last: [
+    { at: 0, e: 'in', root: R(0.1, -0.06), pose: S({ ...stance(1.2), hips: tilt(16), grow: 1.02, ...twine(1) }) },
+    { at: 1, e: 'lin', root: R(0.14, -0.08), pose: S({ ...stance(1.2), hips: tilt(20), ...twine(-1) }) },
+  ],
+  recovery: [
+    { at: 0.35, root: R(0.08, -0.1), pose: S({ hips: tilt(12), armL: to([1.1, 0.3, -0.2], [0, 0.3, -0.1], [0.05, 0.25, 0]), armR: to([1.15, 0.25, 0.22], [0, 0.3, 0.1], [0.05, 0.25, 0]) }) },
+    { at: 0.7, root: R(-0.03, -0.02), pose: S({ hips: tilt(-5) }) },
+    stand(1),
+  ],
+};
+
 /** By move id. */
 export const TENTACLE_MOVE_CLIPS: MoveClips<TentaclePose> = {
   'feeler-flick': FEELER_FLICK,
@@ -521,4 +603,6 @@ export const TENTACLE_MOVE_CLIPS: MoveClips<TentaclePose> = {
   'eddy-wheel-h': EDDY_WHEEL,
   'coil-heave': COIL_HEAVE,
   'six-line-squall': SIX_LINE_SQUALL,
+  'mooring-knot': MOORING_KNOT,
+  'riptide-reel': RIPTIDE_REEL,
 };

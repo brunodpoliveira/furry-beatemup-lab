@@ -90,7 +90,7 @@ The tests are in `tests/content-easy.test.ts`.
 
 **Proposal, not confirmed by Bruno.**
 
-`content/styles.json` holds these tables. Each special is the medium move of its family. For the hypers, the slot `neutral` has hyper 1, `side` has hyper 2 and `down` has hyper 3. Only the brawler, the feral and the ooze have hyper 2 and hyper 3 now (task 0726).
+`content/styles.json` holds these tables. Each special is the medium move of its family. For the hypers, the slot `neutral` has hyper 1, `side` has hyper 2 and `down` has hyper 3. The brawler, the feral and the ooze have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech do not have them yet.
 
 ### The specials
 
@@ -115,9 +115,9 @@ The tests are in `tests/content-easy.test.ts`.
 | brawler | `nine-tail-flare` | `fang-ladder` | `wildfire-chase` | `jab`, `shin-kick`, `cross`, `side-kick`, `sky-upper`, `jump` |
 | feral | `bramble-frenzy` | `undergrowth-maul` | `thornball-tumble` | `nip`, `paw-swat`, `raking-claw`, `shoulder-bump`, `deep-bite`, `buck-kick`, `snout-heave`, `jump` |
 | ooze | `high-tide` | `five-wells` | `sinkhole-feast` | `goo-prod`, `puddle-lap`, `taffy-reach`, `belly-bulge`, `geyser-hoist`, `jump` |
-| tendril | `six-line-squall` | | | `feeler-flick`, `toe-lash`, `long-spar`, `keel-prod`, `buoy-toss`, `jump` |
-| bruiser | `bedrock-breaker` | | | `stone-knuckle`, `pebble-kick`, `shale-palm`, `ridge-kick`, `crust-lifter`, `jump` |
-| grappler | `heartwood-crush` | | | `cuff`, `root-kick`, `heavy-mitt`, `trunk-knee`, `shoulder-hoist`, `jump` |
+| tendril | `six-line-squall` | `mooring-knot` | `riptide-reel` | `feeler-flick`, `toe-lash`, `long-spar`, `keel-prod`, `buoy-toss`, `jump` |
+| bruiser | `bedrock-breaker` | `caldera-vent` | `summit-collapse` | `stone-knuckle`, `pebble-kick`, `shale-palm`, `ridge-kick`, `crust-lifter`, `jump` |
+| grappler | `heartwood-crush` | `sawmill-spin` | `cordwood-stack` | `cuff`, `root-kick`, `heavy-mitt`, `trunk-knee`, `shoulder-hoist`, `jump` |
 | shadow | `longest-night` | | | `dusk-flick`, `shade-stamp`, `sliver-claw`, `veil-kick`, `moonrise-claw`, `jump` |
 | beamtech | `prism-flood` | | | `spark-jab`, `heel-tap`, `arc-palm`, `coil-kick`, `uplink-palm`, `jump` |
 | leech | `lean-season` | | | `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `hackle-raise`, `jump` |

@@ -530,7 +530,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0720).
 
-A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. The brawler, the feral and the ooze also have hyper 2 and hyper 3 (task 0726). The other six styles do not have them yet.
+A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. The brawler, the feral and the ooze also have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech do not have them yet.
 
 | Slot | Input | Cost | Freeze |
 |---|---|---|---|
@@ -591,6 +591,29 @@ The frames are startup / active / recovery. The hits and the damage are for the 
 - Five wells hits by the distance. A target at 0.7 m takes five hits, and a target at 3.5 m takes one.
 - Undergrowth maul takes only a target on the ground. Sinkhole feast and Wildfire chase also take a target in the air.
 
+### Hyper 2 and hyper 3 of the tendril, the bruiser and the grappler
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0727).
+
+The columns have the same meaning as in the section before this one.
+
+| Style | Slot | Hyper | Kind | Frames | Hits | Damage | Ticks |
+|---|---|---|---|---|---|---|---|
+| tendril | 2 | Mooring knot | grab | 10 / 1 / 38 | 1 grab and 6 hits | 310 | 141 |
+| tendril | 3 | Riptide reel | martial | 10 / 38 / 34 | 4 | 450 | 191 |
+| bruiser | 2 | Caldera vent | beam | 14 / 44 / 36 | 11 | 297 | 124 |
+| bruiser | 3 | Summit collapse | martial | 10 / 8 / 1, then 2 / 16 / 40 | 3 | 470 | 210 |
+| grappler | 2 | Sawmill spin | martial | 8 / 28 / 32 | 3 | 300 | 146 |
+| grappler | 3 | Cordwood stack | grab | 8 / 16 / 44 | 1 grab and 4 hits | 500 | 182 |
+
+- In the easy mode, the side and the chord of the hyper give hyper 2. Down and the chord give hyper 3.
+- A guard does not stop the two grabs. The other four play in full on a guard and on a miss.
+- A missed grab gives one miss and the full recovery.
+- Mooring knot takes a target from 0.3 m to 3.4 m away. Cordwood stack runs, and it takes the first target in 1.2 m. The two grabs also take a target in the air.
+- Summit collapse is a series. The later part has no input and no cost. Its last hit is a ring on the floor. The ring hits a target 3.5 m behind, and a target at the top of a jump is over it.
+- A light hit on Scoria does not end Caldera vent, because the body armor takes it.
+- Sawmill spin is the only hyper of the grappler that is not a grab. So it is the only one that a normal can cancel into.
+
 ### The beatdowns
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0725).
@@ -603,7 +626,7 @@ A beatdown is a run with one hit. The hit starts a hold, and the flurry comes in
 | Longest night | 6 / 20 / 30 | 2.80 m | 40 | 10 hits of 26 in a hold of 44 ticks | 127 | 146 |
 | Lean season | 8 / 22 / 30 | 2.42 m | 30 | 8 hits of 30 in a hold of 48 ticks | 133 | 154 |
 
-Wildfire chase is also a beatdown (task 0726). The section before this one has its values.
+Wildfire chase is also a beatdown (task 0726). The section "Hyper 2 and hyper 3 of the brawler, the feral and the ooze" has its values.
 
 - The ticks count the freeze, the hit stop and the recovery.
 - A guard stops the run at once (`endsOnGuard`). No hold comes. The recovery starts 17 ticks after the guard.
@@ -643,7 +666,7 @@ Wildfire chase is also a beatdown (task 0726). The section before this one has i
 
 ### The series and the volley
 
-**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0722). Fang ladder and Thornball tumble are a series (task 0726). No move of the game uses the volley yet.
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0722). Fang ladder and Thornball tumble are a series (task 0726). Summit collapse is a series too (task 0727). No move of the game uses the volley yet.
 
 **The series.** A martial hyper can be a list of parts. Each part is a move of its own, with its own frames, hits, leap, beam, armor and safe frames. The first part is the head. A part names the next one in `link`.
 
@@ -921,13 +944,15 @@ The same bot plays Scoria, Burl, Gloam, Diode and Tithe, with the same human lim
 
 | Fighter | The shortest full combo | Part 1: three normals and a special | Part 2: the hyper |
 |---|---|---|---|
-| Scoria | 241 ticks: too long by 1 | 95 to 130 ticks | two normals, rubble run, hyper: 222 to 225 ticks |
-| Burl | none: the hyper is a grab, and no cancel goes into a grab | 130 to 150 ticks | the hyper alone |
+| Scoria | 190 ticks in the run of seed 1, with Caldera vent (task 0727) | not needed | not needed |
+| Burl | 245 ticks: too long by 5. The chain 43, light long haul 22 and its hold 34, Sawmill spin 146 (task 0727) | 137 ticks in the run of seed 1 | three normals and Sawmill spin: 188 ticks in the run of seed 1 |
 | Gloam | 182 ticks in the run of seed 1 (task 0725) | not needed | not needed |
 | Diode | 196 to 213 ticks in the runs | not needed | not needed |
 | Tithe | 191 ticks in the run of seed 1 (task 0725) | not needed | not needed |
 
 The combos of the sections 21 to 25 stay possible. The cap is a rule of the test, and not a rule of the game.
+
+No special of the grappler cancels into a hyper (task 0727). Long haul is the only special that a chain can start, and with that cancel the status is over the cap.
 
 ## 17. The feral style: move list
 
@@ -1113,7 +1138,7 @@ The style uses the rules of section 7. It needs no rule of its own. A limb is 1.
 | Each ground normal reaches 0.15 to 0.4 m farther than the one of the brawler. | Each ground normal starts 1 tick later than the one of the brawler, and it ends later. |
 | The undertow line takes a target 2.4 to 3.2 m away. It beats the guard. | A miss of the line has 30 to 36 ticks of recovery. Its depth band is narrow, so a step in the depth avoids it. |
 | Control of the place: the line pulls the target in, the shove and the heavy line send it away, and the medium line takes it out of the air. | The lightest hits: the full chain does 335 damage, and the brawler does 360. |
-| Wide sweeps in the depth of the belt, and two specials that also hit behind. | It has no projectile, so a target past 3.2 m is safe from all moves but the hyper. |
+| Wide sweeps in the depth of the belt, and two specials that also hit behind. | It has no projectile, so a target past 3.2 m is safe from all moves but the hypers. |
 | Low sweeps and high whips touch each body. | No move has safe frames. A target that comes near is faster. |
 
 ### Normals
@@ -1178,6 +1203,8 @@ The rules of the undertow line:
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Six-line squall | QCF + LP and MP | beam | 9 after a freeze of 30 ticks | One bar. The core braces, and all six limbs whip forward one after the other. The storm of limbs fills 4 m in front of the core for 48 ticks, with 12 hits of 25. |
+| Mooring knot | QCF + LK and MK | grab at range | 10 after a freeze of 30 ticks | PROPOSED: one bar. Two limbs shoot out up to 3.4 m, close around the target and pull it in. The grab does 40, then six squeezes of 45, and then a slam on the floor. It beats the guard, and it also takes a target in the air. |
+| Riptide reel | QCF + HP and HK | strike | 10 after a freeze of 45 ticks | PROPOSED: two bars. The limbs lash one after the other while the body moves forward. It does 85, 85 and 100. Then the limbs strike together for 180. The last hit knocks down. |
 
 A playtest must tune every number in this section.
 
@@ -1277,6 +1304,7 @@ The move armor takes light, medium and heavy hits and specials:
 | Rubble run | 1 / 1 / 2 | From frame 5 to the last active frame |
 | Standing stone | 1 / 2 / 3 | From frame 4 to the last active frame |
 | Bedrock breaker | 3 | From frame 1 to the last active frame |
+| Summit collapse, the second part (PROPOSED) | 3 | From frame 1 to the last active frame |
 
 After a full charge, a quick QCF + punch gives the rubble run and not the standing stone.
 
@@ -1291,6 +1319,8 @@ After a full charge, a quick QCF + punch gives the rubble run and not the standi
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Bedrock breaker | QCF + LP and MP | strike | 12 after a freeze of 30 ticks | One bar. Both fists hit the floor four times, and rock flies up around the body. It does 3 hits of 75, then 105. It reaches 3.25 m after the scale of the body. Move armor. |
+| Caldera vent | QCF + LK and MK | beam | 14 after a freeze of 30 ticks | PROPOSED: one bar. The body leans back and breathes in. Then a hot blast comes from the mouth for 44 ticks, with 11 hits of 27. It reaches 5.6 m after the scale of the body. |
+| Summit collapse | QCF + HP and HK | strike, a series of two parts | 10 after a freeze of 45 ticks | PROPOSED: two bars. A leap straight up takes the target along and does 70. Both fists come down with the body for 240. Then a ring of 160 runs 5 m along the floor to each side and knocks down. No strike touches the body in the leap. |
 
 ### The combos
 
@@ -1311,7 +1341,7 @@ A playtest must tune every number in this section.
 
 **Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
 
-Style idea: a heavy body that must get close one time. Burl (`bear`) walks slowly through weak hits. When it is close, each guess of the opponent costs a grab, because the guard does not stop a grab. The signature is the number of its grabs: near, far, running, upward, in the air and the hyper.
+Style idea: a heavy body that must get close one time. Burl (`bear`) walks slowly through weak hits. When it is close, each guess of the opponent costs a grab, because the guard does not stop a grab. The signature is the number of its grabs: near, far, running, upward, in the air and two hypers.
 
 The style uses the rules of section 7. `docs/styles/grappler.md` has the full data: the boxes, the stun, the cancels and the combos.
 
@@ -1319,15 +1349,15 @@ The style uses the rules of section 7. `docs/styles/grappler.md` has the full da
 
 | Strong points | Weak points |
 |---|---|
-| Six grabs. The guard stops none of them. One grab does 110 to 200 damage with no scale. | A missed grab from the floor has 26 to 44 ticks of recovery. |
+| Seven grabs. The guard stops none of them. One grab does 110 to 200 damage with no scale. | A missed grab from the floor has 26 to 44 ticks of recovery. |
 | The highest health of the roster: 1,200. | The slowest walk of the bipeds, a short dash and a short back dash. The large body is easy to hit. |
-| The body armor takes light and medium hits, also in the running grab. | A heavy hit or a special interrupts each move. Only the startup of the hyper has move armor. |
-| The launcher sends the target almost straight up. A catch, an air grab or the hyper can follow. | No cancel goes into a grab. So a chain can only end in the long haul, and no move cancels into the hyper. |
-| The hyper takes a target on the floor and a target in the air. | It has no projectile and no beam. A jump gets away from the ground grabs. |
+| The body armor takes light and medium hits, also in the running grab. | A heavy hit or a special interrupts each move. Only the hypers have move armor. |
+| The launcher sends the target almost straight up. A catch, an air grab or Heartwood crush can follow. | No cancel goes into a grab. So a chain can only end in the long haul or in Sawmill spin. No special cancels into a hyper. |
+| Heartwood crush and Cordwood stack take a target on the floor and a target in the air. | It has no projectile and no beam. A jump gets away from the ground grabs. |
 
 ### Normals
 
-The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7), with no cancel into the hyper.
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7). PROPOSED: a ground normal cancels into Sawmill spin (task 0727). The other two hypers are grabs, and no cancel goes into a grab.
 
 | Move | Input | Startup | Active | Recovery | Damage | What the body does |
 |---|---|---|---|---|---|---|
@@ -1377,8 +1407,10 @@ The full chain does 380 damage before the damage scale. That is 5.6 percent more
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Heartwood crush | QCF + LP and MP | grab | 3 after a freeze of 30 ticks | One bar. The arms close and squeeze six times, and then the body falls forward on the target, like a cut tree. It does 120 damage, then 6 hits of 40. It reaches 1.3 m, on the floor and in the air. |
+| Sawmill spin | QCF + LK and MK | strike | 8 after a freeze of 30 ticks | PROPOSED: one bar. The arms go out level, and the body turns and walks forward 0.77 m. Two turns do 75 each, and the last one does 150 and knocks down. It hits in front and behind. Move armor for 3 hits on the frames 1 to 36. |
+| Cordwood stack | QCF + HP and HK | grab with a run | 8 after a freeze of 45 ticks | PROPOSED: two bars. The body runs up to 1.44 m and takes the first target in 1.2 m. The grab does 120. Four slams do 95 each, and the last throw goes into the floor. It beats the guard, on the floor and in the air. Move armor for 2 hits on the frames 1 to 24. |
 
-- PROPOSED: The hyper has move armor for 2 hits on the frames 1 to 3. The armor takes light, medium and heavy hits and specials.
+- PROPOSED: Heartwood crush has move armor for 2 hits on the frames 1 to 3. The armor takes light, medium and heavy hits and specials.
 - PROPOSED: The armor ends before the hold. Burl stands on frame 4 for the hold of 60 ticks, so armor on frame 4 also covers the hold. Now a heavy hit of a second opponent breaks the hold.
 
 ### The combos
