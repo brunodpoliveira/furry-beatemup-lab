@@ -194,10 +194,10 @@ describe('the drawings of the other effects', () => {
     }
   });
 
-  it('ends small. The larger freeze goes away with the rays, so it keeps its needles. Only the pool before a warp stays open, and the next effect closes it from the same size', () => {
+  it('ends small. A freeze goes away with the rays, so it keeps its ring and its needles. Only the pool before a warp stays open, and the next effect closes it from the same size', () => {
     for (const fx of STYLES) {
       const sizes = Array.from({ length: STYLE_TICKS[fx.kind] }, (_, age) => allArea(styleParts(fx, age)));
-      if (fx.kind !== 'warp_sink' && !(fx.kind === 'freeze_started' && fx.big)) expect(sizes.at(-1), nameOf(fx)).toBeLessThan(0.12 * Math.max(...sizes));
+      if (fx.kind !== 'warp_sink' && fx.kind !== 'freeze_started') expect(sizes.at(-1), nameOf(fx)).toBeLessThan(0.12 * Math.max(...sizes));
     }
     for (const inAir of [false, true]) {
       const pool = (parts: readonly FxPart[]): number => Math.max(...parts.map(area));

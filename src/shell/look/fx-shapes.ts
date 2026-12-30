@@ -39,7 +39,7 @@ export interface FxPart {
 
 export type FxKind = 'hit' | 'guarded' | 'dust';
 /** What the shapes read from a cue. */
-export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'> & Partial<Pick<FeelCue, 'moveId' | 'beam' | 'small'>>;
+export type FxCue = Pick<FeelCue, 'kind' | 'tick' | 'fighter' | 'dir' | 'strength' | 'repeat'> & Partial<Pick<FeelCue, 'moveId' | 'beam' | 'small' | 'calm'>>;
 
 // --- the tables -------------------------------------------------------------------------------------------------
 
@@ -96,12 +96,29 @@ const DUST_GROWTH = [0.6, 0.88, 1, 1, 0.9, 0.74, 0.55, 0.35, 0.16] as const;
 /** The same for the small cloud of a cue with `small`, such as a fall. After a hit, a large light cloud at once is one more flash (rule L17). */
 const SMALL_GROWTH = [0.45, 0.72, 0.88, 1, 0.96, 0.8, 0.6, 0.38, 0.16] as const;
 
+/**
+ * The cloud of a fall in a hyper: it is there at once, stands still at the part `out` of its way, and ends small. A cloud that rolls over
+ * the pattern sends its three tones over each point (rule L17). Proposal, not confirmed by Bruno.
+ */
+const CALM_DUST = { out: 0.6, growth: [0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.5, 0.16] } as const;
+
 /** The life of each effect in ticks. */
 export const FX_TICKS: Readonly<Record<FxKind, number>> = {
   hit: (1 + SPARK_BANDS.length) * DRAWING_TICKS,
   guarded: GUARD_DRAWINGS.length * DRAWING_TICKS,
   dust: DUST_GROWTH.length * DRAWING_TICKS,
 };
+
+/**
+ * The star of a hyper lives this long, in ticks. A star that goes away soon after the freeze is the fourth change of one second at its
+ * place, and so is each star of a hold (rule L17). The large star is behind the bodies, so they stay clear for all this time. Proposal,
+ * not confirmed by Bruno.
+ */
+const CALM_STAR_TICKS = 26;
+
+/** The life of a spark, of a mark of a guard or of a cloud, in ticks. The hits of a beam come so fast that each one can be short. */
+export const fxTicks = (kind: FxKind, cue: Pick<FxCue, 'calm' | 'beam'>): number =>
+  (kind === 'hit' && cue.calm && !cue.beam ? CALM_STAR_TICKS : FX_TICKS[kind]);
 
 // --- the outlines -----------------------------------------------------------------------------------------------
 
@@ -197,15 +214,17 @@ function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
   const { core: coreTone = FX_WHITE, rim = FX_WHITE } = tones;
   const seed = cue.tick + cue.fighter * 2;
   // A beam hits each 3 ticks. A white drawing for each of these hits is a fast flicker, so only its first hit has one (rule L17).
-  if (drawing === 0 && !isSmall(cue)) return sized(pick(FLASHES[strength], seed), coreTone, LAYER.core, Math.min(full, FLASH_RADIUS));
+  if (drawing === 0 && !isSmall(cue) && !cue.calm) return sized(pick(FLASHES[strength], seed), coreTone, LAYER.core, Math.min(full, FLASH_RADIUS));
   // After that drawing, all hits of a beam have one star with one size and one angle, so it burns while the beam hits. A new star
   // each 3 ticks gives a flicker above the limit of rule L17, and so does a first star that gets small over the core of the beam.
-  const steady = cue.beam === true || (cue.repeat && isSmall(cue));
-  const radius = full * (steady && !isSmall(cue) ? REPEAT_SIZE : 1);
-  const step = Math.max(0, drawing - 1);
+  const steady = cue.beam === true || cue.calm === true || (cue.repeat && isSmall(cue));
+  const radius = full * (steady && !isSmall(cue) && !cue.calm ? REPEAT_SIZE : 1);
+  // The star of a hyper has its full size at once, stands still, and ends small. Each tone that goes over a point is one more change.
+  const last = fxTicks('hit', cue) / DRAWING_TICKS - 1;
+  const step = !cue.calm ? Math.max(0, drawing - 1) : drawing < last ? 0 : SPARK_BANDS.length - 1;
   const [strong, light, core] = SPARK_BANDS[step] ?? [0, 0, 0];
   // The streaks of the next hits of a beam stand still too. When they start again each 3 ticks, they flicker over the beam.
-  const way = steady && isSmall(cue) ? SPARK_WAY[1] : SPARK_WAY[step] ?? 1;
+  const way = steady && (isSmall(cue) || cue.calm) ? SPARK_WAY[1] : SPARK_WAY[step] ?? 1;
   const star = pick(BURSTS[strength], steady ? 0 : seed);
   const next = numbers(steady ? Math.floor(seed / STEADY_TICKS) : seed);
   const count = steady ? REPEAT_STREAKS : streaks;
@@ -253,8 +272,8 @@ function guardDrawing(cue: FxCue, drawing: number): FxPart[] {
 /** Lumps of dust that go out along the floor. The dust of a dash stays behind the body, and so does the dust of a plane change. */
 function dustDrawing(cue: FxCue, drawing: number): FxPart[] {
   const t = drawing / (DUST_GROWTH.length - 1);
-  const out = 1 - (1 - t) * (1 - t); // Fast at the start, then slow.
-  const growth = pick(cue.small ? SMALL_GROWTH : DUST_GROWTH, drawing);
+  const out = cue.calm ? CALM_DUST.out : 1 - (1 - t) * (1 - t); // Fast at the start, then slow.
+  const growth = pick(cue.calm ? CALM_DUST.growth : cue.small ? SMALL_GROWTH : DUST_GROWTH, drawing);
   const dash = cue.kind === 'dash' || cue.kind === 'plane-change' ? cue.dir : 0;
   return DUST_PLACES.flatMap(([along, up, size], i) => {
     const outline = pick(LUMPS, i + cue.tick);
@@ -274,10 +293,12 @@ function dustDrawing(cue: FxCue, drawing: number): FxPart[] {
 
 /** The parts of an effect at an age in ticks, for a size of 1. After the life of the effect, there are none. */
 export function fxParts(kind: FxKind, cue: FxCue, age: number): readonly FxPart[] {
-  if (age < 0 || age >= FX_TICKS[kind]) return [];
+  if (age < 0 || age >= fxTicks(kind, cue)) return [];
   const drawing = Math.floor(age / DRAWING_TICKS);
   if (kind === 'dust') return dustDrawing(cue, drawing);
-  const parts = kind === 'hit' ? sparkDrawing(cue, drawing) : guardDrawing(cue, drawing);
+  const isBehind = kind === 'hit' && cue.calm === true && !cue.beam && !isSmall(cue);
+  const all = kind === 'hit' ? sparkDrawing(cue, drawing) : guardDrawing(cue, drawing);
+  const parts = isBehind ? all.map((p) => ({ ...p, plane: 'behind' as const })) : all;
   return cue.dir === -1 ? parts.map(mirror) : parts;
 }
 
@@ -746,7 +767,7 @@ function shockDrawing({ tones, w, h }: CrashFx, { d, count }: Moment): FxPart[] 
 }
 
 /** `turn` is the way of a moth round the target in one drawing, in radians. A fast flock gives a flicker (rule L17). */
-const FLOCK = { count: 14, wide: 0.78, low: 0.16, high: 1.5, size: 0.16, turn: 0.016, gather: 4 } as const;
+const FLOCK = { count: 14, wide: 0.78, low: 0.16, high: 1.5, size: 0.14, turn: 0.016, gather: 4 } as const;
 
 /** The moths come from all sides, turn round the target, and fly away at the end. Half of the way they are behind the body. */
 function flockDrawing({ tones }: FlockFx, { d, count }: Moment): FxPart[] {
@@ -765,14 +786,16 @@ function flockDrawing({ tones }: FlockFx, { d, count }: Moment): FxPart[] {
 
 /**
  * The radius of the ring of a freeze at its start and at its end, in metres. The rays of the hyper are behind it (`hyper-back.ts`).
- * So it stays outside their disc and moves only a little. A longer way gives a flicker above the limit of rule L17.
+ * So it stays outside their disc and moves only a little. A longer way gives a flicker above the limit of rule L17. `closes` is the part
+ * of its way that the ring makes. A ring that gets thin uncovers the rays, and the dark lines after the freeze then change them again.
+ * So the ring goes away with the rays (proposal, not confirmed by Bruno).
  */
-const FREEZE_RING = { from: 0.95, to: 0.85 } as const;
+const FREEZE_RING = { from: 0.95, to: 0.85, closes: 0.1 } as const;
 
 /** A ring with spikes that closes on the fighter at the start of a hyper. */
 function freezeDrawing(now: Moment): FxPart[] {
   // It closes fast at first. A late change comes too near to the end of a short hyper (rule L17).
-  const t = ease(now.t);
+  const t = ease(FREEZE_RING.closes * now.t);
   const tones = STYLE_TONES.power;
   const r = FREEZE_RING.from + (FREEZE_RING.to - FREEZE_RING.from) * t;
   const spikes = Array.from({ length: 14 }, (_, i) => {
@@ -788,8 +811,7 @@ const BIG_FREEZE = { size: 1.35, far: 1.75, needles: 18, long: 0.75 } as const;
 
 function bigFreezeDrawing(now: Moment): FxPart[] {
   const { size, far, needles, long } = BIG_FREEZE;
-  // The larger ring closes only a little. The whole way of the small one is too much light and dark at this size (rule L17).
-  const ring = freezeDrawing({ ...now, t: 0.2 * now.t }).map((p) => ({ ...p, x: p.x * size, y: p.y * size, scaleX: p.scaleX * size, scaleY: p.scaleY * size }));
+  const ring = freezeDrawing(now).map((p) => ({ ...p, x: p.x * size, y: p.y * size, scaleX: p.scaleX * size, scaleY: p.scaleY * size }));
   // The needles stand still and go away with the freeze. Needles that get small uncover the rays, and the lines then change them again.
   const s = 1 - 0.15 * now.t;
   const outer = Array.from({ length: needles }, (_, i) => {

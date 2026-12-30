@@ -12,7 +12,7 @@ import {
 import type { BodyPlan } from '../content/schema.ts';
 import type { PoseClock } from './anim/pose-clock.ts';
 import { beamLook, shotAngle, shotLook } from './anim/shot-looks.ts';
-import { beamBurstName, createPainter, type FxPainter } from './effects.ts';
+import { beamBurstName, createPainter, FREEZE_RING_NAME, type FxPainter } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
@@ -603,7 +603,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       hit.push(hitBox(move.beam.box, move.beam.hit, owner.pos, owner.facing, bodyScale(owner, ctx), ctx));
     }
 
-    // The burst at the start of a beam is in the scene before this draw. It can live longer than its beam.
+    // The burst at the start of a beam is in the scene before this draw. `effects.ts` ends it with its beam.
     for (const f of state.fighters) {
       const drawsBeam = fighters[f.id]?.figure?.drawsBeam === true;
       for (const o of scene.children) if (o.name === beamBurstName(f.id)) o.visible = !drawsBeam;
@@ -617,9 +617,19 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     }
 
     // The camera stays at the side, a little above the floor. `feel.ts` moves it one time for each tick.
-    const { eye, look: aim } = feel.camera();
+    const { eye, look: aim, along = { x: 0, y: 0 } } = feel.camera();
     camera.position.set(eye.x, eye.y, eye.z);
     camera.lookAt(aim.x, aim.y, aim.z);
+    for (const o of scene.children) {
+      const at = o.userData.effectAt as { x: number; y: number } | undefined;
+      if (at) Object.assign(o.position, { x: at.x + along.x, y: at.y + along.y });
+      // The ring of a freeze keeps its way from the camera, which never turns. So it stands still in the picture, on its rays.
+      if (o.name !== FREEZE_RING_NAME) continue;
+      o.userData.fromCamera ??= o.position.clone().sub(camera.position);
+      o.position.copy(camera.position).add(o.userData.fromCamera as THREE.Vector3);
+    }
+    // These places are new in each draw.
+    for (const o of [...shotObjects.values(), ...beamObjects.values()]) o.position.add(new THREE.Vector3(along.x, along.y, 0));
     drawBack(state, hyperPattern(state, ctx, look.flashes));
     drawBands(state);
     renderer.render(scene, camera);

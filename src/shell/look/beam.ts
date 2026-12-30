@@ -247,7 +247,8 @@ const CONE: Outline = (() => {
 
 /** A breath of ash that opens to its far end, with sparks in it. The bodies stand before it, so each pose stays visible. */
 function breathParts(tones: Tones, { length, height }: BeamSize, { age, left, thin }: Moment): FxPart[] {
-  const open = Math.min(1, 0.6 + 0.2 * age);
+  // It opens by a small part only: each band that goes over a point is one more change just after the freeze (rule L17).
+  const open = Math.min(1, 0.92 + 0.04 * age);
   const size = 1 - 0.004 * Math.min(40, left);
   const sparks = Array.from({ length: 9 }, (_, i) => {
     const way = ((i * 0.37) % 1) * 0.7 + 0.12 + 0.001 * Math.min(age, 30);
@@ -299,12 +300,15 @@ function openRing(wide: number): Outline {
 /** The size of the ring in its first drawing. Then it grows by `step` in each drawing, up to 1. A faster ring gives a flicker (rule L17). */
 const RING_OPENS = { from: 0.88, step: 0.003 } as const;
 
-/** A ring round the attacker that goes out to both sides. Its middle is open, and it is behind the bodies. */
-function ringParts(tones: Tones, { length, height, body = 0 }: BeamSize, { age, thin }: Moment): FxPart[] {
+/**
+ * A ring round the attacker that goes out to both sides. Its middle is open, and it is behind the bodies. It does not get thin at its end:
+ * it is so large that its bands, one after the other, are a flash over the light lines behind it (rule L17).
+ */
+function ringParts(tones: Tones, { length, height, body = 0 }: BeamSize, { age }: Moment): FxPart[] {
   const size = Math.min(1, RING_OPENS.from + RING_OPENS.step * age);
   // The wall can cut the box at its far end, but the ring stays round. So its radius is the longer side.
   const radius = Math.max(body, length - body);
-  return ownBands((wide) => kept(`ring ${wide} ${thin}`, () => openRing(wide * thin)), tones, {
+  return ownBands((wide) => kept(`ring ${wide}`, () => openRing(wide)), tones, {
     plane: 'behind', x: body, scaleX: radius * size, scaleY: 0.62 * height * size,
   });
 }

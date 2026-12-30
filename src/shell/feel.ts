@@ -5,7 +5,7 @@
 
 import type { Move, Strength } from '../content/schema.ts';
 import {
-  bodyScale, clamp, hurtBox, placeBox,
+  bodyScale, clamp, currentMove, hurtBox, placeBox, step,
   type Facing, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3,
 } from '../core/index.ts';
 import { CRASH_LOOKS } from './anim/shot-looks.ts';
@@ -57,6 +57,12 @@ export interface FeelCue {
   readonly beam: boolean;
   /** A hit in the hold of a grab. */
   readonly hold: boolean;
+  /** A cue of the floor with no cloud: another cloud of the same hyper is there. The sound still comes. */
+  readonly noDust?: true;
+  /** A cue of the floor while a hyper plays, or a hit of a hyper in `effects.ts`. Its dust or its star stands still (rule L17). */
+  readonly calm?: true;
+  /** A hit of a hyper, and more blows of the same hyper follow. It does not move the picture. */
+  readonly more?: true;
   /** The place of the hit window in the data of the move, from 0. Only for `crash` and `window`. */
   readonly window?: number;
   /** True: the armor of the body or of its move took this hit. The body flinches one time: it does not flash and it does not shake. */
@@ -196,6 +202,11 @@ const SLAM_POWER = 900;
 const CRASH_POWER = { crash: 950, shock: 700 } as const;
 const AIR_DASH_POWER = 300;
 const DUST_TICKS = 18;
+/**
+ * In a hyper and in the second after it, a new cloud is at least this far from each cloud of the last second, in core units. A body that
+ * bounces, lands and falls at one place makes three clouds, and the place then goes light and dark again and again (rule L17).
+ */
+const DUST_APART = 25000;
 /** The camera stays near for these ticks. Then it goes back. */
 const NEAR_TICKS = { launch: 12, spike: 14, hyper: 24 } as const;
 
@@ -223,6 +234,13 @@ function windowCue(f: FighterState, move: Move, i: number, tick: number): FeelCu
   const crash = CRASH_LOOKS[move.id]?.windows[i];
   if (crash) return { ...floorCue('crash', CRASH_POWER[crash], f, move, tick), window: i };
   return i > 0 ? { ...floorCue('window', 0, f, move, tick), window: i } : null;
+}
+
+/** True for a strike of a hyper with a later hit window or a next part. A beam and a hold have one push for all their hits. */
+function moreFollow(attacker: FighterState, move: Move): boolean {
+  if (move.group !== 'hyper' || move.beam) return false;
+  const frame = attacker.move?.moveId === move.id ? attacker.move.frame : Infinity;
+  return move.link !== undefined || move.hits.some((h) => h.fromFrame > frame);
 }
 
 /** The move and the frame that each fighter plays, as one text. */
@@ -298,6 +316,7 @@ export function feelCues(
         beam: move.beam !== null,
         hold: detail.hold === true,
         armor, armorLeft: moveArmor ? Number(detail.armorLeft) : null,
+        ...(moreFollow(attacker, move) ? { more: true } as const : {}),
       };
       cues.push(cue);
       const send = guarded || armor ? null : sendOf(events, target.id, move);
@@ -336,7 +355,10 @@ export function feelCues(
       // The dust of a fall comes with a hit. A body with no flash left in the window gets no large light cloud: it would be one more flash.
       // A fighter can change its plane 3.5 times in one second, so that dust is always the small cloud.
       const small = !flashes || floor.kind === 'fall' || isChange || flashesOf(f.id, state.tick, [...recent, ...cues]).length >= FLASH_LIMIT.most;
-      cues.push({ ...plain, ...floor, small, ticks: DUST_TICKS, at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, dir });
+      const cue: FeelCue = { ...plain, ...floor, small, ticks: DUST_TICKS, at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, dir };
+      const calm = inHyper(state, ctx) || recent.some((c) => c.strength === 'hyper' || c.calm);
+      const near = [...recent, ...cues].some((c) => c.calm && !c.noDust && Math.abs(c.at.x - cue.at.x) < DUST_APART);
+      cues.push(!calm ? cue : near ? { ...cue, calm, noDust: true } : { ...cue, calm });
     }
   }
   return cues;
@@ -370,6 +392,17 @@ export function shakeSize(power: number): number {
 const SHAKES: ReadonlySet<CueKind> = new Set<CueKind>(['hit', 'guard', 'slam', 'crash']);
 const FLOOR_SHAKES: ReadonlySet<CueKind> = new Set<CueKind>(['slam', 'crash']);
 
+/**
+ * A blow of a hyper pushes the picture one time, away from the attacker, and then the picture comes back. Proposal, not confirmed by Bruno.
+ * A shake to all sides moves each edge of the picture many times in one second (rule L17). The push holds for this many ticks, so the hits
+ * of a hold move the picture out one time and back one time.
+ */
+const HYPER_PUSH_HOLD = 10;
+
+/** The size of the push of a hyper at an age in ticks. */
+const pushSize = ({ power, ticks }: FeelCue, age: number): number =>
+  shakeSize(power) * Math.min(1, (ticks - age) / Math.max(1, ticks - HYPER_PUSH_HOLD));
+
 /** The shake of the picture at one tick, in metres. Of all live cues, the largest one counts: shakes do not add up. */
 export function shakeAt(cues: readonly FeelCue[], tick: number, percent = 100): Shake {
   let best: Shake = { x: 0, y: 0 };
@@ -377,17 +410,24 @@ export function shakeAt(cues: readonly FeelCue[], tick: number, percent = 100): 
   for (const c of cues) {
     if (!SHAKES.has(c.kind)) continue;
     const age = ageOf(c, tick, c.ticks);
-    if (age === null) continue;
-    const size = (shakeSize(c.power) * (c.repeat ? 0.5 : 1) * (1 - age / c.ticks) * percent) / 100;
+    if (age === null || c.more) continue;
+    // Each hit of the beam of a hyper keeps the push at its full size, so the picture comes back one time, after the last hit.
+    const isPush = c.strength === 'hyper';
+    const size = ((isPush ? pushSize(c, age) : shakeSize(c.power) * (c.repeat ? 0.5 : 1) * (1 - age / c.ticks)) * percent) / 100;
     // A beam moves the picture one time, and the picture comes back slowly. A new move for each hit makes it vibrate.
-    if (size <= most || (c.beam && c.repeat)) continue;
+    if (size <= most || (c.beam && c.repeat && c.strength !== 'hyper')) continue;
     most = size;
     if (c.beam) {
       best = { x: size * (c.dir || 1), y: 0 };
       continue;
     }
+    // One push down, and a slow way back.
     if (FLOOR_SHAKES.has(c.kind)) {
-      best = { x: size * 0.3 * Math.sin(age * 1.9), y: -size * Math.cos(age * 2.2) };
+      best = { x: 0, y: -size };
+      continue;
+    }
+    if (isPush) {
+      best = { x: size * (c.dir || 1), y: 0 };
       continue;
     }
     // The first move goes with the blow. Two different speeds keep the path from being a line.
@@ -491,6 +531,11 @@ const NEAR_BY: Readonly<Partial<Record<CueKind, number>>> = { launch: 0.8, spike
 export interface CameraPose {
   readonly eye: Vec3;
   readonly look: Vec3;
+  /**
+   * In a hyper: the shake that is in `eye` and in `look`. The effects go along with it, so they stand still in the picture as the pattern
+   * does, and the shake moves only the bodies (rule L17). Proposal, not confirmed by Bruno.
+   */
+  readonly along?: { readonly x: number; readonly y: number };
 }
 
 interface Aim {
@@ -537,11 +582,99 @@ function cameraGoal(state: GameState, near: number, ctx: StepContext): Aim {
   }
   // Back, until the floor and the top both fit. Then up. The two fighters always fit, in height and in width.
   const back = Math.min(top / (VIEW.freeTop + VIEW.freeLow) / HALF, VIEW.airDist);
-  const both = (top - low) / (VIEW.freeTop + 0.9) / HALF;
+  const both = (top - low) / (VIEW.freeTop + LOW_EDGE) / HALF;
   const full = Math.max(back, REST);
   // The move toward a hit does not lift the aim: the feet stay in the free part.
   const y = Math.max(VIEW.aim, top - VIEW.freeTop * Math.max(both, wide, full) * HALF);
   return { x, y, dist: Math.max(both, wide, full - near) };
+}
+
+/** True while a fighter plays a hyper, from its freeze to its last recovery frame. The pattern of `look/hyper-back.ts` has the same time. */
+const inHyper = (state: GameState, ctx: StepContext): boolean => state.fighters.some((f) => currentMove(f, ctx)?.group === 'hyper');
+
+/** The camera keeps its place for this time after a hyper, until the last dust is gone. The return of the stage is one change by itself. */
+const HOLD_AFTER = 20;
+
+/** At the low edge, the feet of the fighters can be this far from the middle of the picture. */
+const LOW_EDGE = 0.9;
+
+/** The space that the bodies need, in metres. `near` is how far the nearest body is before the middle of the belt. */
+interface Span {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly low: number;
+  readonly near: number;
+}
+
+/** The space of the bodies of a state, and of `more`. With `lead`, it has the places that the bodies have after the delay of the camera too. */
+function spanOf(state: GameState, ctx: StepContext, lead: boolean, more: Span | null = null): Span {
+  const { room, planes } = ctx.content.rules;
+  const front = Math.max(...planes.zTmm);
+  const ticks = lead ? LEAD_TICKS : 0;
+  let { left, right, top, low, near } = more ?? { left: Infinity, right: -Infinity, top: 0, low: Infinity, near: -Infinity };
+  for (const f of state.fighters) {
+    const x = f.pos.x * M;
+    const nextX = clamp(f.pos.x + f.vel.x * ticks, 0, room.lengthTmm) * M;
+    const y = f.pos.y * M;
+    const nextY = f.grounded ? y : Math.max(0, y + f.vel.y * M * ticks);
+    left = Math.min(left, x - VIEW.side, nextX - VIEW.side);
+    right = Math.max(right, x + VIEW.side, nextX + VIEW.side);
+    top = Math.max(top, Math.max(y, nextY) + (HEAD * bodyScale(f, ctx)) / 1000);
+    low = Math.min(low, y, nextY);
+    near = Math.max(near, (Math.max(f.pos.z, front) - room.depthTmm / 2) * M);
+  }
+  return { left, right, top, low, near };
+}
+
+const holds = (a: Span, b: Span): boolean => b.left >= a.left && b.right <= a.right && b.top <= a.top && b.low >= a.low && b.near <= a.near;
+
+/** The camera looks at most this many ticks ahead. The longest hyper of the content takes 240 ticks. */
+const AHEAD_TICKS = 320;
+
+/**
+ * The space of the bodies from now to the end of the hyper. It plays a copy of the game with the inputs of now, so the state does not
+ * change. When the player or the target does another thing later, `Feel` makes the space larger.
+ */
+function spanAhead(state: GameState, ctx: StepContext): Span {
+  let span = spanOf(state, ctx, false);
+  let now = state;
+  for (let i = 0, after = 0; i < AHEAD_TICKS && after < HOLD_AFTER; i++) {
+    const result = step(now, [], ctx);
+    // A reset of the room puts the bodies at other places.
+    if (result.events.some((e) => e.name === 'training_reset')) break;
+    now = result.state;
+    span = spanOf(now, ctx, false, span);
+    after = inHyper(now, ctx) ? 0 : after + 1;
+  }
+  return span;
+}
+
+/**
+ * The aim that shows a space, as near as possible to the aim `from`. Proposal, not confirmed by Bruno. In a hyper, the camera goes to one
+ * place at the start and stays there, because each move of it sends the edges of all effects over the picture (rule L17).
+ */
+function aimAt({ left, right, top, low, near }: Span, from: Aim): Aim {
+  const dist = Math.max(from.dist, (right - left) / 2 / (HALF * VIEW.aspect) + near, (top - low) / (VIEW.freeTop + LOW_EDGE) / HALF);
+  const [wide, high] = [(dist - near) * HALF * VIEW.aspect, dist * HALF];
+  return { x: clamp(from.x, right - wide, left + wide), y: clamp(from.y, top - VIEW.freeTop * high, low + LOW_EDGE * high), dist };
+}
+
+/** What the camera holds in a hyper: its aim, and the space that this aim shows. */
+interface Held {
+  readonly aim: Aim;
+  readonly span: Span;
+}
+
+function hold(held: Held | null, goal: Aim, state: GameState, ctx: StepContext): Held {
+  if (!held) {
+    const span = spanAhead(state, ctx);
+    // The middle of the space, so the place along the stage does not depend on the zoom, and the zoom depends on `percent`.
+    return { span, aim: aimAt(span, { ...goal, x: (span.left + span.right) / 2 }) };
+  }
+  if (holds(held.span, spanOf(state, ctx, false))) return held;
+  const span = spanOf(state, ctx, true, held.span);
+  return { span, aim: aimAt(span, held.aim) };
 }
 
 /** One tick of a smooth move: it speeds up and slows down, and it does not go past a goal that stands still. */
@@ -596,6 +729,10 @@ export function createFeel(ctx: StepContext, first: GameState, percent = 100, fl
   let live: readonly FeelCue[] = [];
   let tracks = trackProjectiles(first, ctx);
   let rig = still(first);
+  /** Null: no hyper plays. */
+  let held: Held | null = null;
+  /** The tick when the camera follows the fighters again. */
+  let holdUntil = 0;
   let frames = framesOf(first);
 
   return {
@@ -607,12 +744,19 @@ export function createFeel(ctx: StepContext, first: GameState, percent = 100, fl
       frames = framesOf(state);
       tracks = trackProjectiles(state, ctx);
       live = [...recent, ...cues];
-      rig = reset ? still(state) : stepRig(rig, cameraGoal(state, nearBy(live, tick, percent), ctx), shakeAt(live, tick, percent), tilt);
+      const goal = cameraGoal(state, nearBy(live, tick, percent), ctx);
+      if (inHyper(state, ctx)) holdUntil = tick + HOLD_AFTER;
+      // The dust of the last fall also ends before the camera goes back.
+      else if (held && cues.some((c) => c.calm)) holdUntil = Math.max(holdUntil, tick + HOLD_AFTER);
+      if (reset) holdUntil = 0;
+      held = tick >= holdUntil ? null : hold(held, goal, state, ctx);
+      rig = reset ? still(state) : stepRig(rig, held?.aim ?? goal, shakeAt(live, tick, percent), tilt);
       return cues;
     },
     camera() {
       const look = { x: rig.x + rig.shake.x, y: rig.y + rig.shake.y, z: middle };
-      return { look, eye: { x: look.x, y: look.y + rig.dist * tilt.sin, z: look.z + rig.dist * tilt.cos } };
+      const eye = { x: look.x, y: look.y + rig.dist * tilt.sin, z: look.z + rig.dist * tilt.cos };
+      return held ? { look, eye, along: rig.shake } : { look, eye };
     },
     body: (fighter) => bodyFeel(live, fighter, tick, percent),
   };
