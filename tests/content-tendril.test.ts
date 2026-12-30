@@ -292,7 +292,7 @@ describe('tendril: balance and bodies', () => {
     const { box } = onlyHit(move(`eddy-wheel-${x}`));
     expect(box.x).toBeLessThan(-tentacle.boxes.stand.w / 2);
     expect(box.x + box.w).toBeGreaterThan(tentacle.boxes.stand.w / 2);
-    expect(box.depth).toBeGreaterThanOrEqual(2 * onlyHit(move('fathom-sweep')).box.depth);
+    expect([box.reach, onlyHit(move('fathom-sweep')).box.reach]).toEqual([1, 0]);
   });
 });
 

@@ -63,13 +63,13 @@ const band = ({ z0, z1 }: { z0: number; z1: number }): [number, number] => [z0, 
 describe('the band of a body', () => {
   const statuses: Partial<FighterState>[] = [{ status: 'neutral' }, { status: 'crouch' }, { status: 'air', grounded: false }];
 
-  it.each(BODIES)('is 2500 to each side for a %s body, in each status, and the depth of its data does not count', (bodyType) => {
-    // The deep boxes of a slime, and more.
-    const deep = testFighter('fox', {
+  it.each(BODIES)('is 2500 to each side for a %s body, in each status, and the size of its boxes does not count', (bodyType) => {
+    // The wide boxes of a slime.
+    const wide =testFighter('fox', {
       bodyType, bodyPlan: 'slime',
-      boxes: { stand: { w: 9000, h: 8000, depth: 4400 }, crouch: { w: 9000, h: 7000 }, air: { w: 9000, h: 8000, depth: 7040 }, push: { w: 8000, depth: 9000 } },
+      boxes: { stand: { w: 9000, h: 8000 }, crouch: { w: 9000, h: 7000 }, air: { w: 9000, h: 8000 }, push: { w: 8000 } },
     });
-    for (const def of [testFighter('fox', { bodyType }), deep]) {
+    for (const def of [testFighter('fox', { bodyType }), wide]) {
       const ctx = testContext({ fighters: [def, testFighter('dummy')] });
       const f = createGame({ seed: 1 }, ctx).fighters[PLAYER]!;
       for (const status of statuses) expect(band(hurtBox({ ...f, ...status }, ctx))).toEqual([12500, 17500]);
@@ -88,16 +88,14 @@ describe('the band of a body', () => {
 });
 
 describe('the band of a hit box', () => {
-  it.each([[0, 2500], [1, 12500], [2, 22500]] as const)('of reach %i is %i to each side, for each body scale and each depth of the data', (reach, half) => {
+  it.each([[0, 2500], [1, 12500], [2, 22500]] as const)('of reach %i is %i to each side, for each body scale', (reach, half) => {
     const at = { x: 60000, y: 0, z: 15000 };
     for (const bodyType of BODIES) {
       const ctx = contextOf(reach, bodyType);
       const scale = bodyScale(createGame({ seed: 1 }, ctx).fighters[PLAYER]!, ctx);
-      for (const depth of [500, 3000, 9000]) {
-        const box: Box = { x: 2000, y: 9000, w: 7000, h: 3000, depth, reach };
-        expect(band(placeBox(box, at, 1, scale, ctx))).toEqual([15000 - half, 15000 + half]);
-        expect(band(hitBox(box, { reachDown: 4000 }, at, -1, scale, ctx))).toEqual([15000 - half, 15000 + half]);
-      }
+      const box: Box = { x: 2000, y: 9000, w: 7000, h: 3000, reach };
+      expect(band(placeBox(box, at, 1, scale, ctx))).toEqual([15000 - half, 15000 + half]);
+      expect(band(hitBox(box, { reachDown: 4000 }, at, -1, scale, ctx))).toEqual([15000 - half, 15000 + half]);
     }
   });
 

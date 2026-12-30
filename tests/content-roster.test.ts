@@ -116,17 +116,13 @@ describe('the roster', () => {
     expect(quad.w).toBeGreaterThan(quad.h);
     expect(slime.w).toBeGreaterThan(slime.h);
     expect(tentacle.h).toBeGreaterThan(tentacle.w);
-    // The slime is the lowest and the deepest one. The quad is the longest one.
+    // The slime is the lowest one. The quad is the longest one.
     expect(Math.min(fox.h, quad.h, tentacle.h)).toBeGreaterThan(slime.h);
-    expect(Math.max(fox.depth, quad.depth, tentacle.depth)).toBeLessThan(slime.depth);
     expect(Math.max(fox.w, slime.w, tentacle.w)).toBeLessThan(quad.w);
   });
 
   it('has no push box that is larger than the body', () => {
-    for (const { id, boxes } of content.fighters) {
-      expect(boxes.push.w, id).toBeLessThanOrEqual(boxes.stand.w);
-      expect(boxes.push.depth, id).toBeLessThanOrEqual(boxes.stand.depth);
-    }
+    for (const { id, boxes } of content.fighters) expect(boxes.push.w, id).toBeLessThanOrEqual(boxes.stand.w);
   });
 
   it('gives each ground move of the brawler a hit box that is as low as every standing body', () => {

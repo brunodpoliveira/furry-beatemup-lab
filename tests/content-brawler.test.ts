@@ -134,7 +134,7 @@ describe('brawler: the GDD tables', () => {
     expect(onlyHit(move('sky-upper')).launch).not.toBeNull();
     const sweep = onlyHit(move('tail-sweep'));
     expect(sweep.knockdown).toBe(true);
-    expect(sweep.box.depth).toBeGreaterThanOrEqual(2 * onlyHit(move('roundhouse')).box.depth);
+    expect([sweep.box.reach, onlyHit(move('roundhouse')).box.reach]).toEqual([1, 0]);
   });
 
   for (const row of SPECIALS) {
@@ -236,7 +236,7 @@ describe('brawler: move types', () => {
     // Past the centre of a target that touches the fighter, on both sides.
     expect(box.x).toBeLessThan(-contact);
     expect(box.x + box.w).toBeGreaterThan(contact);
-    expect(box.depth).toBeGreaterThanOrEqual(2 * onlyHit(move('roundhouse')).box.depth);
+    expect([box.reach, onlyHit(move('roundhouse')).box.reach]).toEqual([1, 0]);
   });
 });
 

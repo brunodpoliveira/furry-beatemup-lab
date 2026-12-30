@@ -14,7 +14,7 @@ const LAUNCH_X = 300;
 const SIDES = [1, -1] as const;
 
 const airMove = (change: Partial<Move>): Move => testMove({ stance: 'air', chainStep: null, startup: 2, active: 2, recovery: 2, endsOnLanding: true, cancels: [], hits: [], ...change });
-const reach: Box = { x: -2000, y: -9000, w: 12000, h: 30000, depth: 3000, reach: 0 };
+const reach: Box = { x: -2000, y: -9000, w: 12000, h: 30000, reach: 0 };
 
 /** The launcher of the bundle with the x speed of the real launchers, and one air move for each thing that ends the rule. */
 const MOVES: Move[] = [
@@ -41,7 +41,7 @@ const MOVES: Move[] = [
   airMove({
     id: 'f-grab', type: 'grab', group: 'special', strength: 'special', active: 1, input: { motion: 'none', buttons: ['lk'] },
     grab: {
-      rangeTmm: 12000, depthTmm: 4000, height: { y: -9000, h: 30000 }, targets: 'air', damage: 50, holdTicks: 10, attackerWaits: true,
+      rangeTmm: 12000, height: { y: -9000, h: 30000 }, targets: 'air', damage: 50, holdTicks: 10, attackerWaits: true,
       pull: { ticks: 2, x: 5000, y: 0 }, slam: { vx: 100, speedDown: 1800, bounceSpeed: 1000 },
     },
   }),

@@ -84,9 +84,9 @@ export function reachOf(group: string | undefined, depth: number): number {
  */
 export function reach(text: string, { file }: Pick<ModeSource, 'file'>): ModeResult {
   const isJson = file.endsWith('.json');
-  const source: ts.SourceFile = isJson ? ts.parseJsonText(file, text) : ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const source = parse(text, file);
   const counts: Record<string, number> = { 'reach 0': 0, 'reach 1': 0, 'reach 2': 0, 'grab reach 2': 0, 'new or different': 0 };
-  const edits: { readonly from: number; readonly to: number; readonly written: string }[] = [];
+  const edits: Edit[] = [];
   const add = (count: string): void => {
     counts[count] = (counts[count] ?? 0) + 1;
   };
@@ -125,8 +125,7 @@ export function reach(text: string, { file }: Pick<ModeSource, 'file'>): ModeRes
   };
   visit(source, undefined);
 
-  // From the end to the start, so each place stays true.
-  const after = edits.sort((a, b) => b.from - a.from).reduce((now, { from, to, written }) => now.slice(0, from) + written + now.slice(to), text);
+  const after = applyEdits(text, edits);
   if (isJson && !isDeepStrictEqual(JSON.parse(after), withReach(JSON.parse(text)))) {
     throw new Error(`the edit of the text does not write exactly the key "${REACH_KEY}" of each box and of the grab of each hyper`);
   }
@@ -142,6 +141,77 @@ function withReach(value: unknown, around?: string): unknown {
   if (typeof copy.depth === 'number' && BOX_KEYS.every((key) => key in copy)) copy[REACH_KEY] = reachOf(group, copy.depth);
   if (group === 'hyper' && typeof copy.grab === 'object' && copy.grab !== null) copy.grab = { ...copy.grab, [REACH_KEY]: HYPER_REACH };
   return copy;
+}
+
+/** The half width of a box in z, and of the box of a grab. The core uses `reach` and the plane table in place of them. */
+const DEPTH_KEY = 'depth';
+const GRAB_DEPTH_KEY = 'depthTmm';
+/** The boxes of a fighter that had a depth. */
+const BODY_BOXES: readonly string[] = ['stand', 'air', 'push'];
+
+/** The depth key that an object loses, and its word in the counts. `name` is the key of the object in its parent. The room keeps its depth. */
+function depthKeyOf(name: string | undefined, has: (key: string) => boolean): { readonly key: string; readonly count: string } | undefined {
+  if (name === 'grab') return has(GRAB_DEPTH_KEY) ? { key: GRAB_DEPTH_KEY, count: 'grabs' } : undefined;
+  if (!has(DEPTH_KEY)) return undefined;
+  if (BOX_KEYS.every(has)) return { key: DEPTH_KEY, count: 'boxes' };
+  return name !== undefined && BODY_BOXES.includes(name) ? { key: DEPTH_KEY, count: 'body boxes' } : undefined;
+}
+
+/**
+ * Removes the depth of each box of a move, of each body box and of each grab. The counts have the removed fields. In a test file,
+ * the mode skips a depth that is not a plain number.
+ */
+export function drop(text: string, { file }: Pick<ModeSource, 'file'>): ModeResult {
+  const source = parse(text, file);
+  const counts: Record<string, number> = { boxes: 0, 'body boxes': 0, grabs: 0 };
+  const edits: Edit[] = [];
+  const visit = (node: ts.Node, parent?: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const name = parent && ts.isPropertyAssignment(parent) ? nameOf(parent) : undefined;
+      const found = depthKeyOf(name, (key) => memberOf(node, key) !== undefined);
+      const place = node.properties.findIndex((member) => found && ts.isPropertyAssignment(member) && nameOf(member) === found.key);
+      const member = node.properties[place];
+      if (found && member && ts.isPropertyAssignment(member) && ts.isNumericLiteral(member.initializer)) {
+        counts[found.count] = (counts[found.count] ?? 0) + 1;
+        const [before, next] = [node.properties[place - 1], node.properties[place + 1]];
+        // The comma before the member goes too. The first member has none, so the comma after it goes.
+        if (before) edits.push({ from: before.end, to: member.end, written: '' });
+        else edits.push({ from: member.getStart(source), to: next?.getStart(source) ?? member.end, written: '' });
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, node));
+  };
+  visit(source);
+
+  const after = applyEdits(text, edits);
+  if (file.endsWith('.json') && !isDeepStrictEqual(JSON.parse(after), withoutDepth(JSON.parse(text)))) {
+    throw new Error('the edit of the text does not remove exactly the depth of each box and of each grab');
+  }
+  return { text: after, counts };
+}
+
+/** The same rule on parsed data. It proves the edit of a JSON text. */
+function withoutDepth(value: unknown, name?: string): unknown {
+  if (Array.isArray(value)) return value.map((entry) => withoutDepth(entry));
+  if (typeof value !== 'object' || value === null) return value;
+  const found = depthKeyOf(name, (key) => Object.hasOwn(value, key));
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== found?.key).map(([key, child]) => [key, withoutDepth(child, key)]));
+}
+
+/** One change of a text: `written` replaces the part from `from` to `to`. */
+interface Edit {
+  readonly from: number;
+  readonly to: number;
+  readonly written: string;
+}
+
+function applyEdits(text: string, edits: readonly Edit[]): string {
+  // From the end to the start, so each place stays true.
+  return [...edits].sort((a, b) => b.from - a.from).reduce((now, { from, to, written }) => now.slice(0, from) + written + now.slice(to), text);
+}
+
+function parse(text: string, file: string): ts.SourceFile {
+  return file.endsWith('.json') ? ts.parseJsonText(file, text) : ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 }
 
 function nameOf({ name }: ts.PropertyAssignment): string | undefined {
@@ -181,10 +251,10 @@ function constantOf(name: ts.Identifier): ts.ObjectLiteralExpression | undefined
   return undefined;
 }
 
-export const MODES: Readonly<Record<string, Mode>> = { walk, crouch, reach };
+export const MODES: Readonly<Record<string, Mode>> = { walk, crouch, reach, drop };
 
 /** The modes that also change the test helper and the test files. */
-const MODES_WITH_TESTS: ReadonlySet<string> = new Set(['reach']);
+const MODES_WITH_TESTS: ReadonlySet<string> = new Set(['reach', 'drop']);
 const TESTS_DIR = 'tests';
 const TEST_HELPER = join('helpers', 'bundle.ts');
 

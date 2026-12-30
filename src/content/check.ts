@@ -252,13 +252,13 @@ function isOffTheFloor(m: Move, frame: number, gravity: number): boolean {
 /** The rules between the values of one grab. */
 function checkGrab(m: Move, g: Grab, at: (message: string) => void): void {
   if (m.type === 'grab') {
-    if (g.rangeTmm === undefined || g.depthTmm === undefined) at('grab: the type "grab" needs rangeTmm and depthTmm');
+    if (g.rangeTmm === undefined) at('grab: the type "grab" needs rangeTmm');
     if ((g.nearTmm ?? 0) >= (g.rangeTmm ?? Infinity)) at(`grab: nearTmm ${g.nearTmm} must be less than rangeTmm ${g.rangeTmm}`);
     if ((g.targets ?? 'ground') !== 'ground' && !g.height) at(`grab: the targets "${g.targets}" need a height`);
   } else {
     if (!m.hits.some((h) => h.grabs)) at('the "grab" data of a strike or a rush needs a hit window with "grabs"');
-    if (g.rangeTmm !== undefined || g.depthTmm !== undefined || g.nearTmm !== undefined || g.height) {
-      at('grab: the hit box of a strike or a rush finds the target, so rangeTmm, depthTmm, nearTmm and height have no use');
+    if (g.rangeTmm !== undefined || g.nearTmm !== undefined || g.height) {
+      at('grab: the hit box of a strike or a rush finds the target, so rangeTmm, nearTmm and height have no use');
     }
     if (!g.attackerWaits) at('grab: a strike or a rush that grabs needs attackerWaits');
   }

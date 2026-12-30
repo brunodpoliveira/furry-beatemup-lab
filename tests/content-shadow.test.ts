@@ -184,7 +184,7 @@ describe('shadow: the tables of the design', () => {
     expect(move('nightfall-toss')).toMatchObject({
       name: 'Nightfall toss', type: 'grab', group: 'throw', strength: 'medium', stance: 'ground', startup: 5, active: 1, recovery: 24,
       input: { motion: 'none', buttons: ['lp', 'lk'] },
-      grab: { rangeTmm: 7500, depthTmm: 3000, damage: 90, holdTicks: 18, pull: { ticks: 4, x: 6000, y: 0 }, throw: { vx: 517, vy: 810 } },
+      grab: { rangeTmm: 7500, damage: 90, holdTicks: 18, pull: { ticks: 4, x: 6000, y: 0 }, throw: { vx: 517, vy: 810 } },
     });
   });
 

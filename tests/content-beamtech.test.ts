@@ -177,7 +177,7 @@ describe('beamtech: the tables of the design', () => {
       name: 'Static hurl', type: 'grab', group: 'throw', strength: 'medium', stance: 'ground', startup: 6, active: 1, recovery: 26,
       input: { motion: 'none', buttons: ['lp', 'lk'] },
       grab: {
-        rangeTmm: 7500, depthTmm: 3000, damage: 40, holdTicks: 24,
+        rangeTmm: 7500, damage: 40, holdTicks: 24,
         holdHits: { count: 2, firstTick: 8, gapTicks: 8, damage: 20 }, throw: { vx: 700, vy: 900 },
       },
     });
@@ -188,7 +188,7 @@ describe('beamtech: the tables of the design', () => {
     expect(m).toMatchObject({
       name: 'Prism flood', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 10, active: 60, recovery: 36,
       freezeTicks: 30, meterCost: 1000, hyperKind: 'beam', input: { motion: 'qcf', buttons: ['lp', 'mp'] }, safe: [],
-      beam: { box: { x: 4000, y: 5000, w: 80000, h: 12000, depth: 9000, reach: 2 }, hitEveryTicks: 3, hit: { damage: 15 } },
+      beam: { box: { x: 4000, y: 5000, w: 80000, h: 12000, reach: 2 }, hitEveryTicks: 3, hit: { damage: 15 } },
     });
   });
 });
@@ -603,7 +603,7 @@ describe('beamtech in play: the beam (section 5.1 of the design)', () => {
     const sim = new Sim({ dummy: 'fox' });
     sim.inputAt(move('lumen-lance-h'), 8000);
     sim.untilFrame(18);
-    // The opponent stands beside the beam. Its kick has a wide depth, and it comes on the first tick of the beam.
+    // The opponent stands beside the beam. Its kick has the reach 1, and it comes on the first tick of the beam.
     sim.strikeNow(move('crescent-tail-l'));
     sim.dummy.pos.z = sim.f.pos.z + 6000;
     sim.settle();

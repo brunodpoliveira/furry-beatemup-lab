@@ -129,7 +129,7 @@ describe('geometry', () => {
   });
 
   it('mirrors a box with the facing', () => {
-    const box: Box = { x: 2000, y: 9000, w: 7000, h: 3000, depth: 3000, reach: 0 };
+    const box: Box = { x: 2000, y: 9000, w: 7000, h: 3000, reach: 0 };
     const at = { x: 50000, y: 0, z: 15000 };
     const ctx = testContext();
     expect(placeBox(box, at, 1, 1000, ctx)).toEqual({ x0: 52000, x1: 59000, y0: 9000, y1: 12000, z0: 12500, z1: 17500 });
@@ -137,7 +137,7 @@ describe('geometry', () => {
   });
 
   it('scales a box with the body type, but not its z band', () => {
-    const box: Box = { x: 2000, y: 8000, w: 8000, h: 4000, depth: 2000, reach: 0 };
+    const box: Box = { x: 2000, y: 8000, w: 8000, h: 4000, reach: 0 };
     expect(placeBox(box, { x: 0, y: 0, z: 0 }, 1, 750, testContext())).toEqual({ x0: 1500, x1: 7500, y0: 6000, y1: 9000, z0: -2500, z1: 2500 });
   });
 
@@ -146,10 +146,10 @@ describe('geometry', () => {
     const s = createGame({ seed: 1 }, ctx);
     const dummy = s.fighters[DUMMY]!;
     const body = hurtBox(dummy, ctx);
-    const near = placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, depth: 3000, reach: 0 }, dummy.pos, 1, 1000, ctx);
+    const near = placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, reach: 0 }, dummy.pos, 1, 1000, ctx);
     expect(overlap(near, body)).toBe(true);
-    expect(overlap(placeBox({ x: -1000, y: 20000, w: 2000, h: 3000, depth: 3000, reach: 0 }, dummy.pos, 1, 1000, ctx), body)).toBe(false);
+    expect(overlap(placeBox({ x: -1000, y: 20000, w: 2000, h: 3000, reach: 0 }, dummy.pos, 1, 1000, ctx), body)).toBe(false);
     const deep = { ...dummy.pos, z: dummy.pos.z + 6000 };
-    expect(overlap(placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, depth: 3000, reach: 0 }, deep, 1, 1000, ctx), body)).toBe(false);
+    expect(overlap(placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, reach: 0 }, deep, 1, 1000, ctx), body)).toBe(false);
   });
 });

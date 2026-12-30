@@ -140,7 +140,7 @@ describe('the lists of the combos', () => {
 
 const real = loadContext();
 const hyper = { group: 'hyper', strength: 'hyper', chainStep: null, cancels: [], freezeTicks: 30, meterCost: 1000 } satisfies Partial<Move>;
-const reachAll: Box = { x: 0, y: 3000, w: 14000, h: 12000, depth: 4000, reach: 0 };
+const reachAll: Box = { x: 0, y: 3000, w: 14000, h: 12000, reach: 0 };
 
 const pairInput = (buttons: readonly Button[]): Partial<Move> => ({ input: { motion: 'qcf', buttons: [...buttons] } });
 

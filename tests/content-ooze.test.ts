@@ -290,7 +290,7 @@ describe('ooze: balance and bodies', () => {
     const { box } = onlyHit(move(`puddle-ring-${x}`));
     expect(box.x).toBeLessThan(-slime.boxes.stand.w / 2);
     expect(box.x + box.w).toBeGreaterThan(slime.boxes.stand.w / 2);
-    expect(box.depth).toBeGreaterThanOrEqual(2 * onlyHit(move('tidal-slump')).box.depth);
+    expect([box.reach, onlyHit(move('tidal-slump')).box.reach]).toEqual([1, 0]);
   });
 });
 
