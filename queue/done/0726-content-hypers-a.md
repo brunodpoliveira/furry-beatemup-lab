@@ -21,6 +21,8 @@ owns:
   - tests/*.test.ts
   - content/arcade.json
   - src/shell/anim/shot-looks.ts
+  - src/shell/move-list.ts
+  - docs/styles/EASY.md
 depends: [0725-content-hyper-beatdowns]
 merge: authorized
 timeout_min: 120
@@ -41,11 +43,16 @@ The three styles get hyper 2 and hyper 3 as data, with the numbers of the sectio
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The six hypers of the first run work. Its verify was DIRTY for one cause only: the move list gave a row to the later parts of a series, and `src/shell/move-list.ts` was not in `owns`. The lead added that file and `docs/styles/EASY.md`.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 36497a0`. It writes the files of that commit, and it names each file that has a newer change in `main`.
+- Read the report of the first run: the newest `builder-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0726-content-hypers-a/`, from 2026-12-30 07:34.
+- Add the rule "A part of a series gets no row" to `moveList()` in `src/shell/move-list.ts`: `if (move.onlyFrom === 'link') continue;` at the start of the loop over the moves, before `const key`. Make sure that a test fails without this line.
+- Correct the example of the brawler in `docs/styles/EASY.md` (about line 34): it needs `"side": "fang-ladder"` and `"down": "wildfire-chase"` in `hyper`.
+- Do not build the hypers again. Take the pictures of the hypers one more time and look at each one. Then run each proof command, make the commit, and write a full new report for all items.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `7`, and the sections before it give each rule and each table.
 - The task `0725-content-hyper-beatdowns` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0725-content-hyper-beatdowns/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-brawler.test.ts`, `tests/content-feral.test.ts`, `tests/content-ooze.test.ts`, `src/shell/anim/moves.ts`, `src/shell/anim/quad-moves.ts`, `src/shell/anim/slime-moves.ts`, `tests/shell-anim.test.ts`, `tests/shell-anim-quad.test.ts`, `tests/shell-anim-slime.test.ts`, `tests/shell-rig-quad.test.ts`, `tests/shell-rig-slime.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `content/arcade.json`, `src/shell/anim/shot-looks.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-brawler.test.ts`, `tests/content-feral.test.ts`, `tests/content-ooze.test.ts`, `src/shell/anim/moves.ts`, `src/shell/anim/quad-moves.ts`, `src/shell/anim/slime-moves.ts`, `tests/shell-anim.test.ts`, `tests/shell-anim-quad.test.ts`, `tests/shell-anim-slime.test.ts`, `tests/shell-rig-quad.test.ts`, `tests/shell-rig-slime.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `content/arcade.json`, `src/shell/anim/shot-looks.ts`, `src/shell/move-list.ts`, `docs/styles/EASY.md`.
 
 The acceptance items, from the design text:
 
@@ -95,10 +102,9 @@ The acceptance items, from the design text:
 
 ## Open questions
 
-## Runner report (2026-12-30T10:34:59.595Z)
+## Runner report (2026-12-30T10:49:36.137Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: blocked
-- Run folder: runs/task-0726-content-hypers-a/20261230-070634
-- Time: 28.4 min. Tokens: 9.97 M.
-- The branch task/0726-content-hypers-a stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-074702-verify-540279 (152.9 s, 361.0 CPU s))
+- Run folder: runs/task-0726-content-hypers-a/20261230-073749
+- Time: 11.8 min. Tokens: 2.10 M.
