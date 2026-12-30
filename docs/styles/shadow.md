@@ -104,8 +104,11 @@ The throw needs a near target. It beats the guard.
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
 | Longest night | `longest-night` | QCF + LP and MP | rush, grab on hit | The body dashes low along the floor. A hit holds the target. Then cuts come from all sides, and a cut with the two paws throws the target. |
+| Owl-light volley | `owl-light-volley` | QCF + LK and MK | projectile, a volley | The feet set wide. The two paws throw ten thin darts in turn. |
+| Moonless hour | `moonless-hour` | QCF + HP and HK | grab | A low run takes the target down. Then cuts come from both sides while it lies. |
 
-It is hyper 1 of the style, and it costs one bar.
+- Longest night is hyper 1 of the style, and it costs one bar.
+- PROPOSED (task 0728): Owl-light volley is hyper 2 and costs one bar. Moonless hour is hyper 3 and costs two bars.
 
 ## 4. Data sketch
 
@@ -322,6 +325,52 @@ The whole move takes 127 ticks on a near target, and 146 ticks at most. Before t
 So the full ground combo is one status of less than 240 ticks. The bot plays it in 182 ticks.
 In the hold, the body turns, and the cuts come in turn from the front and from the sides of the target.
 
+### Owl-light volley (hyper 2)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0728).
+
+| Field | Value |
+|---|---|
+| Frames | `8 / 40 / 28, after a freeze of 30 ticks` |
+| Cost | `1 bar` |
+| Shots | `10, one each 4 ticks` |
+| Damage | `28 for each shot` |
+| Shot speed | `1800` |
+| Shot life | `34 ticks` |
+| Distance | `6.1 m` |
+| Shot start | `x 0.50, y 1.10` |
+| Box of the shot | `0.20 long, 0.12 high, down 0.45, each plane` |
+| On hit | `stun 18, push 60` |
+| On guard | `stun 14, with chip damage for each shot` |
+| Cancels | `none` |
+| Meter | `0` |
+
+It does 280 damage alone, and the whole move takes 106 ticks.
+A hit on Gloam ends the volley. The shots in the room fly on.
+It is the longest reach of the style. The shot of Night needle ends at 5.2 m.
+
+### Moonless hour (hyper 3)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0728).
+
+| Field | Value |
+|---|---|
+| Frames | `8 / 14 / 36, after a freeze of 45 ticks` |
+| Cost | `2 bars` |
+| Self motion | `forward 1500, frames 9 to 22` |
+| Distance | `2.1 m` |
+| Range | `0.80, each plane` |
+| Targets | `on the ground` |
+| Damage | `40, then 14 hold hits of 32` |
+| Hold | `66 ticks, a pin. The attacker waits. Pull in 2 ticks to x 0.00` |
+| Hold hits | `one hit every 4 ticks from the hold tick 6` |
+| Cancels | `none` |
+| Meter | `0` |
+
+It does 488 damage alone. The whole move takes 156 ticks on a near target.
+The grab looks for a target on each frame of the run, and it takes the first one in range.
+The guard does not stop it. It also takes a quadruped that stands. A miss has 36 ticks of recovery.
+
 ### Balance against the brawler
 
 - The full ground chain does `310` damage before the damage scale. The brawler does `360`. The difference is `-13.9` percent.
@@ -381,6 +430,19 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - The strength of a move sets its hit stop and its meter gain. The group of a move does not set its strength.
 - Core: it has this now: `MoveSchema.strength` and `MoveSchema.group` are separate fields, and the content check has no rule on them.
 - Moves: Murmuration.
+
+### 5.8 The volley
+
+- A projectile move can fire some shots, one after each gap.
+- Core: it has this now: `projectile.volley` (task 0722).
+- Moves: Owl-light volley.
+
+### 5.9 A grab that runs and pins
+
+- A grab can have some active frames and a self motion. It takes the first target in its range.
+- With a pin, the target lies on the floor in the hold.
+- Core: it has this now: the move type `grab` with `selfMotion`, `grab.attackerWaits` and `grab.pin`.
+- Moves: Moonless hour.
 
 ## 6. Combos
 

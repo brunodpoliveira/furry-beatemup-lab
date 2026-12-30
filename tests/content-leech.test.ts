@@ -114,13 +114,13 @@ const SUFFIXES = ['l', 'm', 'h'];
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const idsOf = (id: string): string[] => SUFFIXES.map((x) => `${id}-${x}`);
 const specialIds = SPECIALS.flatMap((s) => idsOf(s.id));
-const hyperIds = ['lean-season'];
+const hyperIds = ['lean-season', 'midwinter-marrow', 'hollow-belly-howl'];
 const chainIds = GROUND.map((r) => r[0]);
 
 describe('leech: the tables of the design', () => {
-  it('has 28 moves in the order of the design, with ids and names of its own', () => {
+  it('has 30 moves in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'rag-shake', hyperIds);
-    expect(ids).toHaveLength(28);
+    expect(ids).toHaveLength(30);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'leech').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -222,10 +222,12 @@ describe('leech: the tables of the design', () => {
     expect(m.selfMotion).toEqual([{ fromFrame: 9, toFrame: 30, vx: 1100, vy: 0 }]);
   });
 
-  it('the drain is on five moves, and the style has no shot, no beam and no armor', () => {
+  it('the drain is on seven moves, and the style has no shot, no armor and no beam but one hyper', () => {
     const drains = listed.filter((id) => move(id).drain);
-    expect(new Set(drains.map((id) => move(id).name)).size).toBe(5);
-    expect(listed.map(move).filter((m) => m.projectile || m.beam || m.armor || m.safe.length > 0)).toEqual([]);
+    expect(new Set(drains.map((id) => move(id).name)).size).toBe(7);
+    expect(hyperIds.filter((id) => !drains.includes(id))).toEqual([]);
+    expect(listed.map(move).filter((m) => m.projectile || m.armor || m.safe.length > 0)).toEqual([]);
+    expect(listed.filter((id) => move(id).beam)).toEqual(['hollow-belly-howl']);
   });
 });
 
@@ -492,7 +494,7 @@ describe.each([1, -1] as const)('leech in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
       const sim = new Sim({ dummy, facing });
-      sim.f.meter = BAR;
+      sim.f.meter = 2 * BAR;
       sim.inputAt(move(id), sim.gap);
       sim.settle();
       expect(sim.started(), dummy).toEqual([id]);
@@ -635,6 +637,81 @@ describe('leech in play: the drain (section 5.1 of the design)', () => {
     expect(sim.all('guarded')).toHaveLength(move(id).hits.length);
     for (const name of ['drained', 'buff_started', 'grab_connected'] as const) expect(sim.all(name), name).toEqual([]);
     expect([sim.f.health, sim.dummy.meter]).toEqual([500, BAR]);
+  });
+});
+
+describe('leech in play: hyper 2 and hyper 3 (section 7.9 of the design of the hypers)', () => {
+  /** The status of a hyper has this many ticks more than the count of the design, or fewer. */
+  const LATE = 10;
+
+  /** Plays a hyper alone to its end. Tithe is hurt and has 2 bars. `metres` is the distance between the places of the two fighters. */
+  function play(id: string, metres: number, options: { dummy?: string; mode?: DummyMode } = {}): Sim {
+    const sim = new Sim(options).hurt(2 * BAR, BAR);
+    // The room is 12 m long. A target at the far end needs a player at the other end.
+    if (metres > 5) sim.f.pos.x = 20000;
+    sim.inputAt(move(id), metres * 10000);
+    sim.settle();
+    expect(sim.started()).toEqual([id]);
+    return sim;
+  }
+  /** The ticks of the status `move`: the first frame plays on the tick of the start. */
+  const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+  const equal = <T>(count: number, value: T): T[] => Array.from({ length: count }, () => value);
+  const damages = (sim: Sim): unknown[] => sim.hits().map((h) => h[1]);
+
+  it('have the pairs, the costs and the kinds of the design', () => {
+    expect(move('midwinter-marrow')).toMatchObject({
+      name: 'Midwinter marrow', type: 'grab', group: 'hyper', hyperKind: 'grab', freezeTicks: 30, meterCost: 1000, startup: 8, active: 1, recovery: 34,
+      input: { motion: 'qcf', buttons: ['lk', 'mk'] }, selfMotion: [], drain: { healPermille: 400, meter: 20 },
+      grab: { rangeTmm: 11000, damage: 40, holdTicks: 64, holdHits: { count: 10, firstTick: 6, gapTicks: 6, damage: 28 }, throw: { vx: 300, vy: 700 } },
+    });
+    expect(move('midwinter-marrow').grab!.targets ?? 'ground').toBe('ground');
+    expect(move('hollow-belly-howl')).toMatchObject({
+      name: 'Hollowbelly howl', type: 'beam', group: 'hyper', hyperKind: 'beam', freezeTicks: 45, meterCost: 2000, startup: 14, active: 48, recovery: 36,
+      input: { motion: 'qcf', buttons: ['hp', 'hk'] }, drain: { healPermille: 200, meter: 25 },
+      beam: { box: { x: 2000, y: 2000, w: 50000, h: 14000 }, hitEveryTicks: 4, hit: { damage: 36 } },
+    });
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 1.05], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('midwinter marrow: %s at %d m takes 11 hits and 320 damage, and each one drains', (dummy, metres) => {
+    const sim = play('midwinter-marrow', metres, { dummy });
+    // The connection does 40, and it has no `hit` event. It drains too.
+    expect(damages(sim)).toEqual(equal(10, 28));
+    expect(sim.combos()).toEqual([[11, 320]]);
+    expect(sim.drains()).toEqual([[16, 20], ...equal(10, [11, 20])]);
+    expect(sim.f.health).toBe(500 + 16 + 10 * 11);
+    expect([sim.f.meter, sim.dummy.meter]).toEqual([BAR + 10 * gain.hyper + 11 * 20, BAR - 11 * 20]);
+    expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw']);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(138 + LATE);
+  });
+
+  it('midwinter marrow beats the guard, and a miss is one grab_missed and the recovery, with no drain', () => {
+    expect(play('midwinter-marrow', 1, { mode: 'guard-all' }).combos()).toEqual([[11, 320]]);
+    const miss = play('midwinter-marrow', 2);
+    expect(miss.all('grab_missed')).toHaveLength(1);
+    expect([...miss.hits(), ...miss.all('grab_connected'), ...miss.all('drained')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(30 + 8 + 1 + 34);
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 4], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('hollow-belly howl: %s at %d m takes 12 hits and 432 damage, and each one drains', (dummy, metres) => {
+    const sim = play('hollow-belly-howl', metres, { dummy });
+    expect(damages(sim)).toEqual(equal(12, 36));
+    expect(sim.combos()).toEqual([[12, 432]]);
+    expect(sim.drains()).toEqual(equal(12, [7, 25]));
+    expect(sim.f.health).toBe(500 + 12 * 7);
+    expect([sim.f.meter, sim.dummy.meter]).toEqual([12 * gain.hyper + 12 * 25, BAR - 12 * 25]);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(143 + LATE);
+  });
+
+  it('hollow-belly howl: the guard takes chip damage and gives no drain, and the beam plays in full on a miss', () => {
+    const guard = play('hollow-belly-howl', 1, { mode: 'guard-all' });
+    expect([...guard.hits(), ...guard.all('drained')]).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(12);
+    expect(Math.min(...guard.all('guarded').map((e) => e.detail.chip as number))).toBeGreaterThan(0);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(143 + LATE);
+    const miss = play('hollow-belly-howl', 9);
+    expect([...miss.hits(), ...miss.all('guarded'), ...miss.all('drained')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(45 + 14 + 48 + 36);
   });
 });
 
@@ -818,18 +895,17 @@ describe('leech in play: the guard and the length of the moves', () => {
     expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([3]);
   });
 
-  it('the longest move is the hyper: 133 ticks on a near target and 154 at most, under the cap of 240', () => {
+  it('the three longest moves are the hypers: 143 ticks at most on a near target, and 154 for the longest run, under the cap of 240', () => {
     // The first frame plays on the tick of the start.
     const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
     const lengths = groundIds.map((id) => {
-      const sim = new Sim().hurt(BAR);
+      const sim = new Sim().hurt(2 * BAR);
       sim.input(move(id));
       sim.settle();
       return [id, ticksOf(sim)] as const;
     });
-    const longest = Math.max(...lengths.map((l) => l[1]));
-    expect(lengths.filter((l) => l[1] === longest).map((l) => l[0])).toEqual(hyperIds);
-    expect(longest).toBe(133);
+    const longest = [...lengths].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    expect(longest).toEqual([['hollow-belly-howl', 143], ['midwinter-marrow', 137], ['lean-season', 133]]);
     // The hit on the last active frame gives the most ticks: 60 frames, a freeze of 30, one hit stop of 16 and the hold of 48.
     const last = new Sim().hurt(BAR);
     last.inputAt(move('lean-season'), 60000);

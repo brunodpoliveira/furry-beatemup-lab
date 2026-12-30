@@ -242,9 +242,9 @@ describe('the forms of the ground combo', () => {
   it('keep the short form under the cap, and it is null with no hyper that a cancel can start or that fits after one normal', () => {
     expect(comboHypers(noHyperCancel)).toEqual([]);
     expect(shortForm(noHyperCancel, rules, STATUS_CAP)).toBeNull();
-    // The quickest normal, the hyper, and its two buttons as late as they can come. The short form keeps one tick free under the cap.
+    // The quickest normal, the quickest hyper that a cancel can start, and its two buttons as late as they can come. The short form keeps one tick free under the cap.
     const wolf = movesOf('wolf');
-    const least = Math.min(...wolf.filter((m) => m.group === 'normal' && m.stance === 'ground').map((m) => comboTicks([m], comboHypers(wolf)[0]!, rules)));
+    const least = Math.min(...wolf.filter((m) => m.group === 'normal' && m.stance === 'ground').flatMap((m) => comboHypers(wolf).map((hyper) => comboTicks([m], hyper, rules))));
     expect(least).toBeLessThan(STATUS_CAP);
     expect(shortForm(wolf, rules, least)).toBeNull();
     expect(shortForm(wolf, rules, least + 1)?.normals).toHaveLength(1);

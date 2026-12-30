@@ -117,7 +117,8 @@ describe('the poses of the shadow style', () => {
 
   it('put a paw where each shot starts, on the ground and in the air', () => {
     const shots = MOVES.filter((m) => m.projectile);
-    expect(shots.length).toBe(6);
+    // Three strengths of each needle, and the first dart of the volley.
+    expect(shots.length).toBe(7);
     for (const m of shots) {
       const f = inMove(m, m.startup + 1);
       const at = { x: (m.projectile?.offset.x ?? 0) * M, y: (m.projectile?.offset.y ?? 0) * M };
@@ -177,6 +178,39 @@ describe('a hold with a pose for each hit', () => {
     const hit = poseOf({ ...after, move: after.move && { ...after.move, result: 'hit' } }, ctx);
     expect(gap(hit, held(holdTicks))).toBeLessThan(0.15);
     expect(gap(poseOf(after, ctx), stop)).toBeLessThan(0.15);
+  });
+});
+
+describe('the first clips of hyper 2 and hyper 3', () => {
+  it('throw each dart of the volley with a paw at its start, and the two paws take turns', () => {
+    const m = moveById('owl-light-volley');
+    const { offset, volley } = m.projectile ?? {};
+    if (!offset || !volley) throw new Error('no volley');
+    const paws = range(0, volley.count - 1).map((i) => {
+      const s = poseOf(inMove(m, m.startup + 1 + i * volley.gapTicks), ctx);
+      const [left, right] = (['handEndL', 'handEndR'] as const).map((j) => placeOf(s, j)).map((p) => Math.hypot(p.x - offset.x * M, p.y - offset.y * M));
+      expect(Math.min(left ?? Infinity, right ?? Infinity), `dart ${i + 1}`).toBeLessThan(0.25);
+      return (right ?? 0) < (left ?? 0) ? 'near' : 'far';
+    });
+    expect(paws).toEqual(range(0, volley.count - 1).map((i) => (i % 2 === 0 ? 'near' : 'far')));
+  });
+
+  it('cut the pinned target from its two sides in turn, and keep the body within 0.4 m of its place', () => {
+    const m = moveById('moonless-hour');
+    const ticks = holdHitTicks(m);
+    expect(ticks).toHaveLength(14);
+    ticks.forEach((tick, i) => {
+      const s = poseOf(inHold(m, tick), ctx);
+      const [hips, chest] = [placeOf(s, 'hips').x, placeOf(s, 'chest').x];
+      if (i % 2 === 0) expect(hips, `hit ${i + 1}`).toBeLessThan(-0.15);
+      else expect(hips, `hit ${i + 1}`).toBeGreaterThan(0.15);
+      // A limb gets to the middle of the target from each side.
+      const side = Math.sign(hips);
+      const limbs = LIMBS.map((j) => placeOf(s, j)).filter((p) => p.y > 0.3).map((p) => p.x * side);
+      expect(Math.min(...limbs), `hit ${i + 1}: ${chest.toFixed(2)}`).toBeLessThan(0.05);
+    });
+    for (const frame of range(1, m.startup + m.active + m.recovery)) expect(Math.abs(placeOf(poseOf(inMove(m, frame), ctx), 'hips').x), `frame ${frame}`).toBeLessThanOrEqual(0.4);
+    for (const tick of range(0, m.grab?.holdTicks ?? 0)) expect(Math.abs(placeOf(poseOf(inHold(m, tick), ctx), 'hips').x), `hold tick ${tick}`).toBeLessThanOrEqual(0.4);
   });
 });
 

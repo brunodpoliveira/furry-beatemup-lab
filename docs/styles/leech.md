@@ -12,7 +12,7 @@ Archetype: close-range fighter that drains health and meter, gets short buffs, a
 ## 1. Identity
 
 - **How it wins:** It trades at close range, and each trade pays. Its hits give it health, meter and a buff, and they take meter from the opponent.
-- **Strong points:** Drains on five moves. A damage buff. One special of the opponent for 8 to 12 seconds. The first full bar of the two fighters.
+- **Strong points:** Drains on seven moves, and three of them are the hypers. A damage buff. One special of the opponent for 8 to 12 seconds. The first full bar of the two fighters.
 - **Weak points:** The shortest ground normals of the bipeds. No shot of its own. No move with safe frames. Each drain is small, so a short fight gives it nothing.
 
 ## 2. The fighter
@@ -48,7 +48,7 @@ Speeds are in tenths of a millimetre for each tick. The movement is plain on pur
 
 The list has 30 records. It has the shape of the brawler list.
 
-- No special is a projectile or a beam. Tithe gets a shot only when it borrows one.
+- No special is a projectile or a beam. Tithe gets a shot only when it borrows one. Hyper 3 is its one beam (task 0728).
 - One special is a rush that grabs on hit. Its hold starts the borrow.
 - The style lists a QCF special before a rise special, as the brawler does. Then a QCF after a walk forward stays a QCF.
 
@@ -103,8 +103,12 @@ The throw needs a near target. It beats the guard.
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
 | Lean season | `lean-season` | QCF + LP and MP | rush, grab on hit | Tithe runs low at the target. A hit holds the target. Then bite after bite comes, and the jaws throw the target. Each bite gives Tithe some health. |
+| Midwinter marrow | `midwinter-marrow` | QCF + LK and MK | grab | The two paws take the target, and the jaws close on it. Ten slow bites take health and meter. |
+| Hollowbelly howl | `hollow-belly-howl` | QCF + HP and HK | beam | The body leans back and breathes in. Then a long, cold howl comes from the open jaws. |
 
-It is hyper 1 of the style, and it costs one bar.
+- Lean season is hyper 1 of the style, and it costs one bar.
+- PROPOSED (task 0728): Midwinter marrow is hyper 2 and costs one bar. Hollowbelly howl is hyper 3 and costs two bars.
+- The name Hollowbelly howl has 16 letters, because the move lists show 16 letters. The design wrote Hollow-belly howl.
 
 ## 4. Data sketch
 
@@ -292,8 +296,50 @@ It does 270 damage alone, and the drain gives back 63 health. The hyper of the b
 In a combo, all its hits use the scale of its first hit.
 A guard stops the run at once, and no hold comes. The recovery starts 17 ticks after the guard.
 A miss gives the full run and the full recovery, with no bite and no health.
-The whole move takes 133 ticks on a near target, and 154 ticks at most. Before task 0725 it took 226 ticks. It is the longest move of the style.
+The whole move takes 133 ticks on a near target, and 154 ticks at most. Before task 0725 it took 226 ticks. With its longest run, it is the longest move of the style.
 So the full ground combo is one status of less than 240 ticks. The bot plays it in 191 ticks.
+
+### Midwinter marrow (hyper 2)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0728).
+
+| Field | Value |
+|---|---|
+| Frames | `8 / 1 / 34, after a freeze of 30 ticks` |
+| Cost | `1 bar` |
+| Range | `1.10, each plane` |
+| Targets | `on the ground` |
+| Damage | `40, then 10 hold hits of 28` |
+| Hold | `64 ticks. The attacker waits. Pull in 4 ticks to x 0.60` |
+| Hold hits | `one hit every 6 ticks from the hold tick 6` |
+| End | `throw 300 / 700` |
+| Drain | `health: 400 permille of the damage of each hit. Meter: 20 points for each hit` |
+| Cancels | `none` |
+| Meter | `0, and the points of the drain` |
+
+It does 320 damage alone. The drain gives back 126 health and takes 220 meter points.
+The whole move takes 137 ticks on a near target.
+The guard does not stop it. A miss has 34 ticks of recovery, and it drains nothing.
+
+### Hollowbelly howl (hyper 3)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0728).
+
+| Field | Value |
+|---|---|
+| Frames | `14 / 48 / 36, after a freeze of 45 ticks` |
+| Cost | `2 bars` |
+| Damage | `12 hits of 36` |
+| Hit rhythm | `one hit every 4 ticks` |
+| Box | `x 0.20 to 5.20, y 0.20 to 1.60, each plane` |
+| On hit | `stun 18, push 60` |
+| On guard | `stun 14, with chip damage for each hit and no drain` |
+| Drain | `health: 200 permille of the damage of each hit. Meter: 25 points for each hit` |
+| Cancels | `none` |
+| Meter | `0, and the points of the drain` |
+
+It does 432 damage alone. The drain gives back 84 health and takes 300 meter points.
+The whole move takes 143 ticks.
 
 ### Values from like moves
 
@@ -331,7 +377,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A health drain gives the attacker a part of the damage of the hit, up to its full health.
 - A meter drain takes points from the target and gives them to the attacker.
 - Core: it has this now: rule 10, `MoveSchema.drain` (task 0614).
-- Moves: Hunger lunge, Bone picker, Sheepskin, Rag shake and Lean season.
+- Moves: Hunger lunge, Bone picker, Sheepskin, Rag shake, Lean season, Midwinter marrow and Hollowbelly howl.
 
 ### 5.2 The timed buff
 

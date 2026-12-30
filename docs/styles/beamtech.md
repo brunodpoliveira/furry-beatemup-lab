@@ -47,7 +47,7 @@ Speeds are in tenths of a millimetre for each tick. A jump with an air normal re
 
 ## 3. Move list
 
-The list has 33 records: the 30 of the brawler shape, and one more special with 3 records.
+The list has 35 records: the 30 of the brawler shape, one more special with 3 records, and 2 more parts of Raster sweep.
 
 - The extra special is Slant bolt, a shot from the air. Without it, flight has no attack that reaches the floor.
 - The style lists a QCF special before a rise special, as the brawler does. Then a QCF after a walk forward stays a QCF.
@@ -104,8 +104,12 @@ The throw needs a near target. It beats the guard.
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
 | Prism flood | `prism-flood` | QCF + LP and MP | beam | The feet set wide, and a wide beam of all colors leaves both paws. |
+| Raster sweep | `raster-sweep`, `raster-sweep-2`, `raster-sweep-3` | QCF + LK and MK | beam, a series | One paw draws three beams: along the floor, level, and high. |
+| Flashover ring | `flashover-ring` | QCF + HP and HK | beam | The body curls up, and a ring of light opens to both sides. |
 
-It is hyper 1 of the style, and it costs one bar.
+- Prism flood is hyper 1 of the style, and it costs one bar.
+- PROPOSED (task 0728): Raster sweep is hyper 2 and costs one bar. Flashover ring is hyper 3 and costs two bars.
+- The second and the third part of Raster sweep have no input of their own. The part before each one goes into it.
 
 ## 4. Data sketch
 
@@ -300,6 +304,46 @@ The range is the range of the throw of the fox. With 0.70 m, it missed the long 
 It is the move type of the hyper of the brawler, with other numbers: 8 m long and 1.2 m high.
 It does 300 damage alone. The hyper of the brawler does 289: its data gives 17 hits of 17.
 
+### Raster sweep (hyper 2)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0728).
+
+| Field | Part 1: low | Part 2: level | Part 3: high |
+|---|---|---|---|
+| Frames | `8 / 15 / 2, after a freeze of 30 ticks` | `2 / 15 / 2` | `2 / 15 / 30` |
+| Cost | `1 bar` | `none` | `none` |
+| Damage | `5 hits of 20` | same | same |
+| Hit rhythm | `one hit every 3 ticks` | same | same |
+| Box, each plane | `x 0.40 to 6.40, y 0.00 to 0.60` | `x 0.40 to 6.40, y 0.30 to 1.20` | `x 0.40 to 6.40, y 0.60 to 2.40` |
+| Level | `low` | `mid` | `mid` |
+| On hit | `stun 18, push 60` | same | same |
+| On guard | `stun 14, with chip damage for each hit` | same | same |
+| Cancels | `none` | same | same |
+| Meter | `0` | same | same |
+
+It does 300 damage alone in 15 hits. The whole series takes 121 ticks.
+The third beam hits a target at the top of its jump. The first two go under it.
+
+### Flashover ring (hyper 3)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0728).
+
+| Field | Value |
+|---|---|
+| Frames | `12 / 40 / 40, after a freeze of 45 ticks` |
+| Cost | `2 bars` |
+| Damage | `10 hits of 44` |
+| Hit rhythm | `one hit every 4 ticks` |
+| Box | `x -3.00 to 3.00, y 0.00 to 2.00, each plane` |
+| On hit | `stun 18, push 60, away from Diode` |
+| On guard | `stun 14, with chip damage for each hit` |
+| Cancels | `none` |
+| Meter | `0` |
+
+It does 440 damage alone. The whole move takes 137 ticks.
+It takes a target 2.5 m in front and a target 2.5 m behind with the same ring.
+It is the only hyper of the style that hits behind. It has no safe frames.
+
 ### Balance against the brawler
 
 - The full ground chain does `315` damage before the damage scale. The brawler does `360`. The difference is `-12.5` percent.
@@ -318,7 +362,9 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A move of the type `beam` holds a box in front of its fighter for its active frames.
 - The box hits each target in it every few ticks. The beam ends when the fighter leaves the move.
 - Core: it has this now: `MoveSchema.beam` with `box`, `hitEveryTicks` and `hit`.
-- Moves: Lumen lance and Prism flood. The hyper shares its move type with the hyper of the brawler.
+- Moves: Lumen lance, Prism flood, Raster sweep and Flashover ring. The hypers share their move type with hyper 1 of the brawler.
+- The box of Flashover ring starts behind the fighter, so the beam is a ring.
+- Raster sweep is a series: each part names the next one in `link` (task 0722).
 
 ### 5.2 A strike at a distance
 

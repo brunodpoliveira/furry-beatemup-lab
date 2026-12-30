@@ -3162,6 +3162,29 @@
     "grab": { "reach": 2, "targets": "both", "damage": 0, "holdTicks": 44, "attackerWaits": true, "pull": { "ticks": 4, "x": 6000, "y": 0 }, "holdHits": { "count": 10, "firstTick": 4, "gapTicks": 4, "damage": 26 }, "throw": { "vx": 500, "vy": 1100 } }
   },
   {
+    "id": "owl-light-volley", "name": "Owl-light volley", "type": "projectile", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["lk", "mk"] }, "chainStep": null, "hyperKind": "martial",
+    "startup": 8, "active": 40, "recovery": 28, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": {
+      "offset": { "x": 5000, "y": 11000 }, "speed": 1800, "lifeTicks": 34, "max": 10, "volley": { "count": 10, "gapTicks": 4 },
+      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 2 }, "level": "high", "reachDown": 4500, "damage": 28, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "moonless-hour", "name": "Moonless hour", "type": "grab", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["hp", "hk"] }, "chainStep": null, "hyperKind": "grab",
+    "startup": 8, "active": 14, "recovery": 36, "endsOnLanding": false, "freezeTicks": 45, "meterCost": 2000,
+    "hits": [],
+    "selfMotion": [
+      { "fromFrame": 9, "toFrame": 22, "vx": 1500, "vy": 0 }
+    ],
+    "safe": [], "cancels": [],
+    "projectile": null, "beam": null,
+    "grab": { "rangeTmm": 8000, "reach": 2, "damage": 40, "holdTicks": 66, "attackerWaits": true, "pull": { "ticks": 2, "x": 0, "y": 0 }, "holdHits": { "count": 14, "firstTick": 6, "gapTicks": 4, "damage": 32 }, "pin": {} }
+  },
+  {
     "id": "spark-jab", "name": "Spark jab", "type": "strike", "group": "normal", "strength": "light", "stance": "ground",
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
@@ -3579,6 +3602,54 @@
     "beam": {
       "box": { "x": 4000, "y": 5000, "w": 80000, "h": 12000, "reach": 2 }, "hitEveryTicks": 3,
       "hit": { "level": "mid", "reachDown": 2000, "damage": 15, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "raster-sweep", "name": "Raster sweep", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["lk", "mk"] }, "chainStep": null, "hyperKind": "martial", "link": { "to": "raster-sweep-2" },
+    "startup": 8, "active": 15, "recovery": 2, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 0, "w": 60000, "h": 6000, "reach": 2 }, "hitEveryTicks": 3,
+      "hit": { "level": "low", "damage": 20, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "raster-sweep-2", "name": "Raster sweep", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["lk", "mk"] }, "chainStep": null, "onlyFrom": "link", "link": { "to": "raster-sweep-3" },
+    "startup": 2, "active": 15, "recovery": 2, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 3000, "w": 60000, "h": 9000, "reach": 2 }, "hitEveryTicks": 3,
+      "hit": { "level": "mid", "damage": 20, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "raster-sweep-3", "name": "Raster sweep", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["lk", "mk"] }, "chainStep": null, "onlyFrom": "link",
+    "startup": 2, "active": 15, "recovery": 30, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 4000, "y": 6000, "w": 60000, "h": 18000, "reach": 2 }, "hitEveryTicks": 3,
+      "hit": { "level": "mid", "damage": 20, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
+  },
+  {
+    "id": "flashover-ring", "name": "Flashover ring", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["hp", "hk"] }, "chainStep": null, "hyperKind": "beam",
+    "startup": 12, "active": 40, "recovery": 40, "endsOnLanding": false, "freezeTicks": 45, "meterCost": 2000,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": -30000, "y": 0, "w": 60000, "h": 20000, "reach": 2 }, "hitEveryTicks": 4,
+      "hit": { "level": "mid", "damage": 44, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -4010,5 +4081,29 @@
     "cancels": [],
     "projectile": null, "beam": null,
     "grab": { "reach": 2, "targets": "both", "damage": 0, "holdTicks": 48, "attackerWaits": true, "pull": { "ticks": 4, "x": 6000, "y": 0 }, "holdHits": { "count": 8, "firstTick": 6, "gapTicks": 5, "damage": 30 }, "throw": { "vx": 400, "vy": 900 } }
+  },
+  {
+    "id": "midwinter-marrow", "name": "Midwinter marrow", "type": "grab", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["lk", "mk"] }, "chainStep": null, "hyperKind": "grab",
+    "startup": 8, "active": 1, "recovery": 34, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hits": [], "selfMotion": [], "safe": [],
+    "drain": { "healPermille": 400, "meter": 20 },
+    "cancels": [],
+    "projectile": null, "beam": null,
+    "grab": { "rangeTmm": 11000, "reach": 2, "damage": 40, "holdTicks": 64, "attackerWaits": true, "pull": { "ticks": 4, "x": 6000, "y": 0 }, "holdHits": { "count": 10, "firstTick": 6, "gapTicks": 6, "damage": 28 }, "throw": { "vx": 300, "vy": 700 } }
+  },
+  {
+    "id": "hollow-belly-howl", "name": "Hollowbelly howl", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",
+    "input": { "motion": "qcf", "buttons": ["hp", "hk"] }, "chainStep": null, "hyperKind": "beam",
+    "startup": 14, "active": 48, "recovery": 36, "endsOnLanding": false, "freezeTicks": 45, "meterCost": 2000,
+    "hits": [], "selfMotion": [], "safe": [],
+    "drain": { "healPermille": 200, "meter": 25 },
+    "cancels": [],
+    "projectile": null,
+    "beam": {
+      "box": { "x": 2000, "y": 2000, "w": 50000, "h": 14000, "reach": 2 }, "hitEveryTicks": 4,
+      "hit": { "level": "mid", "damage": 36, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false }
+    },
+    "grab": null
   }
 ]

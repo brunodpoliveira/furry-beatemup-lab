@@ -649,6 +649,81 @@ const LEAN_SEASON: MoveClip = {
   ],
 };
 
+// The next two clips are first clips. A later task makes the real ones.
+
+/** The two paws are round the target, and the brow is at its neck. The body is close and almost still. */
+const MARROW_GRIP: FreeKey = {
+  root: R(0.02, 0, 82), pose: P({
+    ...SHEEP_GRIP.pose, ...SLINK, hips: [['x', 6]], spine: [['x', 16]], chest: [['x', 10]], neck: [['x', 12]], head: [['x', -22], ['y', 4], ['z', 14]],
+  }),
+};
+const MIDWINTER_MARROW: MoveClip = {
+  // The first key holds in the freeze: the body is small and cold, with both arms round it, and the eyes are on the target.
+  startup: [
+    {
+      at: 0, root: R(-0.1, 0, 60), pose: P({
+        ...SLINK, hips: [['x', 6]], spine: [['x', 28]], chest: [['x', 24]], neck: [['x', -16]], head: [['x', -26], ['y', 24]], upperArmL: d(0.35, -0.85, 0.4), forearmL: d(-0.8, 0.45, 0.4), upperArmR: d(-0.35, -0.85, 0.4), forearmR: d(0.8, 0.3, 0.5),
+      }),
+    },
+    { at: 0.6, root: R(0.06, 0, 76), pose: P({ ...PROWL, spine: [['x', 26]], chest: [['x', 12]], neck: [['x', -14]], head: [['x', -18], ['y', 8]], upperArmL: w(0.45, -0.4, -0.8), forearmL: w(0.88, 0.2, -0.4), upperArmR: w(0.35, -0.4, 0.84), forearmR: w(0.88, 0.2, 0.4) }) },
+  ],
+  // One fast step: the hips go forward with the long front leg.
+  active: [{ at: 0, e: 'in', ...SHEEP_BITE, root: R(0.3, 0, 86) }],
+  hold: {
+    grip: [{ at: 0, ...SHEEP_BITE, root: R(0.2, 0, 86) }, { at: 0.8, ...MARROW_GRIP }],
+    // It drinks slowly: only the head and the back move.
+    hits: [{
+      back: { root: R(0.01, 0, 82), pose: { ...MARROW_GRIP.pose, spine: [['x', 13]], neck: [['x', 9]], head: [['x', -17], ['y', 4], ['z', 14]] } },
+      strike: { e: 'in', root: R(0.03, 0, 83), pose: { ...MARROW_GRIP.pose, spine: [['x', 17]], chest: [['x', 13]], neck: [['x', 14]], head: [['x', -27], ['y', 2], ['z', 14]] } },
+    }],
+    // The arms open, and the empty target drops.
+    end: [
+      { at: 1, e: 'out', root: R(0, 0, 76), pose: P({ ...SLINK, spine: [['x', 4]], chest: [['x', -2]], neck: [['x', -6]], head: [['x', -18], ['y', 8]], upperArmL: w(0.7, -0.2, -0.68), forearmL: w(0.85, 0.3, -0.42), upperArmR: w(0.65, -0.2, 0.73), forearmR: w(0.85, 0.3, 0.42) }) },
+    ],
+    after: [
+      { at: 0.35, e: 'out', root: R(0, 0, 64), pose: P({ ...SLINK, ...PAWS_HANG, spine: [['x', -4]], chest: [['x', -8]], neck: [['x', -6]], head: [['x', -18], ['y', 22]] }) },
+      stance(1),
+    ],
+  },
+  // A miss: the arms close on nothing, and the body hugs itself again.
+  recovery: [
+    { at: 0.25, e: 'out', root: R(0.24, 0, 84), pose: P({ ...STRIDE, spine: [['x', 32]], chest: [['x', 18]], neck: [['x', 0]], head: [['x', -4], ['y', 6]], upperArmL: w(0.65, -0.65, -0.2), forearmL: w(0.5, -0.1, 0.86), upperArmR: w(0.65, -0.65, 0.2), forearmR: w(0.5, 0, -0.86) }) },
+    { at: 0.62, root: R(0.08, 0, 66), pose: P({ ...SLINK, ...PAWS_HANG, spine: [['x', 26]], chest: [['x', 16]], neck: [['x', -8]], head: [['x', -10], ['y', 20]] }) },
+    stance(1),
+  ],
+};
+
+/** The feet are far from each other, and both knees bend. */
+const HOWL_LEGS: Partial<Pose> = {
+  thighL: w(0.8, -0.56, -0.2), shinL: w(0.04, -1, -0.04), footL: w(1, -0.28, 0), thighR: w(-0.72, -0.66, 0.24), shinR: w(-0.5, -0.86, 0.04), footR: w(0.7, -0.5, 0.45),
+};
+/** The neck is long and the muzzle points at the target. The arms stream back from the breath. */
+const HOWL_POSE = P({
+  ...HOWL_LEGS, ...ARMS_BACK, hips: [['x', 10]], spine: [['x', 20]], chest: [['x', 8]], neck: [['x', 6]], head: [['x', -40], ['y', 4]],
+});
+const HOLLOW_BELLY_HOWL: MoveClip = {
+  // The first key holds in the freeze: the head is far back, and both paws are at the empty belly.
+  startup: [
+    {
+      at: 0, root: R(-0.12, 0, 64), pose: P({
+        ...HOWL_LEGS, hips: [['x', -8]], spine: [['x', -8]], chest: [['x', -16]], neck: [['x', -22]], head: [['x', -34], ['y', 12]], upperArmL: d(0.45, -0.8, 0.35), forearmL: d(-0.8, -0.3, 0.5), upperArmR: d(-0.45, -0.8, 0.35), forearmR: d(0.8, -0.3, 0.5),
+      }),
+    },
+    { at: 0.65, root: R(-0.16, 0, 72), pose: P({ ...HOWL_LEGS, ...ARMS_BACK, hips: [['x', -12]], spine: [['x', -12]], chest: [['x', -20]], neck: [['x', -18]], head: [['x', -28], ['y', 8]] }) },
+  ],
+  active: [
+    { at: 0, e: 'in', root: R(0.06, 0, 84), pose: HOWL_POSE },
+    { at: 0.5, root: R(0.03, 0, 84), pose: { ...HOWL_POSE, spine: [['x', 17]], neck: [['x', 3]], head: [['x', -34], ['y', 4]] } },
+  ],
+  round: 8,
+  recovery: [
+    // No breath is left: the body folds over the belly.
+    { at: 0.3, e: 'out', root: R(0, 0, 74), pose: P({ ...PROWL, hips: [['x', 8]], spine: [['x', 36]], chest: [['x', 24]], neck: [['x', 4]], head: [['x', 6], ['y', 10]], upperArmL: d(0.4, -0.8, 0.45), forearmL: d(-0.85, -0.25, 0.45), upperArmR: d(-0.4, -0.8, 0.45), forearmR: d(0.85, -0.15, 0.5) }) },
+    { at: 0.68, root: R(0, 0, 60), pose: P({ ...SLINK, ...PAWS_HANG, spine: [['x', 24]], chest: [['x', 14]], neck: [['x', -8]], head: [['x', -10], ['y', 20]] }) },
+    stance(1),
+  ],
+};
+
 /** By move id. */
 export const LEECH_MOVE_CLIPS: MoveClips = {
   'lean-jab': LEAN_JAB,
@@ -679,4 +754,6 @@ export const LEECH_MOVE_CLIPS: MoveClips = {
   'sheepskin-h': SHEEPSKIN,
   'rag-shake': RAG_SHAKE,
   'lean-season': LEAN_SEASON,
+  'midwinter-marrow': MIDWINTER_MARROW,
+  'hollow-belly-howl': HOLLOW_BELLY_HOWL,
 };

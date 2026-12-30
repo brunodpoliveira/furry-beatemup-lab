@@ -674,6 +674,103 @@ const LONGEST_NIGHT: MoveClip = {
   ],
 };
 
+// The next two clips are first clips. A later task makes the real ones.
+
+/** The long step of the volley. The hips stay, and the two arms take turns. */
+const VOLLEY_BODY: Partial<Pose> = { ...LONG_STEP, spine: [['x', 12]] };
+/** The near paw throws, and the far paw is at the far shoulder with the next dart. */
+const VOLLEY_NEAR = P({
+  ...VOLLEY_BODY, chest: [['x', 4], ['y', 10]], head: [['y', 10]], upperArmR: w(0.8, -0.4, 0.35), forearmR: w(0.95, 0.12, 0.05), handR: w(0.98, 0, 0), upperArmL: w(-0.45, -0.3, -0.84), forearmL: w(0.1, 0.95, -0.3), handL: w(-0.4, 0.9, 0),
+});
+const VOLLEY_FAR = P({
+  ...VOLLEY_BODY, chest: [['x', 4], ['y', -22]], head: [['y', 42]], upperArmL: w(0.45, -0.75, -0.48), forearmL: w(0.76, 0.45, 0.46), handL: w(0.98, 0, 0), upperArmR: w(-0.5, -0.25, 0.83), forearmR: w(0, 0.96, 0.28), handR: w(-0.5, 0.85, 0),
+});
+const OWL_LIGHT_VOLLEY: MoveClip = {
+  // The first key holds in the freeze: the arms cross in front of the chest, with the darts between the claws.
+  startup: [
+    {
+      at: 0, root: R(-0.06, 0, 70), pose: P({
+        ...ON_TOES, spine: [['x', 12]], chest: [['x', 8]], head: [['x', -4], ['y', 6]], upperArmL: w(0.6, -0.55, -0.3), forearmL: w(0.3, 0.8, 0.55), handL: w(0, 0.95, 0.3), upperArmR: w(0.6, -0.55, 0.3), forearmR: w(0.35, 0.8, -0.5), handR: w(0, 0.95, -0.3),
+      }),
+    },
+    { at: 0.6, root: R(-0.02, 0, 66), pose: P({ ...VOLLEY_BODY, chest: [['x', 2], ['y', -18]], head: [['y', 34]], upperArmL: w(-0.35, -0.4, -0.84), forearmL: w(0.3, 0.85, -0.4), upperArmR: w(-0.5, -0.1, 0.86), forearmR: w(-0.1, 0.95, 0.28), handR: w(-0.6, 0.8, 0) }) },
+  ],
+  // One round has the time of two darts, so each paw throws one of them.
+  active: [
+    { at: 0, e: 'in', root: R(0.06, 0, 62), pose: VOLLEY_NEAR },
+    { at: 0.5, e: 'in', root: R(0.06, 0, 66), pose: VOLLEY_FAR },
+  ],
+  round: 8,
+  recovery: [
+    { at: 0.3, e: 'out', root: R(0.08, 0, 62), pose: P({ ...LONG_STEP, spine: [['x', 20]], chest: [['x', 8]], neck: [['x', -8]], head: [['x', -6], ['y', 16]], upperArmL: w(0.5, -0.7, -0.5), forearmL: w(0.6, -0.65, -0.4), upperArmR: w(0.4, -0.75, 0.5), forearmR: w(0.5, -0.75, 0.4) }) },
+    { at: 0.66, root: R(0.02, 0, 58), pose: P({ ...ON_TOES, spine: [['x', 12]], chest: [['x', 6]] }) },
+    stance(1),
+  ],
+};
+
+/** The same pose for a body that faces the other way on the stage. A direction in the body frame turns with the body. */
+const fromBehind = (pose: Partial<Pose>): Partial<Pose> => Object.fromEntries(Object.entries(pose).map(([joint, part]) => {
+  if (!('w' in part)) return [joint, part];
+  const [x, y, z] = part.w;
+  return [joint, w(-x, y, -z)];
+}));
+/** One cut of the pin. The target is at the place of the fighter, so the cuts come in turn from behind it (-1) and from its front (1). */
+const nightCut = (side: 1 | -1, pose: Partial<Pose>, windUp: Partial<Pose>): HoldClip['hits'][number] => {
+  const [own, back] = side < 0 ? [pose, windUp] : [fromBehind(pose), fromBehind(windUp)];
+  const yaw = side < 0 ? 78 : 258;
+  return {
+    back: { root: R(0.34 * side, 0, yaw - 14), pose: P({ ...own, ...back }) },
+    strike: { e: 'in', root: R(0.28 * side, 0, yaw), pose: P(own) },
+  };
+};
+const MOONLESS_HOUR: MoveClip = {
+  // The first key holds in the freeze: the body is low, one paw is over the eyes, and the other one points at the target.
+  startup: [
+    {
+      at: 0, root: R(-0.12, 0, 74), pose: P({
+        ...LOW, spine: [['x', 26]], chest: [['x', 12]], neck: [['x', -12]], head: [['x', -8], ['y', 6]], upperArmL: w(0.9, -0.3, -0.2), forearmL: w(0.95, 0.05, 0), handL: w(0.9, 0.4, 0), upperArmR: w(0.45, 0.1, 0.8), forearmR: w(0.2, 0.75, -0.6), handR: w(0.1, 0.4, -0.9),
+      }),
+    },
+    { at: 0.6, root: R(-0.06, 0, 78), pose: P({ ...LONG_STEP, ...ARMS_TRAIL, hips: [['x', 20]], spine: [['x', 28]], chest: [['x', 10]], neck: [['x', -22]], head: [['x', -22], ['y', 6]] }) },
+  ],
+  active: [
+    { at: 0, e: 'out', root: R(0.12, 0.03, 78), pose: P({ ...LONG_STEP, ...LOW_DASH }) },
+    { at: 0.45, root: R(0.12, 0.03, 80), pose: P({ ...LONG_STEP_NEAR, ...LOW_DASH }) },
+    { at: 1, e: 'out', root: R(0.02, 0, 70), pose: P(DASH_STOP) },
+  ],
+  hold: {
+    grip: [{ at: 0, root: R(0.12, 0, 78), pose: P({ ...LONG_STEP, ...LOW_DASH }) }],
+    hits: [
+      nightCut(-1, {
+        ...LONG_STEP, ...LEAD_PAW_HOME, spine: [['x', 14]], chest: [['x', 6], ['y', 28]], head: [['y', -22]], upperArmR: w(0.95, -0.1, 0.2), forearmR: w(0.97, 0.05, -0.15), handR: w(0.8, 0, -0.6),
+      }, { chest: [['x', 4], ['y', -16]], upperArmR: w(-0.5, 0.2, 0.85), forearmR: w(0.1, 0.6, 0.8), handR: w(-0.2, 0.7, 0.7) }),
+      nightCut(1, {
+        ...LONG_STEP, spine: [['x', -4]], chest: [['x', -8], ['y', -14]], head: [['x', -8], ['y', 24]], upperArmL: w(0.85, 0.42, -0.1), forearmL: w(0.68, 0.73, 0), handL: w(0.3, 0.95, 0), upperArmR: w(-0.6, -0.7, 0.4), forearmR: w(-0.8, -0.4, 0.4),
+      }, { spine: [['x', 18]], chest: [['x', 8], ['y', 10]], upperArmL: w(0.1, -0.95, -0.3), forearmL: w(0.2, -0.97, 0), handL: w(0.7, -0.7, 0) }),
+      nightCut(-1, {
+        hips: [['x', -14]], spine: [['x', 8]], chest: [['x', 12]], head: [['y', 12]], ...ARMS_TRAIL, thighL: w(0.96, 0.05, -0.05), shinL: w(0.98, 0.08, 0), footL: w(0.5, 0.86, 0), thighR: w(-0.1, -0.99, 0.08), shinR: w(-0.25, -0.96, 0), footR: w(0.6, -0.7, 0.2),
+      }, { hips: [['x', -4]], thighL: w(0.85, 0.3, -0.08), shinL: w(-0.45, -0.89, 0), footL: w(0.4, -0.9, 0) }),
+      nightCut(1, {
+        ...LONG_STEP, spine: [['x', 28]], chest: [['x', 14]], neck: [['x', -14]], head: [['x', -10]], upperArmL: w(0.75, -0.55, -0.35), forearmL: w(0.75, -0.62, -0.1), upperArmR: w(0.75, -0.55, 0.35), forearmR: w(0.75, -0.62, 0.1),
+      }, { spine: [['x', 0]], chest: [['x', -4]], upperArmL: w(0.2, 0.92, -0.3), forearmL: w(-0.2, 0.97, 0), upperArmR: w(0.2, 0.92, 0.3), forearmR: w(-0.2, 0.97, 0) }),
+    ],
+    // The body comes back to the first side, and the target drops at its feet.
+    end: [
+      { at: 0.5, e: 'out', root: R(-0.2, 0, 96), pose: P({ ...ON_TOES, ...ARMS_TRAIL, spine: [['x', 6]], chest: [['x', 2]], head: [['x', 4], ['y', -10]] }) },
+      { at: 1, e: 'out', root: R(-0.3, 0, 72), pose: P({ ...LOW, spine: [['x', 28]], chest: [['x', 12]], neck: [['x', -4]], head: [['x', 0], ['y', 8]], upperArmL: w(0.55, -0.75, -0.35), forearmL: w(0.5, -0.8, -0.1), upperArmR: w(-0.55, -0.6, 0.55), forearmR: w(-0.75, -0.35, 0.5) }) },
+    ],
+    after: [
+      { at: 0.45, root: R(-0.2, 0, 64), pose: P({ ...ON_TOES, spine: [['x', 14]], chest: [['x', 6]], head: [['x', 6], ['y', 16]] }) },
+      stance(1),
+    ],
+  },
+  recovery: [
+    { at: 0.3, root: R(-0.06, 0, 64), pose: P({ ...DASH_STOP, ...LOW, hips: [['x', -8]], spine: [['x', 30]], upperArmR: w(-0.2, -0.93, 0.3), forearmR: w(0.1, -0.98, 0.15) }) },
+    { at: 0.65, root: R(-0.03, 0, 60), pose: P({ ...LOW, spine: [['x', 26]], chest: [['x', 12]], neck: [['x', -8]], head: [['x', -4], ['y', 16]] }) },
+    stance(1),
+  ],
+};
+
 /** By move id. */
 export const SHADOW_MOVE_CLIPS: MoveClips = {
   'dusk-flick': DUSK_FLICK,
@@ -707,4 +804,6 @@ export const SHADOW_MOVE_CLIPS: MoveClips = {
   'falling-needle-h': FALLING_NEEDLE,
   'nightfall-toss': NIGHTFALL_TOSS,
   'longest-night': LONGEST_NIGHT,
+  'owl-light-volley': OWL_LIGHT_VOLLEY,
+  'moonless-hour': MOONLESS_HOUR,
 };

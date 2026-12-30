@@ -97,13 +97,13 @@ const SUFFIXES = ['l', 'm', 'h'];
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const idsOf = (id: string): string[] => SUFFIXES.map((x) => `${id}-${x}`);
 const specialIds = SPECIALS.flatMap((s) => idsOf(s.id));
-const hyperIds = ['prism-flood'];
+const hyperIds = ['prism-flood', 'raster-sweep', 'raster-sweep-2', 'raster-sweep-3', 'flashover-ring'];
 const chainIds = GROUND.map((r) => r[0]);
 
 describe('beamtech: the tables of the design', () => {
-  it('has 31 moves in the order of the design, with ids and names of its own', () => {
+  it('has 35 records in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'static-hurl', hyperIds);
-    expect(ids).toHaveLength(31);
+    expect(ids).toHaveLength(35);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'beamtech').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -111,9 +111,12 @@ describe('beamtech: the tables of the design', () => {
   });
 
   it('gives each move an input of its own', () => {
-    const inputs = listed.map(move).map((m) => `${m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`);
-    expect(new Set(inputs).size).toBe(listed.length);
-    expect(listed.filter((id) => move(id).onlyFrom)).toEqual([]);
+    const parts = listed.filter((id) => move(id).onlyFrom);
+    // The second and the third beam of the sweep have no input of their own: the part before each one goes into it.
+    expect(parts).toEqual(['raster-sweep-2', 'raster-sweep-3']);
+    const starts = listed.filter((id) => !parts.includes(id)).map(move);
+    const inputs = starts.map((m) => `${m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`);
+    expect(new Set(inputs).size).toBe(starts.length);
   });
 
   it('Diode has the body, the health and the movement of the design', () => {
@@ -468,8 +471,8 @@ class Sim {
     return this.all('buff_ended').map((e) => e.detail.reason);
   }
 
-  fill(): this {
-    this.f.meter = rules.meter.barPoints;
+  fill(bars = 1): this {
+    this.f.meter = bars * rules.meter.barPoints;
     return this;
   }
 
@@ -483,8 +486,13 @@ class Sim {
 }
 
 const dummies = fighters.map((f) => f.id);
-/** The ground moves with a hit or a grab. */
-const groundIds = listed.filter((id) => move(id).stance === 'ground' && move(id).type !== 'self');
+/** The ground moves with a hit or a grab that an input starts. A part comes from the move before it. */
+const groundIds = listed.filter((id) => move(id).stance === 'ground' && move(id).type !== 'self' && !move(id).onlyFrom);
+/** The move and the parts that come after it. */
+function seriesOf(id: string): string[] {
+  const { link } = move(id);
+  return [id, ...(link ? seriesOf(link.to) : [])];
+}
 /** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
 const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
 /** The distance to the target where a move does its work, when it is not near. */
@@ -497,10 +505,10 @@ const FLIGHT = { speedX: 420, speedY: 320, maxYTmm: 22000 };
 describe.each([1, -1] as const)('beamtech in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
-      const sim = new Sim({ dummy, facing }).fill();
+      const sim = new Sim({ dummy, facing }).fill(2);
       sim.inputAt(move(id), PLACES[id] ?? sim.gap);
       sim.settle();
-      expect(sim.started(), dummy).toEqual([id]);
+      expect(sim.started(), dummy).toEqual(seriesOf(id));
       expect(sim.hits().length + sim.all('grab_connected').length, `${id} on ${dummy}`).toBeGreaterThan(0);
     }
   });
@@ -889,13 +897,124 @@ describe('beamtech in play: the throw, the guard and the meter', () => {
     expect(sim.f.meter).toBe(points);
   });
 
-  it('the slowest move is the hyper: 136 ticks with its freeze, because a beam gives no hit stop to its owner', () => {
-    const sim = new Sim().fill();
-    sim.input(move('prism-flood'));
+  it('the slowest moves are the hypers: 137 ticks at most with the freeze, because a beam gives no hit stop to its owner', () => {
+    const lengths = groundIds.map((id) => {
+      const sim = new Sim().fill(2);
+      sim.inputAt(move(id), PLACES[id] ?? sim.gap);
+      sim.settle();
+      // The first frame plays on the tick of the start.
+      return [id, sim.all('move_ended').at(-1)!.time - sim.all('move_started')[0]!.time + 1] as const;
+    });
+    const slowest = [...lengths].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    expect(slowest).toEqual([['flashover-ring', 137], ['prism-flood', 136], ['raster-sweep', 121]]);
+  });
+});
+
+describe('beamtech in play: hyper 2 and hyper 3 (section 7.8 of the design of the hypers)', () => {
+  /** The status of a hyper has this many ticks more than the count of the design, or fewer. */
+  const LATE = 10;
+  const PARTS = ['raster-sweep', 'raster-sweep-2', 'raster-sweep-3'];
+
+  /** Plays a hyper alone to its end. `metres` is the distance between the places of the two fighters. Below 0: the target is behind. */
+  function play(id: string, metres: number, options: { dummy?: string; mode?: DummyMode; during?: (sim: Sim) => void } = {}): Sim {
+    const { during, ...rest } = options;
+    const sim = new Sim(rest).fill(2);
+    // The room is 12 m long. A target at the far end needs a player at the other end.
+    if (metres > 5) sim.f.pos.x = 20000;
+    sim.inputAt(move(id), metres * 10000);
+    during?.(sim);
     sim.settle();
-    const [start, end] = [sim.all('move_started')[0]!, sim.all('move_ended')[0]!];
-    // The first frame plays on the tick of the start.
-    expect(end.time - start.time + 1).toBe(136);
+    expect(sim.started()).toEqual(seriesOf(id));
+    expect(sim.f.meter).toBe(2 * rules.meter.barPoints - move(id).meterCost);
+    return sim;
+  }
+  /** The ticks of the status `move`: the first frame plays on the tick of the start. */
+  const ticksOf = (sim: Sim): number => sim.all('move_ended').at(-1)!.time - sim.all('move_started')[0]!.time + 1;
+  const equal = (count: number, damage: number): number[] => Array.from({ length: count }, () => damage);
+
+  it('have the pairs, the costs and the kinds of the design', () => {
+    expect(seriesOf('raster-sweep')).toEqual(PARTS);
+    const [low, level, high] = PARTS.map(move);
+    expect(low).toMatchObject({
+      name: 'Raster sweep', type: 'beam', group: 'hyper', hyperKind: 'martial', freezeTicks: 30, meterCost: 1000, startup: 8, active: 15, recovery: 2,
+      input: { motion: 'qcf', buttons: ['lk', 'mk'] }, beam: { box: { x: 4000, y: 0, w: 60000, h: 6000 }, hitEveryTicks: 3, hit: { damage: 20 } },
+    });
+    expect(level).toMatchObject({
+      type: 'beam', freezeTicks: 0, meterCost: 0, startup: 2, active: 15, recovery: 2, beam: { box: { x: 4000, y: 3000, w: 60000, h: 9000 }, hitEveryTicks: 3, hit: { damage: 20 } },
+    });
+    expect(high).toMatchObject({
+      type: 'beam', freezeTicks: 0, meterCost: 0, startup: 2, active: 15, recovery: 30, beam: { box: { x: 4000, y: 6000, w: 60000, h: 18000 }, hitEveryTicks: 3, hit: { damage: 20 } },
+    });
+    expect(move('flashover-ring')).toMatchObject({
+      name: 'Flashover ring', type: 'beam', group: 'hyper', hyperKind: 'beam', freezeTicks: 45, meterCost: 2000, startup: 12, active: 40, recovery: 40,
+      input: { motion: 'qcf', buttons: ['hp', 'hk'] }, beam: { box: { x: -30000, y: 0, w: 60000, h: 20000 }, hitEveryTicks: 4, hit: { damage: 44 } },
+    });
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 5], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('raster sweep: %s at %d m takes 15 hits and 300 damage, 5 from each beam', (dummy, metres) => {
+    const sim = play('raster-sweep', metres, { dummy });
+    expect(sim.hits()).toEqual(PARTS.flatMap((id) => equal(5, 20).map((damage) => [id, damage])));
+    expect(sim.combos()).toEqual([[15, 300]]);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(121 + LATE);
+  });
+
+  it('raster sweep: the third beam hits a target at the top of its jump, and the first two go under it', () => {
+    const { jumpSpeedY, gravity } = rules.movement;
+    const sim = play('raster-sweep', 3, {
+      during: (s) => {
+        s.until(() => s.f.move?.moveId === 'raster-sweep', 'the first beam');
+        // It stays at the top of the jump until the third beam.
+        while (s.all('hit').length === 0 && s.all('move_ended').length < 3) {
+          Object.assign(s.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+          s.dummy.pos.y = Math.round(jumpSpeedY ** 2 / (2 * gravity));
+          s.tick();
+        }
+      },
+    });
+    expect(sim.hits().length).toBeGreaterThan(0);
+    expect(new Set(sim.hits().map((h) => h[0]))).toEqual(new Set(['raster-sweep-3']));
+  });
+
+  it('raster sweep: the guard takes chip damage for each hit, and the three beams play in full on a miss', () => {
+    const guard = play('raster-sweep', 1, { mode: 'guard-all' });
+    expect(guard.hits()).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(15);
+    expect(Math.min(...guard.all('guarded').map((e) => e.detail.chip as number))).toBeGreaterThan(0);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(121 + LATE);
+    const miss = play('raster-sweep', 9);
+    expect([...miss.hits(), ...miss.all('guarded')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(30 + 25 + 19 + 47);
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 2.5], ['dummy', -2.5], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('flashover ring: %s at %d m takes 10 hits and 440 damage, and goes away from Diode', (dummy, metres) => {
+    const sim = play('flashover-ring', metres, { dummy });
+    expect(sim.hits().map((h) => h[1])).toEqual(equal(10, 44));
+    expect(sim.combos()).toEqual([[10, 440]]);
+    expect(Math.sign(sim.gap)).toBe(Math.sign(metres));
+    expect(Math.abs(sim.gap)).toBeGreaterThan(Math.abs(metres) * 10000);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(137 + LATE);
+  });
+
+  it('flashover ring takes one target 2.5 m in front and one 2.5 m behind with the same ring', () => {
+    const sim = new Sim().fill(2);
+    const behind = structuredClone(sim.dummy);
+    behind.id = sim.state.fighters.length;
+    sim.state.fighters.push(behind);
+    sim.inputAt(move('flashover-ring'), 25000);
+    sim.state.fighters[behind.id]!.pos.x = sim.f.pos.x - 25000;
+    sim.settle();
+    for (const target of [DUMMY, behind.id]) expect(sim.all('hit').filter((e) => e.detail.target === target), `target ${target}`).toHaveLength(10);
+  });
+
+  it('flashover ring: the guard takes chip damage for each hit, and the ring plays in full on a miss', () => {
+    const guard = play('flashover-ring', 1, { mode: 'guard-all' });
+    expect(guard.hits()).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(10);
+    expect(Math.min(...guard.all('guarded').map((e) => e.detail.chip as number))).toBeGreaterThan(0);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(137 + LATE);
+    const miss = play('flashover-ring', 5);
+    expect([...miss.hits(), ...miss.all('guarded')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(45 + 12 + 40 + 40);
   });
 });
 
