@@ -4,7 +4,7 @@ title: Tests - the same checks in less processor time, third part
 owns:
   - tests/*.test.ts
   - tests/helpers/*.ts
-depends: [1160-tests-speed-2, 0751-arcade-move-list-room]
+depends: [1160-tests-speed-2]
 merge: authorized
 timeout_min: 120
 proof:
@@ -13,7 +13,7 @@ proof:
 
 ## Goal
 
-`pnpm verify` uses 40 CPU seconds less than now, and each rule still has its test. It used 428 to 442 of its 519 CPU seconds on 2026-12-30 at 13:10. The gunslinger tasks come next and add tests.
+`pnpm verify` uses 40 CPU seconds less than now, and each rule still has its test. It used 428 to 442 of its 519 CPU seconds on 2026-12-30 at 13:10, and 488 at 15:38 with a high load of other programs. More slime tasks and the gunslinger tasks come next and add tests.
 
 ## Acceptance
 
@@ -21,7 +21,7 @@ Start:
 
 - Start from `main`. Apply no patch.
 - The task `1160-tests-speed-2` did this one time before. Read its newest report first: the newest folder in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1160-tests-speed-2/`.
-- The lead measured each test file in `main` on 2026-12-30 after the task 0741: 129 files, 7,362 tests, 208 s in total. The slime tasks came after it, so measure again. The slowest files, in seconds:
+- The lead measured each test file in `main` on 2026-12-30 after the task 0741: 129 files, 7,362 tests, 208 s in total. Two more slime tasks came after it, so measure again. The slowest files, in seconds:
 
 | File | Time | What costs the most |
 |---|---|---|
@@ -60,3 +60,11 @@ The acceptance items:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 
 ## Open questions
+
+## Runner report (2026-12-30T23:09:21.217Z)
+
+- Result: FAILED
+- Reason: builder ended with an error: Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jobs
+- Run folder: runs/task-0626-tests-speed-3/20261230-195017
+- Time: 19.1 min. Tokens: 8.67 M.
+- The branch task/0626-tests-speed-3 stays for review.
