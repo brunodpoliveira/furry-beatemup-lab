@@ -385,7 +385,7 @@ function activeHitBoxes(f: FighterState, ctx: StepContext): WorldBox[] {
   const move = currentMove(f, ctx);
   if (!move || !f.move) return [];
   const frame = f.move.frame;
-  return move.hits.filter((h) => frame >= h.fromFrame && frame <= h.toFrame).map((h) => hitBox(h.box, h, f.pos, f.facing, bodyScale(f, ctx)));
+  return move.hits.filter((h) => frame >= h.fromFrame && frame <= h.toFrame).map((h) => hitBox(h.box, h, f.pos, f.facing, bodyScale(f, ctx), ctx));
 }
 
 export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options: ViewOptions): View {
@@ -567,7 +567,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const path = shot?.children[0];
       path?.rotation.set(0, 0, move ? shotAngle(move) : 0);
       if (path) paint(path, shotParts(shotLook(p.moveId), p.ticksLeft));
-      if (move?.projectile) hit.push(hitBox(move.projectile.hit.box, move.projectile.hit, p.pos, p.facing, 1000));
+      if (move?.projectile) hit.push(hitBox(move.projectile.hit.box, move.projectile.hit, p.pos, p.facing, 1000, ctx));
     }
     // The feet of a fighter in flight burn. The fire is a picture of the state, as a beam is.
     const flying = state.fighters.filter((f) => flightOf(f, ctx) && hasBody(f, ctx));
@@ -584,7 +584,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const move = ctx.moveById.get(b.moveId);
       const beam = beamObjects.get(b.id);
       if (!owner || !move?.beam || !beam) continue;
-      const box = placeBox(move.beam.box, owner.pos, owner.facing, bodyScale(owner, ctx));
+      const box = placeBox(move.beam.box, owner.pos, owner.facing, bodyScale(owner, ctx), ctx);
       beam.visible = fighters[owner.id]?.figure?.drawsBeam !== true;
       const start = owner.facing === 1 ? box.x0 : box.x1;
       // No body is outside the room, so the picture of the beam stops at the wall. The hit box does not change.
@@ -592,7 +592,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       beam.position.set(start * M, ((box.y0 + box.y1) / 2) * M, owner.pos.z * M);
       beam.scale.x = owner.facing;
       paint(beam, beamParts(beamLook(b.moveId), { length: (end - start) * owner.facing * M, height: (box.y1 - box.y0) * M }, b.ticksLeft));
-      hit.push(hitBox(move.beam.box, move.beam.hit, owner.pos, owner.facing, bodyScale(owner, ctx)));
+      hit.push(hitBox(move.beam.box, move.beam.hit, owner.pos, owner.facing, bodyScale(owner, ctx), ctx));
     }
 
     // The burst at the start of a beam is in the scene before this draw. It can live longer than its beam.

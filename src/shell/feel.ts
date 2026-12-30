@@ -161,7 +161,7 @@ export function contactPoint(attacker: FighterState, target: FighterState, move:
     const frame = attacker.move?.moveId === move.id ? attacker.move.frame : 0;
     const box = move.beam?.box ?? (move.hits.find((h) => frame >= h.fromFrame && frame <= h.toFrame) ?? move.hits[0])?.box;
     if (box) {
-      const placed = placeBox(box, attacker.pos, attacker.facing, bodyScale(attacker, ctx));
+      const placed = placeBox(box, attacker.pos, attacker.facing, bodyScale(attacker, ctx), ctx);
       y = (Math.max(placed.y0, body.y0) + Math.min(placed.y1, body.y1)) / 2;
     }
   }

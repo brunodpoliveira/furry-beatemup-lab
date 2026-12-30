@@ -12,6 +12,7 @@ import { isHeld } from './input.ts';
 import { drainTick, gainMeter, type DrainHit } from './meter.ts';
 import { endAirDash, endFollow, fallTicks, keepInRoom, touchDown } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
+import { reachHalf } from './planes.ts';
 import { setStatus } from './status.ts';
 
 /** The hit data that every move type shares. A strike window, a projectile and a beam all give one. */
@@ -574,12 +575,15 @@ function grabTry(state: GameState, attacker: FighterState, ctx: StepContext): Gr
   if (move?.type !== 'grab' || !move.grab || !active || attacker.waitTicks > 0) return null;
   if (active.result === 'hit' || !isActiveFrame(attacker, ctx)) return null;
   const { grab } = move;
-  const { nearTmm = 0, rangeTmm = 0, depthTmm = 0 } = grab;
+  const { nearTmm = 0, rangeTmm = 0, reach = 0 } = grab;
   const ahead = (f: FighterState): number => attacker.facing * (f.pos.x - attacker.pos.x);
+  // The z rule of a hit: the band of the reach touches the band of the body.
+  const aside = (f: FighterState): number => Math.abs(f.pos.z - attacker.pos.z);
+  const bands = reachHalf(reach, ctx) + ctx.content.rules.planes.bodyBandTmm;
   const target = state.fighters
     .filter((f) => f !== attacker && canBeGrabbed(f, ctx) && fitsTargets(f, grab) && fitsHeight(attacker, f, grab, ctx)
-      && ahead(f) >= nearTmm && ahead(f) <= rangeTmm && Math.abs(f.pos.z - attacker.pos.z) <= depthTmm)
-    .sort((a, b) => ahead(a) - ahead(b))[0];
+      && ahead(f) >= nearTmm && ahead(f) <= rangeTmm && aside(f) < bands)
+    .sort((a, b) => ahead(a) - ahead(b) || aside(a) - aside(b))[0];
   return { attacker, active, hold: { move, grab }, target };
 }
 
@@ -657,7 +661,7 @@ function strikeOverlaps(state: GameState, attacker: FighterState, ctx: StepConte
   if (!move || !active || attacker.waitTicks > 0 || !isActiveFrame(attacker, ctx)) return [];
   return move.hits.flatMap((hit, index) => {
     if (active.frame < hit.fromFrame || active.frame > hit.toFrame) return [];
-    const box = hitBox(hit.box, hit, attacker.pos, attacker.facing, bodyScale(attacker, ctx));
+    const box = hitBox(hit.box, hit, attacker.pos, attacker.facing, bodyScale(attacker, ctx), ctx);
     return state.fighters
       .filter((target) => target !== attacker && hasBody(target, ctx)
         && !active.hitLog.some((l) => l.hit === index && l.target === target.id)

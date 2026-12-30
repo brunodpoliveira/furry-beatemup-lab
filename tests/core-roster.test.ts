@@ -5,7 +5,7 @@ import type { Button, Movement } from '../src/content/schema.ts';
 import { movementOf } from '../src/core/context.ts';
 import { hitBox } from '../src/core/geometry.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, hurtBox, makeContext, PLAYER, step,
+  BUTTON_ORDER, createGame, DUMMY, hurtBox, makeContext, PLAYER, pushBox, step,
   type Command, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
 } from '../src/core/index.ts';
 import { loadContext } from '../tools/content.ts';
@@ -65,16 +65,16 @@ class Room {
   }
 
   /** The player stands this far from the center of the dummy. */
-  gap(distance: number, depth = 0): this {
+  gap(distance: number, aside = 0): this {
     this.player.pos.x = this.dummy.pos.x - distance;
-    this.player.pos.z = this.dummy.pos.z + depth;
+    this.player.pos.z = this.dummy.pos.z + aside;
     return this;
   }
 }
 
 /** A room where the fox does one jab on this dummy. */
-function jab(dummy: string, distance: number, depth = 0): Room {
-  const room = new Room('fox', dummy).gap(distance, depth);
+function jab(dummy: string, distance: number, aside = 0): Room {
+  const room = new Room('fox', dummy).gap(distance, aside);
   room.hold(0, 0, ['lp']);
   room.hold(0, 0, [], 20);
   return room;
@@ -216,18 +216,18 @@ describe('a hit on each body', () => {
     return def.boxes.stand;
   };
 
-  it.each(IDS)('uses the own width and depth of %s', (id) => {
-    // The body type scales the box.
+  it.each(IDS)('uses the own width of %s, and the z band of each body', (id) => {
+    // The body type scales the width.
     const scale = rules.bodyScalePermille[ctx.fighterById.get(id)?.bodyType ?? 'normal'] / 1000;
-    const [w, depth] = [standOf(id).w * scale, standOf(id).depth * scale];
-    const edge = reach + w / 2;
+    const edge = reach + (standOf(id).w * scale) / 2;
     expect(jab(id, edge - 1).named('hit')).toHaveLength(1);
     expect(jab(id, edge).named('hit')).toEqual([]);
-    // A `depth` in the content is a half width.
-    const side = (jabBox?.depth ?? 0) + depth;
+    // No body type and no body plan changes the band.
     const near = edge - 1000;
-    expect(jab(id, near, side - 1).named('hit')).toHaveLength(1);
-    expect(jab(id, near, side).named('hit')).toEqual([]);
+    expect(jab(id, near, 4999).named('hit')).toHaveLength(1);
+    expect(jab(id, near, 5000).named('hit')).toEqual([]);
+    const { dummy } = new Room('fox', id);
+    for (const { z0, z1 } of [hurtBox(dummy, ctx), pushBox(dummy, ctx)]) expect(z1 - z0).toBe(5000);
   });
 
   it.each(NEW_IDS)('puts %s in hit stun, or in block stun when it guards', (id) => {
@@ -264,8 +264,8 @@ describe('a hit on each body', () => {
   it('reaches down to a low body, and only as far as `reachDown`', () => {
     if (!jabBox) throw new Error('no jab');
     const at = { x: 0, y: 0, z: 0 };
-    const plain = hitBox(jabBox, {}, at, 1, 1000);
-    const deep = hitBox(jabBox, { reachDown: 4500 }, at, 1, 1000);
+    const plain = hitBox(jabBox, {}, at, 1, 1000, ctx);
+    const deep = hitBox(jabBox, { reachDown: 4500 }, at, 1, 1000, ctx);
     expect(deep).toEqual({ ...plain, y0: plain.y0 - 4500 });
     // With no reach, the jab goes over the slime.
     expect(plain.y0).toBeGreaterThan(standOf('slime').h);

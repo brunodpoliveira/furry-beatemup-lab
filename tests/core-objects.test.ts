@@ -261,13 +261,13 @@ describe('a beam', () => {
 
   it('keeps its rhythm while it touches nobody', () => {
     const sim = new Sim();
-    const { z } = sim.dummy.pos;
-    sim.dummy.pos.z = 2500;
+    const { x } = sim.dummy.pos;
+    sim.dummy.pos.x = sim.f.pos.x - 10000; // Behind the owner: a hyper reaches each plane.
     sim.flare();
     const started = sim.untilEvent('beam_started').time;
     sim.tick();
     expect(sim.all('hit')).toEqual([]);
-    sim.dummy.pos.z = z;
+    sim.dummy.pos.x = x;
     expect(sim.untilEvent('hit').time - started).toBe(hitEveryTicks);
   });
 

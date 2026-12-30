@@ -169,9 +169,9 @@ describe('a strike', () => {
     expect(sim.dummy.vel.x).toBe(-300);
   });
 
-  it.each([[5499, 1], [5500, 0]])('with a depth distance of %i gives %i hits', (depth, hits) => {
+  it.each([[4999, 1], [5000, 0]])('of reach 0 at a z distance of %i gives %i hits', (distance, hits) => {
     const sim = new Sim();
-    sim.dummy.pos.z += depth;
+    sim.dummy.pos.z += distance;
     sim.press('lp');
     sim.tick(20);
     expect(sim.all('hit')).toHaveLength(hits);

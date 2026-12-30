@@ -9,7 +9,7 @@ import { testContext, testMove, testMoves } from './helpers/bundle.ts';
 const ctx = testContext();
 const { rules } = ctx.content;
 const toss = ctx.moveById.get('t-throw')!;
-const grab = { ...toss.grab!, rangeTmm: toss.grab!.rangeTmm!, depthTmm: toss.grab!.depthTmm!, throw: toss.grab!.throw! };
+const grab = { ...toss.grab!, rangeTmm: toss.grab!.rangeTmm!, throw: toss.grab!.throw! };
 const GRAB_TICK = toss.startup; // The throw starts on tick 0. Its first active frame plays on this tick.
 
 function withMoves(...moves: Move[]): StepContext {
@@ -186,11 +186,11 @@ describe('a grab with no target', () => {
     ['in range', grab.rangeTmm, 0, true],
     ['out of range', grab.rangeTmm + 1, 0, false],
     ['behind the attacker', -6000, 0, false],
-    ['inside the depth', 6000, grab.depthTmm, true],
-    ['outside the depth', 6000, grab.depthTmm + 1, false],
-  ])('%s: the dummy at %i and depth %i', (_name, gap, depth, connects) => {
+    ['inside the band of its plane', 6000, 4999, true],
+    ['outside the band of its plane', 6000, 5000, false],
+  ])('%s: the dummy at %i and a z distance of %i', (_name, gap, distance, connects) => {
     const sim = new Sim({ gap });
-    sim.dummy.pos.z += depth;
+    sim.dummy.pos.z += distance;
     sim.toss();
     if (connects) sim.one('grab_connected');
     else sim.expectMiss();
