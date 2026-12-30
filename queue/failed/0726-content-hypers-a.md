@@ -94,3 +94,11 @@ The acceptance items, from the design text:
 - The script cannot calculate a reach any more: write `reach` in the data by hand. A new move with `reach: 1` also needs its id in the list `WIDE` of `tests/content.test.ts`.
 
 ## Open questions
+
+## Runner report (2026-12-30T10:34:59.595Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: blocked
+- Run folder: runs/task-0726-content-hypers-a/20261230-070634
+- Time: 28.4 min. Tokens: 9.97 M.
+- The branch task/0726-content-hypers-a stays for review.
