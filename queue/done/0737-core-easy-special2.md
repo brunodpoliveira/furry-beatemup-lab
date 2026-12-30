@@ -91,3 +91,10 @@ The acceptance items, from the design text:
 - Facts of this task that can be stale: The easy code of the core, the easy key bot and their tests. On 2026-12-28 four files have a list of the two chords. They are the easy module of the core, the bot and two tests. On that day an easy input replaces a normal or a command move only. The hyper task 0720 makes the window for a second button general for a manual input. The scenario has 13,500 ticks on that day, and its script needs about 12,800. Another pack can raise the length before this task. Add the 5,400 ticks to the length of your `main`.
 
 ## Open questions
+
+## Runner report (2026-12-30T14:39:18.235Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-113616-verify-602506 (181.1 s, 417.8 CPU s))
+- Run folder: runs/task-0737-core-easy-special2/20261230-112256
+- Time: 16.4 min. Tokens: 2.52 M.
