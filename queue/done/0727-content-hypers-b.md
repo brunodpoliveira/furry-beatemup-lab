@@ -42,7 +42,11 @@ The three styles get hyper 2 and hyper 3 as data, with the numbers of the sectio
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The six hypers of the first run work and its verify was CLEAN. The builder stopped for one item only: the full ground combo of the grappler with Sawmill spin takes 245 ticks, and the judge permits 240.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 1651dfb`. It writes the files of that commit, and it names each file that has a newer change in `main`.
+- Read the report of the first run: the newest `builder-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0727-content-hypers-b/`, from 2026-12-30 08:18.
+- Correct `docs/styles/EASY.md`: add the six new hypers to the easy tables (`side` and `down`), and correct the line that says which styles have hyper 2 and hyper 3.
+- Do not build the hypers again. Take the pictures of the six hypers one more time and look at each one. Then run each proof command, make the commit, and write a full new report for all items.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
 - The task `0726-content-hypers-a` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0726-content-hypers-a/` (the newest folder, `builder-report.md`).
 
@@ -55,7 +59,8 @@ The acceptance items, from the design text:
 - All three hits of Summit collapse connect on a dummy that stands at 0.6 m.
 - The ring of Summit collapse hits a target 3.5 m behind the dragon. The same target at the top of a jump takes no hit.
 - Cordwood stack connects on a standing quadruped.
-- The grappler shows the full ground combo with Sawmill spin. The dragon shows it with Caldera vent. Their `cannot` entries for it go away.
+- The dragon shows the full ground combo with Caldera vent, and its `cannot` entry goes away.
+- The grappler keeps its `cannot` entry, with the measured cause (decision of the lead, 2026-12-30: the first run proved that the full form cannot fit in 240 ticks with the numbers of the design). The bot shows the two shorter forms, as in `main`. Change no limit of the judge, no driver and no number of Long haul or Sawmill spin. The question stays open for Bruno: name it under OPEN, not under QUESTIONS.
 - The status of each new hyper is under 240 ticks, and not longer than the ticks of section 7.11 plus 10.
 - `pnpm fb run training-keys-tentacle --seeds 1..3` and the same for `dragon` and `bear` are clean.
 
@@ -94,10 +99,9 @@ The acceptance items, from the design text:
 
 ## Open questions
 
-## Runner report (2026-12-30T11:18:33.712Z)
+## Runner report (2026-12-30T11:34:24.258Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: partial
-- Run folder: runs/task-0727-content-hypers-b/20261230-075137
-- Time: 26.9 min. Tokens: 10.01 M.
-- The branch task/0727-content-hypers-b stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-083147-verify-553301 (156.4 s, 367.8 CPU s))
+- Run folder: runs/task-0727-content-hypers-b/20261230-082035
+- Time: 13.8 min. Tokens: 4.32 M.
