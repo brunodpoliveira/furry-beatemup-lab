@@ -1,10 +1,10 @@
 // The data script of the planes: what each mode changes, and that it keeps the format of a file.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FighterMovementSchema, MovementSchema } from '../src/content/schema.ts';
-import { crouch, crouchHeight, DEPTH_WALK_KEY as KEY, runMode, walk } from '../tools/planes-data.ts';
+import { crouch, crouchHeight, DEPTH_WALK_KEY as KEY, reach, reachOf, runMode, walk } from '../tools/planes-data.ts';
 import { testRules } from './helpers/bundle.ts';
 
 describe('the mode walk', () => {
@@ -74,6 +74,74 @@ describe('the mode crouch', () => {
   });
 });
 
+describe('the mode reach', () => {
+  const json = (text: string): ReturnType<typeof reach> => reach(text, { file: 'moves.json' });
+  const code = (text: string): ReturnType<typeof reach> => reach(text, { file: 'one.test.ts' });
+  /** A box as text, with or without a reach. */
+  const box = (depth: number | string, value?: number): string =>
+    `{ x: -1, y: 2, w: 3, h: 4, depth: ${depth}${value === undefined ? '' : `, reach: ${value}`} }`;
+  const NONE = { 'reach 0': 0, 'reach 1': 0, 'reach 2': 0, 'grab reach 2': 0, 'new or different': 0 };
+
+  it.each([['normal', 4999, 0], ['special', 5000, 1], ['throw', 9000, 1], [undefined, 1, 0], ['hyper', 1, 2], ['hyper', 9000, 2]] as const)(
+    'gives a box of the group %s with the depth %i the reach %i', (group, depth, value) => {
+      expect(reachOf(group, depth)).toBe(value);
+    });
+
+  it('writes the field after the depth of a hit window, a projectile and a beam, and keeps the other text', () => {
+    const text = (values: readonly string[]): string => `[
+  { "group": "normal", "hits": [
+    { "box": { "x": 1, "y": -2, "w": 3, "h": 4, "depth": 3000${values[0]} }, "damage": 1 }, { "box": {"x":1,"y":2,"w":3,"h":4,"depth":5000${values[1]}} }
+  ], "grab": { "rangeTmm": 1, "depthTmm": 6000, "damage": 0 } },\r
+  { "group": "special", "projectile": { "hit": { "box": { "x": 1, "y": 2, "w": 3, "h": 4,
+    "depth": 7000${values[2]} } } } },
+  { "beam": { "box": { "x": 1, "y": 2, "w": 3, "h": 4, "depth": 1${values[3]} } }, "group": "hyper" },
+  { "group": "hyper", "grab": { "rangeTmm": 1, "depthTmm": 4${values[4]}, "damage": 0 } },
+  { "group": "hyper", "grab": { ${values[5]}"damage": 0 } },
+  { "stand": { "w": 3, "h": 4, "depth": 9000 }, "push": { "w": 3, "depth": 9000 } }
+]
+`;
+    const after = text([', "reach": 0', ', "reach": 1', ', "reach": 1', ', "reach": 2', ', "reach": 2', '"reach": 2, ']);
+    const counts = { 'reach 0': 1, 'reach 1': 2, 'reach 2': 1, 'grab reach 2': 2 };
+    expect(json(text(['', '', '', '', '', '']))).toEqual({ text: after, counts: { ...counts, 'new or different': 6 } });
+    expect(json(after)).toEqual({ text: after, counts: { ...counts, 'new or different': 0 } });
+    // A wrong value gets the right one.
+    expect(json(text([', "reach": 1', ', "reach": 0', ', "reach": 1', ', "reach": 2', ', "reach": 0', '"reach": 2, '])))
+      .toEqual({ text: after, counts: { ...counts, 'new or different': 3 } });
+  });
+
+  it('stops at a value that it cannot change', () => {
+    expect(() => json('[{ "x": 1, "y": 2, "w": 3, "h": 4, "depth": 5, "depth": 6000 }]')).toThrow(/does not write exactly the key "reach"/);
+  });
+
+  it('reads the group of a move in a test file, also from a spread of a constant', () => {
+    const text = (values: readonly (number | undefined)[]): string => `
+const hyper = { group: 'hyper', cancels: [] } satisfies Partial<Move>;
+const part = { ...hyper, onlyFrom: 'link' } as const;
+const hit = ${box(3000, values[0])};
+function moves(): Move[] {
+  const hyper = { group: 'special' };
+  return [testMove({ ...hyper, hits: [testHit({ box: ${box(6000, values[1])} })] })];
+}
+const more = [
+  testMove({ ...part, id: 'a', hits: [testHit({ box: ${box(3000, values[2])} })] }),
+  testMove({ ...part, group: 'normal', hits: [testHit({ box: ${box(3000, values[3])} })] }),
+];
+`;
+    const after = text([0, 1, 2, 0]);
+    expect(code(text([]))).toEqual({ text: after, counts: { ...NONE, 'reach 0': 2, 'reach 1': 1, 'reach 2': 1, 'new or different': 4 } });
+    expect(code(after).text).toBe(after);
+  });
+
+  it('skips a box and a grab that the code of a test builds, and a box in a string or a comment', () => {
+    const text = `const a = { ...b, x: 1, y: 2, w: 3, h: 4, depth: 5 };
+const c = ${box('10 * d')};
+const e = { group: 'hyper', grab: { ...f, depthTmm: 5 } };
+const g = "${box(5)}"; // ${box(5)}
+`;
+    expect(code(text)).toEqual({ text, counts: NONE });
+  });
+});
+
 describe('a run of the script', () => {
   const before = `[\n  { "a": 1, "${KEY}": 5 },\n  { "${KEY}": 6, "b": 2 }\n]\n`;
   let dir = '';
@@ -94,6 +162,24 @@ describe('a run of the script', () => {
     expect(read('one.json')).toBe('[\n  { "a": 1 },\n  { "b": 2 }\n]\n');
     expect(read('two.json')).toBe('{ "a": 1 }\n');
     expect(runMode('walk', true, dir)).toEqual([`one.json: ${KEY} 0`, `two.json: ${KEY} 0`, 'walk: 0 of 2 files changed']);
+  });
+
+  it('changes the test helper and the test files only in the mode reach, and names a test file only when it has a box', () => {
+    const tests = join(dir, 'tests');
+    mkdirSync(join(tests, 'helpers'), { recursive: true });
+    const box = (value = ''): string => `f({ x: 1, y: 2, w: 3, h: 4, depth: 5000${value} });\n`;
+    writeFileSync(join(tests, 'helpers', 'bundle.ts'), box());
+    writeFileSync(join(tests, 'helpers', 'other.ts'), box());
+    writeFileSync(join(tests, 'a.test.ts'), box());
+    writeFileSync(join(tests, 'b.test.ts'), `const ${KEY} = 1;\n`);
+
+    expect(runMode('walk', true, dir, tests).at(-1)).toBe('walk: 1 of 2 files changed');
+    const lines = runMode('reach', true, dir, tests);
+    expect(lines.map((line) => line.split(':')[0])).toEqual(['one.json', 'two.json', join('helpers', 'bundle.ts'), 'a.test.ts', 'reach']);
+    expect(lines.at(-1)).toBe('reach: 2 of 5 files changed');
+    for (const file of ['helpers/bundle.ts', 'a.test.ts']) expect(read(`tests/${file}`)).toBe(box(', reach: 1'));
+    expect(read('tests/helpers/other.ts')).toBe(box());
+    expect(runMode('reach', true, dir, tests).at(-1)).toBe('reach: 0 of 5 files changed');
   });
 
   it('changes no file when one file fails', () => {

@@ -2,7 +2,7 @@
 // Core tests use it so they do not break when the content agent changes the real data.
 // Lead-owned. A task that needs a different move makes it in its own test with `testMove`.
 
-import type { ContentBundle, FighterDef, Hit, Move, Rules } from '../../src/content/schema.ts';
+import type { Box, ContentBundle, FighterDef, Hit, Move, Rules } from '../../src/content/schema.ts';
 import { makeContext, type StepContext } from '../../src/core/index.ts';
 
 export function testRules(): Rules {
@@ -37,15 +37,31 @@ export function testRules(): Rules {
 
 export function testHit(overrides: Partial<Hit> = {}): Hit {
   return {
-    fromFrame: 5, toFrame: 7, box: { x: 2000, y: 9000, w: 7000, h: 3000, depth: 3000 },
+    fromFrame: 5, toFrame: 7, box: { x: 2000, y: 9000, w: 7000, h: 3000, depth: 3000, reach: 0 },
     damage: 30, hitStun: 14, blockStun: 10, push: 150, launch: null, knockdown: false,
     ...overrides,
   };
 }
 
+/**
+ * Gives each box and the grab of a hyper the reach 2, by the rule of the mode `reach` of tools/planes-data.ts. Each other move
+ * stays. `testMove` does it for its own moves. A test that makes a hyper from another move calls it.
+ */
+export function hyperReach(m: Move): Move {
+  if (m.group !== 'hyper') return m;
+  const toEachPlane = (box: Box): Box => ({ ...box, reach: 2 });
+  return {
+    ...m,
+    hits: m.hits.map((h) => ({ ...h, box: toEachPlane(h.box) })),
+    projectile: m.projectile && { ...m.projectile, hit: { ...m.projectile.hit, box: toEachPlane(m.projectile.hit.box) } },
+    beam: m.beam && { ...m.beam, box: toEachPlane(m.beam.box) },
+    grab: m.grab && { ...m.grab, reach: 2 },
+  };
+}
+
 /** A light punch: startup 4, active 3 (frames 5 to 7), recovery 7. Change what the test needs. */
 export function testMove(overrides: Partial<Move> = {}): Move {
-  return {
+  return hyperReach({
     id: 't-jab', name: 'Test jab', type: 'strike', group: 'normal', strength: 'light', stance: 'ground',
     input: { motion: 'none', buttons: ['lp'] }, chainStep: 1,
     startup: 4, active: 3, recovery: 7, endsOnLanding: false, freezeTicks: 0, meterCost: 0,
@@ -58,7 +74,7 @@ export function testMove(overrides: Partial<Move> = {}): Move {
     ],
     projectile: null, beam: null, grab: null,
     ...overrides,
-  };
+  });
 }
 
 /** One move of each kind that the training room needs. */
@@ -77,18 +93,18 @@ export function testMoves(): Move[] {
     testMove({
       id: 't-upper', name: 'Test launcher', group: 'command', strength: 'heavy', input: { motion: 'forward', buttons: ['hp'] }, chainStep: null,
       startup: 8, active: 5, recovery: 22,
-      hits: [testHit({ fromFrame: 9, toFrame: 13, box: { x: 1000, y: 6000, w: 6000, h: 12000, depth: 3000 }, damage: 80, hitStun: 0, blockStun: 18, push: 0, launch: { vx: 80, vy: 1300 } })],
+      hits: [testHit({ fromFrame: 9, toFrame: 13, box: { x: 1000, y: 6000, w: 6000, h: 12000, depth: 3000, reach: 0 }, damage: 80, hitStun: 0, blockStun: 18, push: 0, launch: { vx: 80, vy: 1300 } })],
       cancels: [{ into: 'jump', on: ['hit'], fromFrame: 14, toFrame: 35 }],
     }),
     testMove({
       id: 't-air', name: 'Test air punch', stance: 'air', startup: 4, active: 6, recovery: 4, endsOnLanding: true,
-      hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 1000, y: 2000, w: 6000, h: 5000, depth: 3000 } })],
+      hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 1000, y: 2000, w: 6000, h: 5000, depth: 3000, reach: 0 } })],
       cancels: [{ into: 'chain', on: ['hit', 'guard'], fromFrame: 5, toFrame: 30 }],
     }),
     testMove({
       id: 't-air-heavy', name: 'Test air heavy', stance: 'air', strength: 'heavy', input: { motion: 'none', buttons: ['hp'] }, chainStep: 5,
       startup: 8, active: 6, recovery: 6, endsOnLanding: true,
-      hits: [testHit({ fromFrame: 9, toFrame: 14, box: { x: 1000, y: 0, w: 6000, h: 7000, depth: 3000 }, damage: 75, hitStun: 20, knockdown: true })],
+      hits: [testHit({ fromFrame: 9, toFrame: 14, box: { x: 1000, y: 0, w: 6000, h: 7000, depth: 3000, reach: 0 }, damage: 75, hitStun: 20, knockdown: true })],
       cancels: [],
     }),
     testMove({
@@ -97,7 +113,7 @@ export function testMoves(): Move[] {
       cancels: [{ into: 'hyper', on: ['hit', 'guard'], fromFrame: 13, toFrame: 21 }],
       projectile: {
         offset: { x: 6000, y: 10000 }, speed: 600, lifeTicks: 120, max: 1,
-        hit: { box: { x: -1500, y: -1500, w: 3000, h: 3000, depth: 3000 }, damage: 70, hitStun: 18, blockStun: 12, push: 200, launch: null, knockdown: false },
+        hit: { box: { x: -1500, y: -1500, w: 3000, h: 3000, depth: 3000, reach: 0 }, damage: 70, hitStun: 18, blockStun: 12, push: 200, launch: null, knockdown: false },
       },
     }),
     testMove({
@@ -113,13 +129,13 @@ export function testMoves(): Move[] {
     testMove({
       id: 't-spin', name: 'Test back spin', group: 'special', strength: 'special', input: { motion: 'qcb', buttons: ['lk'] }, chainStep: null,
       startup: 9, active: 6, recovery: 22,
-      hits: [testHit({ fromFrame: 10, toFrame: 15, box: { x: -8000, y: 6000, w: 16000, h: 4000, depth: 6000 }, damage: 80, hitStun: 20, push: 300 })],
+      hits: [testHit({ fromFrame: 10, toFrame: 15, box: { x: -8000, y: 6000, w: 16000, h: 4000, depth: 6000, reach: 1 }, damage: 80, hitStun: 20, push: 300 })],
       cancels: [],
     }),
     testMove({
       id: 't-rise', name: 'Test rising strike', group: 'special', strength: 'special', input: { motion: 'rise', buttons: ['hp'] }, chainStep: null,
       startup: 6, active: 10, recovery: 18, endsOnLanding: true,
-      hits: [testHit({ fromFrame: 7, toFrame: 16, box: { x: 0, y: 6000, w: 6000, h: 14000, depth: 3000 }, damage: 130, hitStun: 0, push: 0, launch: { vx: 200, vy: 1200 }, knockdown: true })],
+      hits: [testHit({ fromFrame: 7, toFrame: 16, box: { x: 0, y: 6000, w: 6000, h: 14000, depth: 3000, reach: 0 }, damage: 130, hitStun: 0, push: 0, launch: { vx: 200, vy: 1200 }, knockdown: true })],
       selfMotion: [{ fromFrame: 7, toFrame: 7, vx: 150, vy: 1250 }],
       safe: [{ fromFrame: 1, toFrame: 6, against: 'all' }],
       cancels: [],
@@ -133,7 +149,7 @@ export function testMoves(): Move[] {
       id: 't-beam', name: 'Test beam', type: 'beam', group: 'hyper', strength: 'hyper', input: { motion: 'qcf-qcf', buttons: ['lp'] }, chainStep: null,
       startup: 8, active: 50, recovery: 30, freezeTicks: 30, meterCost: 1000, hits: [], cancels: [],
       beam: {
-        box: { x: 5000, y: 8000, w: 60000, h: 5000, depth: 6000 }, hitEveryTicks: 3,
+        box: { x: 5000, y: 8000, w: 60000, h: 5000, depth: 6000, reach: 2 }, hitEveryTicks: 3,
         hit: { damage: 22, hitStun: 12, blockStun: 10, push: 60, launch: null, knockdown: false },
       },
     }),
@@ -240,14 +256,14 @@ export function rosterMoves(): Move[] {
     testMove({
       id: 'r-brace', name: 'Roster brace', group: 'command', strength: 'heavy', input: { motion: 'none', buttons: ['mp'] }, chainStep: null,
       startup: 14, active: 4, recovery: 20, cancels: [{ into: 'command', on: ['whiff', 'hit'], fromFrame: 5, toFrame: 38 }],
-      hits: [testHit({ fromFrame: 15, toFrame: 18, box: { x: 0, y: 6000, w: 12000, h: 6000, depth: 3000 }, damage: 90, hitStun: 22, push: 300 })],
+      hits: [testHit({ fromFrame: 15, toFrame: 18, box: { x: 0, y: 6000, w: 12000, h: 6000, depth: 3000, reach: 0 }, damage: 90, hitStun: 22, push: 300 })],
       armor: { fromFrame: 5, toFrame: 10, hits: 1, strengths: ['medium', 'heavy', 'special'] },
     }),
     // Move armor in the air.
     testMove({
       id: 'r-air-brace', name: 'Roster air brace', group: 'command', strength: 'heavy', stance: 'air', input: { motion: 'none', buttons: ['mp'] }, chainStep: null,
       startup: 14, active: 6, recovery: 6, endsOnLanding: true, cancels: [],
-      hits: [testHit({ fromFrame: 15, toFrame: 20, box: { x: 0, y: 0, w: 1000, h: 1000, depth: 1000 } })],
+      hits: [testHit({ fromFrame: 15, toFrame: 20, box: { x: 0, y: 0, w: 1000, h: 1000, depth: 1000, reach: 0 } })],
       armor: { fromFrame: 1, toFrame: 40, hits: 2, strengths: ['heavy'] },
     }),
     // A grab in the group "special".
@@ -284,7 +300,7 @@ export function rosterMoves(): Move[] {
       startup: 3, recovery: 44, freezeTicks: 30, meterCost: 1000, hits: [], cancels: [],
       armor: { fromFrame: 1, toFrame: 4, hits: 2, strengths: ['light', 'medium', 'heavy', 'special'] },
       grab: {
-        rangeTmm: 13000, depthTmm: 4500, height: { y: 0, h: 22000 }, targets: 'both', damage: 160, holdTicks: 60, attackerWaits: true,
+        rangeTmm: 13000, depthTmm: 4500, reach: 2, height: { y: 0, h: 22000 }, targets: 'both', damage: 160, holdTicks: 60, attackerWaits: true,
         pull: { ticks: 4, x: 5500, y: 0 }, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 }, slam: { vx: 0, speedDown: 1900, bounceSpeed: 900 },
       },
     }),
@@ -293,7 +309,7 @@ export function rosterMoves(): Move[] {
       ...special, id: 'r-ray', name: 'Roster ray', type: 'beam', input: { motion: 'qcf', buttons: ['hp'] }, startup: 10, active: 12, recovery: 24, hits: [],
       cancels: [{ into: 'hyper', on: ['hit', 'guard'], fromFrame: 11, toFrame: 30 }],
       beam: {
-        box: { x: 3000, y: 8000, w: 40000, h: 5000, depth: 3000 }, hitEveryTicks: 4,
+        box: { x: 3000, y: 8000, w: 40000, h: 5000, depth: 3000, reach: 0 }, hitEveryTicks: 4,
         hit: { damage: 20, hitStun: 16, blockStun: 12, push: 60, launch: null, knockdown: false },
       },
     }),
@@ -318,9 +334,9 @@ export function mobileMoves(): Move[] {
   const special = { group: 'special', strength: 'special', chainStep: null, hits: [], cancels: [] } satisfies Partial<Move>;
   const step = { ...special, type: 'self', startup: 8, active: 1, recovery: 10, safe: [{ fromFrame: 5, toFrame: 11, against: 'all' }] } satisfies Partial<Move>;
   const airNormal = { stance: 'air', strength: 'medium', startup: 4, active: 6, recovery: 5, endsOnLanding: true, airRecovery: 8 } as const;
-  const airBox = { x: 1000, y: 2000, w: 6000, h: 5000, depth: 3000 };
-  const shotHit = {
-    box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 30, hitStun: 14, blockStun: 10, push: 160, launch: null, knockdown: false,
+  const airBox: Box = { x: 1000, y: 2000, w: 6000, h: 5000, depth: 3000, reach: 0 };
+  const shotHit: NonNullable<Move['projectile']>['hit'] = {
+    box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000, reach: 0 }, damage: 30, hitStun: 14, blockStun: 10, push: 160, launch: null, knockdown: false,
   };
   return [
     // The warp: on the floor with a turn, up into the air, and in the air.
@@ -391,13 +407,13 @@ export function buffMoves(): Move[] {
       ...special, id: 'b-dart', name: 'Buff dart', type: 'projectile', input: { motion: 'qcb', buttons: ['mk'] }, startup: 6, active: 1, recovery: 4,
       projectile: {
         offset: { x: 4000, y: 10000 }, speed: 500, lifeTicks: 90, max: 1,
-        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 50, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000, reach: 0 }, damage: 50, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
       },
       buff: { on: 'hit', ticks: 90, damagePermille: 1200 },
     }),
     testMove({
       ...special, id: 'b-ray', name: 'Buff ray', type: 'beam', input: { motion: 'qcb', buttons: ['hk'] }, startup: 6, active: 12, recovery: 10,
-      beam: { box: { x: 3000, y: 8000, w: 30000, h: 5000, depth: 3000 }, hitEveryTicks: 4, hit: { damage: 50, hitStun: 16, blockStun: 12, push: 0, launch: null, knockdown: false } },
+      beam: { box: { x: 3000, y: 8000, w: 30000, h: 5000, depth: 3000, reach: 0 }, hitEveryTicks: 4, hit: { damage: 50, hitStun: 16, blockStun: 12, push: 0, launch: null, knockdown: false } },
       buff: { on: 'hit', ticks: 90, damagePermille: 1200 },
     }),
     // The buff starts with the hold, and its hold hits use it.
@@ -469,13 +485,13 @@ export function leechMoves(): Move[] {
       ...special, id: 'd-spit', name: 'Drain spit', type: 'projectile', input: { motion: 'qcf', buttons: ['mk'] }, startup: 6, active: 1, recovery: 4,
       projectile: {
         offset: { x: 4000, y: 10000 }, speed: 500, lifeTicks: 90, max: 1,
-        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 50, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000, reach: 0 }, damage: 50, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
       },
       drain: { healPermille: 200, meter: 70 },
     }),
     testMove({
       ...special, id: 'd-ray', name: 'Drain ray', type: 'beam', input: { motion: 'qcb', buttons: ['hk'] }, startup: 6, active: 12, recovery: 10,
-      beam: { box: { x: 3000, y: 8000, w: 30000, h: 5000, depth: 3000 }, hitEveryTicks: 4, hit: { damage: 50, hitStun: 16, blockStun: 12, push: 0, launch: null, knockdown: false } },
+      beam: { box: { x: 3000, y: 8000, w: 30000, h: 5000, depth: 3000, reach: 0 }, hitEveryTicks: 4, hit: { damage: 50, hitStun: 16, blockStun: 12, push: 0, launch: null, knockdown: false } },
       drain: { healPermille: 200, meter: 10 },
     }),
     // A grab with a hit for its connection and three hits in its hold.
@@ -491,7 +507,7 @@ export function leechMoves(): Move[] {
     // An air normal that drains.
     testMove({
       id: 'd-peck', name: 'Drain peck', stance: 'air', input: { motion: 'none', buttons: ['mp'] }, chainStep: 3, startup: 4, active: 6, recovery: 4,
-      endsOnLanding: true, cancels: [], hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 1000, y: 0, w: 6000, h: 7000, depth: 3000 }, damage: 50 })],
+      endsOnLanding: true, cancels: [], hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 1000, y: 0, w: 6000, h: 7000, depth: 3000, reach: 0 }, damage: 50 })],
       drain: { healPermille: 400 },
     }),
     // On hit, grab: the hold starts the borrow. One move for each slot.
@@ -520,7 +536,7 @@ export function lentMoves(): Move[] {
       cancels: [{ into: 'hyper', on: ['whiff', 'hit', 'guard'], fromFrame: 9, toFrame: 29 }],
       projectile: {
         offset: { x: 4000, y: 10000 }, speed: 500, lifeTicks: 90, max: 1,
-        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 60, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000, reach: 0 }, damage: 60, hitStun: 20, blockStun: 12, push: 100, launch: null, knockdown: false },
       },
     }),
     testMove({
@@ -568,7 +584,7 @@ export function circleMoves(): Move[] {
     }),
     testMove({
       ...special, id: 'c-air-whirl', name: 'Circle air whirl', stance: 'air', input: { motion: 'full', buttons: ['mk'] }, startup: 5, active: 6, recovery: 5,
-      endsOnLanding: true, hits: [testHit({ fromFrame: 6, toFrame: 11, box: { x: 0, y: 0, w: 6000, h: 6000, depth: 3000 } })],
+      endsOnLanding: true, hits: [testHit({ fromFrame: 6, toFrame: 11, box: { x: 0, y: 0, w: 6000, h: 6000, depth: 3000, reach: 0 } })],
     }),
     testMove({
       ...special, id: 'c-poke', name: 'Circle poke', input: { motion: 'qcf', buttons: ['mp'] }, startup: 6, active: 3, recovery: 12,
@@ -597,7 +613,7 @@ export function hyperMoves(): Move[] {
     testMove({ ...hyper, id: 'h-strike', name: 'Hyper strike', hyperKind: 'martial', input: { motion: 'qcf', buttons: ['lp', 'mp'] } }),
     testMove({
       ...hyper, id: 'h-grab', name: 'Hyper grab', hyperKind: 'grab', type: 'grab', input: { motion: 'qcf', buttons: ['lk', 'mk'] }, active: 1, hits: [],
-      grab: { rangeTmm: 9000, depthTmm: 3000, damage: 100, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 } },
+      grab: { rangeTmm: 9000, depthTmm: 3000, reach: 2, damage: 100, holdTicks: 20, attackerWaits: true, throw: { vx: 300, vy: 700 } },
     }),
     testMove({ ...hyper, id: 'h-strong', name: 'Hyper strong', input: { motion: 'qcf', buttons: ['hp', 'hk'] }, freezeTicks: 45, meterCost: 2000 }),
     testMove({ ...special, id: 'h-palm', name: 'Hyper palm', input: { motion: 'qcf', buttons: ['mp'] }, cancels: [] }),
@@ -626,7 +642,7 @@ export function contactMoves(): Move[] {
       input: { motion: 'qcf', buttons: ['lp', 'mp'] }, freezeTicks: 30, meterCost: 1000, startup: 8, active: 20, recovery: 30,
       hits: [testHit({ fromFrame: 9, toFrame: 28, damage: 50, hitStun: 30, blockStun: 22, push: 0, grabs: true })],
       selfMotion: [{ fromFrame: 9, toFrame: 28, vx: 1000, vy: 0 }],
-      grab: { damage: 0, holdTicks: 30, attackerWaits: true, holdHits: { count: 4, firstTick: 5, gapTicks: 5, damage: 40 }, throw: { vx: 500, vy: 1000 } },
+      grab: { reach: 2, damage: 0, holdTicks: 30, attackerWaits: true, holdHits: { count: 4, firstTick: 5, gapTicks: 5, damage: 40 }, throw: { vx: 500, vy: 1000 } },
     }),
     // The second window has the last active frame, so a guard of the first one must close it.
     testMove({
@@ -679,7 +695,7 @@ export function seriesMoves(): Move[] {
     testMove({
       ...hyper, ...ray, id: 's-ray', hyperKind: 'martial', type: 'beam', freezeTicks: 45, meterCost: 2000, startup: 8, active: 12, recovery: 1, hits: [],
       beam: {
-        box: { x: 3000, y: 6000, w: 40000, h: 5000, depth: 3000 }, hitEveryTicks: 3,
+        box: { x: 3000, y: 6000, w: 40000, h: 5000, depth: 3000, reach: 2 }, hitEveryTicks: 3,
         hit: { damage: 20, hitStun: 20, blockStun: 12, push: 0, launch: null, knockdown: false },
       },
       link: { to: 's-ray-2' },
@@ -690,7 +706,7 @@ export function seriesMoves(): Move[] {
       chainStep: null, cancels: [], startup: 6, active: 17, recovery: 10, hits: [],
       projectile: {
         offset: { x: 4000, y: 10000 }, speed: 600, lifeTicks: 60, max: 5, volley: { count: 5, gapTicks: 4 },
-        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000 }, damage: 20, hitStun: 20, blockStun: 12, push: 0, launch: null, knockdown: false },
+        hit: { box: { x: -1000, y: -1000, w: 2000, h: 2000, depth: 3000, reach: 0 }, damage: 20, hitStun: 20, blockStun: 12, push: 0, launch: null, knockdown: false },
       },
     }),
   ];

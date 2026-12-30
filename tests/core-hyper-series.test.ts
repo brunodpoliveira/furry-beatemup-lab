@@ -194,7 +194,7 @@ describe('rule 4: the link', () => {
 
   it.each([['a hit', ['lp']], ['a grab', ['lp', 'lk']]] as const)('%s on the fighter in part 1 ends the series', (_what, buttons) => {
     // The strike of the player is too short for the dummy.
-    const short = testHit({ fromFrame: 6, toFrame: 8, box: { x: 0, y: 6000, w: 500, h: 500, depth: 500 } });
+    const short = testHit({ fromFrame: 6, toFrame: 8, box: { ...move('s-chop').hits[0]!.box, x: 0, y: 6000, w: 500, h: 500, depth: 500 } });
     const sim = new Sim({ context: withMove('s-chop', { hits: [short] }), gap: NEAR }).start('s-chop').untilFrame('s-chop', 2);
     sim.hold(DUMMY, 0, 0, ...buttons);
     sim.finish();

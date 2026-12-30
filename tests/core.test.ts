@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Box } from '../src/content/schema.ts';
 import { testBundle, testContext } from './helpers/bundle.ts';
 import {
   chance, createGame, createRng, DUMMY, hashState, hurtBox, mulPermille, nextInt, nextU32, overlap, placeBox, PLAYER, snapshot,
@@ -128,14 +129,14 @@ describe('geometry', () => {
   });
 
   it('mirrors a box with the facing', () => {
-    const box = { x: 2000, y: 9000, w: 7000, h: 3000, depth: 3000 };
+    const box: Box = { x: 2000, y: 9000, w: 7000, h: 3000, depth: 3000, reach: 0 };
     const at = { x: 50000, y: 0, z: 15000 };
     expect(placeBox(box, at, 1, 1000)).toEqual({ x0: 52000, x1: 59000, y0: 9000, y1: 12000, z0: 12000, z1: 18000 });
     expect(placeBox(box, at, -1, 1000)).toEqual({ x0: 41000, x1: 48000, y0: 9000, y1: 12000, z0: 12000, z1: 18000 });
   });
 
   it('scales a box with the body type', () => {
-    const box = { x: 2000, y: 8000, w: 8000, h: 4000, depth: 2000 };
+    const box: Box = { x: 2000, y: 8000, w: 8000, h: 4000, depth: 2000, reach: 0 };
     expect(placeBox(box, { x: 0, y: 0, z: 0 }, 1, 750)).toEqual({ x0: 1500, x1: 7500, y0: 6000, y1: 9000, z0: -1500, z1: 1500 });
   });
 
@@ -144,10 +145,10 @@ describe('geometry', () => {
     const s = createGame({ seed: 1 }, ctx);
     const dummy = s.fighters[DUMMY]!;
     const body = hurtBox(dummy, ctx);
-    const near = placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, depth: 3000 }, dummy.pos, 1, 1000);
+    const near = placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, depth: 3000, reach: 0 }, dummy.pos, 1, 1000);
     expect(overlap(near, body)).toBe(true);
-    expect(overlap(placeBox({ x: -1000, y: 20000, w: 2000, h: 3000, depth: 3000 }, dummy.pos, 1, 1000), body)).toBe(false);
+    expect(overlap(placeBox({ x: -1000, y: 20000, w: 2000, h: 3000, depth: 3000, reach: 0 }, dummy.pos, 1, 1000), body)).toBe(false);
     const deep = { ...dummy.pos, z: dummy.pos.z + 6000 };
-    expect(overlap(placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, depth: 3000 }, deep, 1, 1000), body)).toBe(false);
+    expect(overlap(placeBox({ x: -1000, y: 9000, w: 2000, h: 3000, depth: 3000, reach: 0 }, deep, 1, 1000), body)).toBe(false);
   });
 });

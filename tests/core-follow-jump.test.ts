@@ -1,7 +1,7 @@
 // The follow jump does not pass its target (GDD, section 5). From `followJump.gapTmm` on, the fighter goes beside the target.
 // The first blocks use the small test bundle. The last block plays the auto combo of each style with the real content.
 import { describe, expect, it } from 'vitest';
-import type { Button, Move } from '../src/content/schema.ts';
+import type { Box, Button, Move } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, hashState, PLAYER, pushBox, step,
   type Command, type Facing, type FighterState, type GameEvent, type GameState, type Sign, type StepContext,
@@ -14,7 +14,7 @@ const LAUNCH_X = 300;
 const SIDES = [1, -1] as const;
 
 const airMove = (change: Partial<Move>): Move => testMove({ stance: 'air', chainStep: null, startup: 2, active: 2, recovery: 2, endsOnLanding: true, cancels: [], hits: [], ...change });
-const reach = { x: -2000, y: -9000, w: 12000, h: 30000, depth: 3000 };
+const reach: Box = { x: -2000, y: -9000, w: 12000, h: 30000, depth: 3000, reach: 0 };
 
 /** The launcher of the bundle with the x speed of the real launchers, and one air move for each thing that ends the rule. */
 const MOVES: Move[] = [

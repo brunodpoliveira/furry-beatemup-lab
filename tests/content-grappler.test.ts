@@ -193,7 +193,7 @@ describe('grappler: the tables of the design', () => {
       name: 'Heartwood crush', type: 'grab', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 3, active: 1, recovery: 44,
       freezeTicks: 30, meterCost: 1000, hyperKind: 'grab', input: { motion: 'qcf', buttons: ['lp', 'mp'] },
       armor: { fromFrame: 1, toFrame: 3, hits: 2, strengths: ['light', 'medium', 'heavy', 'special'] },
-      grab: { rangeTmm: 13000, depthTmm: 4500, targets: 'both', damage: 120, holdTicks: 60, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 } },
+      grab: { rangeTmm: 13000, depthTmm: 4500, reach: 2, targets: 'both', damage: 120, holdTicks: 60, holdHits: { count: 6, firstTick: 8, gapTicks: 8, damage: 40 } },
     });
     expect(m.armor!.toFrame).toBeLessThan(m.startup + m.active);
   });

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from '../src/content/check.ts';
-import { HYPER_KINDS, PLANE_BUTTONS, type ContentBundle, type FighterDef, type Move } from '../src/content/schema.ts';
+import { BoxSchema, GrabSchema, HYPER_KINDS, PLANE_BUTTONS, type Box, type ContentBundle, type FighterDef, type Move } from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
 import { runMode } from '../tools/planes-data.ts';
-import { testBundle, testFighter, testHit, testMove, testMoves, testRules } from './helpers/bundle.ts';
+import {
+  buffMoves, circleMoves, contactMoves, hyperMoves, hyperReach, leechMoves, lentMoves, mobileMoves, planMoves, rosterMoves, seriesMoves,
+  testBundle, testFighter, testHit, testMove, testMoves, testRules,
+} from './helpers/bundle.ts';
 
 function problemsOf(overrides: Partial<ContentBundle>): string[] {
   return checkContent({ ...testBundle(overrides) }).problems.map((p) => `${p.file}: ${p.message}`);
@@ -98,12 +101,55 @@ describe('content check', () => {
     const data: Record<(typeof HYPER_KINDS)[number], Partial<Move>> = { beam: {}, beatdown: rush, grab, martial: {} };
     const beam = testMoves().find((m) => m.id === 't-beam')!;
     for (const hyperKind of HYPER_KINDS) {
-      const second = { ...beam, id: 't-kind', input: { motion: 'qcf-qcf', buttons: ['lk'] }, ...data[hyperKind], hyperKind } satisfies Move;
+      const second = hyperReach({ ...beam, id: 't-kind', input: { motion: 'qcf-qcf', buttons: ['lk'] }, ...data[hyperKind], hyperKind });
       expect(problemsOf({ moves: [...testMoves(), second] }), hyperKind).toEqual([]);
     }
     expect(problemsOf({ moves: withMove('t-jab', { hyperKind: 'beam' }) })).toEqual(['moves.json: t-jab: only a hyper has a hyperKind']);
     const moves = testMoves().map((m) => (m.id === 't-beam' ? { ...m, hyperKind: 'boost' } : m));
     expect(checkContent({ ...testBundle(), moves }).problems[0]?.message).toMatch(/hyperKind/);
+  });
+
+  describe('the reach of a box and of a grab', () => {
+    const boxesOf = ({ hits, projectile, beam }: Move): Box[] =>
+      [...hits.map((h) => h.box), ...(projectile ? [projectile.hit.box] : []), ...(beam ? [beam.box] : [])];
+
+    it.each([
+      ['the content', () => loadAndCheckContent().bundle?.moves ?? []],
+      ['the test helper', () => [
+        ...testMoves(), ...planMoves(), ...rosterMoves(), ...mobileMoves(), ...buffMoves(), ...leechMoves(), ...lentMoves(), ...circleMoves(),
+        ...hyperMoves(), ...contactMoves(), ...seriesMoves(),
+      ]],
+    ])('has the values of the rule in %s: 2 for a hyper, and 1 for each other box with a depth of 5000 or more', (_name, movesOf) => {
+      const moves = movesOf();
+      const [hypers, others] = [moves.filter((m) => m.group === 'hyper'), moves.filter((m) => m.group !== 'hyper')];
+      for (const m of hypers) {
+        for (const box of boxesOf(m)) expect(box.reach, m.id).toBe(2);
+        if (m.grab) expect(m.grab.reach, m.id).toBe(2);
+      }
+      for (const m of others) {
+        for (const box of boxesOf(m)) expect(box.reach, m.id).toBe(box.depth >= 5000 ? 1 : 0);
+        if (m.grab) expect(m.grab, m.id).not.toHaveProperty('reach');
+      }
+      // Each case is there.
+      expect(hypers.flatMap(boxesOf).length).toBeGreaterThan(0);
+      expect(hypers.filter((m) => m.grab).length).toBeGreaterThan(0);
+      expect(new Set(others.flatMap(boxesOf).map((box) => box.reach))).toEqual(new Set([0, 1]));
+    });
+
+    it('is 0, 1 or 2. A box needs it, and a grab can have it', () => {
+      const { reach: _reach, ...box } = testHit().box;
+      const { grab } = testMoves().find((m) => m.id === 't-throw')!;
+      expect(BoxSchema.safeParse(box).success).toBe(false);
+      expect(GrabSchema.safeParse(grab).success).toBe(true);
+      for (const [reach, isRight] of [[0, true], [1, true], [2, true], [-1, false], [3, false], [0.5, false], ['1', false], [null, false]] as const) {
+        expect(BoxSchema.safeParse({ ...box, reach }).success, `a box with ${reach}`).toBe(isRight);
+        expect(GrabSchema.safeParse({ ...grab, reach }).success, `a grab with ${reach}`).toBe(isRight);
+      }
+    });
+
+    it('stays the same when the data script runs again', () => {
+      expect(runMode('reach', false).at(-1)).toMatch(/^reach: 0 of \d+ files to change$/);
+    });
   });
 
   it('refuses two moves of a style with the same input', () => {
