@@ -12,6 +12,9 @@ owns:
   - src/shell/hud.ts
   - src/shell/main.ts
   - src/shell/training-settings.ts
+  - src/drivers/roster.ts
+  - docs/CONTRACT.md
+  - docs/GDD.md
 depends: [0741-core-mass-body]
 merge: authorized
 timeout_min: 120
@@ -34,7 +37,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
 - The task `0741-core-mass-body` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0741-core-mass-body/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/reach.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`, `tests/*.test.ts`, `tests/golden/hashes.json`, `src/shell/hud.ts`, `src/shell/main.ts`, `src/shell/training-settings.ts`.
+The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/reach.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`, `tests/*.test.ts`, `tests/golden/hashes.json`, `src/shell/hud.ts`, `src/shell/main.ts`, `src/shell/training-settings.ts`, `src/drivers/roster.ts`, `docs/CONTRACT.md`, `docs/GDD.md`.
 
 The acceptance items, from the design text:
 
@@ -69,5 +72,6 @@ The acceptance items, from the design text:
 - The design text gives the keys `7` and `8` to the mass. Another design uses those two keys for the input mode and the speed. Use `Minus` and `Equal` in their place: `Minus` takes one point, and `Equal` adds one. The key line shows them as `-` and `=`.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 - The training keys `[` and `]` belong to the lane and the height of the dummy. `Minus` and `Equal` are free, and `RESERVED_KEYS` has them.
+- For this task only, the lead gives you the lead-only path `docs/CONTRACT.md`. From the report of `0741-core-mass-body`: `src/drivers/keys.ts` and `src/drivers/roster.ts` still read `bodyScalePermille`, so their plans do not see the step. Repair both. Then correct section 3 ("The mass") of `docs/CONTRACT.md` and section 7 ("The mass") of `docs/GDD.md`: they say that no rule of a fight reads the mass, and that is not true now.
 
 ## Open questions

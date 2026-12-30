@@ -9,6 +9,13 @@ owns:
   - tests/shell-move-list.test.ts
   - docs/ARCADE.md
   - tests/*.test.ts
+  - src/shell/arcade/screen-parts.ts
+  - src/shell/arcade/screens.ts
+  - src/shell/arcade/main.ts
+  - src/arcade/cabinet.ts
+  - src/arcade/types.ts
+  - src/arcade/data.ts
+  - content/arcade.json
 depends: [0738-shell-easy-special2, 0718-arcade-move-list]
 merge: authorized
 timeout_min: 120
@@ -32,7 +39,7 @@ Start:
 - The task `0738-shell-easy-special2` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0738-shell-easy-special2/` (the newest folder, `builder-report.md`).
 - The task `0718-arcade-move-list` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0718-arcade-move-list/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/arcade/moves-model.ts`, `src/shell/arcade/screen-model.ts`, `src/shell/move-list.ts`, `tests/shell-arcade*.test.ts`, `tests/shell-move-list.test.ts`, `docs/ARCADE.md`, `tests/*.test.ts`.
+The files of this task: `src/shell/arcade/moves-model.ts`, `src/shell/arcade/screen-model.ts`, `src/shell/move-list.ts`, `tests/shell-arcade*.test.ts`, `tests/shell-move-list.test.ts`, `docs/ARCADE.md`, `tests/*.test.ts`, `src/shell/arcade/screen-parts.ts`, `src/shell/arcade/screens.ts`, `src/shell/arcade/main.ts`, `src/arcade/cabinet.ts`, `src/arcade/types.ts`, `src/arcade/data.ts`, `content/arcade.json`.
 
 The acceptance items, from the design text:
 
@@ -71,5 +78,6 @@ The acceptance items, from the design text:
 - Facts of this task that can be stale: The move list of the cabinet is a file of the hands task 0718. Its design gives a name column of 16 letters and a row step of 9 dots. It says that the longest list has 14 rows with three hypers.
 - The lead moved this task before the theme tasks on 2026-12-29 (its old id was `0909`). The reason: with its three hypers, `feral` has 14 rows, and the gunslinger of the task `0762` has more. The list of now holds 14 rows. The theme switch is not in your `main` yet, so skip item 4. The task `0905-shell-theme-switch` proves it.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- One more item for the cabinet: the player must see why a hyper does not start. The training page has it since the task `0733-shell-hyper-cues`: on the event `meter_short`, its meter bar flashes for 20 ticks and a text says how many bars the hyper needs. Give the cabinet the same cue near its meter, with the words in `content/arcade.json`. Add a test and one picture, and look at it.
 
 ## Open questions

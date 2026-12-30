@@ -6,6 +6,8 @@ owns:
   - tests/core-mass-moves.test.ts
   - tests/*.test.ts
   - tests/golden/hashes.json
+  - src/content/check.ts
+  - tests/content.test.ts
 depends: [0740-core-mass-data]
 merge: authorized
 timeout_min: 120
@@ -26,7 +28,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `4`, and the sections before it give each rule and each table.
 - The task `0740-core-mass-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0740-core-mass-data/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/moves.ts`, `tests/core-mass-moves.test.ts` (new), `tests/*.test.ts`, `tests/golden/hashes.json`.
+The files of this task: `src/core/moves.ts`, `tests/core-mass-moves.test.ts` (new), `tests/*.test.ts`, `tests/golden/hashes.json`, `src/content/check.ts`, `tests/content.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -57,5 +59,7 @@ The acceptance items, from the design text:
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- The report of `0740-core-mass-data` asks for one rule: may a later part of a series have `mass` data? The lead decides no: only the first part of a series has `minStep` and `cost`, as with the meter. Add this line to the content check with a test, if `src/content/check.ts` is in your list `owns`.
+- For this task only, the lead gives you the lead-only path `src/content/check.ts`.
 
 ## Open questions
