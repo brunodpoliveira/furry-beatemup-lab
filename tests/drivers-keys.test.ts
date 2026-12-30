@@ -9,7 +9,7 @@ import {
   checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS, runScenario,
   trainingKeyCommand, type Driver, type KeyFrame, type SimResult,
 } from '../src/drivers/index.ts';
-import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
+import { inputFromKeys, KEYMAP, LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from './helpers/context.ts';
 import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
 
@@ -220,6 +220,29 @@ describe('the training keys', () => {
       expect(command).toEqual({ kind: 'set-input-mode', fighter: PLAYER, mode });
       state = step(state, command ? [command] : [], ctx).state;
       expect(state.fighters[PLAYER]?.inputMode).toBe(mode);
+    }
+  });
+
+  it('[ goes through the planes of the dummy, and ] goes through its heights', () => {
+    let state = createGame({ seed: 1 }, ctx);
+    const press = (code: string): Command | null => {
+      const command = trainingKeyCommand(code, new Set(), state);
+      state = step(state, command ? [command] : [], ctx).state;
+      return command;
+    };
+    for (const plane of ['front', 'back', 'follow', 'middle', 'front'] as const) {
+      expect(press('BracketLeft')).toEqual({ kind: 'set-dummy-plane', plane });
+      expect(state.training).toMatchObject({ dummyPlane: plane, dummyHeight: 'stand' });
+    }
+    for (const height of ['crouch', 'match', 'stand', 'crouch'] as const) {
+      expect(press('BracketRight')).toEqual({ kind: 'set-dummy-height', height });
+      expect(state.training).toMatchObject({ dummyPlane: 'front', dummyHeight: height });
+    }
+  });
+
+  it('[ and ] are no game key of a layout', () => {
+    for (const layout of Object.values(LAYOUTS)) {
+      for (const code of ['BracketLeft', 'BracketRight']) expect(layout).not.toHaveProperty(code);
     }
   });
 

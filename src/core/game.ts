@@ -73,7 +73,7 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
   player.inputMode = config.playerInputMode ?? 'manual';
   player.meter = clamp(config.playerMeter ?? 0, 0, bars * barPoints);
   return {
-    version: 15,
+    version: 16,
     seed: config.seed,
     tick: 0,
     rng: createRng(config.seed),
@@ -85,7 +85,10 @@ export function createGame(config: GameConfig, ctx: StepContext): GameState {
     beams: [],
     nextObjectId: 1,
     freeze: 0,
-    training: { dummyMode: 'stand', meterMode: 'normal', dummyPlace: 'center', comboEndedTick: -1 },
+    training: {
+      dummyMode: 'stand', dummyPlane: 'middle', dummyHeight: 'stand', dummyPlaneTicks: 0,
+      meterMode: 'normal', dummyPlace: 'center', comboEndedTick: -1,
+    },
   };
 }
 

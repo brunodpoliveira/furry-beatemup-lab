@@ -1,15 +1,20 @@
-// The training room: the start points, the reset, the dummy modes and the meter mode (GDD, section 9).
+// The training room: the start points, the reset, the settings of the dummy and the meter mode (GDD, section 9).
 // startPoint is lead-owned: createGame uses it.
 
+import type { Move } from '../content/schema.ts';
 import type { GameEvent } from './contracts/events.ts';
 import {
   BUTTON_ORDER, DUMMY, PLAYER,
-  type Command, type DummyPlace, type FighterState, type GameState, type StepContext, type Vec3,
+  type Command, type DummyPlace, type DummyPlane, type FighterState, type GameState, type StepContext, type Vec3,
 } from './contracts/types.ts';
 import { emit, reject } from './emit.ts';
 import { endFollow, startGroundJump } from './movement.ts';
-import { planeZ } from './planes.ts';
+import { currentMove } from './moves.ts';
+import { planeOf, planeZ } from './planes.ts';
 import { isFree, setStatus } from './status.ts';
+
+/** The names of the planes. The index is the number of the plane. */
+const PLANE_NAMES: readonly DummyPlane[] = ['back', 'middle', 'front'];
 
 type TrainingCommand = Exclude<Command, { kind: 'noop' } | { kind: 'input' }>;
 
@@ -22,18 +27,26 @@ export function startPoint(fighter: number, place: DummyPlace, ctx: StepContext)
   return { x: fighter === PLAYER ? dummyX - training.startGapTmm : dummyX, y: 0, z };
 }
 
-/** The commands of the training room: the reset, the dummy mode, the meter mode, the input mode and the fighter selection. */
+/** The commands of the training room: the reset, the settings of the dummy, the meter mode, the input mode and the fighter selection. */
 export function trainingCommand(state: GameState, command: TrainingCommand, ctx: StepContext, events: GameEvent[]): void {
   switch (command.kind) {
     case 'training-reset':
       return resetRoom(state, command.dummyPlace, ctx, events);
-    case 'set-dummy-mode': {
+    case 'set-dummy-mode':
       state.training.dummyMode = command.mode;
-      const dummy = state.fighters[DUMMY];
-      if (dummy?.control === 'dummy') dummy.input.held = { x: 0, z: 0, buttons: 0 };
+      releaseInput(state);
       emit(state, events, 'training_setting_changed', { setting: 'dummy-mode', value: command.mode });
       return;
-    }
+    case 'set-dummy-plane':
+      state.training.dummyPlane = command.plane;
+      state.training.dummyPlaneTicks = 0;
+      emit(state, events, 'training_setting_changed', { setting: 'dummy-plane', value: command.plane });
+      return;
+    case 'set-dummy-height':
+      state.training.dummyHeight = command.height;
+      releaseInput(state);
+      emit(state, events, 'training_setting_changed', { setting: 'dummy-height', value: command.height });
+      return;
     case 'set-meter-mode':
       state.training.meterMode = command.mode;
       emit(state, events, 'training_setting_changed', { setting: 'meter-mode', value: command.mode });
@@ -52,6 +65,12 @@ export function trainingCommand(state: GameState, command: TrainingCommand, ctx:
   }
 }
 
+/** The dummy holds nothing after a change of its mode or its height. On the same tick, `dummyAct` gives it the input of the new setting. */
+function releaseInput(state: GameState): void {
+  const dummy = state.fighters[DUMMY];
+  if (dummy?.control === 'dummy') dummy.input.held = { x: 0, z: 0, buttons: 0 };
+}
+
 /** Puts another fighter in this place, then starts the room again. The held input, the modes and the dummy place stay. */
 function selectFighter(state: GameState, index: number, fighterId: string, ctx: StepContext, events: GameEvent[]): void {
   const f = state.fighters[index];
@@ -66,7 +85,7 @@ function selectFighter(state: GameState, index: number, fighterId: string, ctx: 
   resetRoom(state, state.training.dummyPlace, ctx, events);
 }
 
-/** Each tick: the dummy resets after a combo, the meter fills again in the "refill" mode, and the dummy acts by its mode. */
+/** Each tick: the dummy resets after a combo, the meter fills again in the "refill" mode, and the dummy acts by its settings. */
 export function trainingTick(state: GameState, ctx: StepContext, events: GameEvent[]): void {
   const dummy = state.fighters[DUMMY];
   if (dummy?.control !== 'dummy') return;
@@ -74,15 +93,16 @@ export function trainingTick(state: GameState, ctx: StepContext, events: GameEve
   dummyAct(state, dummy, ctx, events);
 }
 
-/** Puts the whole room back: both fighters, the objects, the freeze and the meter. The dummy mode, the meter mode and the input modes stay. */
+/** Puts the whole room back: both fighters, the objects, the freeze and the meter. The settings of the dummy, the meter mode and the input modes stay. */
 function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events: GameEvent[]): void {
   state.training.dummyPlace = place;
   state.training.comboEndedTick = -1;
+  state.training.dummyPlaneTicks = 0;
   state.projectiles = [];
   state.beams = [];
   state.freeze = 0;
   for (const f of state.fighters) {
-    toStart(f, place, ctx);
+    toStart(state, f, place, ctx);
     f.facing = f.id === PLAYER ? 1 : -1;
     f.grounded = true;
     setStatus(state, f, 'neutral', 0, events);
@@ -120,11 +140,13 @@ function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events
   refillMeter(state, ctx, events);
 }
 
-/** The start point, speed 0 and full health. */
-function toStart(f: FighterState, place: DummyPlace, ctx: StepContext): void {
+/** The start point, speed 0 and full health. A dummy with a plane of its own starts there. */
+function toStart(state: GameState, f: FighterState, place: DummyPlace, ctx: StepContext): void {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
   f.pos = startPoint(f.id, place, ctx);
+  const plane = PLANE_NAMES.indexOf(state.training.dummyPlane);
+  if (f.control === 'dummy' && plane >= 0) f.pos.z = planeZ(plane, ctx);
   f.vel = { x: 0, y: 0, z: 0 };
   f.health = def.health;
 }
@@ -162,13 +184,15 @@ function resetAfterCombo(state: GameState, dummy: FighterState, ctx: StepContext
 function dummyAct(state: GameState, dummy: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const { dummyJumpGapTicks, resetTicks } = ctx.content.rules.training;
   const { dummyMode, comboEndedTick } = state.training;
+  const changesPlane = planeAct(state, dummy, ctx);
+  if (dummyMode !== 'jump') holdHeight(state, dummy, ctx);
   switch (dummyMode) {
     case 'stand':
-      // It holds nothing: `set-dummy-mode` cleared its input, and `step` refuses input commands for the dummy.
+      // It holds no button: `set-dummy-mode` cleared its input, and `step` refuses input commands for the dummy.
       return;
     case 'jump':
       // Nothing moves in a freeze, so no jump starts in it.
-      if (state.freeze === 0 && dummy.grounded && dummy.status === 'neutral' && dummy.statusTicks >= dummyJumpGapTicks) {
+      if (!changesPlane && state.freeze === 0 && dummy.grounded && dummy.status === 'neutral' && dummy.statusTicks >= dummyJumpGapTicks) {
         startGroundJump(state, dummy, ctx, events);
       }
       return;
@@ -177,6 +201,50 @@ function dummyAct(state: GameState, dummy: FighterState, ctx: StepContext, event
     case 'guard-after-first':
       return holdGuard(dummy, dummy.combo.hits > 0 || (comboEndedTick >= 0 && state.tick - comboEndedTick < resetTicks));
   }
+}
+
+/**
+ * The plane of the dummy: one press of a plane button when it must go to another plane and is free to start. True: it gave the press.
+ * movement.ts takes the press on this tick, so the change has the rules of each fighter. A way of two planes needs two changes.
+ */
+function planeAct(state: GameState, dummy: FighterState, ctx: StepContext): boolean {
+  const { training } = state;
+  const now = planeOf(dummy.pos.z, ctx);
+  let to = PLANE_NAMES.indexOf(training.dummyPlane);
+  if (training.dummyPlane === 'follow') {
+    const player = state.fighters[PLAYER];
+    to = player ? planeOf(player.pos.z, ctx) : now;
+    training.dummyPlaneTicks = to === now ? 0 : training.dummyPlaneTicks + 1;
+    // A dummy that is not free at this count starts when it is free, if the player is still on another plane.
+    if (training.dummyPlaneTicks < ctx.content.rules.training.followTicks) return false;
+  }
+  // A press in a freeze, a hit stop or a stun would wait in the buffer, so the dummy gives none there.
+  const isReady = state.freeze === 0 && dummy.hitStop === 0 && dummy.combo.hits === 0 && dummy.grounded && isFree(dummy);
+  if (to === now || !isReady) return false;
+  training.dummyPlaneTicks = 0;
+  const { stopTicks, presses } = dummy.input;
+  presses.push({ button: to < now ? 'plane-back' : 'plane-front', tick: state.tick, used: false, stopTicks });
+  return true;
+}
+
+/**
+ * The height of the dummy: it holds Down, or it does not. It also holds Down in a stun, so it is low on its first free tick, and a
+ * guard keeps its form. With `stand`, nothing writes the stick here: `set-dummy-height` cleared it.
+ */
+function holdHeight(state: GameState, dummy: FighterState, ctx: StepContext): void {
+  const { dummyHeight } = state.training;
+  if (dummyHeight === 'stand') return;
+  dummy.input.held.z = dummyHeight === 'crouch' || lowHitCanCome(state, dummy, ctx) ? 1 : 0;
+}
+
+/** True: an opponent plays a move with a low hit, or an object of an opponent with a low hit is in the room. */
+function lowHitCanCome(state: GameState, f: FighterState, ctx: StepContext): boolean {
+  const objectIsLow = (m: Move | undefined): boolean => m?.projectile?.hit.level === 'low' || m?.beam?.hit.level === 'low';
+  const plays = state.fighters.some((other) => {
+    const m = other === f ? undefined : currentMove(other, ctx);
+    return objectIsLow(m) || (m?.hits.some((h) => h.level === 'low') ?? false);
+  });
+  return plays || [...state.projectiles, ...state.beams].some((o) => o.owner !== f.id && objectIsLow(ctx.moveById.get(o.moveId)));
 }
 
 /** movement.ts reads the held button and gives the status `guard`. */

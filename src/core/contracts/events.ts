@@ -42,7 +42,7 @@ export const EVENT_NAMES = [
   'grab_connected',
   'grab_missed',
   'grab_ended',
-  // The planes, the guard levels and the shove. No rule emits them yet.
+  // The planes, the guard levels and the shove. No rule emits the last three yet.
   'plane_change_started',
   'plane_changed',
   'plane_change_ended',

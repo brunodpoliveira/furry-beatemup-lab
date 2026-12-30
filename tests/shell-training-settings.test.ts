@@ -133,6 +133,12 @@ describe('the room at the start', () => {
     expect(after.training.meterMode).toBe('refill');
   });
 
+  it('has the dummy on the middle plane, and it stands', () => {
+    for (const bot of [false, true]) {
+      for (const { training } of room(bot)) expect(training).toMatchObject({ dummyPlane: 'middle', dummyHeight: 'stand', dummyPlaneTicks: 0 });
+    }
+  });
+
   it('is the room of a scenario when the bot plays', () => {
     const plain = createGame({ seed: 1 }, ctx);
     const [before, after] = room(true);

@@ -569,9 +569,11 @@ describe('data shape: a beam in the group "special"', () => {
 
     const broken = new Sim();
     broken.dummy.pos.z += 8000; // The beam goes past the dummy.
+    broken.state.training.dummyPlane = 'front';
     broken.motion('qcf', 'hp');
     broken.untilEvent('beam_started');
     broken.dummy.pos.z = broken.f.pos.z;
+    broken.state.training.dummyPlane = 'middle';
     broken.ready('t-hook');
     broken.tick(2);
     expect(broken.one('beam_ended').detail.reason).toBe('owner_hit');

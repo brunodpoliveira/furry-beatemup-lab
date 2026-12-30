@@ -29,7 +29,7 @@ export function testRules(): Rules {
       armor: { cub: [], normal: [], large: ['light', 'medium'] },
     },
     meter: { barPoints: 1000, bars: 3, gain: { light: 30, medium: 50, heavy: 70, special: 80, hyper: 0 }, guardGainPermille: 500 },
-    training: { resetTicks: 60, startGapTmm: 20000, wallGapTmm: 8000, dummyJumpGapTicks: 20 },
+    training: { resetTicks: 60, startGapTmm: 20000, wallGapTmm: 8000, dummyJumpGapTicks: 20, followTicks: 45 },
     bodyScalePermille: { cub: 750, normal: 1000, large: 1250 },
     crouch: { minHeightTmm: 7000 },
   };

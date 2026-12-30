@@ -204,12 +204,14 @@ describe('a strike', () => {
     });
     const sim = new Sim({ context: withMoves(long) });
     sim.dummy.pos.z = 2500; // Out of the way until the landing.
+    sim.state.training.dummyPlane = 'back';
     sim.press('jump');
     sim.tick(30);
     sim.press('mk');
     sim.untilEvent('landed');
     expect(sim.f.move?.frame).toBeLessThan(40);
     sim.dummy.pos.z = sim.f.pos.z;
+    sim.state.training.dummyPlane = 'middle'; // The plane of the player, so the dummy stays in the box.
     sim.tick(18); // The landing tick played the first of the 20 recovery frames.
     expect(sim.f.move).not.toBeNull();
     expect(sim.all('hit')).toEqual([]);

@@ -9,7 +9,7 @@
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
   BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, planeOf, PLAYER,
-  type Command, type DummyMode, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
+  type Command, type DummyHeight, type DummyMode, type DummyPlane, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
   type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
 import { inputCommand, inputFromKeys, KEYMAP, type StickKey } from '../shell/input.ts';
@@ -85,6 +85,14 @@ const DUMMY_MODE_KEYS: Readonly<Record<string, DummyMode>> = {
   Digit1: 'stand', Digit2: 'jump', Digit3: 'guard-all', Digit4: 'guard-after-first',
 };
 
+/** The values of the two dummy settings that have one key each, in the order of the key. After the last one, the first one comes again. */
+const DUMMY_PLANES: readonly DummyPlane[] = ['middle', 'front', 'back', 'follow'];
+const DUMMY_HEIGHTS: readonly DummyHeight[] = ['stand', 'crouch', 'match'];
+
+function nextOf<T>(list: readonly T[], now: T): T {
+  return must(list[(list.indexOf(now) + 1) % list.length], 'the next value of a setting');
+}
+
 /** The command of a training key, or null for another key. The page and the driver both use it. `keys` are the keys that are down. */
 export function trainingKeyCommand(code: string, keys: ReadonlySet<string>, state: GameState): Command | null {
   if (code === 'KeyR') return { kind: 'training-reset', dummyPlace: keys.has('ShiftLeft') ? 'wall' : 'center' };
@@ -93,6 +101,8 @@ export function trainingKeyCommand(code: string, keys: ReadonlySet<string>, stat
     const player = state.fighters[PLAYER];
     return player ? { kind: 'set-input-mode', fighter: PLAYER, mode: player.inputMode === 'easy' ? 'manual' : 'easy' } : null;
   }
+  if (code === 'BracketLeft') return { kind: 'set-dummy-plane', plane: nextOf(DUMMY_PLANES, state.training.dummyPlane) };
+  if (code === 'BracketRight') return { kind: 'set-dummy-height', height: nextOf(DUMMY_HEIGHTS, state.training.dummyHeight) };
   const mode = DUMMY_MODE_KEYS[code];
   return mode ? { kind: 'set-dummy-mode', mode } : null;
 }
