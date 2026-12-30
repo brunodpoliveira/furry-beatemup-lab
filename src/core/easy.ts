@@ -6,7 +6,8 @@ import type { Button, EasyPart, EasySlot, Move } from '../content/schema.ts';
 import { ATTACK_BUTTONS, type FighterState, type GameState, type InputState, type StepContext } from './contracts/types.ts';
 import { freshPresses } from './input.ts';
 
-const CHORDS = ['special', 'hyper'] as const;
+/** The chords in their order: when the presses fit two of them, the first one whose move can start gives the move. */
+const CHORDS = ['hyper', 'special', 'special2'] as const;
 
 /** One way to give the input of a move. `easy` is the chord, or `auto` for a step of the auto list, or null for the manual input. */
 export interface InputWay {
@@ -14,7 +15,11 @@ export interface InputWay {
   readonly easy: (typeof CHORDS)[number] | 'auto' | null;
 }
 
-const NO_WAYS: ReadonlyMap<string, InputWay> = new Map();
+/** The move that a chord names now, and the input that starts it. */
+export interface EasyWay {
+  readonly id: string;
+  readonly way: InputWay;
+}
 
 /** The easy table of the style for the stance of now. Undefined: the fighter has no easy input. */
 function easyPart(f: FighterState, ctx: StepContext): EasyPart | undefined {
@@ -36,30 +41,29 @@ function stickAtPress(f: FighterState, buttons: readonly Button[]): Pick<InputSt
   return (press && history.findLast((s) => s.tick <= press.tick)) ?? held;
 }
 
-/** The easy inputs that the fighter has now, by the id of the move: one for each chord at most. The caller checks the presses. */
-export function easyWays(f: FighterState, ctx: StepContext): ReadonlyMap<string, InputWay> {
+/** The easy inputs that the fighter has now, in the order of the chords: one for each chord at most. The caller checks the presses. */
+export function easyWays(f: FighterState, ctx: StepContext): readonly EasyWay[] {
   const part = easyPart(f, ctx);
-  if (!part) return NO_WAYS;
-  const ways = new Map<string, InputWay>();
-  for (const easy of CHORDS) {
+  if (!part) return [];
+  return CHORDS.flatMap((easy) => {
     const buttons = ctx.content.rules.easy[easy];
-    const id = part[easy][slotOf(stickAtPress(f, buttons))] ?? part[easy].neutral;
-    if (id !== undefined) ways.set(id, { input: { motion: 'none', buttons: [...buttons] }, easy });
-  }
-  return ways;
+    const id = part[easy]?.[slotOf(stickAtPress(f, buttons))] ?? part[easy]?.neutral;
+    return id === undefined ? [] : [{ id, way: { input: { motion: 'none', buttons: [...buttons] }, easy } }];
+  });
 }
 
 /**
- * The chord buttons that wait for the other button of their chord. While a move plays, a press of a chord button starts no normal,
+ * The chord buttons that wait for the other button of a chord. While a move plays, a press of a chord button starts no normal,
  * no command move and no auto step before it is `multiPressTicks` ticks old. The age counts each tick, also a tick of a hit stop.
- * A button does not wait when the table names no move for its chord in the stance of now: the other button would start nothing.
+ * A button of two chords waits when one of them has a move. A button does not wait when the table names no move for its chords in
+ * the stance of now: the other button would start nothing.
  */
 export function waitingButtons(state: GameState, f: FighterState, ctx: StepContext): readonly Button[] {
   const part = f.status === 'move' ? easyPart(f, ctx) : undefined;
   if (!part) return [];
   const { easy, input } = ctx.content.rules;
   // A map with an entry has the slot `neutral` (rule 4 of the content check).
-  return CHORDS.filter((chord) => part[chord].neutral !== undefined).flatMap((chord) => easy[chord]).filter((button) => {
+  return CHORDS.filter((chord) => part[chord]?.neutral !== undefined).flatMap((chord) => easy[chord]).filter((button) => {
     const fresh = f.input.presses.filter((p) => !p.used && p.button === button);
     return fresh.length > 0 && fresh.every((p) => state.tick - p.tick < input.multiPressTicks);
   });

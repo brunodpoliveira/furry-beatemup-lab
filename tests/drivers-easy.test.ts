@@ -76,6 +76,50 @@ describe('the easy driver', () => {
   });
 });
 
+describe('the third chord, in a copy with an easy table in one style only', () => {
+  // The family of the slot `down` moves from `special` to `special2`. The other slots of `special2` are empty.
+  const { id, easy } = tables[0]!;
+  const { down: entry, ...special } = easy.ground.special;
+  const moved = withTable(id, () => ({ ...easy, ground: { ...easy.ground, special, special2: { neutral: entry } } }));
+  const copy = { ...moved, styles: moved.styles.map((s) => (s.id === id ? s : { ...s, easy: undefined })) };
+  const run = runScenario(scenario, 1, { ctx: makeContext(copy) });
+  const mask = content.rules.easy.special2.reduce((m, b) => m | (1 << BUTTON_ORDER.indexOf(b)), 0);
+  const name = (slot: string, moveId = entry): string => `${id}: ground.special2.${slot}: ${moveId} did not start with easy "special2"`;
+
+  it('the bot presses MP with MK in each slot, and each press starts the move', () => {
+    const presses = run.inputs.flatMap(({ tick, command: c }) => (c.kind === 'input' && c.fighter === PLAYER && c.buttons === mask ? [{ tick, x: c.x, z: c.z }] : []));
+    // The slot `up` has two cases: on the tick of the stick, and 3 ticks after it.
+    const slots = presses.map(({ x, z }) => (x !== 0 ? 'side' : z < 0 ? 'up' : z > 0 ? 'down' : 'neutral')).sort();
+    expect(slots).toEqual(['down', 'neutral', 'side', 'up', 'up']);
+    const starts = run.events.filter((e) => e.name === 'move_started' && e.detail.easy === 'special2');
+    expect(starts.map((e) => e.time)).toEqual(presses.map((p) => p.tick));
+    expect(new Set(starts.map((e) => e.detail.moveId))).toEqual(new Set([entry]));
+  });
+
+  it('the check passes', () => {
+    expect(checkEasy(run, copy)).toEqual([]);
+  });
+
+  it('the check finds a start with no key `easy`, and a start with the key of another chord', () => {
+    const missing = [name('neutral'), name('side'), `${name('up')}, 0 ticks after Up`, `${name('up')}, 3 ticks after Up`, name('down')];
+    for (const key of [undefined, 'special']) {
+      const events = run.events.map((e) => (e.detail.easy === 'special2' ? { ...e, detail: { ...e.detail, easy: key } } : e));
+      expect(checkEasy({ ...run, events }, copy), `${key}`).toEqual(missing);
+    }
+  });
+
+  it('the check finds an entry of a slot that did not start', () => {
+    const changed = { ...copy, styles: copy.styles.map((s) => (s.id === id && s.easy
+      ? { ...s, easy: { ...s.easy, ground: { ...s.easy.ground, special2: { neutral: entry, side: OTHER } } } } : s)) };
+    expect(checkEasy(run, changed)).toEqual([name('side', OTHER)]);
+  });
+
+  it('the bot does not press the chord for a style with no entry', () => {
+    expect(tables.filter((t) => t.easy.ground.special2 ?? t.easy.air.special2)).toEqual([]);
+    expect(first.inputs.some(({ command: c }) => c.kind === 'input' && (c.buttons & mask) === mask)).toBe(false);
+  });
+});
+
 describe('the check of the easy scenario', () => {
   it.each(tables)('$id: finds each entry of the table that did not start', ({ id, easy }) => {
     for (const stance of STANCES) {

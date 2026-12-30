@@ -90,7 +90,7 @@ function startAutoStep(
  * `short` is the first move before it that could start with more meter.
  */
 function findStart(state: GameState, f: FighterState, fresh: readonly Button[], ctx: StepContext): { next?: Choice; short?: Choice } {
-  const easy = easyWays(f, ctx);
+  const easy = easyStarts(state, f, fresh, ctx);
   const waiting = waitingButtons(state, f, ctx);
   let short: Choice | undefined;
   for (const move of ctx.movesByStyle.get(f.styleId) ?? []) {
@@ -103,6 +103,21 @@ function findStart(state: GameState, f: FighterState, fresh: readonly Button[], 
     }
   }
   return short ? { short } : {};
+}
+
+/**
+ * The easy inputs that can start their move now, by the id of the move. The first chord whose move can start and has its meter wins,
+ * so no chord after it is here. A hyper with too little meter is here too, because `meter_short` tells about it.
+ */
+function easyStarts(state: GameState, f: FighterState, fresh: readonly Button[], ctx: StepContext): ReadonlyMap<string, InputWay> {
+  const starts = new Map<string, InputWay>();
+  for (const { id, way } of easyWays(f, ctx)) {
+    const move = ctx.moveById.get(id);
+    if (!move || !canStart(state, f, move, way, fresh, ctx)) continue;
+    starts.set(id, way);
+    if (canPay(f, move, ctx)) break;
+  }
+  return starts;
 }
 
 /** True: the fighter has the meter for the move that the input of `m` starts now. */
