@@ -6,12 +6,12 @@ import { STRENGTHS, type Button, type Strength } from '../src/content/schema.ts'
 import {
   bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, planeZ, step, type GameEvent, type GameState,
 } from '../src/core/index.ts';
-import { beamLook, CHURCH_MOVES, shotLook, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
+import { beamLook, CHURCH_MOVES, CRASH_LOOKS, HOLD_LOOKS, shotLook, STRIKE_LOOKS, type Tones } from '../src/shell/anim/shot-looks.ts';
 import {
   createEffects, createPainter, drawOrder, dustOf, EFFECT_TICKS, effectAge, effectParts, effectsOf, followChange, type Effect,
 } from '../src/shell/effects.ts';
 import { CAMERA_FOV, createFeel, feelCues, type FeelCue } from '../src/shell/feel.ts';
-import { beamParts } from '../src/shell/look/beam.ts';
+import { beamParts, hasBurst } from '../src/shell/look/beam.ts';
 import {
   DUST_TONES, FX_TICKS, FX_WHITE, fxParts, fxSize, GUARD_TONES, SPARK_SIZES, SPARK_TONES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
   type FxCue, type FxKind, type FxPart, type StyleFx,
@@ -140,8 +140,20 @@ const STYLES: readonly StyleFx[] = [
   { kind: 'guard_failed', level: 'low' }, { kind: 'guard_failed', level: 'over' },
   // The lowest and the highest hit box of a beam that a body does not draw.
   ...[0.4, 1.2].map((h) => ({ kind: 'beam_started', dir: 1, tones: beamLook('nine-tail-flare').tones, h }) as const),
+  // The larger freeze, and the objects of the hypers.
+  { kind: 'freeze_started', big: true },
+  ...(['crash', 'shock'] as const).map((kind) => ({ kind, tones: tonesIn(CRASH_LOOKS['summit-collapse-2']), w: 4, h: 1 })),
+  { kind: 'flock', tones: tonesIn(HOLD_LOOKS['moonless-hour']) },
 ];
+function tonesIn(look: { readonly tones: Tones } | undefined): Tones {
+  if (!look) throw new Error('no look');
+  return look.tones;
+}
 const nameOf = (fx: StyleFx): string => JSON.stringify(fx);
+/** The core of an effect. Most of them have a white one. The objects of the hypers have a light core in the tones of their row. */
+const coreOf = (fx: StyleFx): number => (fx.kind === 'crash' || fx.kind === 'shock' || fx.kind === 'flock' ? fx.tones.core ?? FX_WHITE : FX_WHITE);
+/** These stand still between their first and their last drawings, because the picture of a hyper has few changes to spare (rule L17). */
+const STILL: ReadonlySet<StyleFx['kind']> = new Set(['beam_started', 'shock'] as const);
 
 describe('the drawings of the other effects', () => {
   it('has a row for each kind', () => {
@@ -155,20 +167,21 @@ describe('the drawings of the other effects', () => {
         const parts = styleParts(fx, age);
         expect(parts.length, `${nameOf(fx)} ${age}`).toBeGreaterThan(0);
         expect(styleParts(fx, age + 1)).toEqual(parts);
-        expect(styleParts(fx, age + 2), `${nameOf(fx)} ${age}`).not.toEqual(parts);
+        if (!STILL.has(fx.kind) || age >= life - 4) expect(styleParts(fx, age + 2), `${nameOf(fx)} ${age}`).not.toEqual(parts);
       }
       expect(styleParts(fx, -1)).toEqual([]);
       expect(styleParts(fx, life)).toEqual([]);
     }
   });
 
-  it('has a white core over a light tone over a strong tone in each drawing', () => {
+  it('has a light core over a light tone over a strong tone in each drawing. The core is white, but not in an object of a hyper', () => {
     for (const fx of STYLES) {
+      const tone = coreOf(fx);
       for (let age = 0; age < STYLE_TICKS[fx.kind]; age += 2) {
         const parts = styleParts(fx, age);
         // Two parts with one outline and one place are bands of one shape.
         const bandsOf = (p: FxPart): FxPart[] => parts.filter((q) => q.outline === p.outline && q.x === p.x && q.y === p.y && q.turn === p.turn);
-        const cores = parts.filter((p) => p.color === FX_WHITE && bandsOf(p).length === 3);
+        const cores = parts.filter((p) => p.color === tone && bandsOf(p).length === 3);
         if (fx.kind !== 'launched') expect(cores.length, `${nameOf(fx)} ${age}`).toBeGreaterThan(0);
         for (const core of cores) {
           const row = bandsOf(core).sort((a, b) => a.layer - b.layer);
@@ -176,15 +189,15 @@ describe('the drawings of the other effects', () => {
           expect(area(core)).toBeLessThan(area(row[1] ?? core));
           expect(area(row[1] ?? core)).toBeLessThan(area(row[0] ?? core));
         }
-        expect(parts.some((p) => p.color === FX_WHITE)).toBe(true);
+        expect(parts.some((p) => p.color === tone)).toBe(true);
       }
     }
   });
 
-  it('ends small. Only the pool before a warp stays open, and the next effect closes it from the same size', () => {
+  it('ends small. The larger freeze goes away with the rays, so it keeps its needles. Only the pool before a warp stays open, and the next effect closes it from the same size', () => {
     for (const fx of STYLES) {
       const sizes = Array.from({ length: STYLE_TICKS[fx.kind] }, (_, age) => allArea(styleParts(fx, age)));
-      if (fx.kind !== 'warp_sink') expect(sizes.at(-1), nameOf(fx)).toBeLessThan(0.12 * Math.max(...sizes));
+      if (fx.kind !== 'warp_sink' && !(fx.kind === 'freeze_started' && fx.big)) expect(sizes.at(-1), nameOf(fx)).toBeLessThan(0.12 * Math.max(...sizes));
     }
     for (const inAir of [false, true]) {
       const pool = (parts: readonly FxPart[]): number => Math.max(...parts.map(area));
@@ -302,7 +315,8 @@ describe('the size and the side of a spark', () => {
 });
 
 describe('the start of a beam', () => {
-  const beams = ctx.content.moves.filter((m) => m.beam);
+  /** The beams with a burst. The others, and the next parts of a chain, have none (`shell-hyper-looks.test.ts`). */
+  const beams = ctx.content.moves.filter((m) => m.beam && hasBurst(beamLook(m.id)) && m.onlyFrom !== 'link');
   /** A room where the target is so near that it stands behind the near side of the beam. `near` is that side, in metres. */
   function room(facing: 1 | -1, moveId: string): { state: GameState; near: number } {
     const state = game();
@@ -355,10 +369,15 @@ describe('the start of a beam', () => {
   });
 
   it.each([1, -1] as const)('keeps the star of a beam hit on a near target before the attacker, for the facing %i', (facing) => {
-    const id = 'nine-tail-flare';
+    const id = 'lumen-lance-m';
     const { state, near } = room(facing, id);
     const at = (moveId: string, s = state): number => (effectsOf([blow('hit', moveId)], s, new Map(), ctx)[0]?.at.x ?? 0) / 10000;
-    expect((at(id) - near) * facing).toBeCloseTo(SPARK_SIZES.hyper.radius);
+    expect((at(id) - near) * facing).toBeCloseTo(SPARK_SIZES.special.radius);
+    // The star of a beam hyper is smaller, so its place is nearer.
+    const hyper = room(facing, 'nine-tail-flare');
+    const [star] = effectsOf([blow('hit', 'nine-tail-flare')], hyper.state, new Map(), ctx);
+    expect(star?.size).toBeLessThan(1);
+    expect((at('nine-tail-flare', hyper.state) - hyper.near) * facing).toBeCloseTo(SPARK_SIZES.hyper.radius * (star?.size ?? 0));
     // A strike keeps its place, and so does a beam on a far target.
     expect((at('jab') - near) * facing).toBeLessThan(0);
     const [, dummy] = state.fighters;
@@ -525,7 +544,8 @@ describe('the flash limit (rule L17)', () => {
       const [start] = pictures('prism-flood', 4, 'hit');
       const beam = beamParts(beamLook('prism-flood'), { length: 4, height: 1.2 }, 59);
       const burst = (start ?? []).slice(beam.length).filter((p) => p.plane === 'near');
-      expect(burst).toHaveLength(3);
+      // The prism has a rim, so its burst has 4 bands.
+      expect(burst).toHaveLength(4);
       expect(Math.max(...burst.map(drawOrder))).toBeLessThan(Math.min(...beam.map(drawOrder)));
     });
   });
@@ -800,6 +820,9 @@ describe('the drawn effects', () => {
     [mine('launched', { vx: 0, vy: 900 })], [mine('knocked_down')],
     [mine('beam_started', { id: 1, moveId: 'nine-tail-flare' })], [mine('freeze_started', { moveId: 'nine-tail-flare', ticks: 30 })],
     [mine('plane_change_started', { from: 1, to: 2 })],
+    [mine('freeze_started', { moveId: 'moonless-hour', ticks: 45 })],
+    [mine('move_active', { moveId: 'summit-collapse-2', frame: 1 })],
+    [event('grab_connected', { attacker: PLAYER, target: DUMMY, moveId: 'moonless-hour', hide: false, holdTicks: 66 })],
     ...['low', 'over'].map((level) => [event('guard_failed', { attacker: PLAYER, target: DUMMY, moveId: 'shin-kick', level })]),
   ];
 
@@ -832,7 +855,8 @@ describe('the drawn effects', () => {
       effects.draw(state.tick + life);
       expect(scene.children).toEqual([]);
     }
-    expect([...seen].sort()).toEqual(Object.keys(EFFECT_TICKS).sort());
+    // The shock comes from a later hit window and not from an event. `shell-hyper-looks.test.ts` draws it in a played hyper.
+    expect([...seen, 'shock'].sort()).toEqual(Object.keys(EFFECT_TICKS).sort());
   });
 
   it('lays the parts on the floor flat, and keeps the parts behind a body before the wall', () => {

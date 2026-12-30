@@ -1,0 +1,420 @@
+// The looks of the hypers: the shape of each beam, the objects of a hyper, the marks in a series, and the flash limit of the whole picture.
+// The whole picture comes from the real page parts: the core plays the hyper, and `view.ts` and `effects.ts` draw it with no graphics card.
+
+import * as THREE from 'three';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Move } from '../src/content/schema.ts';
+import {
+  bodyScale, createGame, DUMMY, hurtBox, placeBox, PLAYER, step, type GameEvent, type GameState,
+} from '../src/core/index.ts';
+import { BEAM_LOOKS, beamLook, CRASH_LOOKS, HOLD_LOOKS, SHOT_LOOKS, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
+import {
+  createEffects, effectAge, effectParts, effectsOf, followHold, framesOf, laterWindows, type Effect, type Frames,
+} from '../src/shell/effects.ts';
+import { CAMERA_FOV, createFeel } from '../src/shell/feel.ts';
+import { beamParts } from '../src/shell/look/beam.ts';
+import { FLOCK_END_TICKS, STYLE_TICKS, styleParts, type FxPart } from '../src/shell/look/fx-shapes.ts';
+import { hyperPattern, hyperTone } from '../src/shell/look/hyper-back.ts';
+import { createView } from '../src/shell/view.ts';
+import { loadContext } from './helpers/context.ts';
+import { corners, flashPart, SMALL_PART } from './helpers/flash-limit.ts';
+
+const ctx = loadContext();
+const hypers = ctx.content.moves.filter((m) => m.group === 'hyper');
+const heads = hypers.filter((m) => m.onlyFrom !== 'link');
+function moveOf(id: string): Move {
+  const move = ctx.moveById.get(id);
+  if (!move) throw new Error(`no move ${id}`);
+  return move;
+}
+
+interface Tick {
+  readonly state: GameState;
+  readonly events: readonly GameEvent[];
+}
+
+/** Plays a hyper from its real input, with the dummy at a distance in metres. It ends some ticks after the end of the hyper. */
+function play(id: string, metres: number, most = 330): { first: GameState; ticks: Tick[] } {
+  const move = moveOf(id);
+  const fighter = ctx.content.fighters.find((f) => ctx.styleById.get(f.styleId)?.moves.includes(id));
+  if (!fighter) throw new Error(`no fighter for ${id}`);
+  const first = createGame({ seed: 1, playerFighter: fighter.id, playerMeter: 3000 }, ctx);
+  const [player, dummy] = first.fighters;
+  if (!player || !dummy) throw new Error('no fighters');
+  dummy.pos.x = player.pos.x + player.facing * Math.round(metres * 10000);
+  const bits = move.input.buttons.reduce((mask, b) => mask | (1 << ['lp', 'mp', 'hp', 'lk', 'mk', 'hk'].indexOf(b)), 0);
+  const inputs = new Map([[0, [0, 1, 0]], [3, [1, 1, 0]], [6, [1, 0, 0]], [9, [1, 0, bits]], [11, [0, 0, 0]]] as const);
+  const ticks: Tick[] = [];
+  let state = first;
+  let after = 0;
+  for (let i = 0; i < most && after < 30; i++) {
+    const input = inputs.get(i as 0);
+    const [x, z, buttons] = input ?? [0, 0, 0];
+    const result = step(state, input ? [{ kind: 'input', fighter: PLAYER, x, z, buttons }] : [], ctx);
+    state = result.state;
+    ticks.push({ state, events: result.events });
+    if (i > 12 && !state.fighters[PLAYER]?.move) after++;
+  }
+  if (!ticks.some((t) => t.events.some((e) => e.name === 'move_started' && e.detail.moveId === id))) throw new Error(`${id} did not start`);
+  return { first, ticks };
+}
+
+/** Each effect of a played hyper, with the tick after which it came. The feel cues are those of the page. */
+function effectsIn({ first, ticks }: { first: GameState; ticks: readonly Tick[] }): Effect[] {
+  const feel = createFeel(ctx, first);
+  let frames: Frames = new Map();
+  return ticks.flatMap(({ state, events }) => {
+    const all = [...effectsOf(events, state, new Map(), ctx, feel.note(events, state)), ...laterWindows(state, frames, ctx)];
+    frames = framesOf(state);
+    return all;
+  });
+}
+
+function extent(parts: readonly FxPart[]): { x0: number; x1: number; y0: number; y1: number } {
+  const points = parts.flatMap(corners);
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+
+describe('the look of each hyper', () => {
+  it('has a row for each hyper of the type beam and for each beam part, and no two hypers have one look', () => {
+    const beams = hypers.filter((m) => m.type === 'beam');
+    expect(beams.length).toBeGreaterThanOrEqual(10);
+    expect(beams.filter((m) => !BEAM_LOOKS[m.id])).toEqual([]);
+    const own = beams.filter((m) => m.onlyFrom !== 'link').map((m) => JSON.stringify(beamLook(m.id)));
+    expect(new Set(own).size).toBe(own.length);
+    // Only the two rays of the design share a shape, and the prism has one more band.
+    const shapes = beams.filter((m) => m.onlyFrom !== 'link').map((m) => beamLook(m.id).shape);
+    expect([...shapes].sort()).toEqual(['breath', 'howl', 'none', 'ray', 'ray', 'ring', 'scan', 'storm', 'wave']);
+    for (const id of ['raster-sweep-2', 'raster-sweep-3']) expect(beamLook(id)).toBe(beamLook('raster-sweep'));
+  });
+
+  it('has a row for the volley, for the wells, for each hit window of the crash and for the flock', () => {
+    expect(SHOT_LOOKS['owl-light-volley']?.shape).toBe('dart');
+    expect(STRIKE_LOOKS['five-wells']).toMatchObject({ shape: 'column', goo: true });
+    for (const [id, look] of Object.entries(CRASH_LOOKS)) expect(look?.windows, id).toHaveLength(moveOf(id).hits.length);
+    expect(CRASH_LOOKS['summit-collapse-2']?.windows).toEqual(['crash', 'shock']);
+    for (const id of Object.keys(HOLD_LOOKS)) expect(moveOf(id).grab?.holdTicks, id).toBeGreaterThan(0);
+    expect(Object.keys(HOLD_LOOKS)).toEqual(['moonless-hour']);
+  });
+});
+
+describe('the shapes of the beams', () => {
+  const beams = hypers.filter((m) => m.beam && beamLook(m.id).shape !== 'ray');
+  /** The size of the beam of a move, as the view gives it. */
+  const sizeOf = (m: Move): { length: number; height: number; body: number; life: number } => {
+    const box = m.beam?.box ?? { x: 0, w: 0, h: 0 };
+    return { length: box.w / 10000, height: box.h / 10000, body: -box.x / 10000, life: m.active };
+  };
+
+  it('changes on each second tick for the whole life, and stays near its hit box', () => {
+    for (const m of beams) {
+      const size = sizeOf(m);
+      const look = beamLook(m.id);
+      const last = Math.ceil(m.active / 2) * 2;
+      for (let left = 2; left <= last; left += 2) {
+        const parts = beamParts(look, size, left);
+        expect(parts.length, m.id).toBeGreaterThan(0);
+        expect(beamParts(look, size, left - 1), m.id).toEqual(parts);
+        if (left < last) expect(beamParts(look, size, left + 2), `${m.id} ${left}`).not.toEqual(parts);
+        const { x0, x1, y0, y1 } = extent(parts);
+        // Only the ring and the ball go round the attacker.
+        if (look.shape !== 'ring' && look.shape !== 'none') expect(x0, `${m.id} ${left}`).toBeGreaterThanOrEqual(-0.02);
+        expect(x1, m.id).toBeLessThanOrEqual(size.length + 0.2);
+        if (look.shape !== 'none') expect(Math.max(-y0, y1), m.id).toBeLessThan(0.8 * size.height);
+      }
+    }
+  });
+
+  it('has a light core and the tones of its row', () => {
+    for (const m of beams) {
+      const { core = 0xffffff, light, strong } = beamLook(m.id).tones;
+      expect(new Set(beamParts(beamLook(m.id), sizeOf(m), 20).map((p) => p.color)), m.id).toEqual(new Set([core, light, strong]));
+    }
+  });
+
+  it('keeps the middle of the ring open, and the ring is behind the bodies', () => {
+    const ring = moveOf('flashover-ring');
+    const size = sizeOf(ring);
+    for (let left = 2; left <= ring.active - 8; left += 2) {
+      const parts = beamParts(beamLook(ring.id), size, left);
+      expect(parts.every((p) => p.plane === 'behind')).toBe(true);
+      for (const [x, y] of parts.flatMap(corners)) expect(Math.hypot((x - size.body) / 3, y / (0.62 * size.height)), `${left}`).toBeGreaterThan(0.6);
+    }
+    // The wall cuts the far side of the box, and the ring stays round the attacker.
+    const cut = extent(beamParts(beamLook(ring.id), { ...size, length: 4 }, 10));
+    expect((cut.x0 + cut.x1) / 2).toBeCloseTo(3, 1);
+  });
+
+  it('draws a burst at the start of the wave and of the storm only: a burst hides the start of the other shapes', () => {
+    for (const { id } of beams) {
+      const state = createGame({ seed: 1 }, ctx);
+      const effects = effectsOf([{ time: 0, name: 'beam_started', detail: { id: 1, owner: PLAYER, moveId: id } }], state, new Map(), ctx);
+      expect(effects.length, id).toBe(id === 'high-tide' || id === 'six-line-squall' ? 1 : 0);
+    }
+  });
+});
+
+describe('the objects of a hyper', () => {
+  it('brings up five wells from near to far, each one in its hit box and one time', () => {
+    const { first, ticks } = play('five-wells', 0.7);
+    const wells = effectsIn({ first, ticks }).filter((e) => e.kind === 'strike');
+    const { hits } = moveOf('five-wells');
+    expect(wells).toHaveLength(hits.length);
+    const player = first.fighters[PLAYER];
+    if (!player) throw new Error('no player');
+    wells.forEach((well, i) => {
+      const hit = hits[i];
+      const at = ticks.find((t) => t.state.tick === well.bornTick)?.state.fighters[PLAYER];
+      if (!hit || !at) throw new Error('no hit');
+      expect(at.move?.frame).toBe(hit.fromFrame);
+      const box = placeBox(hit.box, at.pos, at.facing, bodyScale(at, ctx), ctx);
+      expect(well.at.x).toBeCloseTo((box.x0 + box.x1) / 2);
+      expect(well.box).toEqual({ w: box.x1 - box.x0, h: box.y1 - box.y0 });
+      expect(well.bornTick).toBeGreaterThan(wells[i - 1]?.bornTick ?? 0);
+    });
+    // The hits hold the frame of the slime, so a hit stop came between two wells.
+    expect((wells[1]?.bornTick ?? 0) - (wells[0]?.bornTick ?? 0)).toBeGreaterThan(5);
+  });
+
+  it('breaks the floor at the landing of the crash, and then the ring goes out to both ends of its hit box', () => {
+    const effects = effectsIn(play('summit-collapse', 0.6));
+    const breaks = effects.filter((e) => e.kind === 'crash' || e.kind === 'shock');
+    expect(breaks.map((e) => e.kind)).toEqual(['crash', 'shock']);
+    const shock = breaks[1];
+    if (!shock?.box) throw new Error('no shock');
+    const wide = shock.box.w / 10000;
+    const ends = Array.from({ length: STYLE_TICKS.shock }, (_, age) => extent(effectParts(shock, age).filter((p) => p.plane === 'near')));
+    const most = Math.max(...ends.map((e) => e.x1));
+    expect(most).toBeGreaterThan(0.9 * (wide / 2));
+    expect(most).toBeLessThan(1.05 * (wide / 2));
+    // The outline of a stone is not a mirror, so the two sides differ by some centimetres.
+    for (const { x0, x1 } of ends) expect(Math.abs(x0 + x1)).toBeLessThan(0.1);
+  });
+
+  it('turns the flock round the held target for the whole hold, and the room stays bright', () => {
+    const { first, ticks } = play('moonless-hour', 1.2);
+    const [flock, ...others] = effectsIn({ first, ticks }).filter((e) => e.kind === 'flock');
+    if (!flock) throw new Error('no flock');
+    expect(others).toEqual([]);
+    const { holdTicks = 0 } = moveOf('moonless-hour').grab ?? {};
+    let now = flock;
+    let held = 0;
+    for (const { state } of ticks.filter((t) => t.state.tick > flock.bornTick)) {
+      now = followHold(now, state);
+      const target = state.fighters[DUMMY];
+      if (target?.status !== 'thrown') continue;
+      held++;
+      expect(now.at).toEqual(target.pos);
+      expect(effectAge(now, state.tick)).not.toBeNull();
+      // The pattern of the hyper is there, with its light tones, as for each other hyper.
+      expect(hyperPattern(state, ctx).kind).toBe('lines');
+    }
+    expect(held).toBeGreaterThanOrEqual(holdTicks - 1);
+    // The flock is a small part of the picture, and it does not make the room dark.
+    const picture = pictureHeight() ** 2 * (4 / 3);
+    for (let age = 0; age < STYLE_TICKS.flock; age += 2) {
+      const moths = effectParts(flock, age).filter((p) => p.layer === 1);
+      const area = moths.reduce((sum, p) => sum + Math.abs(p.scaleX * p.scaleY) * 1.3, 0);
+      expect(area / picture).toBeLessThan(0.05);
+    }
+  });
+
+  it('opens the flock at once when the hold ends early', () => {
+    const state = createGame({ seed: 1 }, ctx);
+    const target = state.fighters[DUMMY];
+    if (!target) throw new Error('no target');
+    Object.assign(target, { status: 'thrown', ticksLeft: 66 });
+    state.tick = 200;
+    const [flock] = effectsOf([{ time: 199, name: 'grab_connected', detail: { attacker: PLAYER, target: DUMMY, moveId: 'moonless-hour', hide: false, holdTicks: 66 } }], state, new Map(), ctx);
+    if (!flock) throw new Error('no flock');
+    state.tick = 210;
+    // Something stopped the hold for 4 ticks.
+    target.ticksLeft = 60;
+    const held = followHold(flock, state);
+    expect(held.bornTick).toBe(204);
+    target.status = 'hitstun';
+    const open = followHold(held, state);
+    expect(state.tick - open.bornTick).toBe(66);
+    expect(open.ticks).toBe(66 + FLOCK_END_TICKS);
+    expect(followHold(open, { ...state, tick: 212 }).bornTick).toBe(open.bornTick);
+  });
+});
+
+describe('the freeze of a hyper', () => {
+  const freeze = (ticks: number): Effect => {
+    const [effect] = effectsOf([{ time: 0, name: 'freeze_started', detail: { fighter: PLAYER, moveId: 'nine-tail-flare', ticks } }], createGame({ seed: 1 }, ctx), new Map(), ctx);
+    if (!effect) throw new Error('no effect');
+    return effect;
+  };
+  const reach = (parts: readonly FxPart[]): number => Math.max(...parts.flatMap(corners).map(([x, y]) => Math.hypot(x, y)));
+
+  it('has the effect of now for 30 ticks, and a larger one for 45 ticks', () => {
+    const [small, large] = [freeze(30), freeze(45)];
+    for (let age = 0; age < 32; age++) expect(effectParts(small, age)).toEqual(styleParts({ kind: 'freeze_started' }, age));
+    expect(effectAge(small, small.bornTick + 30)).toBeNull();
+    expect(effectAge(large, large.bornTick + 44)).not.toBeNull();
+    expect(effectAge(large, large.bornTick + 45)).toBeNull();
+    for (const age of [0, 10, 20]) expect(reach(effectParts(large, age))).toBeGreaterThan(1.35 * reach(effectParts(small, age)));
+    expect(new Set(heads.map((m) => m.freezeTicks))).toEqual(new Set([30, 45]));
+  });
+});
+
+describe('the marks in a series', () => {
+  it('draws the mark of each hit in a hold small, and away from the two bodies', () => {
+    for (const id of ['bramble-frenzy', 'longest-night', 'moonless-hour']) {
+      const { first, ticks } = play(id, 1.2);
+      const feel = createFeel(ctx, first);
+      let seen = 0;
+      for (const { state, events } of ticks) {
+        const cues = feel.note(events, state);
+        const holds = events.filter((e) => e.name === 'hit' && e.detail.hold === true);
+        if (holds.length === 0) continue;
+        const [mark] = effectsOf(events, state, new Map(), ctx, cues).filter((e) => e.kind === 'hit');
+        const [player, dummy] = state.fighters;
+        if (!mark || !player || !dummy) throw new Error('no mark');
+        seen++;
+        expect(mark.size).toBeLessThanOrEqual(0.5);
+        const body = hurtBox(dummy, ctx);
+        const away = mark.at.x > body.x1 ? mark.at.x - body.x1 : body.x0 - mark.at.x;
+        expect(away, id).toBeGreaterThan(0);
+        // The mark is on the side of the target that is away from the attacker.
+        if (player.pos.x !== dummy.pos.x) expect(Math.sign(mark.at.x - dummy.pos.x), id).toBe(Math.sign(dummy.pos.x - player.pos.x));
+      }
+      expect(seen, id).toBe(moveOf(id).grab?.holdHits?.count);
+    }
+  });
+
+  it('keeps the full mark for a single blow, and draws a small one for each hit of a series, of a beam and of a hold', () => {
+    const state = createGame({ seed: 1 }, ctx);
+    const sizeOf = (moveId: string, hold = false): number => {
+      const detail = { attacker: PLAYER, target: DUMMY, moveId, damage: 20, hitStop: 9, ...(hold ? { hold } : {}) };
+      return effectsOf([{ time: 0, name: 'hit', detail }], state, new Map(), ctx)[0]?.size ?? 0;
+    };
+    for (const id of ['roundhouse', 'lumen-lance-m', 'longest-night']) expect(sizeOf(id), id).toBe(1);
+    const series = ['nine-tail-flare', 'caldera-vent', 'thornball-tumble', 'thornball-tumble-2', 'flashover-ring', 'raster-sweep', 'fang-ladder', 'five-wells'];
+    for (const id of [...series, 'owl-light-volley']) expect(sizeOf(id), id).toBe(0.42);
+    expect(sizeOf('longest-night', true)).toBe(0.42);
+  });
+});
+
+/** The height of the picture at the fighters in metres, at the start of a fight. */
+function pictureHeight(): number {
+  const { eye, look } = createFeel(ctx, createGame({ seed: 1 }, ctx)).camera();
+  return 2 * Math.hypot(eye.x - look.x, eye.y - look.y, eye.z - look.z) * Math.tan((CAMERA_FOV * Math.PI) / 360);
+}
+
+describe('the whole picture of a hyper (rule L17)', () => {
+  beforeAll(() => {
+    const pen = { measureText: () => ({ width: 40 }), strokeText: () => undefined, fillText: () => undefined };
+    vi.stubGlobal('window', { location: { search: '?greybox=1' }, devicePixelRatio: 1, __fb: { errors: [] } });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pen }) });
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const height = pictureHeight();
+  const half = height / 2;
+  const edge = (height * 2) / 3;
+  const GRID = 0.1;
+  const rect = (x0: number, x1: number, y0: number, y1: number, color: number, layer: number): FxPart => ({
+    outline: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], color, layer, x: 0, y: 0, z: 0, plane: 'floor', turn: 0, scaleX: 1, scaleY: 1,
+  });
+  /** The order of the pattern: before each effect. The order of the frame: after each one, because it is not in the picture. */
+  const [BACK, FRAME] = [-90, 900];
+
+  /**
+   * One list of flat parts for each tick, in metres from the middle of the picture: the pattern or the stage, the beams, the shots and the
+   * effects. As in the other tests of the flash limit, the camera stands still, so the numbers are those of the looks and not of the shake
+   * and of the follow of the camera (`feel.ts`).
+   */
+  function pictures(id: string, metres: number, stage: number): FxPart[][] {
+    const { first, ticks } = play(id, metres);
+    let parts: FxPart[] = [];
+    const corner = new THREE.Vector3();
+    const render = (scene: THREE.Scene, camera: THREE.Camera): void => {
+      parts = [];
+      scene.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      scene.traverseVisible((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+        const { material } = mesh;
+        if (mesh.name === 'hyper back') {
+          const { isRays, tick, facing, center, tones } = (material as THREE.ShaderMaterial).uniforms as Record<string, { value: unknown }>;
+          const kind = isRays?.value ? 'rays' : 'lines';
+          const colors = (tones?.value as THREE.Vector3[]).map((v) => new THREE.Color().setRGB(v.x, v.y, v.z, THREE.LinearSRGBColorSpace).getHex(THREE.LinearSRGBColorSpace));
+          for (let y = -2.6; y < half; y += GRID) {
+            if (y < -half) continue;
+            let from = -edge;
+            let last = -1;
+            for (let x = -edge; x <= edge + GRID; x += GRID) {
+              const tone = x > edge ? -1 : hyperTone(kind, { x: x / half, y: y / half }, tick?.value as number, center?.value as THREE.Vector2, facing?.value as 1);
+              if (tone === last) continue;
+              if (last >= 0) parts.push(rect(from - GRID / 2, x - GRID / 2, y - GRID / 2, y + GRID / 2, colors[last] ?? 0, BACK));
+              [from, last] = [x, tone];
+            }
+          }
+          return;
+        }
+        // Only the painter uses paints with no blending.
+        if (!(material instanceof THREE.MeshBasicMaterial) || material.blending !== THREE.NoBlending) return;
+        const points = mesh.geometry.getAttribute('position');
+        const outline = Array.from({ length: points.count }, (_, i) => {
+          corner.fromBufferAttribute(points as THREE.BufferAttribute, i).applyMatrix4(mesh.matrixWorld).project(camera);
+          return [corner.x * edge, corner.y * half] as const;
+        });
+        parts.push({ ...rect(0, 0, 0, 0, material.color.getHex(), (mesh.renderOrder - 2) / 0.05), outline });
+      });
+      if (!scene.children.some((o) => o.name === 'hyper back' && o.visible)) parts.unshift(rect(-edge - 1, edge + 1, -half, half, stage, BACK));
+      parts.push(rect(-edge - 1, edge + 1, half, 9, 0, FRAME), rect(-edge - 1, edge + 1, -9, -half, 0, FRAME));
+    };
+    const canvas = { style: {} } as HTMLCanvasElement;
+    const view = createView(canvas, ctx, { boxes: false, renderer: { render, setSize: () => undefined } });
+    view.resize(1024, 768);
+    const feel = createFeel(ctx, first);
+    const still = feel.camera();
+    const effects = createEffects(view.scene, ctx);
+    return ticks.map(({ state, events }) => {
+      effects.note(events, state, feel.note(events, state));
+      effects.draw(state.tick);
+      view.draw(state, { camera: () => still, body: feel.body });
+      return parts;
+    });
+  }
+
+  /** The hypers with a look in this file: each beam, and each hyper with an object. The other strikes and grabs have only their marks. */
+  const LOOKS = heads.filter((m) => m.type === 'beam').map((m) => m.id).concat('five-wells', 'summit-collapse', 'moonless-hour', 'owl-light-volley');
+
+  it.each(LOOKS)('changes less than 2.8 percent of the picture between light and dark more than 3 times in one second: %s', (id) => {
+    // The dark room, and a pale stage. The stage shows for one second before the hyper, so the start of the picture is no change.
+    const flickers = [0x1a1a1a, 0xcccccc].map((stage) => {
+      const before = Array.from({ length: 60 }, () => [rect(-edge - 1, edge + 1, -half, half, stage, BACK)]);
+      return Number((100 * flashPart([...before, ...pictures(id, 1.2, stage)], { height, from: -edge, to: edge, perSecond: 60 })).toFixed(2));
+    });
+    expect(Math.max(...flickers), `${flickers.join(' ')} percent`).toBeLessThan(100 * SMALL_PART);
+  });
+
+  it('keeps the middle of the rays at one place of the picture for the whole freeze, also when the camera moves', () => {
+    const { first, ticks } = play('nine-tail-flare', 1.2);
+    const centers = new Set<string>();
+    const render = (scene: THREE.Scene): void => {
+      const back = scene.children.find((o) => o.name === 'hyper back' && o.visible) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined;
+      if (!back?.material.uniforms.isRays?.value) return;
+      const { x, y } = back.material.uniforms.center?.value as THREE.Vector2;
+      centers.add(`${x} ${y}`);
+    };
+    const view = createView({ style: {} } as HTMLCanvasElement, ctx, { boxes: false, renderer: { render, setSize: () => undefined } });
+    view.resize(1024, 768);
+    const feel = createFeel(ctx, first);
+    const eyes = new Set<number>();
+    for (const { state, events } of ticks) {
+      feel.note(events, state);
+      if (hyperPattern(state, ctx).kind === 'rays') eyes.add(feel.camera().eye.x);
+      view.draw(state, feel);
+    }
+    expect(eyes.size).toBeGreaterThan(1);
+    expect(centers.size).toBe(1);
+  });
+});

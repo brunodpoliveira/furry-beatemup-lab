@@ -212,11 +212,15 @@ function createHyperBack(): HyperBack {
   return {
     object,
     show(kind, tick, hue, facing, center, aspect) {
+      // The rays keep the place that the fighter has in the picture when the freeze starts. The camera still moves a little in the freeze,
+      // and rays that go with it change a large part of the picture between light and dark (rule L17).
+      const goesOn = object.visible && uniforms.isRays.value && kind === 'rays' && drawingTick(kind, tick) >= uniforms.tick.value;
+      if (!goesOn) uniforms.center.value.set(center.x * aspect, center.y);
+      object.visible = true;
       uniforms.isRays.value = kind === 'rays';
       uniforms.tick.value = drawingTick(kind, tick);
       uniforms.facing.value = facing;
       uniforms.aspect.value = aspect;
-      uniforms.center.value.set(center.x * aspect, center.y);
       if (hue === shownFor) return;
       shownFor = hue;
       patternTones(hue).forEach(({ r, g, b }, i) => tones[i]?.set(r, g, b));
@@ -479,8 +483,10 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   function drawBack(state: GameState, pattern: HyperPattern): void {
     const f = pattern.kind === 'none' ? undefined : state.fighters[pattern.fighter];
     room.object.visible = f === undefined;
-    hyperBack.object.visible = f !== undefined;
-    if (!f || pattern.kind === 'none') return;
+    if (!f || pattern.kind === 'none') {
+      hyperBack.object.visible = false;
+      return;
+    }
     const box = hurtBox(f, ctx);
     camera.updateMatrixWorld();
     const center = new THREE.Vector3(f.pos.x * M, ((box.y0 + box.y1) / 2) * M, f.pos.z * M).project(camera);
@@ -591,7 +597,9 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const end = owner.facing === 1 ? Math.min(box.x1, ctx.content.rules.room.lengthTmm) : Math.max(box.x0, 0);
       beam.position.set(start * M, ((box.y0 + box.y1) / 2) * M, owner.pos.z * M);
       beam.scale.x = owner.facing;
-      paint(beam, beamParts(beamLook(b.moveId), { length: (end - start) * owner.facing * M, height: (box.y1 - box.y0) * M }, b.ticksLeft));
+      paint(beam, beamParts(beamLook(b.moveId), {
+        length: (end - start) * owner.facing * M, height: (box.y1 - box.y0) * M, body: (owner.pos.x - start) * owner.facing * M, life: move.active,
+      }, b.ticksLeft), -beam.position.z);
       hit.push(hitBox(move.beam.box, move.beam.hit, owner.pos, owner.facing, bodyScale(owner, ctx), ctx));
     }
 

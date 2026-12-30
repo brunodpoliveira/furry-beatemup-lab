@@ -157,10 +157,11 @@ export const HYPER_BACK = {
     /**
      * The ticks that each tone stays at one point: deep, strong, light, pale. The sum is one round, and a row then starts again.
      * A short pale part breaks rule L17: the disc of the rays, a light line, a pale line and a dark one then come in one second.
+     * The round is slow, because a beam and the marks of its hits also change the picture. A fast round leaves no changes for them.
      */
-    ticks: [32, 22, 8, 34],
+    ticks: [120, 84, 24, 132],
     /** The length of one round along the stage, from the slowest row to the fastest one. */
-    length: [6, 12],
+    length: [12, 26],
     /** One row of this many has no light. */
     quiet: 4,
     seed: 7,

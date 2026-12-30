@@ -154,7 +154,7 @@ describe('the looks of the shots', () => {
   });
 
   it('names only strikes with a hit box in the table of the strikes', () => {
-    expect(Object.keys(STRIKE_LOOKS)).toEqual(['beacon-pillar-l', 'beacon-pillar-m', 'beacon-pillar-h']);
+    expect(Object.keys(STRIKE_LOOKS)).toEqual(['beacon-pillar-l', 'beacon-pillar-m', 'beacon-pillar-h', 'five-wells']);
     for (const id of Object.keys(STRIKE_LOOKS)) expect(moveOf(id).hits.length, id).toBeGreaterThan(0);
   });
 });
@@ -271,7 +271,7 @@ describe('the looks of the beams', () => {
   });
 
   it('keeps the limit of the height for a beam of the church, with the rim round the strong band (rule W5)', () => {
-    const parts = bandsOf(beamParts({ tones: CHURCH_TONES }, size, 30));
+    const parts = bandsOf(beamParts({ shape: 'ray', tones: CHURCH_TONES }, size, 30));
     const { rim, strong, light, core } = CHURCH_TONES;
     expect(parts.map((p) => p.color)).toEqual([rim, strong, light, core]);
     expect(extent(parts).y1 - extent(parts).y0).toBeLessThanOrEqual(1.32 * size.height + 1e-9);
