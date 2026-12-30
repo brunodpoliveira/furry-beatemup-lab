@@ -876,6 +876,7 @@
     "id": "bramble-frenzy", "name": "Bramble frenzy", "type": "rush", "group": "hyper", "strength": "hyper", "stance": "ground",
     "input": { "motion": "qcf", "buttons": ["lp", "mp"] }, "chainStep": null,
     "startup": 8, "active": 24, "recovery": 32, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hyperKind": "beatdown", "endsOnGuard": true,
     "hits": [
       { "fromFrame": 9, "toFrame": 32, "box": { "x": 2000, "y": 1000, "w": 7500, "h": 9000, "reach": 2 }, "level": "mid", "damage": 50, "hitStun": 30, "blockStun": 22, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
@@ -884,7 +885,7 @@
     ],
     "safe": [], "cancels": [],
     "projectile": null, "beam": null,
-    "grab": { "reach": 2, "targets": "both", "damage": 0, "holdTicks": 40, "attackerWaits": true, "pull": { "ticks": 4, "x": 5500, "y": 0 }, "holdHits": { "count": 7, "firstTick": 6, "gapTicks": 5, "damage": 30 }, "throw": { "vx": 450, "vy": 850 } }
+    "grab": { "reach": 2, "targets": "both", "damage": 0, "holdTicks": 40, "attackerWaits": true, "pull": { "ticks": 4, "x": 5500, "y": 0 }, "holdHits": { "count": 7, "firstTick": 6, "gapTicks": 5, "damage": 35 }, "throw": { "vx": 450, "vy": 850 } }
   },
   {
     "id": "goo-prod", "name": "Goo prod", "type": "strike", "group": "normal", "strength": "light", "stance": "ground",
@@ -2917,24 +2918,20 @@
   {
     "id": "longest-night", "name": "Longest night", "type": "rush", "group": "hyper", "strength": "hyper", "stance": "ground",
     "input": { "motion": "qcf", "buttons": ["lp", "mp"] }, "chainStep": null,
-    "startup": 6, "active": 30, "recovery": 30, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "startup": 6, "active": 20, "recovery": 30, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hyperKind": "beatdown", "endsOnGuard": true,
     "hits": [
-      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 11, "toFrame": 14, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 15, "toFrame": 18, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 19, "toFrame": 22, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 23, "toFrame": 26, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 27, "toFrame": 30, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 33, "toFrame": 36, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 90, "hitStun": 0, "blockStun": 12, "push": 60, "launch": { "vx": 500, "vy": 1100 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 26, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 30, "blockStun": 22, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
-      { "fromFrame": 7, "toFrame": 32, "vx": 500, "vy": 0 }
+      { "fromFrame": 7, "toFrame": 26, "vx": 1400, "vy": 0 }
     ],
     "safe": [
       { "fromFrame": 1, "toFrame": 8, "against": "all" }
     ],
     "cancels": [],
-    "projectile": null, "beam": null, "grab": null
+    "projectile": null, "beam": null,
+    "grab": { "reach": 2, "targets": "both", "damage": 0, "holdTicks": 44, "attackerWaits": true, "pull": { "ticks": 4, "x": 6000, "y": 0 }, "holdHits": { "count": 10, "firstTick": 4, "gapTicks": 4, "damage": 26 }, "throw": { "vx": 500, "vy": 1100 } }
   },
   {
     "id": "spark-jab", "name": "Spark jab", "type": "strike", "group": "normal", "strength": "light", "stance": "ground",
@@ -3772,23 +3769,18 @@
   {
     "id": "lean-season", "name": "Lean season", "type": "rush", "group": "hyper", "strength": "hyper", "stance": "ground",
     "input": { "motion": "qcf", "buttons": ["lp", "mp"] }, "chainStep": null,
-    "startup": 8, "active": 30, "recovery": 30, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "startup": 8, "active": 22, "recovery": 30, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
+    "hyperKind": "beatdown", "endsOnGuard": true,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 13, "toFrame": 16, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 17, "toFrame": 20, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 21, "toFrame": 24, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 25, "toFrame": 28, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 29, "toFrame": 32, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 33, "toFrame": 35, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 36, "toFrame": 38, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 80, "hitStun": 0, "blockStun": 12, "push": 60, "launch": { "vx": 400, "vy": 1100 }, "knockdown": true }
+      { "fromFrame": 9, "toFrame": 30, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 30, "blockStun": 22, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
-      { "fromFrame": 9, "toFrame": 34, "vx": 450, "vy": 0 }
+      { "fromFrame": 9, "toFrame": 30, "vx": 1100, "vy": 0 }
     ],
     "safe": [],
     "drain": { "healPermille": 250 },
     "cancels": [],
-    "projectile": null, "beam": null, "grab": null
+    "projectile": null, "beam": null,
+    "grab": { "reach": 2, "targets": "both", "damage": 0, "holdTicks": 48, "attackerWaits": true, "pull": { "ticks": 4, "x": 6000, "y": 0 }, "holdHits": { "count": 8, "firstTick": 6, "gapTicks": 5, "damage": 30 }, "throw": { "vx": 400, "vy": 900 } }
   }
 ]

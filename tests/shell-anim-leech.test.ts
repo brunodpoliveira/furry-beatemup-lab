@@ -53,6 +53,17 @@ function inMove(move: Move, frame: number): FighterState {
   return { ...base, status: 'move', grounded: !air, pos: { x: 0, y: air ? 9000 : 0, z: 0 }, move: activeMove(move, frame) };
 }
 
+/** The hold ticks of the hits of a hold. */
+const holdHitTicks = ({ grab }: Move): number[] => {
+  const { count = 0, firstTick = 0, gapTicks = 0 } = grab?.attackerWaits ? (grab.holdHits ?? {}) : {};
+  return range(0, count - 1).map((i) => firstTick + i * gapTicks);
+};
+/** The fighter on a tick of the hold of a move that waits for it. The core keeps it on the last active frame. */
+function inHold(move: Move, tick: number): FighterState {
+  const f = inMove(move, move.startup + move.active);
+  return { ...f, move: f.move && { ...f.move, result: 'hit' }, waitTicks: (move.grab?.holdTicks ?? 0) + 1 - tick };
+}
+
 const stand = poseOf(base, ctx);
 const originX = (stand.pos.footL.x + stand.pos.footR.x) / 2;
 const floor = Math.min(stand.pos.toeL.y, stand.pos.toeR.y);
@@ -82,23 +93,27 @@ function play(ticks: number, commandAt: (tick: number) => Command | undefined, s
 }
 
 describe('the poses of the leech style', () => {
-  it('put a limb or the jaws in the hit box on each active frame', () => {
+  it('put a limb or the jaws in the hit box on each active frame, and the jaws on each hit of a hold', () => {
     const scale = (bodyScale(base, ctx) / 1000) * M;
     const misses: string[] = [];
     let checked = 0;
     for (const m of MOVES) {
       for (const { fromFrame, toFrame, box } of m.hits) {
         const [x0, x1, y0, y1] = [box.x * scale, (box.x + box.w) * scale, box.y * scale, (box.y + box.h) * scale];
-        for (const frame of range(fromFrame, toFrame)) {
+        const check = (f: FighterState, reach: number, what: string, jawsOnly = false): void => {
           checked++;
-          const s = poseOf(inMove(m, frame), ctx);
+          const s = poseOf(f, ctx);
           // Only a rush bites.
-          const parts = [...LIMBS.map((j) => placeOf(s, j)), ...(m.type === 'rush' ? [jawsOf(s)] : [])];
+          const parts = [...(jawsOnly ? [] : LIMBS.map((j) => placeOf(s, j))), ...(m.type === 'rush' ? [jawsOf(s)] : [])];
           const near = parts.filter((p) => p.x > x0 - NEAR && p.x < x1 + NEAR && p.y > y0 - NEAR && p.y < y1 + NEAR);
+          if (!near.some((p) => p.x > reach)) misses.push(`${m.id} ${what}: ${parts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}`);
+        };
+        for (const frame of range(fromFrame, toFrame)) {
           // On the first frame, it is in the far half of the box, or near to that half.
-          const reach = frame === fromFrame ? Math.min((x0 + x1) / 2, REACH) - NEAR : x0 - NEAR;
-          if (!near.some((p) => p.x > reach)) misses.push(`${m.id} frame ${frame}: ${parts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}`);
+          check(inMove(m, frame), frame === fromFrame ? Math.min((x0 + x1) / 2, REACH) - NEAR : x0 - NEAR, `frame ${frame}`);
         }
+        // Each hit of a hold is a bite, and the body of the held target starts 0.3 m in front of its place.
+        for (const tick of holdHitTicks(m)) check(inHold(m, tick), (m.grab?.pull?.x ?? 0) * M - 0.3, `hold tick ${tick}`, true);
       }
     }
     expect(misses).toEqual([]);
@@ -122,13 +137,31 @@ describe('the poses of the leech style', () => {
       for (const frame of range(1, m.startup + m.active + m.recovery)) {
         expect(Math.abs(placeOf(poseOf(inMove(m, frame), ctx), 'hips').x), `${m.id} frame ${frame}`).toBeLessThan(DRIFT_MAX);
       }
+      for (const tick of m.grab?.attackerWaits ? range(0, m.grab.holdTicks) : []) {
+        expect(Math.abs(placeOf(poseOf(inHold(m, tick), ctx), 'hips').x), `${m.id} hold tick ${tick}`).toBeLessThan(DRIFT_MAX);
+      }
     }
   });
 
   it('show another pose for each of the first four hits of the hyper', () => {
     const m = moveById('lean-season');
-    const poses = m.hits.slice(0, 4).map((h) => JSON.stringify(poseOf(inMove(m, h.fromFrame), ctx).rot.chest));
+    const poses = holdHitTicks(m).slice(0, 4).map((tick) => JSON.stringify(poseOf(inHold(m, tick), ctx).rot.chest));
     expect(new Set(poses).size).toBe(4);
+  });
+
+  it('show a stop after a guard or a miss of the hyper, and the throw of the jaws after a hit', () => {
+    const m = moveById('lean-season');
+    const lastActive = m.startup + m.active;
+    const lean = (f: FighterState): number => placeOf(poseOf(f, ctx), 'chest').x - placeOf(poseOf(f, ctx), 'hips').x;
+    // The body leans to the target in the run. At the stop, the hips are back and the front foot is in front of them.
+    expect(lean(inMove(m, m.startup + 1))).toBeGreaterThan(lean(inMove(m, lastActive)) + 0.15);
+    const stop = poseOf(inMove(m, lastActive), ctx);
+    expect(placeOf(stop, 'footL').x - placeOf(stop, 'hips').x).toBeGreaterThan(0.3);
+    // After the last bite, the head goes down under the target, and then it goes up with it.
+    const holdTicks = m.grab?.holdTicks ?? 0;
+    const jaws = range((holdHitTicks(m).at(-1) ?? 0) + 1, holdTicks).map((tick) => jawsOf(poseOf(inHold(m, tick), ctx)).y);
+    expect(jaws.at(-1)).toBeGreaterThan(Math.max(...jaws) - 0.05);
+    expect(Math.max(...jaws)).toBeGreaterThan(Math.min(...jaws) + 0.3);
   });
 
   it('lift the feet off the floor in the lunge, and the claw over the head in the rising claw', () => {

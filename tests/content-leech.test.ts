@@ -210,11 +210,16 @@ describe('leech: the tables of the design', () => {
   it('lean season: one record with the pair LP and MP', () => {
     const m = move('lean-season');
     expect(m).toMatchObject({
-      name: 'Lean season', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 8, active: 30, recovery: 30,
+      name: 'Lean season', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 8, active: 22, recovery: 30,
       freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf', buttons: ['lp', 'mp'] }, safe: [], drain: { healPermille: 250 },
+      hyperKind: 'beatdown', endsOnGuard: true,
+      grab: {
+        reach: 2, targets: 'both', damage: 0, holdTicks: 48, attackerWaits: true,
+        holdHits: { count: 8, firstTick: 6, gapTicks: 5, damage: 30 }, throw: { vx: 400, vy: 900 },
+      },
     });
-    expect(m.hits.map((h) => h.damage)).toEqual([30, 30, 30, 30, 30, 30, 30, 80]);
-    expect(m.hits.map((h) => h.fromFrame)).toEqual([9, 13, 17, 21, 25, 29, 33, 36]);
+    expect(onlyHit(m)).toMatchObject({ fromFrame: 9, toFrame: 30, damage: 30, grabs: true, launch: null, knockdown: false });
+    expect(m.selfMotion).toEqual([{ fromFrame: 9, toFrame: 30, vx: 1100, vy: 0 }]);
   });
 
   it('the drain is on five moves, and the style has no shot, no beam and no armor', () => {
@@ -301,8 +306,9 @@ describe('leech: balance against the brawler', () => {
     expect(differences).toEqual([[1, 20], [1, 25], [1, 30]]);
   });
 
-  it('the hyper does 290 damage before the scale, and the one of the brawler does 289', () => {
-    expect(move('lean-season').hits.reduce((n, h) => n + h.damage, 0)).toBe(290);
+  it('the hyper does 270 damage before the scale, and the one of the brawler does 289', () => {
+    const { count, damage } = move('lean-season').grab!.holdHits!;
+    expect(onlyHit(move('lean-season')).damage + count * damage).toBe(270);
     const { active, beam } = move('nine-tail-flare');
     expect(Math.ceil(active / beam!.hitEveryTicks) * beam!.hit.damage).toBe(289);
   });
@@ -567,14 +573,58 @@ describe('leech in play: the drain (section 5.1 of the design)', () => {
     expect([sim.f.meter, sim.dummy.meter]).toEqual([3 * gain.medium + 120, BAR - 120]);
   });
 
-  it('lean season alone: 8 hits, 290 damage and 69 health', () => {
+  it('lean season alone: 9 hits, 270 damage and 63 health', () => {
     const sim = new Sim().hurt(BAR);
     sim.input(move('lean-season'));
     sim.settle();
-    expect(sim.hits().map((h) => h[1])).toEqual([30, 30, 30, 30, 30, 30, 30, 80]);
-    expect(sim.combos()).toEqual([[8, 290]]);
-    expect(sim.f.health).toBe(569);
+    expect(sim.hits().map((h) => h[1])).toEqual(Array.from({ length: 9 }, () => 30));
+    expect(sim.combos()).toEqual([[9, 270]]);
+    expect(sim.drains()).toEqual(Array.from({ length: 9 }, () => [7, 0]));
+    expect(sim.f.health).toBe(563);
     expect(sim.f.meter).toBe(0);
+  });
+
+  describe('lean season is a beatdown (section 7 of the design of the hypers)', () => {
+    const hyper = move('lean-season');
+    /** The ticks of the status `move`: the first frame plays on the tick of the start. */
+    const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+    function play(distance: number, mode: DummyMode = 'stand', height = 0): Sim {
+      const sim = new Sim({ mode }).hurt(BAR);
+      sim.inputAt(hyper, distance);
+      if (height > 0) {
+        sim.untilFrame(hyper.startup);
+        sim.lift(height);
+      }
+      sim.settle();
+      expect(sim.started()).toEqual([hyper.id]);
+      return sim;
+    }
+
+    it.each([6000, 18000, 32000])('a guard at the distance %i stops the run at once, and no hold comes', (distance) => {
+      const sim = play(distance, 'guard-all');
+      expect(sim.all('guarded').map((e) => [e.detail.chip, e.detail.advantage])).toEqual([[3, 22 - hyper.recovery]]);
+      expect(sim.all('move_recovery')[0]!.time - sim.all('guarded')[0]!.time).toBeLessThanOrEqual(17);
+      expect([...sim.all('grab_connected'), ...sim.all('hit')]).toEqual([]);
+    });
+
+    it('a miss is a run of 2.42 m and a recovery, with no hit and no health', () => {
+      const sim = new Sim().hurt(BAR);
+      sim.inputAt(hyper, 70000);
+      sim.untilFrame(1);
+      const { x } = sim.f.pos;
+      sim.settle();
+      expect(sim.f.pos.x - x).toBe(24200);
+      expect([...sim.all('hit'), ...sim.all('guarded'), ...sim.all('grab_connected'), ...sim.all('drained')]).toEqual([]);
+      expect(ticksOf(sim)).toBe(30 + 8 + 22 + 30);
+    });
+
+    it.each([[6000, 0], [18000, 0], [32000, 0], [6000, 6000]])('a hit at the distance %i and the height %i gives the 8 hits of the hold, 270 damage and a throw', (distance, height) => {
+      const sim = play(distance, 'stand', height);
+      expect(sim.hits().map((h) => h[1])).toEqual(Array.from({ length: 9 }, () => 30));
+      expect(sim.combos()).toEqual([[9, 270]]);
+      expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw']);
+      expect(ticksOf(sim)).toBeLessThanOrEqual(155);
+    });
   });
 
   it.each(['hunger-lunge-h', 'bone-picker-h', 'whetted-fang-h', 'sheepskin-h', 'lean-season'])('a guarded %s drains nothing and starts no buff', (id) => {
@@ -761,24 +811,34 @@ describe('leech in play: the guard and the length of the moves', () => {
     expect(sim.all('guarded').at(-1)!.detail.advantage).toBe(advantage);
   });
 
-  it('the guard stops each hit of the hyper, with a chip of 3 and of 8 for the last one', () => {
+  it('the guard stops the one hit of the hyper, with a chip of 3', () => {
     const sim = new Sim({ mode: 'guard-all' }).hurt(BAR);
     sim.input(move('lean-season'));
     sim.settle();
-    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([3, 3, 3, 3, 3, 3, 3, 8]);
+    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([3]);
   });
 
-  it('the longest move is the hyper: 226 ticks with its freeze and its 8 hit stops, under the cap of 240', () => {
+  it('the longest move is the hyper: 133 ticks on a near target and 154 at most, under the cap of 240', () => {
+    // The first frame plays on the tick of the start.
+    const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
     const lengths = groundIds.map((id) => {
       const sim = new Sim().hurt(BAR);
       sim.input(move(id));
       sim.settle();
-      // The first frame plays on the tick of the start.
-      return [id, sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1] as const;
+      return [id, ticksOf(sim)] as const;
     });
     const longest = Math.max(...lengths.map((l) => l[1]));
     expect(lengths.filter((l) => l[1] === longest).map((l) => l[0])).toEqual(hyperIds);
-    expect(longest).toBe(226);
+    expect(longest).toBe(133);
+    // The hit on the last active frame gives the most ticks: 60 frames, a freeze of 30, one hit stop of 16 and the hold of 48.
+    const last = new Sim().hurt(BAR);
+    last.inputAt(move('lean-season'), 60000);
+    last.untilFrame(29);
+    last.place(12000);
+    last.untilFrame(30);
+    last.settle();
+    expect(last.hits()).toHaveLength(9);
+    expect(ticksOf(last)).toBe(154);
   });
 });
 
@@ -830,7 +890,7 @@ describe('leech in play: the combos (section 6 of the design)', () => {
     expect(sim.started().at(-1)).toBe('sheepskin-h');
   });
 
-  it.each(LATE)('combo 3, the lunge into the hyper: 15 hits, 432 damage and 37 health, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 3, the lunge into the hyper: 16 hits, 422 damage and 33 health, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).hurt(BAR);
     sim.chain(chainIds, late);
     cancelInto(sim, move('hunger-lunge-l'), late);
@@ -839,8 +899,8 @@ describe('leech in play: the combos (section 6 of the design)', () => {
     for (const [x, z] of STEPS.qcf!) sim.hold(x, z, []);
     sim.tick(late);
     sim.finish(move('lean-season'));
-    expectCombo(sim, [...chainIds, 'hunger-lunge-l', ...times(8, 'lean-season')], [30, 35, 45, 44, 56, 57, 20, 15, 15, 15, 15, 15, 15, 15, 40], 432);
-    expect(sim.f.health).toBe(537);
+    expectCombo(sim, [...chainIds, 'hunger-lunge-l', ...times(9, 'lean-season')], [30, 35, 45, 44, 56, 57, 20, 15, 15, 15, 15, 15, 15, 15, 15, 15], 422);
+    expect(sim.f.health).toBe(533);
   });
 
   it.each(LATE)('the air route: 9 hits and 306 damage, with the spike and the bounce, each press %i ticks late', (late) => {

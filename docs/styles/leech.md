@@ -102,7 +102,7 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Lean season | `lean-season` | QCF + LP and MP | rush | Tithe runs through the target with bite after bite. Each bite gives it some health. |
+| Lean season | `lean-season` | QCF + LP and MP | rush, grab on hit | Tithe runs low at the target. A hit holds the target. Then bite after bite comes, and the jaws throw the target. Each bite gives Tithe some health. |
 
 It is hyper 1 of the style, and it costs one bar.
 
@@ -270,23 +270,30 @@ It takes 120 meter points. The hold is longer than the recovery, so the attacker
 
 ### Lean season (hyper)
 
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0725). The hyper is a beatdown.
+
 | Field | Value |
 |---|---|
-| Frames | `8 / 30 / 30, after a freeze of 30 ticks` |
+| Frames | `8 / 22 / 30, after a freeze of 30 ticks` |
 | Cost | `1 bar` |
-| Self motion | `forward 450, frames 9 to 34` |
-| Damage | `7 hits of 30, then 80` |
-| Hit frames | `one hit every 4 ticks from frame 9, then the last hit on the frames 36 to 38` |
-| Box | `x 0.10 to 1.20, y 0.40 to 1.60, down 0.20, depth 0.45` |
-| On hit | `stun 14. The last hit: launch 400 / 1100, then the target lies` |
-| On guard | `stun 12, chip 3 for each hit, 8 for the last hit` |
+| Self motion | `forward 1100, frames 9 to 30` |
+| Distance | `2.42 m` |
+| Strike | `damage 30, stun 30, push 0, with the grab flag, frames 9 to 30` |
+| Box | `x 0.10 to 1.20, y 0.40 to 1.60, down 0.20, reach 2 planes` |
+| Hold | `48 ticks. The attacker waits. Pull in 4 ticks to x 0.60` |
+| Hold hits | `8 hits of 30, one hit every 5 ticks from the hold tick 6` |
+| End | `throw 400 / 900` |
+| On guard | `the run ends, stun 22 (-8), chip 3` |
 | Drain | `health: 250 permille of the damage of each hit` |
 | Cancels | `none` |
 | Meter | `0` |
 
-It does 290 damage alone, and the drain gives back 69 health. The hyper of the brawler does 289 (measured in the core).
+It does 270 damage alone, and the drain gives back 63 health. The hyper of the brawler does 289 (measured in the core).
 In a combo, all its hits use the scale of its first hit.
-The whole move takes 226 ticks with its freeze and its 8 hit stops. It is the longest move of the style.
+A guard stops the run at once, and no hold comes. The recovery starts 17 ticks after the guard.
+A miss gives the full run and the full recovery, with no bite and no health.
+The whole move takes 133 ticks on a near target, and 154 ticks at most. Before task 0725 it took 226 ticks. It is the longest move of the style.
+So the full ground combo is one status of less than 240 ticks. The bot plays it in 191 ticks.
 
 ### Values from like moves
 
@@ -298,10 +305,10 @@ The first design did not give these values. The data has the value of a like mov
 | Push of Hunger lunge | `240`, and `360` for the last hit | Dash kicks |
 | Push of Bone picker | `540` | Crescent tail |
 | Push of Sheepskin | `0` | Long haul |
-| Push of Lean season | `60` | Longest night |
+| Push of Lean season | `0` | Bramble frenzy |
 | Hit stun of the two air finishers | `20` | Hammer fist and Drop kick |
 | Hit stun of a hit with a launch or a knockdown on the ground | `0` | The moves of the brawler |
-| Pull of the holds of Sheepskin and Rag shake | `4 ticks, to 0.60 m` | Long haul |
+| Pull of the holds of Sheepskin, Rag shake and Lean season | `4 ticks, to 0.60 m` | Long haul |
 
 ### Balance against the brawler
 
@@ -346,7 +353,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A strike or a rush can start a hold when it hits. The guard stops it, and a chain can cancel into it.
 - Core: it has this now: `HitSchema.grabs` and `GrabSchema.attackerWaits`.
-- Moves: Sheepskin.
+- Moves: Sheepskin and Lean season.
 
 ### What each style lends
 
@@ -401,12 +408,12 @@ The test `tests/content-leech.test.ts` plays each combo in the core with real in
 
 - Start: 0.6 m from the dummy, with one bar or the refill meter.
 - Inputs: `LP, LK, MP, MK, HP, HK, QCF + LP, QCF + LP and MP`
-- Moves: `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `famine-claw`, `winter-heel`, `hunger-lunge-l`, `lean-season` (8 hits)
-- Result: `15` hits and `432` damage with the damage scale. The sum before the scale is `675`.
-- Each hit: `30, 35, 45, 44, 56, 57, 20, 15, 15, 15, 15, 15, 15, 15, 40`.
+- Moves: `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `famine-claw`, `winter-heel`, `hunger-lunge-l`, `lean-season` (9 hits)
+- Result (PROPOSED): `16` hits and `422` damage with the damage scale. The sum before the scale is `655`.
+- Each hit: `30, 35, 45, 44, 56, 57, 20`, then 9 hits of `15`.
 - Why it connects: the first hit of the lunge gives 20 ticks of stun, and the hyper starts in 8.
 - Cancel after the first hit of the lunge. The second hit is a knockdown, and nothing hits a target that lies.
-- The drain gives back `37` health. It takes 300 permille of the lunge hit and 250 permille of each hyper hit, after the scale.
+- The drain gives back `33` health. It takes 300 permille of the lunge hit and 250 permille of each hyper hit, after the scale.
 
 ### Air route
 

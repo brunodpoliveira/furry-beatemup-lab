@@ -6,7 +6,7 @@
 // The limbs of a turn have directions in the body frame (`d`), so they go around with the body.
 
 import type { Pose } from '../rig/sampler.ts';
-import type { MoveClip, MoveClips, Part, PartKey } from './clip.ts';
+import type { HoldClip, MoveClip, MoveClips, Part, PartKey } from './clip.ts';
 import { d, inFloor, P, R, w } from './pose.ts';
 import { DRIFT, DRIFT_ROOT } from './statuses.ts';
 
@@ -571,11 +571,31 @@ const NIGHTFALL_TOSS: MoveClip = {
   ],
 };
 
+/** The rear leg is in front. It takes turns with `LONG_STEP` in the dash of the hyper. */
+const LONG_STEP_NEAR: Partial<Pose> = {
+  thighR: w(0.86, -0.5, 0.1), shinR: w(-0.05, -1, 0), footR: w(1, -0.28, 0),
+  thighL: w(-0.72, -0.68, -0.12), shinL: w(-0.82, -0.55, -0.04), footL: w(0.5, -0.82, -0.15),
+};
+/** The body is one low line behind the far claw. */
+const LOW_DASH: Partial<Pose> = {
+  hips: [['x', 22]], spine: [['x', 24]], chest: [['x', 8]], neck: [['x', -22]], head: [['x', -22], ['y', 6]],
+  upperArmL: w(0.94, -0.12, -0.2), forearmL: w(0.97, 0.12, 0.05), handL: w(0.9, -0.4, 0), upperArmR: w(-0.7, -0.5, 0.45), forearmR: w(-0.92, -0.15, 0.3),
+};
+/** The end of the dash: the front foot brakes, the hips go back, and both claws stay up against the guard. */
+const DASH_STOP: Partial<Pose> = {
+  hips: [['x', -12]], spine: [['x', 20]], chest: [['x', 12]], neck: [['x', -6]], head: [['x', -4], ['y', 10]],
+  upperArmL: w(0.8, -0.3, -0.45), forearmL: w(0.7, 0.68, 0.2), handL: w(0.2, 0.95, 0), upperArmR: w(0.7, -0.4, 0.55), forearmR: w(0.68, 0.7, -0.2), handR: w(0.2, 0.95, 0),
+  thighL: w(0.8, -0.6, -0.1), shinL: w(0.5, -0.86, 0), footL: w(0.9, 0.4, 0), thighR: w(0.1, -0.97, 0.2), shinR: w(-0.7, -0.7, 0), footR: w(0.6, -0.78, 0.15),
+};
+
 /**
  * One cut of the hyper. The limbs have directions on the stage, so each cut goes to the target from each yaw.
- * `x` is the place of the hips.
+ * `x` is the place of the hips. `windUp` is the limb that cuts, before the cut.
  */
-const cutFrom = (x: number, yaw: number, pose: Partial<Pose>): Part => [{ at: 0, root: R(x, 0, yaw), pose: P(pose) }];
+const cutFrom = (x: number, yaw: number, pose: Partial<Pose>, windUp: Partial<Pose>): HoldClip['hits'][number] => ({
+  back: { root: R(x / 2, 0, yaw - 16), pose: P({ ...pose, ...windUp }) },
+  strike: { e: 'in', root: R(x, 0, yaw), pose: P(pose) },
+});
 /**
  * The place of a cut from the side, at the body of the target. The core moves the fighter by its self motion only, so a
  * pose stays within 0.4 m of the place that the core knows.
@@ -591,46 +611,65 @@ const LONGEST_NIGHT: MoveClip = {
     },
     { at: 0.6, root: R(-0.06, 0, 76), pose: P({ ...LONG_STEP, ...ARMS_TRAIL, hips: [['x', 18]], spine: [['x', 28]], chest: [['x', 10]], neck: [['x', -22]], head: [['x', -22], ['y', 6]] }) },
   ],
-  // The hits go in turn from the front and from a side. The body shows its front, its back and its side in the deep cuts.
-  active: cutFrom(0.1, 78, { ...LONG_STEP, ...LEAD_PAW_HOME, spine: [['x', 14]], chest: [['x', 6], ['y', 28]], head: [['y', -22]], upperArmR: w(0.95, -0.1, 0.2), forearmR: w(0.97, 0.05, -0.15), handR: w(0.8, 0, -0.6) }),
-  more: [
-    // The left side is at the target: a back-hand cut that goes up.
-    cutFrom(DEEP, -8, {
-      ...REAR_PAW_HOME, spine: [['z', -8]], chest: [['z', -6]], head: [['y', 60]], upperArmL: w(0.9, 0.35, 0.15), forearmL: w(0.85, 0.5, 0), handL: w(0.75, 0.6, 0.2),
-      thighL: w(0.8, -0.58, 0.1), shinL: w(0, -1, 0), footL: w(0.6, -0.28, 0.75), thighR: w(-0.7, -0.7, 0.05), shinR: w(-0.75, -0.65, 0), footR: w(-0.2, -0.6, 0.75),
-    }),
-    cutFrom(0.08, 70, {
-      hips: [['x', -14]], spine: [['x', 8]], chest: [['x', 12]], head: [['y', 12]], ...ARMS_TRAIL, thighL: w(0.96, 0.05, -0.05), shinL: w(0.98, 0.08, 0), footL: w(0.5, 0.86, 0), thighR: w(-0.1, -0.99, 0.08), shinR: w(-0.25, -0.96, 0), footR: w(0.6, -0.7, 0.2),
-    }),
-    // The back is at the camera and the right side is at the target: a low rake.
-    cutFrom(DEEP, 188, {
-      ...LEAD_PAW_HOME, spine: [['x', 10], ['z', 16]], chest: [['z', 12]], head: [['y', -60]], upperArmR: w(0.85, -0.5, -0.2), forearmR: w(0.92, -0.38, -0.1), handR: w(0.85, -0.5, 0.1),
-      thighR: w(0.86, -0.45, -0.1), shinR: w(-0.2, -0.98, 0), footR: w(0.6, -0.28, -0.75), thighL: w(-0.65, -0.74, -0.05), shinL: w(-0.85, -0.5, 0), footL: w(-0.2, -0.6, -0.75),
-    }),
-    cutFrom(0.12, 58, {
-      ...LONG_STEP, spine: [['x', -4]], chest: [['x', -8], ['y', -14]], head: [['x', -8], ['y', 24]], upperArmL: w(0.85, 0.42, -0.1), forearmL: w(0.68, 0.73, 0), handL: w(0.3, 0.95, 0), upperArmR: w(-0.6, -0.7, 0.4), forearmR: w(-0.8, -0.4, 0.4),
-    }),
-    // The left side is at the target again: a high side kick.
-    cutFrom(DEEP, 8, {
-      hips: [['z', 18]], spine: [['z', 16]], chest: [['z', 10]], neck: [['z', -8]], head: [['y', 64], ['z', -6]], upperArmL: d(0.5, -0.7, 0.4), forearmL: d(0.2, 0.7, 0.65), upperArmR: d(-0.7, -0.4, 0.4), forearmR: d(-0.4, 0.6, 0.65),
-      thighL: w(0.95, 0.25, 0.05), shinL: w(0.96, 0.28, 0), footL: w(0.3, 0.4, 0.86), thighR: w(-0.1, -0.99, 0.05), shinR: w(-0.12, -0.99, 0), footR: w(-0.1, -0.35, 0.93),
-    }),
+  // A fast, low dash, and then the brake. A guard puts the fighter on the last key.
+  active: [
+    { at: 0, e: 'out', root: R(0.12, 0.03, 78), pose: P({ ...LONG_STEP, ...LOW_DASH }) },
+    { at: 0.3, root: R(0.12, 0.03, 80), pose: P({ ...LONG_STEP_NEAR, ...LOW_DASH }) },
+    { at: 0.6, root: R(0.12, 0.03, 78), pose: P({ ...LONG_STEP, ...LOW_DASH }) },
+    { at: 0.8, root: R(0.12, 0.03, 80), pose: P({ ...LONG_STEP_NEAR, ...LOW_DASH }) },
+    { at: 1, e: 'out', root: R(0.02, 0, 70), pose: P(DASH_STOP) },
   ],
-  // The last cut: both claws go down through the target, and the body stops low in front of it.
-  last: [
-    {
-      at: 0, e: 'in', root: R(0.18, 0, 84), pose: P({
-        ...LONG_STEP, spine: [['x', 6]], chest: [['x', 2]], neck: [['x', -2]], head: [['x', -2]], upperArmL: w(0.88, 0.42, -0.2), forearmL: w(0.95, 0.3, 0.05), upperArmR: w(0.88, 0.42, 0.2), forearmR: w(0.95, 0.3, -0.05),
-      }),
-    },
-    {
-      at: 1, e: 'out', root: R(0.3, 0, 84), pose: P({
-        ...LONG_STEP, thighL: w(0.93, -0.35, -0.12), shinL: w(-0.3, -0.95, 0), spine: [['x', 34]], chest: [['x', 16]], neck: [['x', -18]], head: [['x', -14]], upperArmL: w(0.65, -0.65, -0.4), forearmL: w(0.6, -0.72, -0.35), upperArmR: w(0.65, -0.65, 0.4), forearmR: w(0.6, -0.72, 0.35),
-      }),
-    },
-  ],
+  hold: {
+    grip: [{ at: 0, root: R(0.12, 0, 78), pose: P({ ...LONG_STEP, ...LOW_DASH }) }],
+    // The cuts come in turn from the front and from a side. The body shows its front, its back and its side in the deep cuts.
+    hits: [
+      cutFrom(0.1, 78, {
+        ...LONG_STEP, ...LEAD_PAW_HOME, spine: [['x', 14]], chest: [['x', 6], ['y', 28]], head: [['y', -22]], upperArmR: w(0.95, -0.1, 0.2), forearmR: w(0.97, 0.05, -0.15), handR: w(0.8, 0, -0.6),
+      }, { chest: [['x', 4], ['y', -16]], upperArmR: w(-0.5, 0.2, 0.85), forearmR: w(0.1, 0.6, 0.8), handR: w(-0.2, 0.7, 0.7) }),
+      // The left side is at the target: a back-hand cut that goes up.
+      cutFrom(DEEP, -8, {
+        ...REAR_PAW_HOME, spine: [['z', -8]], chest: [['z', -6]], head: [['y', 60]], upperArmL: w(0.9, 0.35, 0.15), forearmL: w(0.85, 0.5, 0), handL: w(0.75, 0.6, 0.2),
+        thighL: w(0.8, -0.58, 0.1), shinL: w(0, -1, 0), footL: w(0.6, -0.28, 0.75), thighR: w(-0.7, -0.7, 0.05), shinR: w(-0.75, -0.65, 0), footR: w(-0.2, -0.6, 0.75),
+      }, { upperArmL: w(0.1, -0.75, 0.65), forearmL: w(-0.6, -0.5, 0.6), handL: w(-0.6, -0.7, 0.3) }),
+      cutFrom(0.08, 70, {
+        hips: [['x', -14]], spine: [['x', 8]], chest: [['x', 12]], head: [['y', 12]], ...ARMS_TRAIL, thighL: w(0.96, 0.05, -0.05), shinL: w(0.98, 0.08, 0), footL: w(0.5, 0.86, 0), thighR: w(-0.1, -0.99, 0.08), shinR: w(-0.25, -0.96, 0), footR: w(0.6, -0.7, 0.2),
+      }, { hips: [['x', -4]], thighL: w(0.85, 0.3, -0.08), shinL: w(-0.45, -0.89, 0), footL: w(0.4, -0.9, 0) }),
+      // The back is at the camera and the right side is at the target: a low rake.
+      cutFrom(DEEP, 188, {
+        ...LEAD_PAW_HOME, spine: [['x', 10], ['z', 16]], chest: [['z', 12]], head: [['y', -60]], upperArmR: w(0.85, -0.5, -0.2), forearmR: w(0.92, -0.38, -0.1), handR: w(0.85, -0.5, 0.1),
+        thighR: w(0.86, -0.45, -0.1), shinR: w(-0.2, -0.98, 0), footR: w(0.6, -0.28, -0.75), thighL: w(-0.65, -0.74, -0.05), shinL: w(-0.85, -0.5, 0), footL: w(-0.2, -0.6, -0.75),
+      }, { upperArmR: w(0.1, 0.7, -0.7), forearmR: w(-0.3, 0.9, -0.3), handR: w(-0.6, 0.75, 0) }),
+      cutFrom(0.12, 58, {
+        ...LONG_STEP, spine: [['x', -4]], chest: [['x', -8], ['y', -14]], head: [['x', -8], ['y', 24]], upperArmL: w(0.85, 0.42, -0.1), forearmL: w(0.68, 0.73, 0), handL: w(0.3, 0.95, 0), upperArmR: w(-0.6, -0.7, 0.4), forearmR: w(-0.8, -0.4, 0.4),
+      }, { spine: [['x', 18]], chest: [['x', 8], ['y', 10]], upperArmL: w(0.1, -0.95, -0.3), forearmL: w(0.2, -0.97, 0), handL: w(0.7, -0.7, 0) }),
+      // The left side is at the target again: a high side kick.
+      cutFrom(DEEP, 8, {
+        hips: [['z', 18]], spine: [['z', 16]], chest: [['z', 10]], neck: [['z', -8]], head: [['y', 64], ['z', -6]], upperArmL: d(0.5, -0.7, 0.4), forearmL: d(0.2, 0.7, 0.65), upperArmR: d(-0.7, -0.4, 0.4), forearmR: d(-0.4, 0.6, 0.65),
+        thighL: w(0.95, 0.25, 0.05), shinL: w(0.96, 0.28, 0), footL: w(0.3, 0.4, 0.86), thighR: w(-0.1, -0.99, 0.05), shinR: w(-0.12, -0.99, 0), footR: w(-0.1, -0.35, 0.93),
+      }, { thighL: w(0.75, 0.4, 0.5), shinL: w(-0.4, -0.85, 0.3), footL: w(0.4, -0.6, 0.7) }),
+    ],
+    // The last cut: both claws go down through the target, and the body stops low in front of it.
+    end: [
+      {
+        at: 0.4, e: 'in', root: R(0.18, 0, 84), pose: P({
+          ...LONG_STEP, spine: [['x', 6]], chest: [['x', 2]], neck: [['x', -2]], head: [['x', -2]], upperArmL: w(0.88, 0.42, -0.2), forearmL: w(0.95, 0.3, 0.05), upperArmR: w(0.88, 0.42, 0.2), forearmR: w(0.95, 0.3, -0.05),
+        }),
+      },
+      {
+        at: 1, e: 'out', root: R(0.3, 0, 84), pose: P({
+          ...LONG_STEP, thighL: w(0.93, -0.35, -0.12), shinL: w(-0.3, -0.95, 0), spine: [['x', 34]], chest: [['x', 16]], neck: [['x', -18]], head: [['x', -14]], upperArmL: w(0.65, -0.65, -0.4), forearmL: w(0.6, -0.72, -0.35), upperArmR: w(0.65, -0.65, 0.4), forearmR: w(0.6, -0.72, 0.35),
+        }),
+      },
+    ],
+    after: [
+      { at: 0.45, root: R(0.26, 0, 78), pose: P({ ...LOW, spine: [['x', 32]], chest: [['x', 16]], neck: [['x', -8]], head: [['x', -4], ['y', 6]], upperArmL: w(0, -0.75, -0.65), forearmL: w(-0.3, -0.75, -0.6), upperArmR: w(-0.1, -0.75, 0.65), forearmR: w(-0.4, -0.75, 0.5) }) },
+      stance(1),
+    ],
+  },
+  // After a guard or a miss: the body slides to a stop on its heels, and one paw goes to the floor for the balance.
   recovery: [
-    { at: 0.45, root: R(0.26, 0, 78), pose: P({ ...LOW, spine: [['x', 32]], chest: [['x', 16]], neck: [['x', -8]], head: [['x', -4], ['y', 6]], upperArmL: w(0, -0.75, -0.65), forearmL: w(-0.3, -0.75, -0.6), upperArmR: w(-0.1, -0.75, 0.65), forearmR: w(-0.4, -0.75, 0.5) }) },
+    { at: 0.3, root: R(-0.06, 0, 64), pose: P({ ...DASH_STOP, ...LOW, hips: [['x', -8]], spine: [['x', 30]], upperArmR: w(-0.2, -0.93, 0.3), forearmR: w(0.1, -0.98, 0.15) }) },
+    { at: 0.65, root: R(-0.03, 0, 60), pose: P({ ...LOW, spine: [['x', 26]], chest: [['x', 12]], neck: [['x', -8]], head: [['x', -4], ['y', 16]] }) },
     stance(1),
   ],
 };

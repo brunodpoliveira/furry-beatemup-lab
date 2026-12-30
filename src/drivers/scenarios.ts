@@ -8,7 +8,7 @@ import { CONTENT_FILES, type ContentBundle, type Move } from '../content/schema.
 import { makeContext, PLAYER, TICK_HZ, type StepContext } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import { checkEasy, makeEasyDriver } from './easy.ts';
-import { checkRange, GROUND_COMBO, SHORT_HYPER, type CannotDo, type StartData } from './holds.ts';
+import { checkRange, GROUND_COMBO, type CannotDo, type StartData } from './holds.ts';
 import type { FighterChoice, SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
 import { checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
@@ -132,18 +132,10 @@ export const SCENARIOS: readonly Scenario[] = [
     what: GROUND_COMBO,
     cause: 'the hyper heartwood-crush is a grab: no cancel goes into a grab, and a target in hit stun is safe from it',
   }]),
-  trainingKeysOf('sergal', 160 * TICK_HZ, [{
-    what: GROUND_COMBO,
-    cause: 'the shortest full form is one status of 255 ticks, and the cap is 240: the chain 37, night-needle-l 10, longest-night 208',
-  }]),
+  trainingKeysOf('sergal', 160 * TICK_HZ),
   trainingKeysOf('protogen', 160 * TICK_HZ),
-  trainingKeysOf('wolf', 160 * TICK_HZ, [{
-    what: GROUND_COMBO,
-    cause: 'the chain of 39 ticks and the hyper lean-season of 226 ticks are 265 ticks with no special, and the cap of one status is 240',
-  }, {
-    what: SHORT_HYPER,
-    cause: 'the quickest normal of 11 ticks, the hyper lean-season of 226 and the latest press of its two buttons, 3, are 240 ticks: no tick is left under the cap',
-  }]),
+  // This style has no special for `linkSpecials`. Its short form has three normals and a special, so that form is a full ground combo.
+  trainingKeysOf('wolf', 160 * TICK_HZ),
   {
     name: 'roster',
     description: 'Task 0401: each kind of player against each kind of dummy (`kindsOf`). Walk, plane change, dash, jump, guard, the full chain and the launcher.',

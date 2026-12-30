@@ -808,11 +808,13 @@ const BRAMBLE_FRENZY: Clip = {
       FRENZY_BITE,
     ],
     end: [{ at: 1, e: 'in', ...FRENZY_BRAKE }],
+    after: [
+      { at: 0.5, root: R(0.02, -0.13), pose: Q({ spine: pitch(6), neck: pitch(24), head: pitch(6), legs: legs(paw(0.18), paw(0.08), paw(0.08), paw(-0.03)), tail: { root: d(0, 0.1, -1), tip: d(0, -0.5, -1) } }) },
+      stance(1),
+    ],
   },
-  recovery: [
-    { at: 0.5, root: R(0.02, -0.13), pose: Q({ spine: pitch(6), neck: pitch(24), head: pitch(6), legs: legs(paw(0.18), paw(0.08), paw(0.08), paw(-0.03)), tail: { root: d(0, 0.1, -1), tip: d(0, -0.5, -1) } }) },
-    stance(1),
-  ],
+  // After a guard or a miss: all four paws brake, and the body sits back behind them.
+  recovery: [skid(0.4), stance(1)],
 };
 
 const PINNING_POUNCE = pounce(stance(0));

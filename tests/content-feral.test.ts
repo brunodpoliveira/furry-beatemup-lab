@@ -184,8 +184,9 @@ describe('feral: the GDD tables', () => {
     const m = move('bramble-frenzy');
     expect(m).toMatchObject({
       name: 'Bramble frenzy', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground',
-      startup: 8, freezeTicks: 30, meterCost: 1000,
-      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, grab: { reach: 2, targets: 'both', holdHits: { count: 7, damage: 30 } },
+      startup: 8, active: 24, recovery: 32, freezeTicks: 30, meterCost: 1000, hyperKind: 'beatdown', endsOnGuard: true,
+      input: { motion: 'qcf', buttons: ['lp', 'mp'] },
+      grab: { reach: 2, targets: 'both', holdTicks: 40, attackerWaits: true, holdHits: { count: 7, firstTick: 6, gapTicks: 5, damage: 35 }, throw: {} },
     });
     expect(onlyHit(m)).toMatchObject({ damage: 50, grabs: true });
   });
@@ -428,6 +429,45 @@ describe('feral in play: guard and combos', () => {
     expect(sim.all('guarded')).toHaveLength(1);
     expect(sim.all('guarded')[0]!.detail.advantage as number).toBeLessThan(-5);
     expect(sim.all('grab_connected')).toEqual([]);
+  });
+
+  describe('bramble frenzy is a beatdown (section 7 of the design of the hypers)', () => {
+    const hyper = move('bramble-frenzy');
+    /** The ticks of the status `move`: the first frame plays on the tick of the start. */
+    const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+    function play(slack: number, mode: DummyMode = 'stand', lift = 0): Sim {
+      const sim = new Sim({ slack, mode }).fill();
+      sim.input(hyper);
+      if (lift > 0) {
+        sim.until(() => sim.f.move?.frame === hyper.startup, 'the end of the startup');
+        Object.assign(sim.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+        sim.dummy.pos.y = lift;
+      }
+      sim.settle();
+      expect(sim.started()).toEqual([hyper.id]);
+      return sim;
+    }
+
+    it.each([500, 10000, 25000])('a guard at the distance %i stops the run at once, and no hold comes', (slack) => {
+      const sim = play(slack, 'guard-all');
+      expect(sim.all('guarded').map((e) => [e.detail.chip, e.detail.advantage])).toEqual([[5, 22 - hyper.recovery]]);
+      expect(sim.all('move_recovery')[0]!.time - sim.all('guarded')[0]!.time).toBeLessThanOrEqual(17);
+      expect([...sim.all('grab_connected'), ...sim.all('hit')]).toEqual([]);
+    });
+
+    it('a miss is a run and a recovery, with no hit', () => {
+      const sim = play(60000);
+      expect([...sim.all('hit'), ...sim.all('guarded'), ...sim.all('grab_connected')]).toEqual([]);
+      expect(ticksOf(sim)).toBe(30 + 8 + 24 + 32);
+    });
+
+    it.each([[500, 0], [10000, 0], [25000, 0], [500, 4000]])('a hit at the distance %i and the height %i gives the 7 hits of the hold, 295 damage and a throw', (slack, height) => {
+      const sim = play(slack, 'stand', height);
+      expect(sim.all('hit').map((e) => e.detail.damage)).toEqual([50, 35, 35, 35, 35, 35, 35, 35]);
+      expect(sim.all('combo_ended').map((e) => [e.detail.hits, e.detail.damage])).toEqual([[8, 295]]);
+      expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw']);
+      expect(ticksOf(sim)).toBeLessThanOrEqual(151);
+    });
   });
 
   it('jaw fling beats the guard', () => {
