@@ -10,8 +10,8 @@ owns:
   - tests/core-*.test.ts
   - tests/drivers-*.test.ts
   - tests/golden/hashes.json
-depends: [1102-content-reach-data]
-merge: authorized
+depends:
+  - 1102-content-reach-data
 timeout_min: 120
 proof:
   - pnpm verify
@@ -20,6 +20,8 @@ proof:
   - pnpm fb run training-keys --seeds 1..3
   - pnpm fb run roster --seeds 1..5
   - pnpm fb shots --shot bands 'p1=slime&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
+merge: authorized
+requeued: 1
 ---
 
 ## Goal
@@ -30,7 +32,8 @@ The core makes the z band of each body and of each hit from the plane table and 
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The PC had too little memory, and the first run stopped after 4 minutes, in the middle of its work. No verify result and no report are there.
+- Bring that start back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 43afec5`. It writes 3 files (`geometry.ts`, `hits.ts`, `objects.ts`). They are not complete and nobody tested them: read each change before you use it.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `4`, and the sections before it give each rule and each table.
 - For this task only, the lead gives you these lead-only paths: `src/core/geometry.ts`.
 - The task `1102-content-reach-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1102-content-reach-data/` (the newest folder, `builder-report.md`).
@@ -90,3 +93,11 @@ The acceptance items, from the design text:
 - With the new order, no fighter walks in depth in your `main`. So a fighter is between two planes only in a plane change.
 
 ## Open questions
+
+## Runner report (2026-12-30T02:30:51.842Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: blocked
+- Run folder: runs/task-1103-core-reach-geometry/20261229-231149
+- Time: 19.0 min. Tokens: 3.90 M.
+- The branch task/1103-core-reach-geometry stays for review.
