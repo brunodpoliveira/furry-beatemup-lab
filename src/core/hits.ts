@@ -9,6 +9,7 @@ import { hasBody, holdOf, movementOf, type Hold } from './context.ts';
 import { emit } from './emit.ts';
 import { bodyScale, hitBox, hurtBox, mulPermille, overlap, type WorldBox } from './geometry.ts';
 import { isHeld } from './input.ts';
+import { changeMass, massScale } from './mass.ts';
 import { drainTick, gainMeter, type DrainHit } from './meter.ts';
 import { breakPlaneChange, endAirDash, endFollow, fallTicks, keepInRoom, touchDown } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
@@ -174,11 +175,18 @@ function react(
   }
   target.vel = { x: away * hit.push || 0, y: 0, z: 0 };
   if (hit.knockdown) {
-    setStatus(state, target, 'knockdown', rules.knockdownTicks, events);
-    emit(state, events, 'knocked_down', { target: target.id });
+    knockDown(state, target, rules.knockdownTicks, ctx, events);
   } else {
     setStatus(state, target, 'hitstun', hit.hitStun, events);
   }
+}
+
+/** The fighter lies on the floor with this timer. Each knockdown takes the points of `mass.loss.knockdown` from it. */
+function knockDown(state: GameState, f: FighterState, ticks: number, ctx: StepContext, events: GameEvent[]): void {
+  setStatus(state, f, 'knockdown', ticks, events);
+  emit(state, events, 'knocked_down', { target: f.id });
+  const loss = ctx.fighterById.get(f.fighterId)?.mass?.loss?.knockdown ?? 0;
+  changeMass(state, f, f.mass - loss, 'knockdown', null, ctx, events);
 }
 
 /** Ends the plane change, the move, the dash in the air, the rule of the follow jump and the flight of a target that a hit or a grab touched. */
@@ -276,8 +284,7 @@ export function stunTick(state: GameState, f: FighterState, ctx: StepContext, ev
       if (!f.grounded) break;
       f.vel = { x: 0, y: 0, z: 0 };
       f.knockdownOnLanding = false;
-      setStatus(state, f, 'knockdown', rules.knockdownTicks - 1, events);
-      emit(state, events, 'knocked_down', { target: f.id });
+      knockDown(state, f, rules.knockdownTicks - 1, ctx, events);
       break;
     case 'knockdown':
       if (f.ticksLeft > 0) f.ticksLeft -= 1;
@@ -374,11 +381,12 @@ function touchFloor(state: GameState, f: FighterState, events: GameEvent[]): voi
   else if (!f.grounded) touchDown(state, f, events);
 }
 
-/** The end of the hold, from the data. */
+/** The end of the hold, from the data. The attacker gets the points of `feed` here, so a hold that breaks gives none. */
 function endHold(state: GameState, f: FighterState, attacker: FighterState, hold: Hold, ctx: StepContext, events: GameEvent[]): void {
-  const { slam, release, pin } = hold.grab;
+  const { slam, release, pin, feed = 0 } = hold.grab;
   const end = slam ? 'slam' : release ? 'release' : pin ? 'pin' : 'throw';
   emit(state, events, 'grab_ended', { ...grabDetail(attacker, f, hold), end });
+  changeMass(state, attacker, attacker.mass + feed, 'feed', hold.move.id, ctx, events);
   if (release) {
     letGo(state, f, release.stunTicks, events);
     return;
@@ -389,8 +397,7 @@ function endHold(state: GameState, f: FighterState, attacker: FighterState, hold
     f.pos = { x: attacker.pos.x, y: 0, z: attacker.pos.z };
     touchFloor(state, f, events);
     f.knockdownOnLanding = false;
-    setStatus(state, f, 'knockdown', ctx.content.rules.hit.knockdownTicks - 1, events);
-    emit(state, events, 'knocked_down', { target: f.id });
+    knockDown(state, f, ctx.content.rules.hit.knockdownTicks - 1, ctx, events);
     return;
   }
   f.heldBy = -1;
@@ -587,13 +594,17 @@ function grabTry(state: GameState, attacker: FighterState, ctx: StepContext): Gr
   if (active.result === 'hit' || !isActiveFrame(attacker, ctx)) return null;
   const { grab } = move;
   const { nearTmm = 0, rangeTmm = 0, reach = 0 } = grab;
+  // The step of the mass scales the grab box along x and y. The body type does not scale it, and nothing scales the reach.
+  const scale = massScale(attacker, ctx);
+  const near = mulPermille(nearTmm, scale);
+  const far = mulPermille(rangeTmm, scale);
   const ahead = (f: FighterState): number => attacker.facing * (f.pos.x - attacker.pos.x);
   // The z rule of a hit: the band of the reach touches the band of the body.
   const aside = (f: FighterState): number => Math.abs(f.pos.z - attacker.pos.z);
   const bands = reachHalf(reach, ctx) + ctx.content.rules.planes.bodyBandTmm;
   const target = state.fighters
     .filter((f) => f !== attacker && canBeGrabbed(f, ctx) && fitsTargets(f, grab) && fitsHeight(attacker, f, grab, ctx)
-      && ahead(f) >= nearTmm && ahead(f) <= rangeTmm && aside(f) < bands)
+      && ahead(f) >= near && ahead(f) <= far && aside(f) < bands)
     .sort((a, b) => ahead(a) - ahead(b) || aside(a) - aside(b))[0];
   return { attacker, active, hold: { move, grab }, target };
 }
@@ -607,12 +618,13 @@ function fitsTargets(f: FighterState, { targets = 'ground' }: Grab): boolean {
   return targets === 'both' || (targets === 'ground') === f.grounded;
 }
 
-/** True: the body box of the target touches the height of the grab box. */
+/** True: the body box of the target touches the height of the grab box, at the step of the attacker. */
 function fitsHeight(attacker: FighterState, target: FighterState, { height }: Grab, ctx: StepContext): boolean {
   if (!height) return true;
-  const low = attacker.pos.y + height.y;
+  const scale = massScale(attacker, ctx);
+  const low = attacker.pos.y + mulPermille(height.y, scale);
   const body = hurtBox(target, ctx);
-  return low < body.y1 && body.y0 < low + height.h;
+  return low < body.y1 && body.y0 < low + mulPermille(height.h, scale);
 }
 
 function connectGrab(
