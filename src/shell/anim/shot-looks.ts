@@ -101,6 +101,8 @@ const HIGH_TIDE: BeamLook = { tones: { light: 0xa8ff6a, strong: 0x1a9a4a } };
 const SIX_LINE_SQUALL: BeamLook = { tones: { light: 0xd8a8ff, strong: 0x7a2ae0 } };
 /** The ball of leaves and thorns. The type of its move is a beam, because it hits many times. */
 const THORNBALL: BeamLook = { tones: { light: 0xc8e86a, strong: 0x4a7a2a } };
+/** A breath of ash and sparks: the core is hot, and the edge is dark. */
+const CALDERA_VENT: BeamLook = { tones: { core: 0xffe8a0, light: 0xff8a2a, strong: 0x6a3a3a } };
 
 /** The looks by move id. A new beam hyper gets one row here. */
 export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
@@ -112,6 +114,7 @@ export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
   'high-tide': HIGH_TIDE,
   'six-line-squall': SIX_LINE_SQUALL,
   'thornball-tumble': THORNBALL,
+  'caldera-vent': CALDERA_VENT,
 };
 
 export function beamLook(moveId: string): BeamLook {

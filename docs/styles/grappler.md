@@ -13,7 +13,7 @@ Archetype: grappler with command grabs, an air grab and a running grab.
 ## 1. Identity
 
 - **How it wins:** It gets close one time, and then each guess of the opponent costs a grab. The guard does not stop a grab.
-- **Strong points:** Six grabs: near, far, running, upward, in the air and the hyper. The highest health. The body armor of the large body.
+- **Strong points:** Seven grabs: near, far, running, upward, in the air and two hypers. The highest health. The body armor of the large body.
 - **Weak points:** The slowest walk of the bipeds. No shot. A long recovery after each missed grab. A jump gets away from the ground grabs.
 
 ## 2. The fighter
@@ -52,7 +52,7 @@ The list has 33 records. The shape changes, because the archetype needs it:
 
 - It has five specials, and four of them are grabs. It has no projectile and no beam.
 - The fifth special is a rush that grabs on hit. It is the only special that a chain can cancel into.
-- The hyper is a grab too. So no move cancels into the hyper.
+- Two of the three hypers are grabs too. A ground normal cancels only into the third one, Sawmill spin.
 - The style lists Deadfall drop first, then the QCF specials, then the rise special.
 - Then the circle (rule 2) wins when a circle and a QCF both fit.
 
@@ -110,8 +110,11 @@ The throw needs a near target. It beats the guard.
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
 | Heartwood crush | `heartwood-crush` | QCF + LP and MP | grab | The arms close and squeeze six times. Then the body falls forward on the target, like a cut tree. |
+| Sawmill spin | `sawmill-spin` | QCF + LK and MK | strike | The arms go out level, and the body turns and walks forward. The last turn sends the target away. |
+| Cordwood stack | `cordwood-stack` | QCF + HP and HK | grab | A short run takes the target. The body lifts it and slams it again and again, and then throws it into the floor. |
 
-It is hyper 1 of the style, and it costs one bar.
+- Heartwood crush is hyper 1 of the style, and it costs one bar.
+- PROPOSED (task 0727): Sawmill spin is hyper 2 and costs one bar. Cordwood stack is hyper 3 and costs two bars.
 
 ## 4. Data sketch
 
@@ -146,12 +149,13 @@ A grab measures its range from the place of the attacker to the place of the tar
 
 The cancels are the cancels of the brawler (GDD, section 7), where a table does not say other:
 
-- A ground normal cancels into the chain, a command normal or a special.
+- A ground normal cancels into the chain, a command normal, a special or the hyper (PROPOSED, task 0727).
 - It does this on hit or on guard, from the first active frame to the last frame.
 - An air normal cancels into the air chain on hit or on guard, and into a jump on hit.
 - The window of an air normal is from the first active frame to frame 44.
 - The launcher cancels into a jump on hit, in its recovery frames.
-- No move of this style cancels into the hyper. The hyper is a grab, and no cancel goes into a grab.
+- A cancel into the hyper gives Sawmill spin only. The other two hypers are grabs, and no cancel goes into a grab.
+- No special of this style cancels into a hyper. With that cancel, the chain, Long haul and Sawmill spin last 245 ticks or more. The test calls a status of more than 240 ticks stuck.
 - A cancel into a special gives Long haul only. The other specials are grabs.
 
 ### Ground normals
@@ -315,6 +319,52 @@ It does 360 damage alone. The hyper of the brawler does 289 (measured in the cor
 The target has 3 ticks after the freeze. A jump in that time is still inside the height band.
 A back dash with safe frames gets out. A target in hit stun on the floor is safe, as from each grab.
 
+### Sawmill spin (hyper 2)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0727).
+
+| Field | Value |
+|---|---|
+| Frames | `8 / 28 / 32, after a freeze of 30 ticks` |
+| Cost | `1 bar` |
+| Self motion | `forward 350, frames 9 to 30` |
+| Damage | `2 hits of 75, then 150` |
+| Hit frames | `9 to 11, 19 to 21, 31 to 36` |
+| Box | `x -0.90 to 0.90, y 0.60 to 1.40, down 0.10, each plane` |
+| On hit | `stun 24. The last hit: launch 300 / 1200, knockdown` |
+| On guard | `stun 18` |
+| Armor | `3 hits, frames 1 to 36` |
+| Armor strengths | `light, medium, heavy, special` |
+| Cancels | `none` |
+| Meter | `0` |
+
+It does 300 damage alone. It hits in front and behind, and it is the only hyper of the style that the guard stops.
+Three quick normals cancel into it: one combo of 6 hits.
+
+### Cordwood stack (hyper 3)
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0727).
+
+| Field | Value |
+|---|---|
+| Frames | `8 / 16 / 44, after a freeze of 45 ticks` |
+| Cost | `2 bars` |
+| Self motion | `forward 900, frames 9 to 24` |
+| Range | `1.20, each plane` |
+| Height band | `y 0.00 to 2.00` |
+| Targets | `both` |
+| Damage | `120, then 4 hold hits of 95` |
+| Hold | `84 ticks. The attacker waits. Pull in 4 ticks to x 0.55, y 0.20` |
+| Hold hits | `on the hold ticks 18, 36, 54 and 72` |
+| End | `slam 0 / 2000 / 900` |
+| Armor | `2 hits, frames 1 to 24` |
+| Armor strengths | `light, medium, heavy, special` |
+| Cancels | `none` |
+| Meter | `0` |
+
+It does 500 damage alone. The grab looks for a target on each frame of the run, and it takes the first one in range.
+The guard does not stop it. It also takes a quadruped that stands. A miss has 44 ticks of recovery.
+
 ### Balance against the brawler
 
 - The full ground chain does `380` damage before the damage scale. The brawler does `360`. The difference is `+5.6` percent.
@@ -335,7 +385,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - A special can have the type `grab`. It looks for a target in its range on its first active frame.
 - The guard does not stop it. A target in hit stun or in guard stun on the floor is safe from it.
 - Core: it has this now: the move type `grab` and `GrabSchema`.
-- Moves: Deadfall drop, Salmon scoop, Canopy catch, Bough breaker and Heartwood crush.
+- Moves: Deadfall drop, Salmon scoop, Canopy catch, Bough breaker, Heartwood crush and Cordwood stack.
 
 ### 5.2 The circle motion
 
@@ -355,7 +405,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - The data of a grab says which targets fit: on the floor, in the air, or both.
 - A height band limits the grab. The body box of the target must touch the band.
 - Core: it has this now: `GrabSchema.targets` and `GrabSchema.height`.
-- Moves: Canopy catch, Bough breaker and Heartwood crush.
+- Moves: Canopy catch, Bough breaker, Heartwood crush and Cordwood stack.
 
 ### 5.5 A grab on hit
 
@@ -368,7 +418,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 - The large body takes light and medium hits with no interrupt.
 - A move can add armor frames that also take heavy hits and specials.
 - Core: it has the two now: `hit.armor` of `rules.json` (task 0413), and rule 1, `MoveSchema.armor` (task 0603).
-- Moves: Heartwood crush has move armor. The body armor is a rule of the body type.
+- Moves: Heartwood crush, Sawmill spin and Cordwood stack have move armor. The body armor is a rule of the body type.
 
 ## 6. Combos
 
@@ -446,6 +496,6 @@ The data of the content differs from the first design in these values. PROPOSED:
 | Armor of Heartwood crush | frames 1 to 4 | frames 1 to 3 | Burl stands on frame 4 for the hold, so the armor also covered 60 ticks of hold. |
 | Meter of the special grabs and of Windthrow | at the connection | on hold tick 1 | The core gives meter only for hits. The gain is the same: 80 and 50. |
 | Damage of the special grabs and of Windthrow | at the connection | one hit on hold tick 1 | The meter needs a hit of the hold. The damage and the number of hits are the same. |
-| Cancels into the hyper | in the list of the cancels | none | The hyper is a grab, and no cancel goes into a grab. The design said both. |
+| Cancels into the hyper | in the list of the cancels | none in task 0606. Since task 0727, each ground normal has one | Heartwood crush is a grab, and no cancel goes into a grab. The cancel now gives Sawmill spin. |
 
 No box, no frame number, no damage and no stun changed. The strike of Long haul has a push of 0, because the first design gave no value.

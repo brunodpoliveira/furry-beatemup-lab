@@ -93,13 +93,14 @@ const ARMOR_STRENGTHS = ['light', 'medium', 'heavy', 'special'];
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = ['bedrock-breaker'];
+/** Caldera vent comes first: the drivers take the first hyper of the list, and only this one fits in the full ground combo. */
+const hyperIds = ['caldera-vent', 'bedrock-breaker', 'summit-collapse', 'summit-collapse-2'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('bruiser: the tables of the design', () => {
-  it('has 28 moves in the order of the design, with ids and names of its own', () => {
+  it('has 31 records in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'quarry-toss', hyperIds);
-    expect(ids).toHaveLength(28);
+    expect(ids).toHaveLength(31);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'bruiser').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -107,9 +108,12 @@ describe('bruiser: the tables of the design', () => {
   });
 
   it('gives each move an input of its own', () => {
-    const inputs = listed.map(move).map((m) => `${m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`);
-    expect(new Set(inputs).size).toBe(listed.length);
-    expect(listed.filter((id) => move(id).onlyFrom)).toEqual([]);
+    const parts = listed.filter((id) => move(id).onlyFrom);
+    // The second part of the leap has no input of its own: the first part goes into it.
+    expect(parts).toEqual(['summit-collapse-2']);
+    const starts = listed.filter((id) => !parts.includes(id)).map(move);
+    const inputs = starts.map((m) => `${m.stance} ${m.input.motion} ${[...m.input.buttons].sort().join('+')}`);
+    expect(new Set(inputs).size).toBe(starts.length);
   });
 
   it('Scoria has the body, the health and the movement of the design', () => {
@@ -416,8 +420,8 @@ class Sim {
     return this.all('hit').filter((e) => e.detail.attacker === PLAYER).map((e) => [e.detail.moveId, e.detail.damage]);
   }
 
-  fill(): this {
-    this.f.meter = rules.meter.barPoints;
+  fill(bars = 1): this {
+    this.f.meter = bars * rules.meter.barPoints;
     return this;
   }
 
@@ -455,7 +459,10 @@ class Sim {
   }
 }
 
-const groundIds = listed.filter((id) => move(id).stance === 'ground');
+/** The moves that an input starts. A part comes from the move before it. */
+const groundIds = listed.filter((id) => move(id).stance === 'ground' && !move(id).onlyFrom);
+/** The move and the part that it goes into. */
+const seriesOf = (id: string): string[] => [id, ...(move(id).link ? [move(id).link!.to] : [])];
 const chainIds = GROUND.map((r) => r[0]);
 const dummies = fighters.map((f) => f.id);
 /** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
@@ -466,10 +473,10 @@ const slackOf = (id: string): number => (id === 'tumbling-crag-h' ? 14000 : 500)
 describe.each([1, -1] as const)('bruiser in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
-      const sim = new Sim({ dummy, facing, slack: slackOf(id) }).fill();
+      const sim = new Sim({ dummy, facing, slack: slackOf(id) }).fill(2);
       sim.input(move(id));
       sim.settle();
-      expect(sim.started(), dummy).toEqual([id]);
+      expect(sim.started(), dummy).toEqual(seriesOf(id));
       expect(sim.hits().length + sim.all('grab_connected').length, `${id} on ${dummy}`).toBeGreaterThan(0);
     }
   });
@@ -595,6 +602,106 @@ describe('bruiser in play: the armor (sections 5.1 and 5.2 of the design)', () =
     sim.settle();
     expect(sim.taken()).toEqual([['roundhouse', 95, 'move']]);
     expect(sim.hits()).toHaveLength(4);
+  });
+});
+
+describe('bruiser in play: hyper 2 and hyper 3 (section 7.5 of the design of the hypers)', () => {
+  /** The status of a hyper has this many ticks more than the count of the design, or fewer. */
+  const LATE = 10;
+
+  /** Plays a hyper alone to its end. `metres` is the distance between the places of the two fighters. Below 0: the target is behind. */
+  function play(id: string, metres: number, options: { dummy?: string; mode?: DummyMode; during?: (sim: Sim) => void } = {}): Sim {
+    const { during, ...rest } = options;
+    const sim = new Sim(rest).fill(2);
+    // The room is 12 m long. A target at the far end needs a player at the other end.
+    if (metres > 5) sim.f.pos.x = 20000;
+    sim.dummy.pos.x = sim.f.pos.x + metres * 10000;
+    sim.input(move(id));
+    during?.(sim);
+    sim.settle();
+    expect(sim.started()).toEqual(seriesOf(id));
+    expect(sim.f.meter).toBe(2 * rules.meter.barPoints - move(id).meterCost);
+    return sim;
+  }
+  const ticksOf = (sim: Sim): number => sim.all('move_ended').at(-1)!.time - sim.all('move_started')[0]!.time + 1;
+  const damages = (sim: Sim): unknown[] => sim.hits().map((h) => h[1]);
+
+  it('have the pairs, the costs and the kinds of the design', () => {
+    expect(move('caldera-vent')).toMatchObject({
+      name: 'Caldera vent', type: 'beam', group: 'hyper', hyperKind: 'beam', freezeTicks: 30, meterCost: 1000, startup: 14, active: 44, recovery: 36,
+      input: { motion: 'qcf', buttons: ['lk', 'mk'] }, beam: { hitEveryTicks: 4, hit: { damage: 27 } },
+    });
+    expect(move('summit-collapse')).toMatchObject({
+      name: 'Summit collapse', group: 'hyper', hyperKind: 'martial', freezeTicks: 45, meterCost: 2000, endsOnLanding: true,
+      input: { motion: 'qcf', buttons: ['hp', 'hk'] }, safe: [{ fromFrame: 1, toFrame: 40 }],
+    });
+    expect(move('summit-collapse-2')).toMatchObject({ onlyFrom: 'link', freezeTicks: 0, meterCost: 0, armor: { fromFrame: 1, toFrame: 18, hits: 3 } });
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 3], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('caldera vent: %s at %d m takes 11 hits and 297 damage', (dummy, metres) => {
+    const sim = play('caldera-vent', metres, { dummy });
+    expect(damages(sim)).toEqual(Array.from({ length: 11 }, () => 27));
+    expect(sim.combos()).toEqual([[11, 297]]);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(124 + LATE);
+  });
+
+  it('caldera vent: the guard takes chip damage for each hit, and the beam plays in full on a miss', () => {
+    const guard = play('caldera-vent', 1, { mode: 'guard-all' });
+    expect(guard.hits()).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(11);
+    expect(Math.min(...guard.all('guarded').map((e) => e.detail.chip as number))).toBeGreaterThan(0);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(124 + LATE);
+    const miss = play('caldera-vent', 9);
+    expect([...miss.hits(), ...miss.all('guarded')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(30 + 14 + 44 + 36);
+  });
+
+  it('caldera vent: a light hit on Scoria does not end the beam', () => {
+    const sim = play('caldera-vent', 1.5, {
+      dummy: 'fox',
+      during: (s) => {
+        // The second opponent stands behind Scoria, out of the beam.
+        const behind = s.addOpponent(0);
+        Object.assign(behind, { control: 'player', facing: s.f.facing });
+        behind.pos.x = s.f.pos.x - 7000;
+        s.untilFrame(20);
+        s.attack(['lp'], behind.id);
+      },
+    });
+    expect(sim.taken()).toEqual([['jab', 30, true]]);
+    expect(sim.all('move_ended').find((e) => e.detail.moveId === 'caldera-vent')!.detail.reason).toBe('done');
+    expect(sim.hits()).toHaveLength(11);
+  });
+
+  it.each([['dummy', 0.6], ['dummy', 1], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('summit collapse: %s at %d m takes the three hits and 470 damage', (dummy, metres) => {
+    const sim = play('summit-collapse', metres, { dummy });
+    expect(sim.hits()).toEqual([['summit-collapse', 70], ['summit-collapse-2', 240], ['summit-collapse-2', 160]]);
+    expect(sim.combos()).toEqual([[3, 470]]);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(210 + LATE);
+  });
+
+  it('summit collapse plays in full on a guard and on a miss', () => {
+    const guard = play('summit-collapse', 0.6, { mode: 'guard-all' });
+    expect(guard.hits()).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(3);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(210 + LATE);
+    const miss = play('summit-collapse', 9);
+    expect([...miss.hits(), ...miss.all('guarded')]).toEqual([]);
+    expect(ticksOf(miss)).toBeLessThan(ticksOf(guard));
+  });
+
+  it('the ring of summit collapse takes a target 3.5 m behind, and not one at the top of a jump', () => {
+    expect(play('summit-collapse', -3.5).hits()).toEqual([['summit-collapse-2', 160]]);
+    const { jumpSpeedY, gravity } = rules.movement;
+    const jumper = play('summit-collapse', -3.5, {
+      during: (s) => {
+        const ring = move('summit-collapse-2').hits[1]!;
+        s.until(() => s.f.move?.moveId === 'summit-collapse-2' && s.f.move.frame === ring.fromFrame - 1, 'the ring');
+        Object.assign(s.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+        s.dummy.pos.y = Math.round(jumpSpeedY ** 2 / (2 * gravity));
+      },
+    });
+    expect(jumper.hits()).toEqual([]);
   });
 });
 

@@ -124,17 +124,15 @@ export const SCENARIOS: readonly Scenario[] = [
   trainingKeysOf('slime', 135 * TICK_HZ),
   trainingKeysOf('tentacle', 110 * TICK_HZ),
   // The scripts of these five take 6400 to 9200 ticks. An entry in `cannot` asks for the two shorter forms of the combo in its place.
-  trainingKeysOf('dragon', 160 * TICK_HZ, [{
-    what: GROUND_COMBO,
-    cause: 'the shortest full form is one status of 241 ticks, and the cap is 240: the chain 45, rubble-run-l 22, bedrock-breaker 174',
-  }]),
+  // The dragon and the wolf have no special for `linkSpecials`. Their short form has three normals and a special, so it is a full ground combo.
+  trainingKeysOf('dragon', 160 * TICK_HZ),
+  // The only special that a chain of the bear can start is long-haul, and it holds and then throws its target.
   trainingKeysOf('bear', 160 * TICK_HZ, [{
     what: GROUND_COMBO,
-    cause: 'the hyper heartwood-crush is a grab: no cancel goes into a grab, and a target in hit stun is safe from it',
+    cause: 'the shortest full form is one status of 245 ticks, and the cap is 240: the chain 43, long-haul-l 22 and its hold 34, sawmill-spin 146',
   }]),
   trainingKeysOf('sergal', 160 * TICK_HZ),
   trainingKeysOf('protogen', 160 * TICK_HZ),
-  // This style has no special for `linkSpecials`. Its short form has three normals and a special, so that form is a full ground combo.
   trainingKeysOf('wolf', 160 * TICK_HZ),
   {
     name: 'roster',

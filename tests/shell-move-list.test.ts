@@ -71,9 +71,11 @@ describe('moveList', () => {
     expect(rows.map((r) => r.name)).toEqual(['Gulp lunge', 'Swallow whole']);
   });
 
-  it('the grappler has seven rows that grab', () => {
+  it('the grappler has eight rows that grab, and two of them are hypers', () => {
     const grabs: (MoveKind | undefined)[] = ['throw', 'grab', 'air-grab', 'rush-grab'];
-    expect(moveList('grappler', ctx).filter((r) => grabs.includes(r.kinds[0]))).toHaveLength(7);
+    const rows = moveList('grappler', ctx).filter((r) => grabs.includes(r.kinds[0]));
+    expect(rows).toHaveLength(8);
+    expect(rows.filter((r) => r.group === 'hyper').map((r) => r.name)).toEqual(['Heartwood crush', 'Cordwood stack']);
   });
 
   it('a move from a run is with the command moves and has the word RUN', () => {

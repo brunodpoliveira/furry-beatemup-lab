@@ -100,15 +100,15 @@ const SUFFIXES = ['l', 'm', 'h'];
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = ['heartwood-crush'];
+const hyperIds = ['heartwood-crush', 'sawmill-spin', 'cordwood-stack'];
 /** The damage before the scale: the hits, the connection of the grab and the hits of the hold. */
 const fullDamage = (m: Move): number =>
   m.hits.reduce((n, h) => n + h.damage, 0) + (m.grab?.damage ?? 0) + (m.grab?.holdHits ? m.grab.holdHits.count * m.grab.holdHits.damage : 0);
 
 describe('grappler: the tables of the design', () => {
-  it('has 31 moves in the order of the design, with ids and names of its own', () => {
+  it('has 33 moves in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'windthrow', hyperIds);
-    expect(ids).toHaveLength(31);
+    expect(ids).toHaveLength(33);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'grappler').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -202,10 +202,10 @@ describe('grappler: the tables of the design', () => {
 describe('grappler: cancels', () => {
   const both = ['hit', 'guard'];
 
-  it.each(GROUND.map((r) => r[0]))('%s cancels into the chain, command normals and specials', (id) => {
+  it.each(GROUND.map((r) => r[0]))('%s cancels into the chain, command normals, specials and the hyper', (id) => {
     const m = move(id);
     const window = { on: both, fromFrame: m.startup + 1, toFrame: m.startup + m.active + m.recovery };
-    expect(m.cancels).toEqual(['chain', 'command', 'special'].map((into) => ({ into, ...window })));
+    expect(m.cancels).toEqual(['chain', 'command', 'special', 'hyper'].map((into) => ({ into, ...window })));
   });
 
   it.each(AIR.map((r) => r[0]))('%s cancels into the air chain, and into the double jump on hit, to frame 44', (id) => {
@@ -225,6 +225,10 @@ describe('grappler: cancels', () => {
   it('long haul is the only ground special that is not a grab, so it is the only one that a chain can cancel into', () => {
     const open = specialIds.map(move).filter((m) => m.stance === 'ground' && m.type !== 'grab').map((m) => m.id);
     expect(open).toEqual(SUFFIXES.map((x) => `long-haul-${x}`));
+  });
+
+  it('sawmill spin is the only hyper that is not a grab, so it is the only one that a chain can cancel into', () => {
+    expect(hyperIds.filter((id) => move(id).type !== 'grab')).toEqual(['sawmill-spin']);
   });
 });
 
@@ -423,8 +427,8 @@ class Sim {
     return this.all('hit').filter((e) => e.detail.attacker === PLAYER).map((e) => [e.detail.moveId, e.detail.damage]);
   }
 
-  fill(): this {
-    this.f.meter = rules.meter.barPoints;
+  fill(bars = 1): this {
+    this.f.meter = bars * rules.meter.barPoints;
     return this;
   }
 
@@ -474,7 +478,7 @@ const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).ma
 describe.each([1, -1] as const)('grappler in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
-      const sim = new Sim({ dummy, facing }).fill();
+      const sim = new Sim({ dummy, facing }).fill(2);
       sim.input(move(id));
       sim.settle();
       expect(sim.started(), dummy).toEqual([id]);
@@ -612,8 +616,10 @@ describe('grappler in play: the command grab (sections 5.1 and 5.2 of the design
 
   it('no chain cancels into a grab, also with a full bar', () => {
     // The QCF with LP and MP holds the input of a long haul too, and a chain can cancel into that one.
-    for (const [id, next] of [['deadfall-drop-l', []], ['salmon-scoop-l', []], ['canopy-catch-l', []], ['heartwood-crush', ['long-haul-l']]] as const) {
-      const sim = new Sim().fill();
+    for (const [id, next] of [
+      ['deadfall-drop-l', []], ['salmon-scoop-l', []], ['canopy-catch-l', []], ['heartwood-crush', ['long-haul-l']], ['cordwood-stack', ['long-haul-h']],
+    ] as const) {
+      const sim = new Sim().fill(2);
       sim.press('hk');
       sim.untilHit('felling-kick');
       sim.input(move(id));
@@ -817,6 +823,80 @@ describe('grappler in play: the armor (section 5.6 of the design)', () => {
       expect(sim.taken().map((h) => (h as unknown[]).filter((_, i) => i !== 1)), id).toEqual([[id, end === 'broken' ? undefined : true]]);
       expect(sim.all('grab_ended')[0]!.detail.end, id).toBe(end);
     }
+  });
+});
+
+describe('grappler in play: hyper 2 and hyper 3 (section 7.6 of the design of the hypers)', () => {
+  /** The status of a hyper has this many ticks more than the count of the design, or fewer. */
+  const LATE = 10;
+
+  /** Plays a hyper alone to its end. `metres` is the distance between the places of the two fighters. */
+  function play(id: string, metres: number, options: { dummy?: string; mode?: DummyMode } = {}): Sim {
+    const sim = new Sim(options).fill(2);
+    // The room is 12 m long. A target at the far end needs a player at the other end.
+    if (metres > 5) sim.f.pos.x = 20000;
+    sim.dummy.pos.x = sim.f.pos.x + metres * 10000;
+    sim.input(move(id));
+    sim.settle();
+    expect(sim.started()).toEqual([id]);
+    expect(sim.f.meter).toBe(2 * rules.meter.barPoints - move(id).meterCost);
+    return sim;
+  }
+  const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+
+  it('have the pairs, the costs and the kinds of the design', () => {
+    expect(move('sawmill-spin')).toMatchObject({
+      name: 'Sawmill spin', type: 'strike', group: 'hyper', hyperKind: 'martial', freezeTicks: 30, meterCost: 1000, startup: 8, active: 28, recovery: 32,
+      input: { motion: 'qcf', buttons: ['lk', 'mk'] }, armor: { fromFrame: 1, toFrame: 36, hits: 3 },
+    });
+    expect(move('cordwood-stack')).toMatchObject({
+      name: 'Cordwood stack', type: 'grab', group: 'hyper', hyperKind: 'grab', freezeTicks: 45, meterCost: 2000, startup: 8, active: 16, recovery: 44,
+      input: { motion: 'qcf', buttons: ['hp', 'hk'] }, armor: { fromFrame: 1, toFrame: 24, hits: 2 },
+      grab: { rangeTmm: 12000, targets: 'both', damage: 120, holdTicks: 84, holdHits: { count: 4, damage: 95 } },
+    });
+  });
+
+  it.each([['dummy', 0.7], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('sawmill spin: %s at %d m takes 3 hits and 300 damage', (dummy, metres) => {
+    const sim = play('sawmill-spin', metres, { dummy });
+    expect(sim.hits().map((h) => h[1])).toEqual([75, 75, 150]);
+    expect(sim.combos()).toEqual([[3, 300]]);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(146 + LATE);
+  });
+
+  it('sawmill spin plays in full on a guard and on a miss', () => {
+    const guard = play('sawmill-spin', 0.7, { mode: 'guard-all' });
+    expect(guard.hits()).toEqual([]);
+    expect(guard.all('guarded')).toHaveLength(3);
+    expect(ticksOf(guard)).toBeLessThanOrEqual(146 + LATE);
+    const miss = play('sawmill-spin', 7);
+    expect([...miss.hits(), ...miss.all('guarded')]).toEqual([]);
+    expect(ticksOf(miss)).toBe(30 + 8 + 28 + 32);
+  });
+
+  it.each([['dummy', 0.7], ['dummy', 2], ['bear', 1], ['quad', 1], ['slime', 1]] as const)('cordwood stack: %s at %d m takes 5 hits, 500 damage and a slam', (dummy, metres) => {
+    const sim = play('cordwood-stack', metres, { dummy });
+    // The connection does 120, and it has no `hit` event.
+    expect(sim.hits().map((h) => h[1])).toEqual([95, 95, 95, 95]);
+    expect(sim.combos()).toEqual([[5, 500]]);
+    expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['slam']);
+    expect(ticksOf(sim)).toBeLessThanOrEqual(198 + LATE);
+  });
+
+  it('cordwood stack beats the guard, and a miss is one grab_missed and the recovery', () => {
+    expect(play('cordwood-stack', 1, { mode: 'guard-all' }).combos()).toEqual([[5, 500]]);
+    const miss = play('cordwood-stack', 7);
+    expect(miss.all('grab_missed')).toHaveLength(1);
+    expect([...miss.hits(), ...miss.grabbed()]).toEqual([]);
+    expect(ticksOf(miss)).toBe(45 + 8 + 16 + 44);
+  });
+
+  it.each([0, 1, 2, 3])('three quick normals cancel into sawmill spin: one combo of 6 hits, each press %i ticks late', (late) => {
+    const sim = new Sim({ distance: 7000 }).fill();
+    sim.chain(chainIds.slice(0, 3), late);
+    sim.input(move('sawmill-spin'));
+    sim.settle();
+    expect(sim.started()).toEqual([...chainIds.slice(0, 3), 'sawmill-spin']);
+    expect(sim.combos().map((c) => (c as number[])[0])).toEqual([6]);
   });
 });
 

@@ -512,7 +512,7 @@ const TUMBLING_CRAG: MoveClip = {
   ],
 };
 
-// --- throw and hyper --------------------------------------------------------------------------------------------
+// --- throw and hypers -------------------------------------------------------------------------------------------
 
 /** The near paw takes the target and lifts it alone. The far paw comes for the throw. */
 const QUARRY_TOSS: MoveClip = {
@@ -590,6 +590,84 @@ const BEDROCK_BREAKER: MoveClip = {
   ],
 };
 
+// The next three clips are first clips. A later task makes the real ones.
+/** The knees are deep, and the arms push back. */
+const VENT_BODY: Partial<Pose> = {
+  ...SQUAT, upperArmL: w(-0.45, -0.55, -0.7), forearmL: w(-0.3, -0.85, -0.4), upperArmR: w(-0.5, -0.5, 0.7), forearmR: w(-0.35, -0.85, 0.4),
+};
+/** The body leans back and fills its chest. Then it leans forward and breathes ash and sparks. */
+const CALDERA_VENT: MoveClip = {
+  startup: [
+    {
+      at: 0, root: R(-0.06, 0, 66), pose: P({
+        ...PLANTED, spine: [['x', -4]], chest: [['x', -6]], neck: [['x', 10]], head: [['x', 14], ['y', 8]],
+        upperArmL: d(0.6, -0.75, -0.2), forearmL: d(0.35, -0.7, 0.6), upperArmR: d(-0.6, -0.75, -0.2), forearmR: d(-0.35, -0.7, 0.6),
+      }),
+    },
+    {
+      at: 0.7, root: R(-0.14, 0, 74), pose: P({
+        ...PLANTED, spine: [['x', -16]], chest: [['x', -20]], neck: [['x', -8]], head: [['x', -14]],
+        upperArmL: w(-0.6, -0.3, -0.75), forearmL: w(-0.2, -0.7, -0.7), upperArmR: w(-0.65, -0.3, 0.7), forearmR: w(-0.25, -0.7, 0.65),
+      }),
+    },
+  ],
+  active: [
+    { at: 0, e: 'in', root: R(0.08, 0, 86), pose: P({ ...VENT_BODY, spine: [['x', 26]], chest: [['x', 20]], neck: [['x', -10]], head: [['x', -22]] }) },
+    { at: 0.5, root: R(0.12, 0, 88), pose: P({ ...VENT_BODY, spine: [['x', 29]], chest: [['x', 22]], neck: [['x', -13]], head: [['x', -25]] }) },
+    { at: 1, root: R(0.08, 0, 86), pose: P({ ...VENT_BODY, spine: [['x', 32]], chest: [['x', 24]], neck: [['x', -14]], head: [['x', -26]] }) },
+  ],
+  recovery: [
+    { at: 0.35, root: R(0.06, 0, 80), pose: P({ ...SQUAT, ...ARMS_LOW, spine: [['x', 34]], chest: [['x', 20]], neck: [['x', 4]], head: [['x', 6]] }) },
+    { at: 0.72, root: R(0.02, 0, 66), pose: P({ ...PLANTED, ...ARMS_LOW, spine: [['x', 14]], chest: [['x', 8]] }) },
+    stance(1),
+  ],
+};
+
+/** Both fists are together over the head, and the legs hang under the body. */
+const SUMMIT_HIGH = P({
+  hips: [['x', -8]], spine: [['x', -14]], chest: [['x', -14]], neck: [['x', 10]], head: [['x', 16]],
+  upperArmL: w(-0.1, 0.94, -0.35), forearmL: w(-0.35, 0.9, 0.15), upperArmR: w(-0.1, 0.94, 0.35), forearmR: w(-0.35, 0.9, -0.15),
+  thighL: w(0.4, -0.9, -0.2), shinL: w(-0.6, -0.8, 0), footL: w(0.1, -1, 0), thighR: w(0.05, -0.98, 0.2), shinR: w(-0.75, -0.65, 0), footR: w(-0.2, -0.98, 0),
+});
+/** The moment of the landing: the knees are deep, and the fists start to come down. */
+const SUMMIT_LAND: Pose = { ...SUMMIT_HIGH, ...LOW_SQUAT, hips: [['x', 0]], spine: [['x', 10]], chest: [['x', 6]] };
+/** The deep bend, and the leap with one knee and both arms up. */
+const SUMMIT_COLLAPSE: MoveClip = {
+  startup: [
+    {
+      at: 0, root: R(-0.04, 0, 72), pose: P({
+        ...LOW_SQUAT, spine: [['x', 34]], chest: [['x', 18]], neck: [['x', -18]], head: [['x', -20]],
+        upperArmL: w(-0.65, -0.55, -0.55), forearmL: w(-0.75, -0.6, -0.2), upperArmR: w(-0.7, -0.55, 0.5), forearmR: w(-0.75, -0.6, 0.2),
+      }),
+    },
+  ],
+  active: [
+    {
+      at: 0, e: 'out', root: R(0.04, -0.02, 80), pose: P({
+        spine: [['x', -4]], chest: [['x', -8]], neck: [['x', -8]], head: [['x', -14]], upperArmL: w(0.5, 0.75, -0.45), forearmL: w(0.4, 0.92, 0), upperArmR: w(0.5, 0.75, 0.45), forearmR: w(0.4, 0.92, 0),
+        thighL: w(0.9, 0.2, -0.15), shinL: w(-0.2, -0.98, 0), footL: w(0.7, -0.7, 0), thighR: w(-0.25, -0.96, 0.12), shinR: w(-0.4, -0.9, 0), footR: w(-0.1, -1, 0),
+      }),
+    },
+    { at: 1, root: R(0, -0.04, 82), pose: SUMMIT_HIGH },
+  ],
+  fall: [{ at: 1, root: R(0, -0.06, 84), pose: SUMMIT_HIGH }],
+  recovery: [{ at: 1, e: 'in', root: R(0.04, 0, 84), pose: SUMMIT_LAND }],
+};
+/** Both fists hit the floor. The body stays low while the ring goes out. */
+const SUMMIT_COLLAPSE_LANDING: MoveClip = {
+  startup: [{ at: 0, root: R(0.04, 0, 84), pose: SUMMIT_LAND }],
+  active: [
+    { at: 0, e: 'in', root: R(0.08, 0, 84), pose: BREAKER_DOWN },
+    { at: 1, root: R(0.08, 0, 84), pose: { ...BREAKER_DOWN, spine: [['x', 40]] } },
+  ],
+  last: [{ at: 0, root: R(0.08, 0, 84), pose: { ...BREAKER_DOWN, spine: [['x', 40]], chest: [['x', 22]] } }],
+  recovery: [
+    { at: 0.45, root: R(0.08, 0, 82), pose: BREAKER_DOWN },
+    { at: 0.76, root: R(0.04, 0, 68), pose: P({ ...PLANTED, ...ARMS_LOW, spine: [['x', 22]], chest: [['x', 12]] }) },
+    stance(1),
+  ],
+};
+
 /** By move id. */
 export const BRUISER_MOVE_CLIPS: MoveClips = {
   'stone-knuckle': STONE_KNUCKLE,
@@ -620,4 +698,7 @@ export const BRUISER_MOVE_CLIPS: MoveClips = {
   'tumbling-crag-h': TUMBLING_CRAG,
   'quarry-toss': QUARRY_TOSS,
   'bedrock-breaker': BEDROCK_BREAKER,
+  'caldera-vent': CALDERA_VENT,
+  'summit-collapse': SUMMIT_COLLAPSE,
+  'summit-collapse-2': SUMMIT_COLLAPSE_LANDING,
 };
