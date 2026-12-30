@@ -76,3 +76,11 @@ The acceptance items, from the design text:
 - The builder of `0723-driver-hyper-ready` left two open points for you. First: `hitSpans` in `src/drivers/reach.ts` gives a grab only its standing range, so the bots never use the run of a grab hyper. Count the run, with a test. Second: its script plays no planned miss of a beatdown or of a grab with a run, so no run measures their full active frames. Your miss proof measures them.
 
 ## Open questions
+
+## Runner report (2026-12-30T13:50:02.877Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: partial
+- Run folder: runs/task-0734-driver-hyper-proof/20261230-102536
+- Time: 24.4 min. Tokens: 7.46 M.
+- The branch task/0734-driver-hyper-proof stays for review.
