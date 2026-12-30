@@ -1,6 +1,6 @@
 // Down on the stick is the crouch: the status, the low body and what starts from it. The tests play real inputs through `step`.
 import { describe, expect, it } from 'vitest';
-import type { Button } from '../src/content/schema.ts';
+import type { Button, Move } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, hurtBox, isLow, makeContext, PLAYER, pushBox, step,
   type Facing, type FighterState, type FighterStatus, type GameEvent, type GameState, type Sign, type StepContext,
@@ -127,7 +127,7 @@ describe('the status', () => {
 describe('the low body', () => {
   const at = (status: FighterStatus): FighterState => Object.assign(new Sim().f, { status });
 
-  it('is the body of the status crouch, and of no other status', () => {
+  it('is the body of the status crouch, and of no other status with the stick in the middle', () => {
     const statuses: Record<FighterStatus, boolean> = {
       neutral: false, dash: false, backdash: false, air: false, guard: false, move: false, hitstun: false, blockstun: false, launched: false,
       knockdown: false, getup: false, thrown: false, plane: false, jumpstart: false, crouch: true,
@@ -236,14 +236,18 @@ describe('a hit on a crouching fighter', () => {
 
   const normals = real.movesByStyle.get(real.fighterById.get('fox')!.styleId)!.filter((m) => m.group === 'normal' && m.stance === 'ground');
 
-  it('comes from each ground normal of the fox at each place where it hits a standing dummy', () => {
+  it('comes from each ground normal of the fox at each place where it hits a standing dummy. A high normal passes over it', () => {
     expect(normals.length).toBeGreaterThanOrEqual(6);
-    for (const { id, input: { buttons } } of normals) {
+    const isHigh = (m: Move): boolean => m.hits.every((h) => h.level === 'high');
+    expect(normals.filter(isHigh).length).toBeGreaterThan(0);
+    expect(normals.filter((m) => !isHigh(m)).length).toBeGreaterThan(0);
+    for (const m of normals) {
+      const { id, input: { buttons } } = m;
       const places = Array.from({ length: 14 }, (_, i) => 4500 + 1000 * i);
       const hits = (z: Sign): number[] => places.filter((gap) => firstHit(real, buttons, gap, z)?.detail.moveId === id);
       const standing = hits(0);
       expect(standing.length, id).toBeGreaterThan(0);
-      expect(hits(1), id).toEqual(standing);
+      expect(hits(1), id).toEqual(isHigh(m) ? [] : standing);
     }
   });
 

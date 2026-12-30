@@ -7,12 +7,13 @@ import type { GameEvent } from './contracts/events.ts';
 import type { ActiveMove, FighterState, GameState, StepContext, Vec3 } from './contracts/types.ts';
 import { hasBody, holdOf, movementOf, type Hold } from './context.ts';
 import { emit } from './emit.ts';
-import { bodyScale, hitBox, hurtBox, mulPermille, overlap } from './geometry.ts';
+import { bodyScale, hitBox, hurtBox, mulPermille, overlap, type WorldBox } from './geometry.ts';
 import { isHeld } from './input.ts';
 import { drainTick, gainMeter, type DrainHit } from './meter.ts';
 import { breakPlaneChange, endAirDash, endFollow, fallTicks, keepInRoom, touchDown } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
 import { reachHalf } from './planes.ts';
+import { guardStops, isLow } from './posture.ts';
 import { setStatus } from './status.ts';
 
 /** The hit data that every move type shares. A strike window, a projectile and a beam all give one. */
@@ -23,10 +24,11 @@ export type HitResult = 'hit' | 'guard' | 'miss';
 const RESULT_ORDER: readonly ActiveMove['result'][] = ['whiff', 'guard', 'hit'];
 
 /**
- * Applies one hit of `move` by `attacker` to `target`. The caller found the box overlap.
+ * Applies one hit of `move` by `attacker` to `target`. The caller found the touch (`touchesBody`).
  * It handles the safe frames, the guard, damage with the buff and the scale, chip, stun, push, launch, knockdown, hit stop,
  * the combo counter and meter gain. `from.x` is the x of the thing that hit: the push goes away from it.
  * `from.attackerStops` is true for a strike: the attacker gets the hit stop too. A projectile and a beam give false.
+ * The level of the hit can beat the guard (`guardStops`). Then `guard_failed` comes, and the hit is a hit with no guard.
  * Armor (`armorOf`) takes the stun, the push, the launch and the knockdown away. The rest of the hit stays.
  * A hit of a move with a drain goes into `drains`. The caller gives them to `drainTick` after all its hits of this tick.
  */
@@ -47,7 +49,8 @@ export function applyHit(
   const gain = rules.meter.gain[move.strength];
   const shared = { attacker: attacker.id, target: target.id, moveId: move.id };
   const full = buffedDamage(attacker, hit.damage, ctx);
-  if (isGuarding(target)) {
+  const guards = isGuarding(target);
+  if (guards && guardStops(target, hit.level)) {
     const chips = move.strength === 'special' || move.strength === 'hyper';
     const chip = chips ? mulPermille(full, rules.hit.chipPermille) : 0;
     target.health = Math.max(target.health - chip, 0);
@@ -58,6 +61,7 @@ export function applyHit(
     gainMeter(state, attacker, mulPermille(gain, rules.meter.guardGainPermille), 'guard', ctx, events);
     return 'guard';
   }
+  if (guards) emit(state, events, 'guard_failed', { ...shared, level: hit.level });
 
   // The hit changes the way of the target, so an attacker in a follow jump does not keep to the old one.
   endFollow(attacker);
@@ -88,6 +92,12 @@ function armorOf(target: FighterState, move: Move, ctx: StepContext): 'body' | '
   if (!armor || !target.move || target.move.armorLeft === 0) return null;
   const { frame } = target.move;
   return frame >= armor.fromFrame && frame <= armor.toFrame && armor.strengths.includes(move.strength) ? 'move' : null;
+}
+
+/** True: a hit in this box touches the body of the target. A `high` hit passes over a low body, also when its box reaches down to it. */
+export function touchesBody(box: WorldBox, { level }: Pick<HitData, 'level'>, target: FighterState, ctx: StepContext): boolean {
+  if (level === 'high' && target.grounded && isLow(target)) return false;
+  return hasBody(target, ctx) && overlap(box, hurtBox(target, ctx));
 }
 
 /** Keeps the best result of a move. */
@@ -664,9 +674,9 @@ function strikeOverlaps(state: GameState, attacker: FighterState, ctx: StepConte
     if (active.frame < hit.fromFrame || active.frame > hit.toFrame) return [];
     const box = hitBox(hit.box, hit, attacker.pos, attacker.facing, bodyScale(attacker, ctx), ctx);
     return state.fighters
-      .filter((target) => target !== attacker && hasBody(target, ctx)
+      .filter((target) => target !== attacker
         && !active.hitLog.some((l) => l.hit === index && l.target === target.id)
-        && overlap(box, hurtBox(target, ctx)))
+        && touchesBody(box, hit, target, ctx))
       .map((target) => ({ attacker, target, move, active, index, hit }));
   });
 }

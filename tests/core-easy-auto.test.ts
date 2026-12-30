@@ -199,6 +199,8 @@ describe('the cancel rules of a step', () => {
     const { auto } = easyOf('brawler').ground;
     const sim = new Sim('fox', { near: true });
     sim.run({ kind: 'set-dummy-mode', mode: 'guard-all' });
+    // The list has a low hit, so the dummy holds Down for it.
+    sim.run({ kind: 'set-dummy-height', height: 'match' });
     sim.tick(2);
     for (const entry of auto) {
       sim.tap('lp');

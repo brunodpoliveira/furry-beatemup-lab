@@ -162,7 +162,8 @@ class RosterBot extends TrainingBot {
   /** The whole chain, from near contact. A guard does not stop the chain. */
   private *chainPart(chain: readonly Move[], mode: 'stand' | 'guard-all'): Script {
     yield* this.reset();
-    yield [{ kind: 'set-dummy-mode', mode }];
+    // With `match`, the guard of the dummy stops each level.
+    yield [{ kind: 'set-dummy-mode', mode }, ...(mode === 'guard-all' ? [{ kind: 'set-dummy-height', height: 'match' } as const] : [])];
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
     const result = mode === 'stand' ? 'hit' : 'guard';
     for (const [i, m] of chain.entries()) {
@@ -171,7 +172,7 @@ class RosterBot extends TrainingBot {
       yield* this.until(() => this.player.move?.moveId === m.id && this.player.move.result === result);
     }
     yield* this.settle();
-    yield [{ kind: 'set-dummy-mode', mode: 'stand' }];
+    yield [{ kind: 'set-dummy-mode', mode: 'stand' }, { kind: 'set-dummy-height', height: 'stand' }];
   }
 
   private *launchPart(launcher: Move): Script {
