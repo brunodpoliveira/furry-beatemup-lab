@@ -560,18 +560,36 @@ The hyper that each style had is now its hyper 1. It is one move: the input is Q
 | Style | Hyper 1 | Kind | Damage |
 |---|---|---|---|
 | brawler | Nine-tail flare | beam | 289 |
-| feral | Bramble frenzy | none yet | 260 |
+| feral | Bramble frenzy | beatdown | 295 |
 | ooze | High tide | beam | 299 |
 | tendril | Six-line squall | beam | 300 |
 | bruiser | Bedrock breaker | martial | 330 |
 | grappler | Heartwood crush | grab | 360 |
-| shadow | Longest night | none yet | 330 |
+| shadow | Longest night | beatdown | 300 |
 | beamtech | Prism flood | beam | 300 |
-| leech | Lean season | none yet | 290 |
+| leech | Lean season | beatdown | 270 |
+
+### The beatdowns
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0725).
+
+A beatdown is a run with one hit. The hit starts a hold, and the flurry comes in the hold. The last tick of the hold throws the target.
+
+| Hyper | Frames | The run | The hit | The flurry | Ticks on a near target | Ticks at most |
+|---|---|---|---|---|---|---|
+| Bramble frenzy | 8 / 24 / 32 | 3.08 m | 50 | 7 hits of 35 in a hold of 40 ticks | 127 | 150 |
+| Longest night | 6 / 20 / 30 | 2.80 m | 40 | 10 hits of 26 in a hold of 44 ticks | 127 | 146 |
+| Lean season | 8 / 22 / 30 | 2.42 m | 30 | 8 hits of 30 in a hold of 48 ticks | 133 | 154 |
+
+- The ticks count the freeze, the hit stop and the recovery.
+- A guard stops the run at once (`endsOnGuard`). No hold comes. The recovery starts 17 ticks after the guard.
+- On guard, Longest night and Lean season are at -8, and Bramble frenzy is at -10.
+- A miss gives the full run and the full recovery, with no flurry.
+- The hit also takes a target in the air.
 
 ### The contact of a hyper
 
-**Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0721). No move of the game uses the first two rules yet. The damage scale works for each hyper of now.
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0721). The beatdowns use the first rule (task 0725). The damage scale works for each hyper of now.
 
 **A run that a guard stops.** A strike or a rush can have `endsOnGuard`. This is the rule of a beatdown.
 
@@ -879,9 +897,9 @@ The same bot plays Scoria, Burl, Gloam, Diode and Tithe, with the same human lim
 |---|---|---|---|
 | Scoria | 241 ticks: too long by 1 | 95 to 130 ticks | two normals, rubble run, hyper: 222 to 225 ticks |
 | Burl | none: the hyper is a grab, and no cancel goes into a grab | 130 to 150 ticks | the hyper alone |
-| Gloam | 255 ticks: too long by 15 | 71 to 134 ticks | one normal, night needle, hyper: 228 to 232 ticks |
+| Gloam | 182 ticks in the run of seed 1 (task 0725) | not needed | not needed |
 | Diode | 196 to 213 ticks in the runs | not needed | not needed |
-| Tithe | 265 ticks with no special: too long by 25 | 94 to 139 ticks | the hyper alone: one normal, the hyper and a late second button take 240 ticks |
+| Tithe | 191 ticks in the run of seed 1 (task 0725) | not needed | not needed |
 
 The combos of the sections 21 to 25 stay possible. The cap is a rule of the test, and not a rule of the game.
 
@@ -967,7 +985,7 @@ The rules of the pounces:
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Bramble frenzy | QCF + LP and MP | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. The body charges 3 m and hits for 50. Then it holds the target for 7 hits of 30 with claws and teeth, and throws it. It also takes a target in the air. The guard stops it. |
+| Bramble frenzy | QCF + LP and MP | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. The body charges 3 m and hits for 50. PROPOSED: then it holds the target for 7 hits of 35 with claws and teeth, and throws it. It also takes a target in the air. A guard stops the run at once, and Bracken skids to a stop. |
 
 A playtest must tune every number in this section.
 
@@ -1431,9 +1449,9 @@ The three places of the eventide step:
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Longest night | QCF + LP and MP | rush | 6 after a freeze of 30 ticks | One bar. The body goes in and out of the target and cuts from all sides, and one last cut ends it. PROPOSED: it does 6 hits of 40, then 90. No hit touches Gloam on its first 8 frames. The guard stops it. |
+| Longest night | QCF + LP and MP | rush, grab on hit | 6 after a freeze of 30 ticks | One bar. The body dashes low along the floor. PROPOSED: the first cut does 40 and holds the target. Then 10 cuts of 26 come from all sides, and a cut with the two paws throws the target. No hit touches Gloam on its first 8 frames. A guard stops the run at once. |
 
-PROPOSED: with its freeze and its hit stop, the whole move takes 208 ticks, or about 3.5 s.
+PROPOSED: with its freeze and its hit stop, the whole move takes 127 ticks on a near target. It takes 146 ticks at most, or about 2.4 s.
 
 ### The combos
 
@@ -1442,7 +1460,7 @@ The tests play each combo on the training dummy with real inputs, from 0.6 m.
 | Combo | Hits | Damage |
 |---|---|---|
 | The full ground chain, heavy murmuration | 12 | 280 |
-| MP, MK, HP, heavy night needle, hyper (PROPOSED) | 11 | 421 |
+| MP, MK, HP, heavy night needle, hyper (PROPOSED) | 15 | 398 |
 | MP, MK, light murmuration, launcher after the recovery | 7 | 187 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 264 |
 
@@ -1618,9 +1636,9 @@ The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the br
 
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
-| Lean season | QCF + LP and MP | rush | 8 after a freeze of 30 ticks | One bar. Tithe runs through the target with bite after bite: 7 hits of 30, then 80. The last hit launches. Tithe gets 25 percent of the damage as health. |
+| Lean season | QCF + LP and MP | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. Tithe runs low at the target. PROPOSED: the first bite does 30 and holds the target. Then 8 bites of 30 come, and the jaws throw the target. Tithe gets 25 percent of the damage as health. A guard stops the run at once. |
 
-The whole move takes 226 ticks with its freeze and its hit stops.
+PROPOSED: with its freeze and its hit stop, the whole move takes 133 ticks on a near target, and 154 ticks at most.
 
 ### The combos
 
@@ -1631,7 +1649,7 @@ The tests play each combo on the training dummy with real inputs, from 0.6 m.
 | The full ground chain, heavy bone picker. It takes 200 meter points. | 7 | 307 |
 | The same combo in the time of the heavy buff | 7 | 367 |
 | MP, MK, HP, light sheepskin. The borrow starts. | 6 | 227 |
-| The full ground chain, light hunger lunge, hyper. It gives back 37 health. | 15 | 432 |
+| The full ground chain, light hunger lunge, hyper (PROPOSED). It gives back 33 health. | 16 | 422 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 306 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.

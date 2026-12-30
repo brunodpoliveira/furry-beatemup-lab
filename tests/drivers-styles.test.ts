@@ -7,8 +7,8 @@ import {
   checkComboParts, checkSignatures, checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, MIN_HOLD_TICKS, runScenario, signatureData, withOpponent,
   type KeyFrame, type SimResult,
 } from '../src/drivers/index.ts';
-import { cancelTicks, chainEnds, comboHypers, comboTicks, fullFormFits, fullTicks, linkSpecials, shortForm } from '../src/drivers/combos.ts';
-import { GROUND_COMBO, SHORT_HYPER } from '../src/drivers/holds.ts';
+import { cancelTicks, CHAIN, chainEnds, comboHypers, comboTicks, fullFormFits, fullTicks, linkSpecials, shortForm } from '../src/drivers/combos.ts';
+import { GROUND_COMBO } from '../src/drivers/holds.ts';
 import { checkStuck, checkTurns, STATUS_CAP } from '../src/drivers/keys.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
@@ -184,11 +184,20 @@ describe('the check of the signatures', () => {
 describe('the forms of the ground combo', () => {
   const fits = (fighter: string): boolean => fullFormFits(movesOf(fighter), rules, STATUS_CAP);
 
+  /** The short form has the chain of 3 normals and a special, so it is a full ground combo too. */
+  const shortIsFull = (fighter: string): boolean => {
+    const form = shortForm(movesOf(fighter), rules, STATUS_CAP);
+    return form !== null && form.normals.length >= CHAIN && form.special !== null;
+  };
+
   it('are one full form for a style that has the time for it, and two parts for the others', () => {
-    expect(['fox', ...FIGHTERS].filter(fits)).toEqual(['fox', 'protogen']);
+    expect(['fox', ...FIGHTERS].filter(fits)).toEqual(['fox', 'sergal', 'protogen']);
+    // No special of this style is a link of the full form, but its short form has all the parts.
+    expect(FIGHTERS.filter((f) => !fits(f) && shortIsFull(f))).toEqual(['wolf']);
+    expect(linkSpecials(movesOf('wolf'))).toEqual([]);
     for (const fighter of FIGHTERS) {
       const listed = findScenario(`training-keys-${fighter}`).cannot?.some((c) => c.what === GROUND_COMBO) ?? false;
-      expect(listed, fighter).toBe(!fits(fighter));
+      expect(listed, fighter).toBe(!fits(fighter) && !shortIsFull(fighter));
       if (!fits(fighter)) expect(chainEnds(movesOf(fighter)).length, fighter).toBeGreaterThan(0);
     }
   });
@@ -203,8 +212,9 @@ describe('the forms of the ground combo', () => {
       return [chain, ...ticks(into(moves)).slice(0, 1), fullTicks(comboHypers(moves)[0]!, rules)];
     };
     expect(least('dragon', (moves) => moves.filter((m) => m.input.motion === 'charge'))).toEqual([45, 22, 174]);
-    expect(least('sergal', linkSpecials)).toEqual([37, 10, 208]);
-    expect(least('wolf', () => [])).toEqual([39, 226]);
+    // These two have no cause now: their hypers are short enough.
+    expect(least('sergal', linkSpecials)).toEqual([37, 10, 146]);
+    expect(least('wolf', () => [])).toEqual([39, 154]);
     expect(comboHypers(movesOf('bear'))).toEqual([]);
   });
 
@@ -227,10 +237,11 @@ describe('the forms of the ground combo', () => {
     // The quickest normal, the hyper, and its two buttons as late as they can come. The short form keeps one tick free under the cap.
     const wolf = movesOf('wolf');
     const least = Math.min(...wolf.filter((m) => m.group === 'normal' && m.stance === 'ground').map((m) => comboTicks([m], comboHypers(wolf)[0]!, rules)));
-    expect(least).toBe(STATUS_CAP);
-    expect(shortForm(wolf, rules, STATUS_CAP)).toBeNull();
-    expect(findScenario('training-keys-wolf').cannot?.map((c) => c.what)).toEqual([GROUND_COMBO, SHORT_HYPER]);
-    for (const fighter of ['dragon', 'sergal']) {
+    expect(least).toBeLessThan(STATUS_CAP);
+    expect(shortForm(wolf, rules, least)).toBeNull();
+    expect(shortForm(wolf, rules, least + 1)?.normals).toHaveLength(1);
+    for (const fighter of ['sergal', 'wolf']) expect(findScenario(`training-keys-${fighter}`).cannot, fighter).toEqual([]);
+    for (const fighter of ['dragon', 'sergal', 'wolf']) {
       const form = shortForm(movesOf(fighter), rules, STATUS_CAP)!;
       const links = [...form.normals, ...(form.special ? [form.special] : [])];
       expect(form.normals.length, fighter).toBeGreaterThan(0);

@@ -288,6 +288,19 @@ describe('the hold of a grab', () => {
     expect(end && keyRot(end)).toEqual(active && keyRot(active));
   });
 
+  it('a run that a guard stops shows a stop: the body sits back in its recovery, and it does not after a hit', () => {
+    const stops = holders.filter((m) => m.endsOnGuard);
+    expect(stops.map((m) => m.id)).toEqual(['bramble-frenzy']);
+    for (const m of stops) {
+      const { states } = playHold(m, 'dummy');
+      const hit = states.map(player).find((f) => f.move?.frame === m.startup + m.active + 12);
+      if (!hit?.move) throw new Error('no recovery');
+      const hips = (f: FighterState): number => quadPoseOf(f, ctx).pos.hips.x;
+      const guarded: FighterState = { ...hit, move: { ...hit.move, result: 'guard' } };
+      expect(hips(guarded), m.id).toBeLessThan(hips(hit) - 0.03);
+    }
+  });
+
   it('a pin puts the target flat on the floor under the body, on each body plan', () => {
     for (const m of holders.filter((x) => x.grab?.pin)) {
       for (const { id, bodyPlan } of ctx.content.fighters) {

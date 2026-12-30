@@ -103,7 +103,7 @@ The throw needs a near target. It beats the guard.
 
 | Move | Ids | Input | Type | What the body does |
 |---|---|---|---|---|
-| Longest night | `longest-night` | QCF + LP and MP | rush | The body goes in and out of the target and cuts from all sides. One last cut ends it. |
+| Longest night | `longest-night` | QCF + LP and MP | rush, grab on hit | The body dashes low along the floor. A hit holds the target. Then cuts come from all sides, and a cut with the two paws throws the target. |
 
 It is hyper 1 of the style, and it costs one bar.
 
@@ -132,7 +132,7 @@ The stun, the speeds and the meter:
 - An air normal has a push of 400, as each air normal of the brawler has.
 - PROPOSED: the other values come from the like moves of the brawler (task 0609):
   - Each command normal and each hit of Skyward gyre has a push of 300.
-  - Each hit of Murmuration has a push of 240, and the last hit has 360. Each hit of Longest night has a push of 60.
+  - Each hit of Murmuration has a push of 240, and the last hit has 360. The hit of Longest night has a push of 0, because it starts a hold.
   - The two air finishers have a hit stun of 20 on a target on the ground. The knockdown takes its place.
   - Each record of Falling needle has 1 shot in the room.
 
@@ -296,25 +296,31 @@ The throw is half of the game of this style. The guard stops the hits, and the t
 
 ### Longest night (hyper)
 
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0725). The hyper is a beatdown.
+
 | Field | Value |
 |---|---|
-| Frames (PROPOSED) | `6 / 30 / 30, after a freeze of 30 ticks` |
+| Frames | `6 / 20 / 30, after a freeze of 30 ticks` |
 | Cost | `1 bar` |
-| Self motion (PROPOSED) | `forward 500, frames 7 to 32` |
-| Damage (PROPOSED) | `6 hits of 40, then 90` |
-| Hit frames (PROPOSED) | `one hit every 4 ticks from frame 7, then the last hit on the frames 33 to 36` |
-| Box | `x 0.10 to 1.20, y 0.40 to 1.60, down 0.20, depth 0.45` |
-| On hit | `stun 14. The last hit: launch 500 / 1100, then the target lies` |
-| On guard (PROPOSED) | `stun 12, chip 4 for each hit, 9 for the last hit` |
+| Self motion | `forward 1400, frames 7 to 26` |
+| Distance | `2.8 m` |
+| Strike | `damage 40, stun 30, push 0, with the grab flag, frames 7 to 26` |
+| Box | `x 0.10 to 1.20, y 0.40 to 1.60, down 0.20, reach 2 planes` |
+| Hold | `44 ticks. The attacker waits. Pull in 4 ticks to x 0.60` |
+| Hold hits | `10 hits of 26, one hit every 4 ticks from the hold tick 4` |
+| End | `throw 500 / 1100` |
+| On guard | `the run ends, stun 22 (-8), chip 4` |
 | Safe frames | `1 to 8, against all` |
 | Cancels | `none` |
 | Meter | `0` |
 
-PROPOSED: it does 330 damage alone. The hyper of the brawler does 289 (measured in the core).
+It does 300 damage alone. The hyper of the brawler does 289 (measured in the core).
 Only the hyper grab of the grappler starts sooner, in 3 ticks. So this hyper punishes a mistake at close range.
-The hit stop of the class `hyper` is 16 ticks for each hit. Seven hits add 1.9 s.
-PROPOSED: the whole move takes 208 ticks, or 3.5 s, with the freeze. Before task 0622 it had 9 hits and took 248 ticks.
-In the poses, the body stays within 0.4 m of its place in the core. It cuts in turn from the front and from the side of the target.
+A guard stops the run at once, and no hold comes. The recovery starts 17 ticks after the guard.
+A miss gives the full run and the full recovery, with no cut.
+The whole move takes 127 ticks on a near target, and 146 ticks at most. Before task 0725 it took 208 ticks.
+So the full ground combo is one status of less than 240 ticks. The bot plays it in 182 ticks.
+In the hold, the body turns, and the cuts come in turn from the front and from the sides of the target.
 
 ### Balance against the brawler
 
@@ -362,7 +368,7 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - A rush moves its fighter and has more than one hit window.
 - Core: it has this now: the move type `rush`, `MoveSchema.hits` and `MoveSchema.selfMotion`.
-- Moves: Murmuration and Longest night.
+- Moves: Murmuration. Longest night is a rush with one hit and a hold (task 0725).
 
 ### 5.6 Safe frames
 
@@ -400,9 +406,9 @@ A rule with the word NEW is not in the core. `CORE-RULES.md` has its fields, its
 
 - Start: 0.6 m from the dummy, with one bar or the refill meter.
 - Inputs: `MP, MK, HP, QCF + HP, QCF + LP and MP`
-- Moves: `sliver-claw`, `veil-kick`, `eclipse-palm`, `night-needle-h`, `longest-night` (7 hits)
-- Result (PROPOSED): `11` hits and `421` damage with the damage scale. The sum before the scale is `535`.
-- Each hit: `45, 50, 67, 28, 28, 28, 28, 28, 28, 28, 63`.
+- Moves: `sliver-claw`, `veil-kick`, `eclipse-palm`, `night-needle-h`, `longest-night` (11 hits)
+- Result (PROPOSED): `15` hits and `398` damage with the damage scale. The sum before the scale is `505`.
+- Each hit: `45, 50, 67, 28, 28`, then 10 hits of `18`.
 - Why it connects: the hit stun of Eclipse palm is 21, and the heavy needle starts in 11.
 - The hyper cancels the needle in the frames 12 to 20, after the needle hits. It starts in 6.
 

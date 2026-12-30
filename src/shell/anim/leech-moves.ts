@@ -7,7 +7,7 @@
 // A turn goes on to the end of its move, so the body never turns back.
 
 import type { Pose } from '../rig/sampler.ts';
-import type { FreeKey, HoldClip, MoveClip, MoveClips, Part, PartKey } from './clip.ts';
+import type { FreeKey, HoldClip, MoveClip, MoveClips, PartKey } from './clip.ts';
 import { d, P, R, w } from './pose.ts';
 
 /** The stance at the start (`at: 0`) or at the end (`at: 1`) of a move, after a number of full turns. */
@@ -565,7 +565,7 @@ const RAG_SHAKE: MoveClip = {
   ],
 };
 
-/** The run of the hyper has one step for each hit. `RUN_FAR` has the far leg in front, and `RUN_NEAR` the near leg. */
+/** The run of the hyper. `RUN_FAR` has the far leg in front, and `RUN_NEAR` the near leg. */
 const RUN_FAR: Partial<Pose> = {
   thighL: w(0.9, -0.42, -0.08), shinL: w(0.05, -1, 0), footL: w(1, 0.1, 0), thighR: w(-0.66, -0.74, 0.1), shinR: w(-0.95, -0.3, 0), footR: w(-0.3, -0.95, 0),
 };
@@ -575,8 +575,19 @@ const RUN_NEAR: Partial<Pose> = {
 const ARMS_BACK: Partial<Pose> = {
   upperArmL: w(-0.6, -0.5, -0.62), forearmL: w(-0.7, -0.55, -0.45), upperArmR: w(-0.6, -0.5, 0.62), forearmR: w(-0.7, -0.55, 0.45),
 };
-/** One hit of the run. The pose goes on to the next hit, so the legs run. */
-const runHit = (x: number, yaw: number, pose: Partial<Pose>): Part => [{ at: 0, root: R(x, 0.03, yaw), pose: P(pose) }];
+/** One step of the low run, with the jaws in front of the body. */
+const runStep = (at: number, yaw: number, legs: Partial<Pose>): PartKey => ({
+  at, root: R(0.04, 0.03, yaw), pose: P({ ...legs, ...ARMS_BACK, hips: [['x', 24]], spine: [['x', 22]], chest: [['x', 8]], neck: [['x', 10]], head: [['x', -36], ['y', 4]] }),
+});
+/** The two paws hold the arms of the target through all the bites. */
+const MEAL_GRIP: Partial<Pose> = {
+  ...STRIDE, upperArmL: w(0.5, -0.62, -0.6), forearmL: w(0.86, 0.2, 0.46), upperArmR: w(0.5, -0.62, 0.6), forearmR: w(0.86, 0.2, -0.46),
+};
+/** One bite of the hold. The head goes back between two bites. */
+const gnaw = (yaw: number, bite: Partial<Pose>): HoldClip['hits'][number] => ({
+  back: { root: R(-0.03, 0, 84), pose: P({ ...MEAL_GRIP, hips: [['x', 0]], spine: [['x', 8]], chest: [['x', 2]], neck: [['x', 0]], head: [['x', -10], ['y', 6]] }) },
+  strike: { e: 'in', root: R(0.03, 0, yaw), pose: P({ ...MEAL_GRIP, ...bite }) },
+});
 const LEAN_SEASON: MoveClip = {
   // The first key holds in the freeze: the belly is thin, the arms hold it, and only the head looks up.
   startup: [
@@ -587,34 +598,53 @@ const LEAN_SEASON: MoveClip = {
     },
     { at: 0.6, root: R(-0.08, 0, 78), pose: P({ ...PROWL, ...ARMS_BACK, hips: [['x', 24]], spine: [['x', 28]], chest: [['x', 12]], neck: [['x', -26]], head: [['x', -28], ['y', 8]] }) },
   ],
-  // Bite, claw, bite, claw. The legs change with each hit, and each bite comes from another side.
-  active: runHit(0.02, 84, { ...RUN_FAR, ...ARMS_BACK, hips: [['x', 22]], spine: [['x', 20]], chest: [['x', 8]], neck: [['x', 10]], head: [['x', -34], ['y', 4], ['z', 18]] }),
-  more: [
-    runHit(0.08, 98, {
-      ...RUN_NEAR, ...FAR_PAW_HANGS, hips: [['x', 14]], spine: [['x', 16]], chest: [['x', 8], ['y', 16]], neck: [['x', -14]], head: [['x', -16], ['y', -22]], upperArmR: w(0.93, -0.1, 0.2), forearmR: w(0.95, -0.2, -0.15), handR: w(0.7, -0.7, -0.1),
-    }),
-    runHit(0, 92, { ...RUN_FAR, ...ARMS_BACK, hips: [['x', 26]], spine: [['x', 26]], chest: [['x', 12]], neck: [['x', 4]], head: [['x', -40], ['y', -2], ['z', -20]] }),
-    runHit(0.08, 72, {
-      ...RUN_NEAR, ...NEAR_PAW_HANGS, hips: [['x', 14]], spine: [['x', 16]], chest: [['x', 8], ['y', -16]], neck: [['x', -14]], head: [['x', -16], ['y', 34]], upperArmL: w(0.93, 0.05, -0.2), forearmL: w(0.95, -0.15, 0.15), handL: w(0.7, -0.7, 0.1),
-    }),
-  ],
-  // The last bite comes from under the target and tears it up from the floor.
-  last: [
+  // A low run with the jaws first. At its end, or at a guard, the jaws close on nothing and both feet brake.
+  active: [
+    runStep(0, 84, RUN_FAR),
+    runStep(0.28, 90, RUN_NEAR),
+    runStep(0.56, 84, RUN_FAR),
+    runStep(0.8, 90, RUN_NEAR),
     {
-      at: 0, e: 'in', root: R(0.14, 0, 86), pose: P({
-        ...STRIDE, hips: [['x', 26]], spine: [['x', 28]], chest: [['x', 12]], neck: [['x', 6]], head: [['x', -34], ['y', 2]], upperArmL: w(0.85, -0.45, -0.3), forearmL: w(0.9, 0.2, 0.3), upperArmR: w(0.85, -0.45, 0.3), forearmR: w(0.9, 0.2, -0.3),
-      }),
-    },
-    {
-      at: 1, e: 'out', root: R(0.22, 0.02, 86), pose: P({
-        ...STRIDE, thighL: w(0.55, -0.83, -0.08), shinL: w(-0.02, -1, 0), hips: [['x', -8]], spine: [['x', -6]], chest: [['x', -10]], neck: [['x', -14]], head: [['x', -30], ['y', 2]], upperArmL: w(0.75, 0.55, -0.35), forearmL: w(0.6, 0.78, 0.1), upperArmR: w(0.75, 0.55, 0.35), forearmR: w(0.6, 0.78, -0.1),
+      at: 1, e: 'out', root: R(0.02, 0, 76), pose: P({
+        hips: [['x', -16]], spine: [['x', 24]], chest: [['x', 18]], neck: [['x', 4]], head: [['x', -14], ['y', 6]],
+        upperArmL: w(0.6, -0.6, -0.5), forearmL: w(0.92, 0.2, 0), handL: w(0.6, 0.75, 0), upperArmR: w(0.5, -0.65, 0.55), forearmR: w(0.92, 0.15, 0), handR: w(0.6, 0.75, 0),
+        thighL: w(0.8, -0.6, -0.12), shinL: w(0.45, -0.89, 0), footL: w(0.9, 0.4, 0), thighR: w(0.2, -0.95, 0.2), shinR: w(-0.6, -0.8, 0), footR: w(0.7, -0.68, 0.2),
       }),
     },
   ],
+  hold: {
+    grip: [{ at: 0, ...SHEEP_BITE }],
+    // Each bite comes to another place: the far side of the neck, the ribs, the near side of the neck, and the shoulder from above.
+    hits: [
+      gnaw(94, { hips: [['x', 6]], spine: [['x', 16]], chest: [['x', 12], ['y', 14]], neck: [['x', 14]], head: [['x', -28], ['y', 2], ['z', 22]] }),
+      gnaw(86, { ...PROWL, hips: [['x', 14]], spine: [['x', 24]], chest: [['x', 14]], neck: [['x', 10]], head: [['x', -28], ['y', 2], ['z', -10]] }),
+      gnaw(78, { hips: [['x', 6]], spine: [['x', 16]], chest: [['x', 12], ['y', -16]], neck: [['x', 14]], head: [['x', -28], ['y', 6], ['z', -22]] }),
+      gnaw(88, { hips: [['x', 2]], spine: [['x', 10]], chest: [['x', 18]], neck: [['x', 24]], head: [['x', -10], ['y', 2]] }),
+    ],
+    // The last bite comes from under the target, and the jaws throw it up and away.
+    end: [
+      {
+        at: 0.4, e: 'in', root: R(0.14, 0, 86), pose: P({
+          ...STRIDE, hips: [['x', 26]], spine: [['x', 28]], chest: [['x', 12]], neck: [['x', 6]], head: [['x', -34], ['y', 2]], upperArmL: w(0.85, -0.45, -0.3), forearmL: w(0.9, 0.2, 0.3), upperArmR: w(0.85, -0.45, 0.3), forearmR: w(0.9, 0.2, -0.3),
+        }),
+      },
+      {
+        at: 1, e: 'out', root: R(0.22, 0.02, 86), pose: P({
+          ...STRIDE, thighL: w(0.55, -0.83, -0.08), shinL: w(-0.02, -1, 0), hips: [['x', -8]], spine: [['x', -6]], chest: [['x', -10]], neck: [['x', -14]], head: [['x', -30], ['y', 2]], upperArmL: w(0.75, 0.55, -0.35), forearmL: w(0.6, 0.78, 0.1), upperArmR: w(0.75, 0.55, 0.35), forearmR: w(0.6, 0.78, -0.1),
+        }),
+      },
+    ],
+    after: [
+      // It stands full and tall for a moment. Then it is hungry again, and the back goes round.
+      { at: 0.3, root: R(0.14, 0, 74), pose: P({ ...SLINK, spine: [['x', -6]], chest: [['x', -10]], neck: [['x', -8]], head: [['x', -22], ['y', 14]], upperArmL: w(0.1, -0.85, -0.5), forearmL: w(0.35, -0.9, -0.2), upperArmR: w(-0.15, -0.85, 0.5), forearmR: w(0.15, -0.95, 0.25) }) },
+      { at: 0.64, root: R(0.05, 0, 62), pose: P({ ...PROWL, ...PAWS_HANG, spine: [['x', 32]], chest: [['x', 20]], neck: [['x', 4]], head: [['x', 4], ['y', 20]] }) },
+      stance(1),
+    ],
+  },
+  // After a guard or a miss: the body folds over its empty belly, with the front paws near the floor.
   recovery: [
-    // It stands full and tall for a moment. Then it is hungry again, and the back goes round.
-    { at: 0.3, root: R(0.14, 0, 74), pose: P({ ...SLINK, spine: [['x', -6]], chest: [['x', -10]], neck: [['x', -8]], head: [['x', -22], ['y', 14]], upperArmL: w(0.1, -0.85, -0.5), forearmL: w(0.35, -0.9, -0.2), upperArmR: w(-0.15, -0.85, 0.5), forearmR: w(0.15, -0.95, 0.25) }) },
-    { at: 0.64, root: R(0.05, 0, 62), pose: P({ ...PROWL, ...PAWS_HANG, spine: [['x', 32]], chest: [['x', 20]], neck: [['x', 4]], head: [['x', 4], ['y', 20]] }) },
+    { at: 0.3, e: 'out', root: R(-0.05, 0, 68), pose: P({ ...PROWL, hips: [['x', 6]], spine: [['x', 36]], chest: [['x', 22]], neck: [['x', 0]], head: [['x', 0], ['y', 10]], upperArmL: w(0.4, -0.88, -0.25), forearmL: w(0.3, -0.95, 0.1), upperArmR: w(0.3, -0.9, 0.3), forearmR: w(0.2, -0.97, -0.1) }) },
+    { at: 0.68, root: R(-0.02, 0, 60), pose: P({ ...SLINK, ...PAWS_HANG, spine: [['x', 24]], chest: [['x', 14]], neck: [['x', -8]], head: [['x', -10], ['y', 20]] }) },
     stance(1),
   ],
 };

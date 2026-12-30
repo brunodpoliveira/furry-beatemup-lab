@@ -53,6 +53,17 @@ function inMove(move: Move, frame: number): FighterState {
   return { ...base, status: 'move', grounded: !air, pos: { x: 0, y: air ? 9000 : 0, z: 0 }, move: activeMove(move, frame) };
 }
 
+/** The hold ticks of the hits of a hold. */
+const holdHitTicks = ({ grab }: Move): number[] => {
+  const { count = 0, firstTick = 0, gapTicks = 0 } = grab?.attackerWaits ? (grab.holdHits ?? {}) : {};
+  return range(0, count - 1).map((i) => firstTick + i * gapTicks);
+};
+/** The fighter on a tick of the hold of a move that waits for it. The core keeps it on the last active frame. */
+function inHold(move: Move, tick: number): FighterState {
+  const f = inMove(move, move.startup + move.active);
+  return { ...f, move: f.move && { ...f.move, result: 'hit' }, waitTicks: (move.grab?.holdTicks ?? 0) + 1 - tick };
+}
+
 /** Plays a move in the core from its first frame. Gives the player on each tick, until the move is over and one tick more. */
 function playMove(move: Move): FighterState[] {
   let state = newGame();
@@ -79,21 +90,25 @@ const gap = (a: Sample, b: Sample): number => Math.max(...(Object.keys(a.pos) as
   .map((j) => Math.hypot(a.pos[j].x - b.pos[j].x, a.pos[j].y - b.pos[j].y, a.pos[j].z - b.pos[j].z)));
 
 describe('the poses of the shadow style', () => {
-  it('put a limb in the hit box on each active frame', () => {
+  it('put a limb in the hit box on each active frame, and on each hit of a hold', () => {
     const scale = (bodyScale(base, ctx) / 1000) * M;
     const misses: string[] = [];
     let checked = 0;
     for (const m of MOVES) {
       for (const { fromFrame, toFrame, box } of m.hits) {
         const [x0, x1, y0, y1] = [box.x * scale, (box.x + box.w) * scale, box.y * scale, (box.y + box.h) * scale];
-        for (const frame of range(fromFrame, toFrame)) {
+        const check = (f: FighterState, reach: number, what: string): void => {
           checked++;
-          const s = poseOf(inMove(m, frame), ctx);
+          const s = poseOf(f, ctx);
           const near = LIMBS.map((j) => placeOf(s, j)).filter((p) => p.x > x0 - NEAR && p.x < x1 + NEAR && p.y > y0 - NEAR && p.y < y1 + NEAR);
+          if (!near.some((p) => p.x > reach)) misses.push(`${m.id} ${what}`);
+        };
+        for (const frame of range(fromFrame, toFrame)) {
           // On the first frame, it is in the far half of the box, or near to that half.
-          const reach = frame === fromFrame ? Math.min((x0 + x1) / 2, REACH) - NEAR : x0 - NEAR;
-          if (!near.some((p) => p.x > reach)) misses.push(`${m.id} frame ${frame}`);
+          check(inMove(m, frame), frame === fromFrame ? Math.min((x0 + x1) / 2, REACH) - NEAR : x0 - NEAR, `frame ${frame}`);
         }
+        // The core holds the target at the end of the pull, so the limb gets that far.
+        for (const tick of holdHitTicks(m)) check(inHold(m, tick), (m.grab?.pull?.x ?? 0) * M - NEAR, `hold tick ${tick}`);
       }
     }
     expect(checked).toBeGreaterThan(200);
@@ -112,40 +127,56 @@ describe('the poses of the shadow style', () => {
   });
 });
 
-describe('a move with a pose for each hit', () => {
+describe('a hold with a pose for each hit', () => {
   const m = moveById('longest-night');
-  const at = (move: Move, frame: number): Sample => poseOf(inMove(move, frame), ctx);
+  const { hold } = clipOf(m.id);
+  const { grab } = m;
+  if (!hold || !grab?.holdHits) throw new Error('no hold');
+  const { holdHits, holdTicks } = grab;
+  const lastActive = m.startup + m.active;
+  const at = (frame: number): Sample => poseOf(inMove(m, frame), ctx);
+  const held = (tick: number): Sample => poseOf(inHold(m, tick), ctx);
 
-  it('shows a different pose on each hit of the hyper', () => {
-    const poses = m.hits.map((h) => at(m, h.fromFrame));
-    poses.forEach((a, i) => poses.slice(i + 1).forEach((b, k) => expect(gap(a, b), `hits ${i + 1} and ${i + k + 2}`).toBeGreaterThan(0.2)));
+  it('shows a different pose on each cut of the clip and on the last cut', () => {
+    expect(hold.hits).toHaveLength(6);
+    const poses = [...holdHitTicks(m).slice(0, hold.hits.length), holdTicks].map(held);
+    poses.forEach((a, i) => poses.slice(i + 1).forEach((b, k) => expect(gap(a, b), `cuts ${i + 1} and ${i + k + 2}`).toBeGreaterThan(0.2)));
   });
 
   it('goes in and out: the hits come in turn from the front and from a deep place at the side of the target', () => {
-    const hips = m.hits.slice(0, -1).map((h) => at(m, h.fromFrame).pos.hips.x);
+    const hips = holdHitTicks(m).map((tick) => held(tick).pos.hips.x);
+    expect(hips).toHaveLength(10);
     hips.forEach((x, i) => (i % 2 === 0 ? expect(x, `hit ${i + 1}`).toBeLessThan(0.2) : expect(x, `hit ${i + 1}`).toBeGreaterThan(0.3)));
   });
 
-  it('keeps the body within 0.4 m of the place that the core knows, on each frame of the hyper', () => {
-    const clip = clipOf(m.id);
-    const roots = [clip.startup, clip.active, ...(clip.more ?? []), clip.last ?? [], clip.recovery].flat().map((k) => Math.abs(k.root.x));
-    expect(Math.max(...roots)).toBeLessThanOrEqual(0.4);
-    for (const frame of range(1, m.startup + m.active + m.recovery)) {
-      expect(Math.abs(at(m, frame).pos.hips.x), `frame ${frame}`).toBeLessThanOrEqual(0.4);
-    }
+  it('keeps the body within 0.4 m of the place that the core knows, on each frame and each hold tick of the hyper', () => {
+    const { startup, active, recovery } = clipOf(m.id);
+    const keys = [...startup, ...active, ...recovery, ...hold.grip, ...hold.hits.flatMap((h) => [h.back, h.strike]), ...hold.end, ...(hold.after ?? [])];
+    expect(Math.max(...keys.map((k) => Math.abs(k.root.x)))).toBeLessThanOrEqual(0.4);
+    for (const frame of range(1, lastActive + m.recovery)) expect(Math.abs(at(frame).pos.hips.x), `frame ${frame}`).toBeLessThanOrEqual(0.4);
+    for (const tick of range(0, holdTicks)) expect(Math.abs(held(tick).pos.hips.x), `hold tick ${tick}`).toBeLessThanOrEqual(0.4);
   });
 
-  it.each([1, 3, 5, 9, 14])('plays with %i hits: each hit has a key pose, and the last hit has the last cut', (count) => {
-    const clip = clipOf(m.id);
-    const [first] = m.hits;
-    if (!first) throw new Error('no hit');
-    const hits = range(0, count - 1).map((i) => ({ ...first, fromFrame: m.startup + 1 + i * 4, toFrame: m.startup + 4 + i * 4 }));
-    const { keys } = moveMotions(clip, { ...m, active: count * 4, hits }).main;
-    const parts = [clip.active, ...(clip.more ?? [])];
-    hits.forEach((h, i) => {
-      const part = i === count - 1 ? clip.last : parts[i % parts.length];
-      expect(keys.find((k) => k.f === h.fromFrame)?.pose, `hit ${i + 1}`).toBe(part?.[0].pose);
-    });
+  it.each([1, 3, 5, 9, 14])('plays with %i hits: each hit has a key pose, and the hold ends with the last cut', (count) => {
+    const hits = { ...holdHits, count };
+    const ticks = hits.firstTick + count * hits.gapTicks;
+    const { keys } = moveMotions(clipOf(m.id), { ...m, grab: { ...grab, holdTicks: ticks, holdHits: hits } }).hold ?? { keys: [] };
+    for (const i of range(0, count - 1)) {
+      expect(keys.find((k) => k.f === hits.firstTick + i * hits.gapTicks)?.pose, `hit ${i + 1}`).toBe(hold.hits[i % hold.hits.length]?.strike.pose);
+    }
+    expect(keys.at(-1)).toMatchObject({ f: ticks, pose: hold.end.at(-1)?.pose });
+  });
+
+  it('shows a stop after a guard or a miss, and the end of the last cut after a hit', () => {
+    // The body leans to the target in the dash. At the stop, the hips are back and the front foot is in front of them.
+    const lean = (s: Sample): number => s.pos.chest.x - s.pos.hips.x;
+    const [dash, stop] = [at(m.startup + 1), at(lastActive)];
+    expect(lean(dash)).toBeGreaterThan(lean(stop) + 0.15);
+    expect(stop.pos.footL.x - stop.pos.hips.x).toBeGreaterThan(0.3);
+    const after = inMove(m, lastActive + 1);
+    const hit = poseOf({ ...after, move: after.move && { ...after.move, result: 'hit' } }, ctx);
+    expect(gap(hit, held(holdTicks))).toBeLessThan(0.15);
+    expect(gap(poseOf(after, ctx), stop)).toBeLessThan(0.15);
   });
 });
 

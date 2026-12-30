@@ -191,13 +191,16 @@ describe('shadow: the tables of the design', () => {
   it('longest night: one record with the pair LP and MP', () => {
     const m = move('longest-night');
     expect(m).toMatchObject({
-      name: 'Longest night', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 6, active: 30, recovery: 30,
+      name: 'Longest night', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 6, active: 20, recovery: 30,
       freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf', buttons: ['lp', 'mp'] }, safe: [{ fromFrame: 1, toFrame: 8, against: 'all' }],
+      hyperKind: 'beatdown', endsOnGuard: true,
+      grab: {
+        reach: 2, targets: 'both', damage: 0, holdTicks: 44, attackerWaits: true,
+        holdHits: { count: 10, firstTick: 4, gapTicks: 4, damage: 26 }, throw: { vx: 500, vy: 1100 },
+      },
     });
-    expect(m.hits.map((h) => [h.fromFrame, h.toFrame, h.damage])).toEqual([
-      ...Array.from({ length: 6 }, (_, n) => [7 + 4 * n, 10 + 4 * n, 40]), [33, 36, 90],
-    ]);
-    expect(m.selfMotion).toEqual([{ fromFrame: 7, toFrame: 32, vx: 500, vy: 0 }]);
+    expect(onlyHit(m)).toMatchObject({ fromFrame: 7, toFrame: 26, damage: 40, grabs: true, launch: null, knockdown: false });
+    expect(m.selfMotion).toEqual([{ fromFrame: 7, toFrame: 26, vx: 1400, vy: 0 }]);
   });
 });
 
@@ -273,9 +276,10 @@ describe('shadow: balance against the brawler', () => {
     }
   });
 
-  it('the hyper does 330 damage before the scale, 41 more than the beam of the brawler, and it has the shortest startup of all hypers', () => {
+  it('the hyper does 300 damage before the scale, 11 more than the beam of the brawler, and it has the shortest startup of all hypers', () => {
     const hyper = move('longest-night');
-    expect(hyper.hits.reduce((n, h) => n + h.damage, 0)).toBe(330);
+    const { count, damage } = hyper.grab!.holdHits!;
+    expect(onlyHit(hyper).damage + count * damage).toBe(300);
     // The beam hits 17 times: content-brawler.test.ts counts the hits in the core.
     expect(move('nine-tail-flare').beam!.hit.damage * 17).toBe(289);
     // A grab hyper is no strike: it needs a near target.
@@ -750,16 +754,50 @@ describe('shadow in play: the rushes and the spin (section 5.5 of the design)', 
     expect(sim.all('knocked_down')).toHaveLength(1);
   });
 
-  it('longest night hits 7 times, and it takes 208 ticks from its start to the end of its recovery', () => {
-    const sim = new Sim().fill();
-    sim.input(move('longest-night'));
-    sim.settle();
-    expect(sim.hits().map((h) => h[1])).toEqual([40, 40, 40, 40, 40, 40, 90]);
-    expect(sim.combos()).toEqual([[7, 330]]);
-    expect(sim.f.meter).toBe(0);
-    const ticks = sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time;
-    // The first tick counts too: 66 frames, a freeze of 30 and 7 hit stops of 16. The design limit is 220 ticks.
-    expect(ticks + 1).toBe(208);
+  describe('longest night is a beatdown (section 7 of the design of the hypers)', () => {
+    const hyper = move('longest-night');
+    /** The ticks of the status `move`: the first frame plays on the tick of the start. */
+    const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+    function play(distance: number, mode: DummyMode = 'stand', height = 0): Sim {
+      const sim = new Sim({ mode }).fill();
+      sim.inputAt(hyper, distance);
+      if (height > 0) {
+        sim.untilFrame(hyper.startup);
+        Object.assign(sim.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+        sim.dummy.pos.y = height;
+      }
+      sim.settle();
+      expect(sim.started()).toEqual([hyper.id]);
+      return sim;
+    }
+
+    it.each([6000, 20000, 36000])('a guard at the distance %i stops the run at once, and no hold comes', (distance) => {
+      const sim = play(distance, 'guard-all');
+      expect(sim.all('guarded').map((e) => [e.detail.chip, e.detail.advantage])).toEqual([[4, 22 - hyper.recovery]]);
+      expect(sim.all('move_recovery')[0]!.time - sim.all('guarded')[0]!.time).toBeLessThanOrEqual(17);
+      expect([...sim.all('grab_connected'), ...sim.all('hit')]).toEqual([]);
+    });
+
+    it('a miss is a run of 2.8 m and a recovery, with no hit', () => {
+      const sim = new Sim().fill();
+      sim.inputAt(hyper, 70000);
+      sim.untilFrame(1);
+      const { x } = sim.f.pos;
+      sim.settle();
+      expect(sim.f.pos.x - x).toBe(28000);
+      expect([...sim.all('hit'), ...sim.all('guarded'), ...sim.all('grab_connected')]).toEqual([]);
+      expect(ticksOf(sim)).toBe(30 + 6 + 20 + 30);
+    });
+
+    it.each([[6000, 0], [20000, 0], [36000, 0], [6000, 6000]])('a hit at the distance %i and the height %i gives the 10 hits of the hold, 300 damage and a throw', (distance, height) => {
+      const sim = play(distance, 'stand', height);
+      expect(sim.hits().map((h) => h[1])).toEqual([40, ...Array.from({ length: 10 }, () => 26)]);
+      expect(sim.combos()).toEqual([[11, 300]]);
+      expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw']);
+      expect(sim.f.meter).toBe(0);
+      // The most is 56 frames, a freeze of 30, one hit stop of 16 and the hold of 44. The form with 7 hit windows took 208 ticks.
+      expect(ticksOf(sim)).toBeLessThanOrEqual(147);
+    });
   });
 
   it('dusk slide goes 0.66 m along the floor and knocks the target down', () => {
@@ -803,7 +841,7 @@ describe('shadow in play: the safe frames (section 5.6 of the design)', () => {
   it('longest night goes through a strike and takes no hit', () => {
     const sim = against('longest-night', 3);
     expect(sim.taken()).toEqual([]);
-    expect(sim.hits()).toHaveLength(7);
+    expect(sim.hits()).toHaveLength(11);
   });
 });
 
@@ -852,12 +890,12 @@ describe('shadow in play: the throw, the guard and the meter', () => {
     expect(last.detail.advantage).toBe(advantage);
   });
 
-  it('the guard stops the hyper, and each hit does its chip', () => {
+  it('the guard stops the hyper, and its one hit does its chip', () => {
     const sim = new Sim({ mode: 'guard-all' }).fill();
     sim.input(move('longest-night'));
     sim.settle();
     expect(sim.hits()).toEqual([]);
-    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([4, 4, 4, 4, 4, 4, 9]);
+    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([4]);
   });
 
   // The first active frame of the last hit gives these numbers. A target at the end of the reach gives a better one.
@@ -922,7 +960,7 @@ describe('shadow in play: the combos (section 6 of the design)', () => {
     expectCombo(sim, [...chainIds, ...times(6, 'murmuration-h')], [25, 30, 40, 40, 52, 51, 10, 8, 6, 6, 6, 6], 280);
   });
 
-  it.each(LATE)('combo 2, the needle into the hyper: 11 hits and 421 damage, each press %i ticks late', (late) => {
+  it.each(LATE)('combo 2, the needle into the hyper: 15 hits and 398 damage, each press %i ticks late', (late) => {
     const sim = new Sim({ distance: START }).fill();
     const chain = ['sliver-claw', 'veil-kick', 'eclipse-palm'];
     sim.chain(chain, late);
@@ -933,7 +971,7 @@ describe('shadow in play: the combos (section 6 of the design)', () => {
     sim.untilHit('night-needle-h');
     sim.tick(late);
     sim.finish(move('longest-night'));
-    expectCombo(sim, [...chain, 'night-needle-h', ...times(7, 'longest-night')], [45, 50, 67, 28, 28, 28, 28, 28, 28, 28, 63], 421);
+    expectCombo(sim, [...chain, 'night-needle-h', ...times(11, 'longest-night')], [45, 50, 67, 28, 28, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18], 398);
   });
 
   it.each(LATE)('combo 3, the rush into the launcher: 7 hits and 187 damage, each press %i ticks late', (late) => {
