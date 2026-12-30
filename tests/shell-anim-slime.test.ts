@@ -270,8 +270,9 @@ describe('the devour', () => {
       const scale = ctx.content.rules.bodyScalePermille[bodyType] / 1000;
       const inside = playHold(m, id).states.map((s) => hiddenTarget(player(s), s, ctx)).find((x) => x?.pulled === 1);
       if (!inside) throw new Error(`no hold on ${id}`);
-      // The depth of a box is half of its size along z.
-      expect((4 / 3) * Math.PI * inside.radius ** 3, id).toBeCloseTo(((stand.w * stand.h * stand.depth * 2) / 1e12) * scale ** 3, 6);
+      // The body band is half of the size of the box along z, and the body type does not scale it.
+      const { bodyBandTmm } = ctx.content.rules.planes;
+      expect((4 / 3) * Math.PI * inside.radius ** 3, id).toBeCloseTo(((stand.w * stand.h * bodyBandTmm * 2) / 1e12) * scale ** 2, 6);
     }
   });
 });

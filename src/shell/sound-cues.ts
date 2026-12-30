@@ -68,7 +68,7 @@ function hitSound(move: Move): SoundName {
 function boxX(f: FighterState, move: Move, ctx: StepContext): number {
   const [hit] = move.hits;
   if (!hit) return f.pos.x;
-  const box = placeBox(hit.box, f.pos, f.facing, bodyScale(f, ctx));
+  const box = placeBox(hit.box, f.pos, f.facing, bodyScale(f, ctx), ctx);
   return (box.x0 + box.x1) / 2;
 }
 

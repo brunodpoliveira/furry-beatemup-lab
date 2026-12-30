@@ -311,7 +311,7 @@ describe('the start of a beam', () => {
     player.pos = { x: 60000, y: 0, z: 15000 };
     player.facing = facing;
     dummy.pos = { x: 60000 + facing * 5000, y: 0, z: 15000 };
-    const box = placeBox(beam.box, player.pos, facing, bodyScale(player, ctx));
+    const box = placeBox(beam.box, player.pos, facing, bodyScale(player, ctx), ctx);
     return { state, near: (facing === 1 ? box.x0 : box.x1) / 10000 };
   }
   const started = (moveId: string): GameEvent => event('beam_started', { id: 1, owner: PLAYER, moveId });

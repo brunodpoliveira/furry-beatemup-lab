@@ -71,12 +71,12 @@ function projectileTick(
   p.pos.x += p.facing * speed;
   p.pos.y += speedY;
   p.ticksLeft -= 1;
-  const result = hitAll(state, owner, move, hit, hitBox(hit.box, hit, p.pos, p.facing, 1000), p.pos.x, cast, ctx, events, drains);
+  const result = hitAll(state, owner, move, hit, hitBox(hit.box, hit, p.pos, p.facing, 1000, ctx), p.pos.x, cast, ctx, events, drains);
   if (result !== 'miss') return result;
   if (p.pos.x <= 0 || p.pos.x >= ctx.content.rules.room.lengthTmm) return 'wall';
   // Only a shot that goes down reaches the floor: a flat shot can have its low edge there for its whole life.
   // This is the box of the content. `reachDown` helps a high shot to touch a low body, and it is not a part of the shot.
-  if (speedY < 0 && placeBox(hit.box, p.pos, p.facing, 1000).y0 <= 0) return 'floor';
+  if (speedY < 0 && placeBox(hit.box, p.pos, p.facing, 1000, ctx).y0 <= 0) return 'floor';
   return p.ticksLeft <= 0 ? 'life' : null;
 }
 
@@ -92,7 +92,8 @@ function beamTick(state: GameState, b: BeamState, ctx: StepContext, events: Game
   if (!cast) return castOf(owner, move, age - 1) ? null : 'owner_hit';
   // The rhythm does not depend on a target: a beam that touches nobody counts on.
   if (b.nextHitIn === 0) {
-    hitAll(state, owner, move, hit, hitBox(box, hit, owner.pos, owner.facing, bodyScale(owner, ctx)), owner.pos.x, cast, ctx, events, drains);
+    const placed = hitBox(box, hit, owner.pos, owner.facing, bodyScale(owner, ctx), ctx);
+    hitAll(state, owner, move, hit, placed, owner.pos.x, cast, ctx, events, drains);
     b.nextHitIn = hitEveryTicks;
   }
   b.nextHitIn -= 1;

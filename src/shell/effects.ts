@@ -75,7 +75,7 @@ function plateSize(cue: FeelCue): number {
 
 /** The middle of the near side of the hit box of a beam, and the size of the box. */
 function beamStart(owner: FighterState, { box }: Beam, ctx: StepContext): { at: Vec3; box: { w: number; h: number } } {
-  const { x0, x1, y0, y1 } = placeBox(box, owner.pos, owner.facing, bodyScale(owner, ctx));
+  const { x0, x1, y0, y1 } = placeBox(box, owner.pos, owner.facing, bodyScale(owner, ctx), ctx);
   return { at: { x: owner.facing === 1 ? x0 : x1, y: (y0 + y1) / 2, z: owner.pos.z }, box: { w: x1 - x0, h: y1 - y0 } };
 }
 
@@ -171,7 +171,7 @@ export function effectsOf(
       case 'move_active': {
         const hit = move?.hits[0];
         if (!fighter || !move || !hit || !STRIKE_LOOKS[move.id]) break;
-        const box = placeBox(hit.box, fighter.pos, fighter.facing, bodyScale(fighter, ctx));
+        const box = placeBox(hit.box, fighter.pos, fighter.facing, bodyScale(fighter, ctx), ctx);
         put('strike', { x: (box.x0 + box.x1) / 2, y: box.y0, z: fighter.pos.z }, {
           moveId: move.id, box: { w: box.x1 - box.x0, h: box.y1 - box.y0 }, ticks: move.active + STRIKE_END_TICKS,
         });

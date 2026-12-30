@@ -361,7 +361,7 @@ describe('the effects of the five new styles', () => {
     const effect = one([event('move_active', { fighter: PLAYER, moveId: move.id, frame: move.startup + 1 })], state);
     const [hit] = move.hits;
     if (!hit) throw new Error('no hit');
-    const box = placeBox(hit.box, player.pos, facing, bodyScale(player, ctx));
+    const box = placeBox(hit.box, player.pos, facing, bodyScale(player, ctx), ctx);
     expect(effect).toMatchObject({ kind: 'strike', at: { x: (box.x0 + box.x1) / 2, y: box.y0 }, box: { w: box.x1 - box.x0, h: box.y1 - box.y0 } });
     expect(Math.sign(effect.at.x - player.pos.x)).toBe(facing);
     // The light is there on each active frame.

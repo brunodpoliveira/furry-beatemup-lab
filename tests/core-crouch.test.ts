@@ -134,11 +134,11 @@ describe('the low body', () => {
     for (const [status, low] of Object.entries(statuses)) expect(isLow(at(status as FighterStatus)), status).toBe(low);
   });
 
-  it('has the crouch box as its body box, with the depth of the stand box. The push box stays', () => {
+  it('has the crouch box as its body box, with the z band of each body. The push box stays', () => {
     const [stands, crouches] = [at('neutral'), at('crouch')];
     const { stand, crouch } = ctx.fighterById.get('fox')!.boxes;
     const box = hurtBox(crouches, ctx);
-    expect([box.x1 - box.x0, box.y0, box.y1, box.z1 - box.z0]).toEqual([crouch.w, 0, crouch.h, 2 * stand.depth]);
+    expect([box.x1 - box.x0, box.y0, box.y1, box.z1 - box.z0]).toEqual([crouch.w, 0, crouch.h, 2 * ctx.content.rules.planes.bodyBandTmm]);
     expect(hurtBox(stands, ctx).y1).toBe(stand.h);
     expect(pushBox(crouches, ctx)).toEqual(pushBox(stands, ctx));
     // The body type scales it.

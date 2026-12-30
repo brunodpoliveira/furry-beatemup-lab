@@ -267,7 +267,7 @@ Proposal, not confirmed by Bruno (task 1117). The code is in `src/core/movement.
 - A crouching fighter does not walk. The stick x still turns it.
 - A normal, a special, a jump, a dash and a plane change start from the crouch on the tick of the press.
 - `isLow` of `src/core/posture.ts` says which body is low. No other code decides this.
-- On the ground, `hurtBox` of a low body uses the box `boxes.crouch` of the fighter. It has a width and a height, and the depth of the stand box. The push box does not change.
+- On the ground, `hurtBox` of a low body uses the box `boxes.crouch` of the fighter. It has a width and a height, and its z band is the band of each body. The push box does not change.
 - The content check refuses a crouch box that is higher than the stand box.
 - `rules.crouch.minHeightTmm` is the least height of a crouch box after the body scale. The check uses it for each body that stands higher than that.
 - The mode `crouch` of `tools/planes-data.ts` writes the boxes: 62 percent of the stand height, but not under the least height.
@@ -338,7 +338,8 @@ A change that makes verify use more CPU time than the budget needs faster tests,
 - Speeds: integer tenths of a millimetre for each tick.
 - Parts and chances: integer permille. `mulPermille` in `src/core/geometry.ts` is the one rounding rule: toward zero.
 - Never floats in core state. The state hash refuses a float.
-- A box of a move: `x` is the near edge from the fighter toward its facing, `y` is the bottom edge from the feet, `depth` is the half width in z. `placeBox` puts it in the room.
+- A box of a move: `x` is the near edge from the fighter toward its facing, `y` is the bottom edge from the feet. `placeBox` puts it in the room.
+- `reach` of that box is how many planes a hit touches past its own plane: 0, 1 or 2. `placeBox` makes the z band from `reach` and `rules.planes`. The band of a body is `bodyBandTmm` to each side of its z. No body scale changes a band. A grab uses the same rule, and a grab with no `reach` has 0. The core does not read `depth` of a box or `depthTmm` of a grab. Proposal, not confirmed by Bruno (task 1103).
 - `reachDown` of a hit moves the bottom edge of its box down. `hitBox` in `src/core/geometry.ts` gives the box that touches a body. The spark stays at the height of `box`.
 - A fighter can replace some values of `rules.movement`. Core code reads each movement value through `movementOf` in `src/core/context.ts`, and never from the rules.
 - A frame of a move counts from 1. Frame 1 is the first tick of the move. The first active frame is `startup + 1`.
