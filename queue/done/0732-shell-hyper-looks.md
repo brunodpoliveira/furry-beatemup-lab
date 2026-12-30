@@ -72,5 +72,13 @@ The acceptance items, from the design text:
 - The flash limit (rule L17 of the look study) has tests for a beam (task `0785`) and for the pattern of a hyper with its ring (task `0818`). No test has both. So one test of this task measures the whole picture of a hyper: the pattern, the ring, the beam, the start burst and the sparks of its hits. Less than 2.8 percent of the picture changes between light and dark more than 3 times in one second. Use the function of `tests/helpers/flash-limit.ts`. If the sum is too large, make the changes calmer, and never the limit weaker.
 - The tests of `src/shell/look/hyper-back.ts` are in `tests/shell-feel.test.ts`, so you own that file too. Change there only a test that your change breaks, and keep its rule.
 - The lead looked at the pictures of the tasks 0725 and 0726: in most hits of a hyper, the hit flash covers the bodies and the contact point, and the beam effect covers most of the ball of `thornball-tumble`. For the hits inside a hold or a series of a hyper, draw the flash smaller or away from the bodies, so that the pose stays visible. Keep the rules for flashes. Show it with one picture for each of three hypers.
+- In the second picture of Flashover ring (`f2.png` of the task 0728), the ring hides the two bodies almost fully. Give that ring an open middle, or draw it behind the bodies, and prove it with a picture.
 
 ## Open questions
+
+## Runner report (2026-12-30T13:00:27.439Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-095738-verify-576793 (168.8 s, 393.2 CPU s))
+- Run folder: runs/task-0732-shell-hyper-looks/20261230-090327
+- Time: 57.0 min. Tokens: 15.82 M.
