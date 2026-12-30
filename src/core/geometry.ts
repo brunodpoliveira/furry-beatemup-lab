@@ -2,6 +2,7 @@
 
 import type { Box, Hit } from '../content/schema.ts';
 import type { Facing, FighterState, StepContext, Vec3 } from './contracts/types.ts';
+import { massScale } from './mass.ts';
 import { reachHalf } from './planes.ts';
 import { isLow } from './posture.ts';
 
@@ -24,9 +25,12 @@ export function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
 }
 
-/** The box scale of the body type of a fighter. */
+/**
+ * The box scale of a fighter: the scale of its body type times the scale of its mass step, with one rounding for the two.
+ * It sizes the width and the height of each box of the fighter, and never a `reach`. A shot does not use it.
+ */
 export function bodyScale(f: FighterState, ctx: StepContext): number {
-  return ctx.content.rules.bodyScalePermille[f.bodyType];
+  return mulPermille(ctx.content.rules.bodyScalePermille[f.bodyType], massScale(f, ctx));
 }
 
 /** The z part of a body box: the band of a body around its z. The body type, the scale and the data of the fighter do not change it. */

@@ -7,6 +7,7 @@ import type { FighterState, GameState, StepContext } from './contracts/types.ts'
 import { emit } from './emit.ts';
 import { mulPermille } from './geometry.ts';
 import { freshPresses, usePresses } from './input.ts';
+import { massSpeed } from './mass.ts';
 import { endFollow } from './movement.ts';
 
 function buffOf(f: FighterState, ctx: StepContext): Buff | undefined {
@@ -23,9 +24,10 @@ export function buffedDamage(f: FighterState, damage: number, ctx: StepContext):
   return mulPermille(damage, buffOf(f, ctx)?.damagePermille ?? 1000);
 }
 
-/** A speed of the walk, the dash, the run or the back dash of this fighter. */
+/** A speed of the walk, the dash, the run or the back dash of this fighter: with the part of its buff and the part of its mass step. */
 export function buffedSpeed(f: FighterState, speed: number, ctx: StepContext): number {
-  return mulPermille(speed, buffOf(f, ctx)?.speedPermille ?? 1000) || 0; // Never -0.
+  const part = mulPermille(buffOf(f, ctx)?.speedPermille ?? 1000, massSpeed(f, ctx));
+  return mulPermille(speed, part) || 0; // Never -0.
 }
 
 /** The move that the input of `m` starts now: the lent move of the stored style while a borrow runs and `m` has borrow data, or else `m`. */
