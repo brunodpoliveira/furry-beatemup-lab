@@ -80,3 +80,10 @@ The acceptance items, from the design text:
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 
 ## Open questions
+
+## Runner report (2026-12-30T03:56:52.071Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-005215-verify-389973 (274.9 s, 458.0 CPU s))
+- Run folder: runs/task-1104-content-drop-depth/20261230-003654
+- Time: 19.9 min. Tokens: 3.75 M.
