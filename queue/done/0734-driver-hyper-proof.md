@@ -14,6 +14,7 @@ owns:
   - tests/*.test.ts
   - content/arcade.json
   - src/drivers/reach.ts
+  - docs/GDD.md
 depends: [0728-content-hypers-c]
 merge: authorized
 timeout_min: 120
@@ -32,18 +33,22 @@ The scenario runs prove each of the 27 hypers by its kind, and the bots use each
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The first run proves all 27 hypers, and its verify was CLEAN. The builder stopped for one item only: the full ground combo of the bear takes 245 ticks, and the judge permits 240.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 701fd53`. It writes the files of that commit, and it names each file that has a newer change in `main`.
+- Read the report of the first run: the newest `builder-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0734-driver-hyper-proof/`, from 2026-12-30 10:49.
+- Correct `docs/GDD.md`: "The proof of the move lists" and "The proof of the five biped styles" get the proof of the hypers (start by input, guard, miss, run, empty meter). Measure the tick counts of the table near line 971 again.
+- Do not build the proof again. Run each proof command, make the commit, and write a full new report for all items.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `15`, and the sections before it give each rule and each table.
 - The task `0728-content-hypers-c` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0728-content-hypers-c/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/signature.ts`, `src/drivers/scenarios.ts`, `src/drivers/roster.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`, `tests/drivers-styles.test.ts`, `tests/golden/hashes.json`, `tests/*.test.ts`, `content/arcade.json`, `src/drivers/reach.ts`.
+The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/signature.ts`, `src/drivers/scenarios.ts`, `src/drivers/roster.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`, `tests/drivers-styles.test.ts`, `tests/golden/hashes.json`, `tests/*.test.ts`, `content/arcade.json`, `src/drivers/reach.ts`, `docs/GDD.md`.
 
 The acceptance items, from the design text:
 
 - In each `training-keys` scenario, each of the three hypers starts by its input, with `motion_read` and `freeze_started`.
 - Each beatdown has a guard proof and a miss proof. Each grab hyper connects on a guarding dummy. Each series shows all its parts in order.
 - With an empty meter, the input of hyper 1 gives one `meter_short`.
-- No scenario has a `cannot` entry for the ground combo.
+- No scenario has a new `cannot` entry for the ground combo. The one entry of the bear stays as it is in `main`: the lead decided this on 2026-12-30, and the question is open for Bruno. The report names it as open. It is no reason for `STATUS: partial`.
 - In `pnpm fb arcade --seeds 1..5`, the bots start 5 hypers or more in total. No bot gives `meter_short`.
 - The run of each `training-keys` scenario with the seeds 1 to 3 is clean. `pnpm fb run roster --seeds 1..5` is clean.
 
@@ -77,10 +82,9 @@ The acceptance items, from the design text:
 
 ## Open questions
 
-## Runner report (2026-12-30T13:50:02.877Z)
+## Runner report (2026-12-30T14:05:16.345Z)
 
-- Result: FAILED
-- Reason: the builder reported STATUS: partial
-- Run folder: runs/task-0734-driver-hyper-proof/20261230-102536
-- Time: 24.4 min. Tokens: 7.46 M.
-- The branch task/0734-driver-hyper-proof stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-110217-verify-594945 (178.7 s, 413.5 CPU s))
+- Run folder: runs/task-0734-driver-hyper-proof/20261230-105204
+- Time: 13.2 min. Tokens: 2.30 M.
