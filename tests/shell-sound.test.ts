@@ -7,9 +7,9 @@ import {
 import type { Button } from '../src/content/schema.ts';
 import { createFeel, feelCues } from '../src/shell/feel.ts';
 import {
-  beamPan, cueGain, LIMIT, limitSample, RECIPES, SOUND_NAMES, soundCues, soundLength, type SoundCue, type SoundName,
+  beamPan, cueGain, HUMS, HYPER_SOUNDS, LIMIT, limitSample, RECIPES, SOUND_NAMES, soundCues, soundLength, type SoundCue, type SoundName,
 } from '../src/shell/sound-cues.ts';
-import { createSound } from '../src/shell/sound.ts';
+import { createSound, playCue, startHum, type Desk } from '../src/shell/sound.ts';
 import { loadContext } from './helpers/context.ts';
 import { testContext } from './helpers/bundle.ts';
 
@@ -270,6 +270,159 @@ describe('the sounds of a real game', () => {
   });
 });
 
+describe('the sounds of the hypers', () => {
+  interface Played {
+    readonly cues: SoundCue[];
+    readonly events: readonly GameEvent[];
+    readonly state: GameState;
+  }
+
+  /** Plays a hyper from its real input with the real content, and its dummy at a distance in metres. Gives the cues of each tick. */
+  function play(id: string, metres = 0.9, meter = 3000): Played[] {
+    const move = ctx.moveById.get(id);
+    const fighter = ctx.content.fighters.find((f) => ctx.styleById.get(f.styleId)?.moves.includes(id));
+    if (!move || !fighter) throw new Error(`no fighter for ${id}`);
+    let state = createGame({ seed: 1, playerFighter: fighter.id, playerMeter: meter }, ctx);
+    const [player, dummy] = state.fighters;
+    if (!player || !dummy) throw new Error('no fighters');
+    dummy.pos.x = player.pos.x + player.facing * Math.round(metres * 10000);
+    const bits = move.input.buttons.reduce((mask, b) => mask | (1 << BUTTON_ORDER.indexOf(b)), 0);
+    const inputs: Readonly<Record<number, readonly [Sign, Sign, number]>> = { 0: [0, 1, 0], 3: [1, 1, 0], 6: [1, 0, 0], 9: [1, 0, bits], 11: [0, 0, 0] };
+    const feel = createFeel(ctx, state);
+    return Array.from({ length: 260 }, (_, i) => {
+      const input = inputs[i];
+      const { state: next, events } = step(state, input ? [{ kind: 'input', fighter: PLAYER, x: input[0], z: input[1], buttons: input[2] }] : [], ctx);
+      state = next;
+      return { cues: soundCues(events, feel.note(events, state), state, ctx), events, state };
+    });
+  }
+  const named = (ticks: readonly Played[], name: SoundName): SoundCue[] => ticks.flatMap((t) => t.cues).filter((c) => c.name === name);
+  const at = (ticks: readonly Played[], test: (e: GameEvent) => boolean): Played[] => ticks.filter((t) => t.events.some(test));
+
+  it('gives one sound when the meter is too low for a hyper, only for a fighter that a person of this page controls', () => {
+    const short = (fighter: number): GameEvent => event('meter_short', { fighter, moveId: 'nine-tail-flare', meter: 0, cost: 1000 });
+    expect(names(short(PLAYER))).toEqual(['meter-short']);
+    expect(names(short(DUMMY))).toEqual([]);
+    const ticks = play('nine-tail-flare', 0.9, 999);
+    expect([named(ticks, 'meter-short').length, named(ticks, 'freeze').length]).toEqual([1, 0]);
+    expect(named(play('nine-tail-flare'), 'meter-short')).toEqual([]);
+  });
+
+  const holdHit = (moveId: string): GameEvent => event('hit', { ...hit(moveId, 30).detail, hitStop: 0, hold: true });
+  it.each([
+    ['meter-short', event('meter_short', { fighter: PLAYER, moveId: 'wildfire-chase', meter: 1000, cost: 2000 })],
+    ['freeze-big', event('freeze_started', { fighter: PLAYER, moveId: 'wildfire-chase', ticks: 45 })],
+    ['flurry', holdHit('wildfire-chase')],
+    ['spin', active('sawmill-spin')],
+    ['crash', active('summit-collapse-2')],
+    ['howl', event('beam_started', { id: 1, owner: PLAYER, moveId: 'caldera-vent' })],
+  ] as const)('has the new sound %s, and an event of a hyper starts it', (name, e) => {
+    expect(SOUND_NAMES).toContain(name);
+    expect(names(e)).toEqual([name]);
+  });
+
+  it('gives the larger sound to each freeze of 45 ticks, and the sound of before to each one of 30 ticks', () => {
+    const heads = ctx.content.moves.filter((m) => m.freezeTicks > 0);
+    expect(heads).toHaveLength(27);
+    for (const { id, freezeTicks } of heads) {
+      expect(names(event('freeze_started', { fighter: PLAYER, moveId: id, ticks: freezeTicks })), id).toEqual([freezeTicks === 45 ? 'freeze-big' : 'freeze']);
+    }
+  });
+
+  // The rows of section 7 of the design. A row with the words "as now", or with no sound for its hold hits, keeps the heavy hit.
+  const HOLDS: readonly (readonly [string, SoundName])[] = [
+    ['wildfire-chase', 'flurry'], ['bramble-frenzy', 'hit-heavy'], ['undergrowth-maul', 'flurry'], ['sinkhole-feast', 'drain'],
+    ['mooring-knot', 'hit-heavy'], ['heartwood-crush', 'hit-heavy'], ['cordwood-stack', 'quake-hit'], ['longest-night', 'flurry'],
+    ['moonless-hour', 'flurry'], ['lean-season', 'drain'], ['midwinter-marrow', 'drain'],
+  ];
+
+  it('knows each hyper with hits in a hold', () => {
+    const holds = ctx.content.moves.filter((m) => m.group === 'hyper' && m.grab?.holdHits).map((m) => m.id);
+    expect(HOLDS.map(([id]) => id).sort()).toEqual(holds.sort());
+  });
+
+  it.each(HOLDS)('%s: each hit in the hold gives the sound of its row (%s), one time', (id, name) => {
+    const hits = at(play(id), (e) => e.name === 'hit' && e.detail.hold === true);
+    expect(hits).toHaveLength(ctx.moveById.get(id)?.grab?.holdHits?.count ?? -1);
+    for (const { cues } of hits) expect(cues.map((c) => c.name)).toEqual([name]);
+  });
+
+  it.each([
+    ['wildfire-chase', 'hit-heavy'], ['longest-night', 'hit-heavy'], ['sinkhole-feast', 'fire'], ['mooring-knot', 'quake-hit'],
+    ['cordwood-stack', 'crash'], ['moonless-hour', 'fall'],
+  ] as const)('%s: the end of the hold has the sound %s, and a hold that a hit breaks has none', (id, name) => {
+    const [end, ...others] = at(play(id), (e) => e.name === 'grab_ended');
+    expect(others).toEqual([]);
+    expect(end?.cues.map((c) => c.name)).toContain(name);
+    expect(names(event('grab_ended', { attacker: PLAYER, target: DUMMY, moveId: id, end: 'broken' }))).toEqual([]);
+  });
+
+  it('starts a beatdown with a dash and not with a whiff, and the flock comes with the sound of a warp', () => {
+    for (const id of ['wildfire-chase', 'longest-night', 'lean-season']) expect(names(active(id)), id).toEqual(['dash']);
+    expect(names(event('grab_connected', { attacker: PLAYER, target: DUMMY, moveId: 'moonless-hour' }))).toEqual(['warp']);
+  });
+
+  it.each([['with five hits', 0.7], ['with no hit', 9]] as const)('gives each of the five wells one sound, higher and farther each time, %s', (_, metres) => {
+    const ticks = play('five-wells', metres);
+    const wells = named(ticks, 'pillar');
+    expect(wells).toHaveLength(5);
+    expect(wells[0]?.pitch).toBe(1);
+    wells.slice(1).forEach((well, i) => {
+      expect(well.pitch ?? 1).toBeGreaterThan(wells[i]?.pitch ?? 1);
+      expect(well.pan).toBeGreaterThan(wells[i]?.pan ?? 1);
+    });
+    // Each sound comes on the first frame of its window, also when a hit stop holds that frame.
+    const frames = ticks.filter((t) => t.cues.some((c) => c.name === 'pillar')).map((t) => t.state.fighters[PLAYER]?.move?.frame);
+    expect(frames).toEqual(ctx.moveById.get('five-wells')?.hits.map((h) => h.fromFrame));
+  });
+
+  it.each([['on a near target', 0.6], ['with no hit', 9]] as const)('gives the leap, the crash and the ring of Summit collapse one sound each, %s', (_, metres) => {
+    const cues = play('summit-collapse', metres).flatMap((t) => t.cues.map((c) => c.name));
+    const own = cues.filter((name) => name === 'jump' || name === 'crash' || name === 'quake-hit');
+    expect(own).toEqual(['jump', 'crash', 'quake-hit']);
+    expect(cues).not.toContain('whiff');
+  });
+
+  it('gives the helix of Riptide reel its own sound after the three lashes', () => {
+    const [helix, ...others] = play('riptide-reel').filter((t) => t.cues.some((c) => c.name === 'pillar'));
+    expect(others).toEqual([]);
+    expect(helix?.state.fighters[PLAYER]?.move?.frame).toBe(43);
+  });
+
+  it('starts each of the three beams of Raster sweep with a bolt, higher each time, and with no long sound', () => {
+    const ticks = play('raster-sweep');
+    expect(named(ticks, 'bolt').map((c) => c.pitch ?? 1)).toEqual([1, 1.25, 1.5]);
+    expect(ticks.some((t) => t.state.beams.length > 0)).toBe(true);
+    expect(ticks.every((t) => beamPan(t.state, ctx) === null)).toBe(true);
+  });
+
+  it.each([
+    ['nine-tail-flare', 'beam', 'beam', 'beam-hit'], ['caldera-vent', 'howl', 'howl', 'beam-hit'], ['hollow-belly-howl', 'howl', 'howl', 'drain'],
+    ['flashover-ring', 'buff', 'howl', 'beam-hit'], ['thornball-tumble', 'spin', 'spin', 'hit-light'],
+  ] as const)('%s: starts with the sound %s, the long sound is %s, and each hit gives %s', (id, start, hum, blow) => {
+    const ticks = play(id);
+    expect(at(ticks, (e) => e.name === 'beam_started')[0]?.cues.map((c) => c.name)).toContain(start);
+    expect(new Set(ticks.flatMap((t) => beamPan(t.state, ctx)?.hum ?? []))).toEqual(new Set([hum]));
+    const hits = at(ticks, (e) => e.name === 'hit' && e.detail.moveId === id);
+    expect(hits.length).toBeGreaterThan(5);
+    for (const { cues } of hits) expect(cues.filter((c) => c.name === blow)).toHaveLength(1);
+  });
+
+  it('has a row only for a hyper, and a sound only for a hit window that the move has', () => {
+    for (const [id, row] of Object.entries(HYPER_SOUNDS)) {
+      const move = ctx.moveById.get(id);
+      expect(move?.group, id).toBe('hyper');
+      const windows = Math.max(move?.hits.length ?? 0, 1);
+      for (const i of Object.keys(row?.windows ?? {})) expect(Number(i), id).toBeLessThan(windows);
+    }
+  });
+
+  it('ends the blow of a flurry before the next one', () => {
+    const gaps = HOLDS.filter(([, name]) => name === 'flurry').map(([id]) => ctx.moveById.get(id)?.grab?.holdHits?.gapTicks ?? 0);
+    expect(soundLength('flurry')).toBeLessThan(Math.min(...gaps) / 60);
+  });
+});
+
 describe('the recipes', () => {
   /** The lowest pitch of the waves of a sound. */
   const lowest = (name: SoundName): number => Math.min(...RECIPES[name].filter((l) => l.source !== 'noise').map((l) => l.to));
@@ -317,15 +470,56 @@ describe('the recipes', () => {
   });
 });
 
+describe('the pitch of a cue and the long sounds', () => {
+  /** A desk with nodes that only keep the pitches. */
+  function fakeDesk(): { desk: Desk; from: number[]; to: number[]; held: number[] } {
+    const [from, to, held]: number[][] = [[], [], []];
+    const none = (): undefined => undefined;
+    const quiet = { value: 0, setValueAtTime: none, linearRampToValueAtTime: none, exponentialRampToValueAtTime: none };
+    const pitch = {
+      set value(v: number) { held?.push(v); },
+      setValueAtTime: (v: number) => from?.push(v),
+      exponentialRampToValueAtTime: (v: number) => to?.push(v),
+    };
+    const node = (): object => {
+      const n: Record<string, unknown> = { frequency: pitch, gain: quiet, pan: quiet, Q: quiet, start: none, stop: none };
+      n.connect = (next: unknown) => next;
+      return n;
+    };
+    const audio = { createOscillator: node, createBufferSource: node, createBiquadFilter: node, createGain: node, createStereoPanner: node };
+    return { desk: { audio, input: node(), noise: {}, volume: node() } as unknown as Desk, from: from ?? [], to: to ?? [], held: held ?? [] };
+  }
+
+  it('multiplies each pitch of the recipe with the factor of the cue', () => {
+    for (const pitch of [undefined, 1.5]) {
+      const { desk, from, to } = fakeDesk();
+      playCue(desk, { name: 'bolt', strength: 500, pan: 0, ...(pitch ? { pitch } : {}) }, 0);
+      expect(from).toEqual(RECIPES.bolt.map((l) => l.from * (pitch ?? 1)));
+      expect(to).toEqual(RECIPES.bolt.map((l) => l.to * (pitch ?? 1)));
+    }
+  });
+
+  it('plays the parts of the long sound that the beam has, and each long sound is different', () => {
+    const played = (['beam', 'spin', 'howl'] as const).map((hum) => {
+      const { desk, held } = fakeDesk();
+      startHum(desk, { pan: 0, hum }, 0);
+      expect(held).toEqual(HUMS[hum].map((l) => l.from));
+      return held.join(' ');
+    });
+    expect(new Set(played).size).toBe(3);
+  });
+});
+
 describe('the player with no sound from the browser', () => {
   const cue: SoundCue = { name: 'hit-light', strength: 200, pan: 0 };
+  const beam = { pan: 0, hum: 'beam' } as const;
   const noAudio = (): never => {
     throw new Error('no audio');
   };
 
   it('drops the cues before the first key press', () => {
     const sound = createSound({ on: true, volume: 70 }, noAudio);
-    expect(() => sound.note([cue], 0)).not.toThrow();
+    expect(() => sound.note([cue], beam)).not.toThrow();
     expect(sound.played).toBe(0);
   });
 
@@ -333,7 +527,7 @@ describe('the player with no sound from the browser', () => {
     const sound = createSound({ on: true, volume: 70 }, noAudio);
     expect(() => {
       sound.wake();
-      sound.note([cue], 0);
+      sound.note([cue], beam);
       sound.toggle();
       sound.toggle();
     }).not.toThrow();

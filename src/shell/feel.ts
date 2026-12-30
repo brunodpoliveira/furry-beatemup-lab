@@ -8,6 +8,7 @@ import {
   bodyScale, clamp, hurtBox, placeBox,
   type Facing, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3,
 } from '../core/index.ts';
+import { CRASH_LOOKS } from './anim/shot-looks.ts';
 
 /** Core lengths are tenths of a millimetre. The camera and the shakes use metres. */
 const M = 1 / 10000;
@@ -18,9 +19,11 @@ const M = 1 / 10000;
  * hit, guard: one hit on a body. launch, spike: the same hit also sends the body up or down. hyper: the first frame of a hyper.
  * land, fall, bounce, jump, dash: a body and the floor. air-dash: a dash that touches no floor.
  * plane-change: a body starts to go to another plane. plane-refused: there is no plane on that side.
+ * Of a hyper only. slam: a hold ends with a slam. crash: a hit window that breaks the floor (`CRASH_LOOKS`). window: another hit window
+ * after the first one starts. Proposal, not confirmed by Bruno.
  */
 export type CueKind = 'hit' | 'guard' | 'launch' | 'spike' | 'hyper' | 'land' | 'fall' | 'bounce' | 'jump' | 'dash' | 'air-dash'
-  | 'plane-change' | 'plane-refused';
+  | 'plane-change' | 'plane-refused' | 'slam' | 'crash' | 'window';
 
 export interface FeelCue {
   readonly kind: CueKind;
@@ -52,6 +55,10 @@ export interface FeelCue {
   readonly repeat: boolean;
   /** A beam gave this hit. */
   readonly beam: boolean;
+  /** A hit in the hold of a grab. */
+  readonly hold: boolean;
+  /** The place of the hit window in the data of the move, from 0. Only for `crash` and `window`. */
+  readonly window?: number;
   /** True: the armor of the body or of its move took this hit. The body flinches one time: it does not flash and it does not shake. */
   readonly armor: boolean;
   /** The hits that the armor of the move can still take after this one. Null: the armor of a move did not take this hit. */
@@ -183,6 +190,10 @@ const FLOOR_CUES: Readonly<Partial<Record<GameEvent['name'], { kind: CueKind; po
  * Proposal, not confirmed by Bruno.
  */
 const REFUSED = { power: 250, size: 0.024, ticks: 8 } as const;
+// Proposal, not confirmed by Bruno: the shakes of the floor in a hyper. They also come when the blow hits nobody.
+const SLAM_POWER = 900;
+/** The burst round the body, and then the ring that goes out. */
+const CRASH_POWER = { crash: 950, shock: 700 } as const;
 const AIR_DASH_POWER = 300;
 const DUST_TICKS = 18;
 /** The camera stays near for these ticks. Then it goes back. */
@@ -196,6 +207,40 @@ function sendOf(events: readonly GameEvent[], target: number, move: Move): 'laun
   // Each hit on a body in the air gives `launched`. Only a move with launch data is a launcher.
   const hits = [...move.hits, move.projectile?.hit, move.beam?.hit];
   return hits.some((h) => h?.launch) ? 'launch' : null;
+}
+
+/** A blow of a hyper on the floor under a body. It has no flash of its own. */
+function floorCue(kind: 'slam' | 'crash' | 'window', power: number, f: FighterState, move: Move, tick: number): FeelCue {
+  return {
+    kind, tick, ticks: shakeTicks(power), at: { x: f.pos.x, y: 0, z: f.pos.z }, fighter: f.id, power, dir: 0, moveId: move.id, strength: move.strength,
+    flashTicks: 0, small: false, stopTicks: 0, repeat: false, beam: false, hold: false, armor: false, armorLeft: null,
+  };
+}
+
+/** The cue of one hit window of a hyper, or null when the window has none. The first window has one only when it breaks the floor. */
+function windowCue(f: FighterState, move: Move, i: number, tick: number): FeelCue | null {
+  if (move.group !== 'hyper') return null;
+  const crash = CRASH_LOOKS[move.id]?.windows[i];
+  if (crash) return { ...floorCue('crash', CRASH_POWER[crash], f, move, tick), window: i };
+  return i > 0 ? { ...floorCue('window', 0, f, move, tick), window: i } : null;
+}
+
+/** The move and the frame that each fighter plays, as one text. */
+type Frames = ReadonlyMap<number, string>;
+const framesOf = (state: GameState): Frames =>
+  new Map(state.fighters.flatMap((f) => (f.move ? [[f.id, `${f.move.moveId} ${f.move.frame}`] as const] : [])));
+
+/**
+ * The cues of the hit windows after the first one. No event tells their start, so they come from the frame of the move. `before` has the
+ * frames of the tick before: a hit stop or a freeze holds a frame, and its cue must come one time.
+ */
+function laterWindowCues(state: GameState, before: Frames, ctx: StepContext): FeelCue[] {
+  const now = framesOf(state);
+  return state.fighters.flatMap((f) => {
+    const move = f.move && ctx.moveById.get(f.move.moveId);
+    if (!move || now.get(f.id) === before.get(f.id)) return [];
+    return move.hits.flatMap((hit, i) => (i > 0 && hit.fromFrame === f.move?.frame ? windowCue(f, move, i, state.tick) ?? [] : []));
+  });
 }
 
 /** The flashes of a body in the window of the flash limit. `recent` holds the cues of at least the last `FLASH_LIMIT.window` ticks. */
@@ -224,7 +269,7 @@ export function feelCues(
 ): FeelCue[] {
   const cues: FeelCue[] = [];
   const tracks = withSpawned(before, events, state, ctx);
-  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, small: false, stopTicks: 0, repeat: false, beam: false, armor: false, armorLeft: null } as const;
+  const plain = { tick: state.tick, moveId: null, strength: null, flashTicks: 0, small: false, stopTicks: 0, repeat: false, beam: false, hold: false, armor: false, armorLeft: null } as const;
   for (const { name, detail } of events) {
     const move = ctx.moveById.get(String(detail.moveId));
     if (name === 'hit' || name === 'guarded') {
@@ -251,6 +296,7 @@ export function feelCues(
         stopTicks: Number(detail.hitStop),
         repeat,
         beam: move.beam !== null,
+        hold: detail.hold === true,
         armor, armorLeft: moveArmor ? Number(detail.armorLeft) : null,
       };
       cues.push(cue);
@@ -263,6 +309,13 @@ export function feelCues(
         ...plain, kind: 'hyper', ticks: NEAR_TICKS.hyper, at: { ...f.pos }, fighter: f.id, power: BASE_POWER[move.strength], dir: 0,
         moveId: move.id, strength: move.strength,
       });
+    } else if (name === 'grab_ended') {
+      const target = state.fighters[Number(detail.target)];
+      if (target && move?.group === 'hyper' && detail.end === 'slam') cues.push(floorCue('slam', SLAM_POWER, target, move, state.tick));
+    } else if (name === 'move_active') {
+      const f = state.fighters[Number(detail.fighter)];
+      const cue = f && move ? windowCue(f, move, 0, state.tick) : null;
+      if (cue) cues.push(cue);
     } else if (name === 'plane_change_refused') {
       const f = state.fighters[Number(detail.fighter)];
       if (f) cues.push({ ...plain, kind: 'plane-refused', power: REFUSED.power, ticks: REFUSED.ticks, at: { ...f.pos }, fighter: f.id, dir: 0 });
@@ -313,12 +366,16 @@ export function shakeSize(power: number): number {
   return 0.12 * p * p + 0.03 * p;
 }
 
+/** The cues that shake the picture. Those of the floor shake it up and down. */
+const SHAKES: ReadonlySet<CueKind> = new Set<CueKind>(['hit', 'guard', 'slam', 'crash']);
+const FLOOR_SHAKES: ReadonlySet<CueKind> = new Set<CueKind>(['slam', 'crash']);
+
 /** The shake of the picture at one tick, in metres. Of all live cues, the largest one counts: shakes do not add up. */
 export function shakeAt(cues: readonly FeelCue[], tick: number, percent = 100): Shake {
   let best: Shake = { x: 0, y: 0 };
   let most = 0;
   for (const c of cues) {
-    if (c.kind !== 'hit' && c.kind !== 'guard') continue;
+    if (!SHAKES.has(c.kind)) continue;
     const age = ageOf(c, tick, c.ticks);
     if (age === null) continue;
     const size = (shakeSize(c.power) * (c.repeat ? 0.5 : 1) * (1 - age / c.ticks) * percent) / 100;
@@ -327,6 +384,10 @@ export function shakeAt(cues: readonly FeelCue[], tick: number, percent = 100): 
     most = size;
     if (c.beam) {
       best = { x: size * (c.dir || 1), y: 0 };
+      continue;
+    }
+    if (FLOOR_SHAKES.has(c.kind)) {
+      best = { x: size * 0.3 * Math.sin(age * 1.9), y: -size * Math.cos(age * 2.2) };
       continue;
     }
     // The first move goes with the blow. Two different speeds keep the path from being a line.
@@ -535,13 +596,15 @@ export function createFeel(ctx: StepContext, first: GameState, percent = 100, fl
   let live: readonly FeelCue[] = [];
   let tracks = trackProjectiles(first, ctx);
   let rig = still(first);
+  let frames = framesOf(first);
 
   return {
     note(events, state) {
       tick = state.tick;
       const reset = events.some((e) => e.name === 'training_reset' && e.detail.cause === 'command');
       const recent = reset ? [] : live.filter((c) => tick - c.tick < KEEP_TICKS);
-      const cues = feelCues(events, state, tracks, ctx, recent, flashes);
+      const cues = [...feelCues(events, state, tracks, ctx, recent, flashes), ...laterWindowCues(state, frames, ctx)];
+      frames = framesOf(state);
       tracks = trackProjectiles(state, ctx);
       live = [...recent, ...cues];
       rig = reset ? still(state) : stepRig(rig, cameraGoal(state, nearBy(live, tick, percent), ctx), shakeAt(live, tick, percent), tilt);

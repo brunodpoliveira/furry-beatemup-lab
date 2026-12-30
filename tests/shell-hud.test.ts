@@ -8,7 +8,7 @@ import {
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
-import { clockLine, clockModel, EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { clockLine, clockModel, EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, METER_FLASH_TICKS, METER_TEXT_TICKS, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from './helpers/context.ts';
 import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
@@ -234,6 +234,84 @@ describe('the combo, health, meter and motion displays', () => {
     expect(room.model.player).toMatchObject({ meter: 1250, fullBars: 1, bars: [1, 0.25, 0] });
     if (player) player.meter = 3000;
     expect(room.model.player).toMatchObject({ fullBars: 3, bars: [1, 1, 1] });
+  });
+
+  /** Two quarter circles and the light punch: the hyper of the test content. It costs one bar. */
+  const hyperInput = (room: Room): void => {
+    room.qcf();
+    room.qcf();
+    room.hold(0, 0, ['lp']);
+  };
+  const setMeter = (room: Room, meter: number): void => {
+    const player = room.state.fighters[PLAYER];
+    if (player) player.meter = meter;
+  };
+
+  it('flashes the meter bar for 20 ticks when the meter is too low for a hyper, and says what the hyper needs', () => {
+    const room = new Room(20000);
+    expect(room.model.player).toMatchObject({ meterFlash: false, meterNeeds: null });
+    setMeter(room, 999);
+    hyperInput(room);
+    expect(room.named('meter_short')).toHaveLength(1);
+    expect(room.named('freeze_started')).toEqual([]);
+    const seen = Array.from({ length: METER_TEXT_TICKS + 10 }, () => {
+      const { meterFlash, meterNeeds } = room.model.player;
+      room.hold(0, 0);
+      return { meterFlash, meterNeeds };
+    });
+    expect(seen.map((s) => s.meterFlash)).toEqual(seen.map((_, i) => i < METER_FLASH_TICKS));
+    expect(seen.map((s) => s.meterNeeds)).toEqual(seen.map((_, i) => (i < METER_TEXT_TICKS ? 'HYPER NEEDS 1 BAR' : null)));
+    expect(METER_FLASH_TICKS).toBe(20);
+  });
+
+  it('gives no flash for a hyper that starts, for the dummy, and after a reset by command or a new fighter', () => {
+    const room = new Room(20000);
+    setMeter(room, 1000);
+    hyperInput(room);
+    expect(room.named('freeze_started')).toHaveLength(1);
+    expect(room.model.player.meterFlash).toBe(false);
+
+    const { state } = new Room();
+    const short = (fighter: number, cost: number): GameEvent => ({ time: 0, name: 'meter_short', detail: { fighter, moveId: 't-beam', meter: 0, cost } });
+    const shown = (...events: GameEvent[]): object | undefined => {
+      const player = hudModel(state, noteHud(EMPTY_MEMORY, events, state, ctx), ctx)?.player;
+      return player && { flash: player.meterFlash, needs: player.meterNeeds };
+    };
+    expect(shown(short(PLAYER, 2000))).toEqual({ flash: true, needs: 'HYPER NEEDS 2 BARS' });
+    const none = { flash: false, needs: null };
+    expect(shown(short(DUMMY, 1000))).toEqual(none);
+    expect(shown(short(PLAYER, 1000), { time: 0, name: 'training_reset', detail: { cause: 'command' } })).toEqual(none);
+    expect(shown(short(PLAYER, 1000), { time: 0, name: 'fighter_changed', detail: { fighter: PLAYER, from: 'fox', to: 'fox' } })).toEqual(none);
+  });
+
+  it('shows the damage scale of the next normal after a hyper: the core gives that scale to the next normal', () => {
+    const room = new Room(6000);
+    room.tick([{ kind: 'set-dummy-mode', mode: 'stand' }]);
+    setMeter(room, 1000);
+    hyperInput(room);
+    room.until(() => room.named('beam_ended').length === 1);
+    const dummy = room.state.fighters[DUMMY];
+    const player = room.state.fighters[PLAYER];
+    if (!dummy || !player) throw new Error('no fighters');
+    expect(dummy.combo.hits).toBeGreaterThan(5);
+    // The hits of the hyper did not change this scale, so it is not that of the next normal.
+    expect(dummy.combo.scalePermille).toBe(1000);
+    const shown = room.model.combo.nextScalePercent;
+    expect(shown).toBeLessThan(100);
+    // The combo stays open for the test, and the fighter is free at once.
+    dummy.status = 'hitstun';
+    dummy.ticksLeft = 60;
+    dummy.hitStop = 0;
+    player.status = 'neutral';
+    player.move = null;
+    player.hitStop = 0;
+    player.pos.x = dummy.pos.x - 6000;
+    room.hold(0, 0);
+    room.tap('lp');
+    const before = room.named('hit').length;
+    room.until(() => room.named('hit').length > before);
+    const next = room.named('hit').at(-1)?.detail;
+    expect(next).toMatchObject({ moveId: 't-jab', scalePermille: shown * 10 });
   });
 
   it('names the motion and the move that the parser accepted', () => {

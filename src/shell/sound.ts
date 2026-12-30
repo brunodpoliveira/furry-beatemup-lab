@@ -2,7 +2,7 @@
 // `sound-cues.ts` decides what plays and holds the recipes. These sounds are placeholders until Bruno makes his own samples.
 
 import { createRng, nextU32 } from '../core/index.ts';
-import { BEAM_HUM, cueGain, limitSample, RECIPES, type Layer, type SoundCue } from './sound-cues.ts';
+import { cueGain, HUMS, limitSample, RECIPES, type HumName, type Layer, type LongSound, type SoundCue } from './sound-cues.ts';
 
 /** The end of an envelope. An exponential ramp cannot reach 0. */
 const SILENCE = 0.001;
@@ -84,12 +84,13 @@ function makePanner(desk: Desk, pan: number): StereoPannerNode {
 export function playCue(desk: Desk, cue: SoundCue, at: number): void {
   const panner = makePanner(desk, cue.pan);
   const loud = cueGain(cue.strength);
+  const high = cue.pitch ?? 1;
   for (const layer of RECIPES[cue.name]) {
     const { source, end, pitch } = makeVoice(desk, layer);
     const start = at + (layer.delay ?? 0);
     const stop = start + layer.attack + layer.decay;
-    pitch.setValueAtTime(layer.from, start);
-    pitch.exponentialRampToValueAtTime(layer.to, stop);
+    pitch.setValueAtTime(layer.from * high, start);
+    pitch.exponentialRampToValueAtTime(layer.to * high, stop);
     const env = desk.audio.createGain();
     env.gain.setValueAtTime(SILENCE, start);
     env.gain.linearRampToValueAtTime(layer.peak * loud, start + layer.attack);
@@ -108,11 +109,11 @@ export interface Hum {
   readonly endsAt: number;
 }
 
-export function startHum(desk: Desk, pan: number, at: number): Hum {
+export function startHum(desk: Desk, { pan, hum }: LongSound, at: number): Hum {
   const env = desk.audio.createGain();
   env.gain.setValueAtTime(0, at);
   env.connect(makePanner(desk, pan));
-  const sources = BEAM_HUM.map((layer) => {
+  const sources = HUMS[hum].map((layer) => {
     const { source, end, pitch } = makeVoice(desk, layer);
     pitch.value = layer.from;
     const level = desk.audio.createGain();
@@ -139,8 +140,8 @@ export function startHum(desk: Desk, pan: number, at: number): Hum {
 export interface Sound {
   /** Call it on a key press or a button press. A browser permits sound only after one. */
   wake(): void;
-  /** Plays the cues of one tick. `beam` is the place of the beam that lives, or null. */
-  note(cues: readonly SoundCue[], beam: number | null): void;
+  /** Plays the cues of one tick. `beam` is the long sound of the beam that lives, or null. */
+  note(cues: readonly SoundCue[], beam: LongSound | null): void;
   /** Turns the sound off or on. */
   toggle(): void;
   readonly on: boolean;
@@ -156,6 +157,7 @@ export function createSound(
   let audio: AudioContext | null = null;
   let desk: Desk | null = null;
   let hum: Hum | null = null;
+  let humName: HumName | null = null;
   let failed = false;
 
   function wake(): void {
@@ -181,7 +183,9 @@ export function createSound(
       for (const cue of cues) playCue(desk, cue, now);
       played += cues.length;
       if (beam === null) return;
-      if (!hum || now >= hum.endsAt) hum = startHum(desk, beam, now);
+      // The old long sound fades by itself when a beam with another one takes its place.
+      if (!hum || now >= hum.endsAt || humName !== beam.hum) hum = startHum(desk, beam, now);
+      humName = beam.hum;
       hum.hold(now);
     },
     toggle() {
