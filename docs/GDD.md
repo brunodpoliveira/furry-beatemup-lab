@@ -530,7 +530,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0720).
 
-A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. No move has the input of hyper 2 or hyper 3 yet.
+A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. The brawler, the feral and the ooze also have hyper 2 and hyper 3 (task 0726). The other six styles do not have them yet.
 
 | Slot | Input | Cost | Freeze |
 |---|---|---|---|
@@ -569,6 +569,28 @@ The hyper that each style had is now its hyper 1. It is one move: the input is Q
 | beamtech | Prism flood | beam | 300 |
 | leech | Lean season | beatdown | 270 |
 
+### Hyper 2 and hyper 3 of the brawler, the feral and the ooze
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0726).
+
+The frames are startup / active / recovery. The hits and the damage are for the hyper alone on a standing target. The ticks are from the runs of the bot with seed 1, on a near target. They count the freeze, the hit stop and the recovery.
+
+| Style | Slot | Hyper | Kind | Frames | Hits | Damage | Ticks |
+|---|---|---|---|---|---|---|---|
+| brawler | 2 | Fang ladder | martial | 6 / 6 / 2, then 3 / 6 / 2, then 3 / 9 / 26 | 3 | 290 | 182 |
+| brawler | 3 | Wildfire chase | beatdown | 8 / 22 / 34 | 13 | 470 | 164 |
+| feral | 2 | Undergrowth maul | grab | 6 / 14 / 30 | 1 grab and 8 hits | 306 | 113 |
+| feral | 3 | Thornball tumble | martial | 8 / 40 / 2, then 4 / 10 / 26 | 11 | 440 | 167 |
+| ooze | 2 | Five wells | martial | 12 / 25 / 26 | 5 | 300 | 173 |
+| ooze | 3 | Sinkhole feast | grab | 10 / 12 / 36 | 1 grab and 10 hits | 460 | 162 |
+
+- In the easy mode, the side and the chord of the hyper give hyper 2. Down and the chord give hyper 3.
+- Fang ladder and Thornball tumble are a series. The later parts have no input and no cost.
+- A guard stops Wildfire chase at once. The guard does not stop the two grabs.
+- A guard takes no launch. So the first leap of Fang ladder goes over a target that guards, and the later leaps miss it.
+- Five wells hits by the distance. A target at 0.7 m takes five hits, and a target at 3.5 m takes one.
+- Undergrowth maul takes only a target on the ground. Sinkhole feast and Wildfire chase also take a target in the air.
+
 ### The beatdowns
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0725).
@@ -580,6 +602,8 @@ A beatdown is a run with one hit. The hit starts a hold, and the flurry comes in
 | Bramble frenzy | 8 / 24 / 32 | 3.08 m | 50 | 7 hits of 35 in a hold of 40 ticks | 127 | 150 |
 | Longest night | 6 / 20 / 30 | 2.80 m | 40 | 10 hits of 26 in a hold of 44 ticks | 127 | 146 |
 | Lean season | 8 / 22 / 30 | 2.42 m | 30 | 8 hits of 30 in a hold of 48 ticks | 133 | 154 |
+
+Wildfire chase is also a beatdown (task 0726). The section before this one has its values.
 
 - The ticks count the freeze, the hit stop and the recovery.
 - A guard stops the run at once (`endsOnGuard`). No hold comes. The recovery starts 17 ticks after the guard.
@@ -619,7 +643,7 @@ A beatdown is a run with one hit. The hit starts a hold, and the flurry comes in
 
 ### The series and the volley
 
-**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0722). No move of the game uses these rules yet.
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0722). Fang ladder and Thornball tumble are a series (task 0726). No move of the game uses the volley yet.
 
 **The series.** A martial hyper can be a list of parts. Each part is a move of its own, with its own frames, hits, leap, beam, armor and safe frames. The first part is the head. A part names the next one in `link`.
 
@@ -659,7 +683,7 @@ A move can need one full turn of the stick before its button. Its motion is `ful
 
 - The hyper meter holds 3 bars. One bar is 1,000 points.
 - A hit gives meter to the attacker: light 30, medium 50, heavy 70, special 80 for each hit. A guarded hit gives half.
-- The hyper costs one bar.
+- Hyper 1 and hyper 2 cost one bar. Hyper 3 costs two bars (PROPOSED, see "The input of a hyper").
 - The training room has a setting: normal meter, or a meter that fills again when a combo ends.
 
 ## 8. The brawler: move list
@@ -707,6 +731,8 @@ Style idea: a fast fox that fights with fists, feet, tail and fox fire. All name
 | Move | Input | Type | Startup | Note |
 |---|---|---|---|---|
 | Nine-tail flare | QCF + LP and MP | beam | 8 after a freeze of 30 ticks | One bar. A beam 6 m long for 50 ticks, 17 hits of 17 (measured in the core). Its depth band is wide. |
+| Fang ladder | QCF + LK and MK | series of 3 strikes | 6 after a freeze of 30 ticks | PROPOSED: one bar. Three leaps with both fists up, and each one is higher. They hit for 80, 80 and 130. No strike touches the fox on the frames 1 to 8. The last leap knocks down. |
+| Wildfire chase | QCF + HP and HK | rush, grab on hit | 8 after a freeze of 45 ticks | PROPOSED: two bars. The fox runs 2.86 m and hits for 50. Then 12 kicks and tail strikes of 35 come in a hold, and the last kick throws the target. A guard stops the run at once. |
 
 A playtest must tune every number in this section.
 
@@ -916,9 +942,9 @@ The style uses the rules of section 7. It needs no rule of its own.
 | Strong points | Weak points |
 |---|---|
 | The run is faster than the dash of the fox, and it has no fixed end. Three attacks come from it. | The reach is short. The nose is already 0.6 m in front of the centre, and the normals reach only 0.2 to 0.5 m past it. |
-| Each ground normal steps forward, so the chain stays close to the target. | It has no projectile and no beam. It must go to the target. |
+| Each ground normal steps forward, so the chain stays close to the target. | It has no projectile, and no beam leaves its body. It must go to the target. |
 | The boxes are low. Each ground move touches each standing body, and none needs a reach down. | The boxes of the normals end near its own height. Only the launcher and the treetop snap hit high. |
-| The pounce does damage and leaves the target on the floor. | The guard stops each pounce and the hyper. After a guard, Bracken cannot act for a long time. |
+| The pounce does damage and leaves the target on the floor. | The guard stops each pounce and Bramble frenzy. After a guard, Bracken cannot act for a long time. |
 | The body is low, so some attacks from the air miss it. | The body is long, so it is easy to hit from the front and from behind. No move has safe frames. |
 
 ### Normals
@@ -986,6 +1012,8 @@ The rules of the pounces:
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | Bramble frenzy | QCF + LP and MP | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. The body charges 3 m and hits for 50. PROPOSED: then it holds the target for 7 hits of 35 with claws and teeth, and throws it. It also takes a target in the air. A guard stops the run at once, and Bracken skids to a stop. |
+| Undergrowth maul | QCF + LK and MK | grab with a run | 6 after a freeze of 30 ticks | PROPOSED: one bar. A flat leap of 1.54 m at the legs. The grab does 50, then 8 bites of 32 come, and the jaw throws the target. It beats the guard. It does not take a target in the air. |
+| Thornball tumble | QCF + HP and HK | beam round the body, then a strike | 8 after a freeze of 45 ticks | PROPOSED: two bars. The body folds up and rolls 2.8 m as a ball, with 10 hits of 28. Then the ball opens, and a leap with all four paws hits for 160. Knockdown. |
 
 A playtest must tune every number in this section.
 
@@ -1065,6 +1093,8 @@ The rules of the devour:
 | Move | Input | Type | Startup | What the body does |
 |---|---|---|---|---|
 | High tide | QCF + LP and MP | beam | 10 after a freeze of 30 ticks | One bar. The body melts into a wave that runs 4.9 m along the floor for 52 ticks, with 13 hits of 23. Its depth band is wide. A target high in the air is over it. |
+| Five wells | QCF + LK and MK | strike with 5 boxes | 12 after a freeze of 30 ticks | PROPOSED: one bar. An arm goes into the floor and comes up five times, 0.7 m farther each time. Each column does 60. It pushes the target into the next column, and the last one knocks down. |
+| Sinkhole feast | QCF + HP and HK | grab with a run | 10 after a freeze of 45 ticks | PROPOSED: two bars. The body runs 0.72 m along the floor and closes over the target. The devour does 60, then 10 hits of 40, and spits the target out. It beats the guard, and it also takes a target in the air. |
 
 A playtest must tune every number in this section.
 

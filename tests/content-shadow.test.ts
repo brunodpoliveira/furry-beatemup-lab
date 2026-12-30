@@ -276,15 +276,16 @@ describe('shadow: balance against the brawler', () => {
     }
   });
 
-  it('the hyper does 300 damage before the scale, 11 more than the beam of the brawler, and it has the shortest startup of all hypers', () => {
+  it('the hyper does 300 damage before the scale, 11 more than the beam of the brawler, and no hyper has a shorter startup', () => {
     const hyper = move('longest-night');
     const { count, damage } = hyper.grab!.holdHits!;
     expect(onlyHit(hyper).damage + count * damage).toBe(300);
     // The beam hits 17 times: content-brawler.test.ts counts the hits in the core.
     expect(move('nine-tail-flare').beam!.hit.damage * 17).toBe(289);
-    // A grab hyper is no strike: it needs a near target.
-    const others = ctx.content.moves.filter((m) => m.group === 'hyper' && m.type !== 'grab' && !hyperIds.includes(m.id));
-    expect(Math.min(...others.map((m) => m.startup))).toBeGreaterThan(hyper.startup);
+    // A grab hyper is no strike: it needs a near target. A part of a series is no start of a hyper: only a link starts it.
+    const others = ctx.content.moves.filter((m) => m.group === 'hyper' && m.type !== 'grab' && m.onlyFrom !== 'link' && !hyperIds.includes(m.id));
+    // Only hyper 2 of the brawler is as fast: the design gives the two moves the same startup.
+    expect(others.filter((m) => m.startup <= hyper.startup).map((m) => [m.id, m.startup])).toEqual([['fang-ladder', hyper.startup]]);
   });
 });
 

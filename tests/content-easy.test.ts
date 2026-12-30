@@ -18,7 +18,7 @@ function brawlerEasy(): Easy {
   return {
     ground: {
       special: { neutral: 'fox-fire-m', side: 'dash-kicks-m', up: 'rising-fang-m', down: 'crescent-tail-m' },
-      hyper: { neutral: 'nine-tail-flare' },
+      hyper: { neutral: 'nine-tail-flare', side: 'fang-ladder', down: 'wildfire-chase' },
       auto: ['jab', 'shin-kick', 'cross', 'side-kick', 'hook', 'roundhouse', 'sky-upper', 'jump'],
     },
     air: { special: {}, hyper: {}, auto: ['air-jab', 'air-knee', 'air-elbow', 'air-kick', 'hammer-fist', 'drop-kick'] },
@@ -40,7 +40,7 @@ function withPart(stance: keyof Easy, change: Partial<EasyPart>): Problems {
   return withEasy({ ...easy, [stance]: { ...easy[stance], ...change } });
 }
 
-const special = brawlerEasy().ground.special;
+const { special, hyper } = brawlerEasy().ground;
 
 /** The problems of the test bundle when its style has this table. */
 function withTestEasy(moves: Move[], ground: Partial<EasyPart>, air: Partial<EasyPart> = {}): Problems {
@@ -83,7 +83,7 @@ describe('the rules of the easy table: each fault gives one problem', () => {
     const not = (where: string, id: string): Problems => [`styles.json: brawler: easy rule 1: ${where}: "${id}" is not a move of the style`];
     expect(withPart('ground', { special: { ...special, up: 'nothing' } })).toEqual(not('ground.special.up', 'nothing'));
     // A move of another style.
-    expect(withPart('ground', { hyper: { neutral: 'high-tide' } })).toEqual(not('ground.hyper.neutral', 'high-tide'));
+    expect(withPart('ground', { hyper: { ...hyper, neutral: 'high-tide' } })).toEqual(not('ground.hyper.neutral', 'high-tide'));
     expect(withPart('ground', { auto: ['jab', 'nip', 'cross'] })).toEqual(not('ground.auto[1]', 'nip'));
   });
 
@@ -95,14 +95,17 @@ describe('the rules of the easy table: each fault gives one problem', () => {
   it('rule 2: an entry has the group of its map', () => {
     expect(withPart('ground', { special: { ...special, up: 'jab' } }))
       .toEqual(['styles.json: brawler: easy rule 2: ground.special.up: "jab" has the group "normal", and it must have the group "special"']);
-    expect(withPart('ground', { hyper: { neutral: 'nine-tail-flare', side: 'fox-fire-l' } }))
+    expect(withPart('ground', { hyper: { ...hyper, side: 'fox-fire-l' } }))
       .toEqual(['styles.json: brawler: easy rule 2: ground.hyper.side: "fox-fire-l" has the group "special", and it must have the group "hyper"']);
   });
 
   it('rule 3: each special family and each hyper family has an entry', () => {
     const { up: _up, ...noUp } = special;
     expect(withPart('ground', { special: noUp })).toEqual(['styles.json: brawler: easy rule 3: ground.special: no slot has a move of the family "Rising fang"']);
-    expect(withPart('ground', { hyper: {} })).toEqual(['styles.json: brawler: easy rule 3: ground.hyper: no slot has a move of the family "Nine-tail flare"']);
+    const noHyper = (name: string): string => `styles.json: brawler: easy rule 3: ground.hyper: no slot has a move of the family "${name}"`;
+    const { side: _side, ...noSide } = hyper;
+    expect(withPart('ground', { hyper: noSide })).toEqual([noHyper('Fang ladder')]);
+    expect(withPart('ground', { hyper: {} })).toEqual(['Nine-tail flare', 'Fang ladder', 'Wildfire chase'].map(noHyper));
   });
 
   it('rule 3: each strength is an entry for its family', () => {
@@ -121,7 +124,7 @@ describe('the rules of the easy table: each fault gives one problem', () => {
   });
 
   it('rule 4: a map with an entry has the slot "neutral"', () => {
-    expect(withPart('ground', { hyper: { side: 'nine-tail-flare' } }))
+    expect(withPart('ground', { hyper: { side: 'nine-tail-flare', up: 'fang-ladder', down: 'wildfire-chase' } }))
       .toEqual(['styles.json: brawler: easy rule 4: ground.hyper: a map with an entry needs the slot "neutral"']);
   });
 

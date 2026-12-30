@@ -69,14 +69,14 @@ const inGame = play([START, START, START, START, START]);
 describe('the rows', () => {
   it('of the brawler in manual mode are the motions with the keys, and the chain last', () => {
     expect(asText(rowsOf('brawler', 'manual'))).toEqual([
-      'NINE-TAIL FLARE|↓↘→ A+S|1|BEAM', 'FOX FIRE|↓↘→ A/S/D||SHOT', 'RISING FANG|→↓↘ A/S/D||STRIKE', 'DASH KICKS|↓↘→ Z/X/C||RUSH',
+      'NINE-TAIL FLARE|↓↘→ A+S|1|BEAM', 'FANG LADDER|↓↘→ Z+X|1|MARTIAL', 'WILDFIRE CHASE|↓↘→ D+C|2|BEATDOWN', 'FOX FIRE|↓↘→ A/S/D||SHOT', 'RISING FANG|→↓↘ A/S/D||STRIKE', 'DASH KICKS|↓↘→ Z/X/C||RUSH',
       'CRESCENT TAIL|↓↙← Z/X/C||STRIKE', 'SCRUFF TOSS|A+Z||THROW', 'SKY UPPER|→ D||LAUNCHER', 'TAIL SWEEP|→ C||STRIKE', 'CHAIN|A Z S X D C||',
     ]);
   });
 
   it('of the brawler in easy mode are the chords, and the key of the combo last', () => {
     expect(rowsOf('brawler', 'easy').map((r) => [r.name, r.input])).toEqual([
-      ['NINE-TAIL FLARE', 'X+C'], ['FOX FIRE', 'S+D'], ['RISING FANG', '↑ S+D'], ['DASH KICKS', '→ S+D'], ['CRESCENT TAIL', '↓ S+D'],
+      ['NINE-TAIL FLARE', 'X+C'], ['FANG LADDER', '→ X+C'], ['WILDFIRE CHASE', '↓ X+C'], ['FOX FIRE', 'S+D'], ['RISING FANG', '↑ S+D'], ['DASH KICKS', '→ S+D'], ['CRESCENT TAIL', '↓ S+D'],
       ['SCRUFF TOSS', 'A+Z'], ['SKY UPPER', '→ D'], ['TAIL SWEEP', '→ C'], ['COMBO', 'PRESS A AGAIN AND AGAIN'],
     ]);
   });
@@ -108,13 +108,14 @@ describe('the rows', () => {
     ];
     for (const [mode, info, facing, fire, last] of wanted) {
       const rows = rowsOf('brawler', mode, info, facing);
-      expect([rows[1]?.input, rows.at(-1)?.input]).toEqual([fire, last]);
+      expect([rows.find((r) => r.name === 'FOX FIRE')?.input, rows.at(-1)?.input]).toEqual([fire, last]);
     }
   });
 
   it('have the names of the buttons in place of key names that are too long', () => {
-    const rows = rowsOf('brawler', 'manual', LONG).map((r) => r.input);
-    expect(rows.slice(0, 2)).toEqual(['↓↘→ LP+MP', '↓↘→ PUNCH']);
+    const list = rowsOf('brawler', 'manual', LONG);
+    const rows = list.map((r) => r.input);
+    expect(['NINE-TAIL FLARE', 'FOX FIRE'].map((name) => list.find((r) => r.name === name)?.input)).toEqual(['↓↘→ LP+MP', '↓↘→ PUNCH']);
     expect(rows.at(-1)).toBe('LP LK MP MK HP HK');
   });
 
@@ -174,7 +175,9 @@ describe('the place of the texts', () => {
   });
 
   it('has a place for two more hypers: the longest list then has 14 rows', () => {
-    const more = core.content.moves.filter((m) => m.group === 'hyper')
+    // A style that has its three hypers gets no more.
+    const single = core.content.styles.map((s) => s.moves.filter((id) => core.moveById.get(id)?.group === 'hyper')).filter((ids) => ids.length === 1).flat();
+    const more = core.content.moves.filter((m) => single.includes(m.id))
       .flatMap((m) => ['SECOND', 'THIRD'].map((name) => ({ ...m, id: `${m.id}-${name.toLowerCase()}`, name: `${name} LONG HYPER`.slice(0, 16) })));
     const styles = core.content.styles.map((s) => ({ ...s, moves: [...s.moves, ...more.filter((m) => s.moves.some((id) => m.id.startsWith(`${id}-`))).map((m) => m.id)] }));
     const on: ArcadeContext = { ...ctx, core: makeContext({ ...core.content, moves: [...core.content.moves, ...more], styles }) };

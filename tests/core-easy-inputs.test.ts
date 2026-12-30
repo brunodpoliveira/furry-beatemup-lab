@@ -248,7 +248,8 @@ describe.each(byStyle)('the easy inputs of %s', (_id, style) => {
   });
 
   it('keep the manual input of each special and each hyper', () => {
-    for (const m of (ctx.movesByStyle.get(style.id) ?? []).filter((x) => x.group === 'special' || x.group === 'hyper')) {
+    // A part of a series has no manual input: only a link starts it.
+    for (const m of (ctx.movesByStyle.get(style.id) ?? []).filter((x) => (x.group === 'special' || x.group === 'hyper') && x.onlyFrom !== 'link')) {
       const [easy, manual] = (['easy', 'manual'] as const).map((mode) => {
         const sim = new Sim(style, { mode });
         if (m.stance === 'air') sim.jump();

@@ -87,7 +87,7 @@ describe('the check of the training scenario', () => {
   const check = (result: SimResult): string[] => checkTraining(result, moves);
 
   it('passes the real run', () => {
-    expect(moves).toHaveLength(28);
+    expect(moves).toHaveLength(32);
     expect(check(first)).toEqual([]);
   });
 

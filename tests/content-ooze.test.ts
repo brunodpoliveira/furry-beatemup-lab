@@ -82,13 +82,14 @@ const DEVOURS: readonly (readonly [string, number])[] = [
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = ['high-tide'];
+/** The hypers in the order of their slots. */
+const hyperIds = ['high-tide', 'five-wells', 'sinkhole-feast'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('ooze: the GDD tables', () => {
-  it('has 28 moves with ids and names of its own', () => {
+  it('has 30 moves with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'swallow-whole', hyperIds);
-    expect(ids).toHaveLength(28);
+    expect(ids).toHaveLength(30);
     expect([...listed].sort()).toEqual([...ids].sort());
     const others = styles.filter((s) => s.id !== 'ooze').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -152,11 +153,44 @@ describe('ooze: the GDD tables', () => {
       input: { motion: 'qcf', buttons: ['lp', 'mp'] }, beam: { box: { y: 0, w: 45000 }, hitEveryTicks: 4, hit: { damage: 23 } },
     });
   });
+
+  it('five wells: five columns with the pair LK and MK, each one 0.7 m farther', () => {
+    const m = move('five-wells');
+    expect(m).toMatchObject({
+      name: 'Five wells', type: 'strike', group: 'hyper', strength: 'hyper', stance: 'ground', hyperKind: 'martial',
+      startup: 12, active: 25, recovery: 26, freezeTicks: 30, meterCost: 1000, input: { motion: 'qcf', buttons: ['lk', 'mk'] },
+    });
+    expect(m.hits).toHaveLength(5);
+    m.hits.forEach((h, i) => {
+      expect(h).toMatchObject({
+        fromFrame: 13 + 5 * i, toFrame: 15 + 5 * i, box: { x: 2000 + 7000 * i, y: 0, w: 8000, h: 16000, reach: 2 }, damage: 60,
+        launch: i === 4 ? { vx: 400, vy: 1100 } : { vx: 1400, vy: 400 }, knockdown: i === 4,
+      });
+    });
+  });
+
+  it('sinkhole feast: a grab with a run and the pair HP and HK', () => {
+    expect(move('sinkhole-feast')).toMatchObject({
+      name: 'Sinkhole feast', type: 'grab', group: 'hyper', strength: 'hyper', stance: 'ground', hyperKind: 'grab', hits: [],
+      startup: 10, active: 12, recovery: 36, freezeTicks: 45, meterCost: 2000, input: { motion: 'qcf', buttons: ['hp', 'hk'] },
+      selfMotion: [{ fromFrame: 11, toFrame: 22, vx: 600, vy: 0 }],
+      grab: {
+        rangeTmm: 14000, reach: 2, height: { y: 0, h: 18000 }, targets: 'both', damage: 60, holdTicks: 70, attackerWaits: true, hide: true,
+        holdHits: { count: 10, firstTick: 8, gapTicks: 6, damage: 40 }, throw: { vx: 600, vy: 1000 },
+      },
+    });
+  });
 });
 
 describe('ooze: the devour', () => {
-  it('only the gulp lunge and the throw hold a target, and both hide it', () => {
-    expect(listed.filter((id) => move(id).grab).sort()).toEqual(DEVOURS.map(([id]) => id).sort());
+  it('only the gulp lunge, the throw and one hyper hold a target, and all hide it', () => {
+    const holders = listed.filter((id) => move(id).grab);
+    expect([...holders].sort()).toEqual([...DEVOURS.map(([id]) => id), 'sinkhole-feast'].sort());
+    for (const id of holders) {
+      const { hide, pull, holdHits } = move(id).grab!;
+      expect([id, hide, pull?.x, pull?.y]).toEqual([id, true, 0, 0]);
+      expect(holdHits?.firstTick, id).toBeGreaterThan(pull?.ticks ?? Infinity);
+    }
   });
 
   it.each(DEVOURS)('%s: the target is inside the body for %i hits, and then it flies out', (id, count) => {
@@ -376,8 +410,8 @@ class Sim {
     return this.all('combo_ended').map((e) => e.detail.hits);
   }
 
-  fill(): this {
-    this.f.meter = rules.meter.barPoints;
+  fill(bars = 1): this {
+    this.f.meter = bars * rules.meter.barPoints;
     return this;
   }
 }
@@ -392,7 +426,8 @@ const large = fighters.find((f) => f.bodyType === 'large')!.id;
 describe.each([1, -1] as const)('ooze in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
-      const sim = new Sim({ dummy, facing }).fill();
+      // Two bars pay for each hyper.
+      const sim = new Sim({ dummy, facing }).fill(2);
       sim.input(move(id));
       sim.settle();
       expect(sim.started(), dummy).toEqual([id]);
@@ -481,6 +516,66 @@ describe('ooze in play: guard and combos', () => {
     expect(sim.all('hit').map((e) => e.detail.damage)).toEqual(Array.from({ length: 13 }, () => 23));
     expect(sim.all('combo_ended').map((e) => e.detail.damage)).toEqual([299]);
     expect(sim.f.meter).toBe(0);
+  });
+
+  describe('hyper 2 and hyper 3 (section 7 of the design of the hypers)', () => {
+    /** Plays a hyper alone to its end. `metres` is the distance between the places of the two fighters, and `lift` puts the target in the air. */
+    function play(id: string, options: { dummy?: string; mode?: DummyMode; metres?: number; lift?: number } = {}): Sim {
+      const { metres, lift = 0, ...rest } = options;
+      const sim = new Sim(rest).fill(2);
+      if (metres !== undefined) sim.dummy.pos.x = sim.f.pos.x + metres * 10000;
+      sim.input(move(id));
+      if (lift > 0) {
+        sim.until(() => sim.f.move?.frame === move(id).startup, 'the end of the startup');
+        Object.assign(sim.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+        sim.dummy.pos.y = lift;
+      }
+      sim.settle();
+      expect(sim.started()).toEqual([id]);
+      expect(sim.f.meter).toBe(2 * rules.meter.barPoints - move(id).meterCost);
+      return sim;
+    }
+    const ticksOf = (sim: Sim): number => sim.all('move_ended')[0]!.time - sim.all('move_started')[0]!.time + 1;
+    const results = (sim: Sim): unknown[] => sim.all('combo_ended').map((e) => [e.detail.hits, e.detail.damage]);
+
+    it.each([['dummy', 0.7], ['bear', 1], ['quad', 1], ['slime', 0.85]] as const)('five wells: %s at %d m takes five hits and 300 damage', (dummy, metres) => {
+      const sim = play('five-wells', { dummy, metres });
+      expect(sim.all('hit').map((e) => e.detail.damage)).toEqual([60, 60, 60, 60, 60]);
+      expect(results(sim)).toEqual([[5, 300]]);
+      expect(ticksOf(sim)).toBeLessThanOrEqual(173 + 10);
+    });
+
+    it('five wells: a target at 3.5 m takes one hit', () => {
+      expect(results(play('five-wells', { metres: 3.5 }))).toEqual([[1, 60]]);
+    });
+
+    it('five wells plays in full on a guard and on a miss', () => {
+      const guard = play('five-wells', { metres: 0.7, mode: 'guard-all' });
+      expect(guard.all('hit')).toEqual([]);
+      expect(guard.all('guarded').length).toBeGreaterThan(0);
+      expect(guard.all('guarded').at(-1)!.detail.advantage as number).toBeLessThan(-5);
+      expect(ticksOf(guard)).toBeLessThanOrEqual(173 + 10);
+      const miss = play('five-wells', { metres: 7 });
+      expect([...miss.all('hit'), ...miss.all('guarded')]).toEqual([]);
+      expect(ticksOf(miss)).toBe(30 + 12 + 25 + 26);
+    });
+
+    it.each([['dummy', 0.7, 0], ['dummy', 1.8, 0], ['dummy', 1, 6000], ['bear', 1, 0], ['quad', 1, 0]] as const)(
+      'sinkhole feast takes %s at %d m and the height %i: 11 hits, 460 damage and a throw', (dummy, metres, lift) => {
+        const sim = play('sinkhole-feast', { dummy, metres, lift });
+        expect(results(sim)).toEqual([[11, 460]]);
+        expect(sim.all('hit').filter((e) => e.detail.hold === true).map((e) => e.detail.damage)).toEqual(Array.from({ length: 10 }, () => 40));
+        expect(sim.all('grab_ended').map((e) => e.detail)).toMatchObject([{ end: 'throw', hide: true }]);
+        expect(ticksOf(sim)).toBeLessThanOrEqual(174 + 10);
+      });
+
+    it('sinkhole feast beats the guard, and a miss is one grab_missed and the recovery', () => {
+      expect(results(play('sinkhole-feast', { metres: 1, mode: 'guard-all' }))).toEqual([[11, 460]]);
+      const miss = play('sinkhole-feast', { metres: 7 });
+      expect(miss.all('grab_missed')).toHaveLength(1);
+      expect([...miss.all('hit'), ...miss.all('grab_connected')]).toEqual([]);
+      expect(ticksOf(miss)).toBe(45 + 10 + 12 + 36);
+    });
   });
 
   it.each(dummies)('high tide after a gulp lunge hits %s in the same combo', (dummy) => {

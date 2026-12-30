@@ -121,7 +121,8 @@ describe('the names of the plane change', () => {
     const watched = {
       ...scenario, ticks: 700, driver: watch(scenario.driver), ...(make ? { makeDriver: (seed: number) => watch(make(seed)) } : {}),
     };
-    const result = runScenario(watched, 1, { ctx: real });
+    // The seed gives the order of the moves. On this one, the first 700 ticks have each of the three.
+    const result = runScenario(watched, 14, { ctx: real });
     check(result.finalState);
     expect(faults).toEqual([]);
     expect(states).toBe(701);

@@ -173,7 +173,8 @@ describe('the key driver', () => {
     for (const { events } of [first, run(2), run(3), run(4)]) {
       const throws = events.filter((e) => e.name === 'move_started' && e.detail.moveId === 'scruff-toss');
       expect(throws.length).toBeGreaterThanOrEqual(2);
-      expect(events.filter((e) => e.name === 'grab_connected')).toHaveLength(throws.length);
+      // A beatdown also grabs, after its hit.
+      expect(events.filter((e) => e.name === 'grab_connected' && e.detail.moveId === 'scruff-toss')).toHaveLength(throws.length);
       for (const { time } of throws) {
         const replaced = events.find((e) => e.name === 'move_ended' && e.time === time && e.detail.reason === 'replace');
         seen.add(replaced ? Number(replaced.detail.frames) : 0);
@@ -266,12 +267,20 @@ describe('the frame data', () => {
     // A late press can put the landing inside the active frames, so one run does not always have a full play of each air move.
     const active = new Map<string, number>();
     for (const [id, count] of [1, 2, 3, 4].flatMap((seed) => [...watch(seed).active])) active.set(id, Math.max(active.get(id) ?? 0, count));
-    expect(Object.fromEntries(active)).toEqual(Object.fromEntries(moves.map((m) => [m.id, m.active])));
+    // The hit of a beatdown ends its run at once and starts its hold, so a run that hits is shorter than the data.
+    const beatdowns = moves.filter((m) => m.hits.some((h) => h.grabs === true));
+    for (const m of beatdowns) {
+      expect(active.get(m.id), m.id).toBeGreaterThan(0);
+      expect(active.get(m.id), m.id).toBeLessThanOrEqual(m.active);
+    }
+    const whole = moves.filter((m) => !beatdowns.includes(m));
+    expect(whole).toHaveLength(31);
+    expect(Object.fromEntries(whole.map((m) => [m.id, active.get(m.id)]))).toEqual(Object.fromEntries(whole.map((m) => [m.id, m.active])));
   });
 
   it('measures each phase of each move from the events', () => {
     const plays = measureMoves(first.events, moves);
-    expect(new Set(plays.map((p) => p.moveId)).size).toBe(28);
+    expect(new Set(plays.map((p) => p.moveId)).size).toBe(32);
     const hyper = plays.find((p) => p.moveId === 'nine-tail-flare' && p.phases.recovery !== undefined);
     expect(hyper?.phases).toEqual({ startup: 8, active: 50, recovery: 30 });
     const rush = plays.find((p) => p.moveId === 'dash-kicks-h' && p.phases.recovery !== undefined);

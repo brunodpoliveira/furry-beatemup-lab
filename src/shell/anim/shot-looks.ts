@@ -99,6 +99,8 @@ const PRISM_FLOOD: BeamLook = { tones: { light: 0x4ae3ff, strong: 0x1a4cff } };
 // The bodies of these two moves are the beam (`Figure.drawsBeam`). Their rows show only on a plain body.
 const HIGH_TIDE: BeamLook = { tones: { light: 0xa8ff6a, strong: 0x1a9a4a } };
 const SIX_LINE_SQUALL: BeamLook = { tones: { light: 0xd8a8ff, strong: 0x7a2ae0 } };
+/** The ball of leaves and thorns. The type of its move is a beam, because it hits many times. */
+const THORNBALL: BeamLook = { tones: { light: 0xc8e86a, strong: 0x4a7a2a } };
 
 /** The looks by move id. A new beam hyper gets one row here. */
 export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
@@ -109,6 +111,7 @@ export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
   'prism-flood': PRISM_FLOOD,
   'high-tide': HIGH_TIDE,
   'six-line-squall': SIX_LINE_SQUALL,
+  'thornball-tumble': THORNBALL,
 };
 
 export function beamLook(moveId: string): BeamLook {
