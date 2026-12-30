@@ -1,49 +1,42 @@
 ---
-id: 0745-content-ooze-mass
-title: Slime growth - the three slimes get their mass data
+id: 0749-shell-ooze-poses
+title: Slime growth - the poses of the two new specials
 owns:
-  - content/fighters.json
-  - content/moves.json
-  - tests/content-ooze.test.ts
-  - tests/golden/hashes.json
-  - docs/GDD.md
-depends: [0742-core-mass-grab, 0744-driver-mass-reach]
+  - src/shell/anim/slime-moves.ts
+  - src/shell/anim/shot-looks.ts
+  - tests/shell-anim-slime.test.ts
+  - tests/shell-anim-shots.test.ts
+  - tests/*.test.ts
+depends: [0746-content-ooze-moves, 0748-shell-mass-hud]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/content-ooze.test.ts
-  - pnpm fb content-check
-  - pnpm fb run training-keys-slime --seeds 1..20
-  - pnpm fb run roster --seeds 1..10
-  - pnpm fb run species --seeds 1..10
-  - pnpm fb arcade --seeds 1..5
+  - pnpm exec vitest run tests/shell-anim-slime.test.ts tests/shell-anim-shots.test.ts
+  - pnpm fb shots --shot mass4 'p1=slime&p2=dummy&seed=1&skip=30&pause=1&boxes=1&mass=4'
 ---
 
 ## Goal
 
-The three slimes get their mass data, and each devour feeds one point. The slime of the start stays the slime of today.
+The two new specials have their own poses and a shot look. Each pose fits its box at its step.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
-- The task `0742-core-mass-grab` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0742-core-mass-grab/` (the newest folder, `builder-report.md`).
-- The task `0744-driver-mass-reach` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0744-driver-mass-reach/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `10`, and the sections before it give each rule and each table.
+- The task `0746-content-ooze-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/` (the newest folder, `builder-report.md`).
+- The task `0748-shell-mass-hud` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0748-shell-mass-hud/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/fighters.json`, `content/moves.json`, `tests/content-ooze.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`.
+The files of this task: `src/shell/anim/slime-moves.ts`, `src/shell/anim/shot-looks.ts`, `tests/shell-anim-slime.test.ts`, `tests/shell-anim-shots.test.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
-- `pnpm fb content-check` passes. The three fighters have the mass data of section 4. Four records have `feed: 1`.
-- The tests 1 and 4 of section 6 pass with real inputs.
-- Each combo test of the style from before this task passes with no change of its numbers.
-- `pnpm fb run training-keys-slime --seeds 1..20`, `pnpm fb run roster --seeds 1..10` and `pnpm fb run species --seeds 1..10` are clean.
-- `pnpm fb arcade --seeds 1..5` is clean.
-- `docs/GDD.md`, section 18, has the mass data with the word PROPOSED. Section 14 says that the game has this idea now.
-- `pnpm fb hashes --write` writes the hashes of the runs that change, with the reason.
+- Each of the 6 new records has a clip. A test shows that no record of the style uses the plain move pose.
+- The shot of Curd spit has its own look.
+- `pnpm fb shots` with `boxes=1`: one shot of each new record on its first active frame, at `mass=2` or `mass=4`.
+- The builder looks at each shot and says what it shows.
 
 ## Notes
 
@@ -67,8 +60,6 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- The three planes read your data. Give each new hit box its true height from the floor, because the height gives the level of the hit. Give each new grab and each new hold its `pull` data, as each grab of the content has it.
-- Bruno wrote on 2026-12-28: "i don't see any devour for the slimes so they can grow larger". This design is the answer: a devour feeds the slime, and the slime grows in three steps.
-- Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 
 ## Open questions

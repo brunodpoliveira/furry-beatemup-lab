@@ -1,39 +1,46 @@
 ---
-id: 0741-core-mass-body
-title: Slime growth - the mass step scales the boxes and slows the fighter
+id: 0751-arcade-move-list-room
+title: Themes - the move list of the cabinet holds 20 rows
 owns:
-  - src/core/geometry.ts
-  - src/core/buff.ts
-  - tests/core-mass-body.test.ts
-depends: [0740-core-mass-data]
+  - src/shell/arcade/moves-model.ts
+  - src/shell/arcade/screen-model.ts
+  - src/shell/move-list.ts
+  - tests/shell-arcade*.test.ts
+  - tests/shell-move-list.test.ts
+  - docs/ARCADE.md
+  - tests/*.test.ts
+depends: [0738-shell-easy-special2, 0718-arcade-move-list]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/core-mass-body.test.ts
-  - pnpm fb run roster --seeds 1..5
+  - pnpm exec vitest run tests/shell-move-list.test.ts
+  - pnpm fb arcade --seeds 1..5
+  - pnpm fb shots --page arcade.html --shot title 'skip=700&store=0&sound=0'
 ---
 
 ## Goal
 
-The step of the mass scales the boxes of a fighter and slows its ground speeds.
+The move list of the cabinet holds each style after the theme tasks. A list of 20 rows fits the frame.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `2`, and the sections before it give each rule and each table.
-- For this task only, the lead gives you these lead-only paths: `src/core/geometry.ts`.
-- The task `0740-core-mass-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0740-core-mass-data/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/themes/THEMES.md`. Its part "Tasks" has this task as `10`, and the sections before it give each rule and each table.
+- The task `0738-shell-easy-special2` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0738-shell-easy-special2/` (the newest folder, `builder-report.md`).
+- The task `0718-arcade-move-list` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0718-arcade-move-list/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/geometry.ts`, `src/core/buff.ts`, `tests/core-mass-body.test.ts` (new).
+The files of this task: `src/shell/arcade/moves-model.ts`, `src/shell/arcade/screen-model.ts`, `src/shell/move-list.ts`, `tests/shell-arcade*.test.ts`, `tests/shell-move-list.test.ts`, `docs/ARCADE.md`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
-- The tests 3, 4, 5, 15 and 17 of section 5.3 pass.
-- No golden hash changes in this task.
-- `pnpm verify` is clean. `pnpm fb run roster --seeds 1..5` is clean.
+1. A frame test gives the list a sample style with 20 rows. Each row is inside the frame of 320 x 240 dots.
+2. If 20 rows do not fit, the list gets a second page with a page mark. The test covers both pages.
+3. In easy mode, the row of a family in `special2` shows the third chord with its direction. The frame test has such a row.
+4. A row of a theme move shows the same name with its group on or off.
+5. One picture of the longest list of the content of that day. The report gives its count of rows.
 
 ## Notes
 
@@ -57,6 +64,12 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- Keep the scale of the depth in one function, with one test for it. Bruno asked for three fixed planes in place of the free depth, after the other tasks (the ledger, round 18). That change removes the function.
+- The six limits of the design text (section 1) bind this task. Limit 1: each fighter is an adult, and the body type `small` is a short adult with adult proportions. Limit 2: a theme shows in rules, poses, sizes, materials and effects, with no nudity and no sex act. Limit 3: a grab, a hold or an ailment is combat between fighters, and nothing frames it as sexual violence. Limit 4: no real person, and no real animal in a sexual frame. No theme is about a race or an ethnic group. Limit 5: each text has plain, neutral words, with no erotic text and no explicit detail. Limit 6: leave out a part that cannot meet these limits, and say so in the report.
+- The design text is long. Read section 1 and these parts: the part "The inputs and the rows of each style". Read the notes at the start of the part "Tasks" too. Where another part of the design text and this task differ, this task is right.
+- The design text has the facts of 2026-12-28 at 20:00. Many tasks merge before this one, so the code of your `main` can differ from the text. Read the code first, and trust the code when the two differ. Name each fact that you found stale in the report.
+- This task changes only what the shell draws and plays. The core, the rules of the content and the drivers stay the same. So no golden hash changes. If one changes, stop and find the cause.
+- Facts of this task that can be stale: The move list of the cabinet is a file of the hands task 0718. Its design gives a name column of 16 letters and a row step of 9 dots. It says that the longest list has 14 rows with three hypers.
+- The lead moved this task before the theme tasks on 2026-12-29 (its old id was `0909`). The reason: with its three hypers, `feral` has 14 rows, and the gunslinger of the task `0762` has more. The list of now holds 14 rows. The theme switch is not in your `main` yet, so skip item 4. The task `0905-shell-theme-switch` proves it.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 
 ## Open questions

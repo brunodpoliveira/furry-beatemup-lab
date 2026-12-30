@@ -1,55 +1,54 @@
 ---
-id: 0740-core-mass-data
-title: Slime growth - the mass data in the content, the state and the contract
+id: 0745-content-ooze-mass
+title: Slime growth - the three slimes get their mass data
 owns:
-  - src/content/schema.ts
-  - src/content/check.ts
-  - src/core/contracts/types.ts
-  - src/core/contracts/events.ts
-  - src/core/context.ts
-  - src/core/game.ts
-  - docs/CONTRACT.md
-  - tests/helpers/bundle.ts
-  - src/core/mass.ts
-  - src/core/training.ts
-  - tests/core-mass-data.test.ts
-  - tests/content.test.ts
+  - content/fighters.json
+  - content/moves.json
+  - tests/content-ooze.test.ts
   - tests/golden/hashes.json
   - docs/GDD.md
-depends: [0700-tests-speed]
+  - tests/*.test.ts
+  - src/drivers/scenarios.ts
+  - src/shell/anim/shot-looks.ts
+  - content/arcade.json
+  - tools/planes-data.ts
+depends: [0742-core-mass-grab, 0744-driver-mass-reach]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/core-mass-data.test.ts tests/content.test.ts
+  - pnpm exec vitest run tests/content-ooze.test.ts
   - pnpm fb content-check
-  - pnpm exec vitest run tests/determinism.test.ts
+  - pnpm fb run training-keys-slime --seeds 1..20
+  - pnpm fb run roster --seeds 1..10
+  - pnpm fb run species --seeds 1..10
+  - pnpm fb arcade --seeds 1..5
 ---
 
 ## Goal
 
-The content, the state and the contract get the mass data. A training command sets the points, and nothing in a fight uses them.
+The three slimes get their mass data, and each devour feeds one point. The slime of the start stays the slime of today.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `1`, and the sections before it give each rule and each table.
-- For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/contracts/events.ts`, `src/core/context.ts`, `src/core/game.ts`, `docs/CONTRACT.md`, `tests/helpers/bundle.ts`.
-- The task `0700-tests-speed` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0700-tests-speed/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
+- The task `0742-core-mass-grab` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0742-core-mass-grab/` (the newest folder, `builder-report.md`).
+- The task `0744-driver-mass-reach` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0744-driver-mass-reach/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/contracts/events.ts`, `src/core/context.ts`, `src/core/game.ts`, `docs/CONTRACT.md`, `tests/helpers/bundle.ts`, `src/core/mass.ts` (new), `src/core/training.ts`, `tests/core-mass-data.test.ts` (new), `tests/content.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`.
+The files of this task: `content/fighters.json`, `content/moves.json`, `tests/content-ooze.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `tests/*.test.ts`, `src/drivers/scenarios.ts`, `src/shell/anim/shot-looks.ts`, `content/arcade.json`, `tools/planes-data.ts`.
 
 The acceptance items, from the design text:
 
-- `pnpm fb content-check` passes with no change in `content/`.
-- For each line of the content check of section 5.3, one test shows that the check refuses wrong data.
-- The tests 1, 2 and 16 of section 5.3 pass. `set-mass` for a fighter with no mass data gives `command_rejected`.
-- The helpers for the step, the scale and the speed part give the values of the test data.
-- The version of the game state goes up by one. `pnpm fb hashes --write` writes the hashes, with the reason in the commit message.
-- `docs/CONTRACT.md`, section 3, has the row `mass_changed`. `docs/GDD.md`, section 7, has the rule with the word PROPOSED.
-- `pnpm verify` is clean. `stepMsP99` of `pnpm fb run training --seed 1` stays under the budget.
+- `pnpm fb content-check` passes. The three fighters have the mass data of section 4. Four records have `feed: 1`.
+- The tests 1 and 4 of section 6 pass with real inputs.
+- Each combo test of the style from before this task passes with no change of its numbers.
+- `pnpm fb run training-keys-slime --seeds 1..20`, `pnpm fb run roster --seeds 1..10` and `pnpm fb run species --seeds 1..10` are clean.
+- `pnpm fb arcade --seeds 1..5` is clean.
+- `docs/GDD.md`, section 18, has the mass data with the word PROPOSED. Section 14 says that the game has this idea now.
+- `pnpm fb hashes --write` writes the hashes of the runs that change, with the reason.
 
 ## Notes
 
@@ -73,8 +72,10 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
+- The three planes read your data. Give each new hit box its true height from the floor, because the height gives the level of the hit. Give each new grab and each new hold its `pull` data, as each grab of the content has it.
 - Bruno wrote on 2026-12-28: "i don't see any devour for the slimes so they can grow larger". This design is the answer: a devour feeds the slime, and the slime grows in three steps.
-- The version of the game state goes up by one. Other tasks raise it too. Read the number in `src/core/contracts/types.ts` and add one. Say the number in the report.
-- This task changes each golden hash, and it must change no event of a golden run. Before the change, keep the `events.jsonl` of each golden run. After it, compare each event but `run_finished`. Put the result in the report.
+- Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- Each hit in the content has `reach` and `level`. A new strike or projectile needs both: read the rules in `tools/planes-data.ts` and in `src/content/check.ts` of your `main`. A scaled box does not change its level.
 
 ## Open questions

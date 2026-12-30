@@ -10,6 +10,7 @@ owns:
   - tests/shell-sound.test.ts
   - src/shell/look/fx-shapes.ts
   - tests/shell-effects.test.ts
+  - tests/*.test.ts
 depends: [0741-core-mass-body]
 merge: authorized
 timeout_min: 120
@@ -30,7 +31,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
 - The task `0741-core-mass-body` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0741-core-mass-body/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/feel.ts`, `src/shell/effects.ts`, `src/shell/sound-cues.ts`, `tests/shell-feel.test.ts`, `tests/shell-sound.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`.
+The files of this task: `src/shell/view.ts`, `src/shell/feel.ts`, `src/shell/effects.ts`, `src/shell/sound-cues.ts`, `tests/shell-feel.test.ts`, `tests/shell-sound.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -63,5 +64,6 @@ The acceptance items, from the design text:
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 - The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 
 ## Open questions

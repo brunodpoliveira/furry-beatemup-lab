@@ -1,42 +1,41 @@
 ---
-id: 0750-driver-mass-keys
-title: Slime growth - the key bot eats to each step and plays its moves
+id: 0741-core-mass-body
+title: Slime growth - the mass step scales the boxes and slows the fighter
 owns:
-  - src/drivers/keys.ts
-  - src/drivers/scenarios.ts
-  - tests/drivers-roster.test.ts
+  - src/core/geometry.ts
+  - src/core/buff.ts
+  - tests/core-mass-body.test.ts
+  - tests/*.test.ts
   - tests/golden/hashes.json
-  - docs/GDD.md
-depends: [0746-content-ooze-moves]
+depends: [0740-core-mass-data]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/drivers-roster.test.ts
-  - pnpm fb run training-keys-slime --seeds 1..20
+  - pnpm exec vitest run tests/core-mass-body.test.ts
+  - pnpm fb run roster --seeds 1..5
 ---
 
 ## Goal
 
-The key bot eats to each step and plays each move of that step, with real inputs. The scenario then lists nothing that the style cannot do.
+The step of the mass scales the boxes of a fighter and slows its ground speeds.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `11`, and the sections before it give each rule and each table.
-- The task `0746-content-ooze-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `2`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `src/core/geometry.ts`.
+- The task `0740-core-mass-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0740-core-mass-data/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/drivers/keys.ts`, `src/drivers/scenarios.ts`, `tests/drivers-roster.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`.
+The files of this task: `src/core/geometry.ts`, `src/core/buff.ts`, `tests/core-mass-body.test.ts` (new), `tests/*.test.ts`, `tests/golden/hashes.json`.
 
 The acceptance items, from the design text:
 
-- `pnpm fb run training-keys-slime --seeds 1..20` is clean, and the `cannot` list of the scenario is empty.
-- Each run has a `mass_changed` event with `stepTo` 2 and one with `stepTo` 3.
-- Each run has a `hit` of each record of Curd spit and of Rolling boil.
-- The bot plays Rolling boil before a spit takes it under step 3.
-- `docs/GDD.md`, section 16, has the proof.
+- The tests 3, 4, 5, 15 and 17 of section 5.3 pass.
+- No golden hash changes in this task.
+- `pnpm verify` is clean. `pnpm fb run roster --seeds 1..5` is clean.
 
 ## Notes
 
@@ -60,6 +59,8 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
+- Keep the scale of the depth in one function, with one test for it. Bruno asked for three fixed planes in place of the free depth, after the other tasks (the ledger, round 18). That change removes the function.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- **The planes are in `main` now** (tasks 1100 to 1123). A box has `reach` (0, 1 or 2) and no depth. So the mass scales the width and the height of a box only, and never its `reach`. It also scales the crouch box. This note replaces each older line about the scale of the depth.
 
 ## Open questions

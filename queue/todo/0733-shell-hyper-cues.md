@@ -69,5 +69,6 @@ The acceptance items, from the design text:
 - Bruno wrote on 2026-12-28: each fighter has access to three hypers. Some are beatdowns (a rush that stops when it does not connect or when the enemy guards, and a flurry after a hit), some are grabs, some are large beams, and some are martial hypers. He also wrote that he cannot start a hyper by hand.
 - The player must see why a hyper does not start. Prove it with a picture of the page with an empty meter after a hyper input, and look at it.
 - The display of the training room shows `combo.scalePermille` as the next damage scale (`src/shell/hud.ts`, near line 319). Since the task `0721-core-hyper-contact`, that is not the scale of the next normal after a hyper. Make the number right after a hyper too, with a test.
+- The move list of Bracken in the training room has 15 rows now, and its last two help lines go behind the frame data bar (picture `list-quad.png` of the task 0726). Repair the panel in `src/shell/hud.ts`, so that the longest list of each fighter with three hypers ends above the bar. Prove it with a picture.
 
 ## Open questions

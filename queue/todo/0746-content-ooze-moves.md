@@ -19,6 +19,9 @@ owns:
   - tests/shell-move-list.test.ts
   - tests/drivers-styles.test.ts
   - tests/drivers-roster.test.ts
+  - tests/*.test.ts
+  - src/shell/anim/shot-looks.ts
+  - tools/planes-data.ts
 depends: [0743-core-mass-moves, 0745-content-ooze-mass, 0738-shell-easy-special2]
 merge: authorized
 timeout_min: 120
@@ -43,7 +46,7 @@ Start:
 - The task `0745-content-ooze-mass` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0745-content-ooze-mass/` (the newest folder, `builder-report.md`).
 - The task `0738-shell-easy-special2` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0738-shell-easy-special2/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-ooze.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/slime-moves.ts`, `tests/shell-anim-slime.test.ts`, `tests/shell-rig-slime.test.ts`, `docs/styles/EASY.md`, `src/drivers/easy.ts`, `tests/drivers-easy.test.ts`, `content/arcade.json`, `tests/arcade-pilot.test.ts`, `tests/shell-move-list.test.ts`, `tests/drivers-styles.test.ts`, `tests/drivers-roster.test.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-ooze.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/slime-moves.ts`, `tests/shell-anim-slime.test.ts`, `tests/shell-rig-slime.test.ts`, `docs/styles/EASY.md`, `src/drivers/easy.ts`, `tests/drivers-easy.test.ts`, `content/arcade.json`, `tests/arcade-pilot.test.ts`, `tests/shell-move-list.test.ts`, `tests/drivers-styles.test.ts`, `tests/drivers-roster.test.ts`, `tests/*.test.ts`, `src/shell/anim/shot-looks.ts`, `tools/planes-data.ts`.
 
 The acceptance items, from the design text:
 
@@ -84,5 +87,7 @@ The acceptance items, from the design text:
 - The easy key bot presses each chord after a plain reset, at mass step 1. Curd spit needs step 2, and Rolling boil needs step 3. The empty slots `up` and `down` give the move of `neutral`. So the bot sets the mass before each of the four parts of this chord, with the command `set-mass`. The bot reads the needed step from the data of the move: it names no move and no style.
 - The lead tried new specials on 2026-12-29 with cloned moves, and ran all tests. These old tests broke outside the content tests: `tests/shell-move-list.test.ts` (the rows of the slime). The causes were a longer script than the fixed `ticks` of a test, a list of rows, or a new move with no `cannot` entry. Change an old test only where your change breaks it, and keep the rule that it tests. The three golden hashes of `training-keys-slime` change too. If the script of that run does not end, raise its `ticks` in `src/drivers/scenarios.ts` by the ticks that it needs. It is the length of one script, and not a limit of the judge.
 - The demo of the cabinet plays the key bot on the seeds of `demo.fighters` in `content/arcade.json`, and `tests/arcade-pilot.test.ts` wants a combo of 3 hits on each seed. Since the task `0723-driver-hyper-ready`, a demo starts with the combos of its fighter, so new moves alone break no seed. If a seed fails, find the cause first: a combo of that style can be broken. Change a seed only when the combo is right, and write the old and the new list in the report. Never lower the number 3.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- Each hit in the content has `reach` and `level`. A new strike or projectile needs both: read the rules in `tools/planes-data.ts` and in `src/content/check.ts` of your `main`. A scaled box does not change its level.
 
 ## Open questions

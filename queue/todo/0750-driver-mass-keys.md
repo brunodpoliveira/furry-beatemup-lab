@@ -1,43 +1,46 @@
 ---
-id: 0744-driver-mass-reach
-title: Slime growth - the drivers read the scale, and two training keys set the mass
+id: 0750-driver-mass-keys
+title: Slime growth - the key bot eats to each step and plays its moves
 owns:
   - src/drivers/keys.ts
-  - src/drivers/training.ts
-  - src/drivers/reach.ts
-  - tests/drivers-keys.test.ts
-  - tests/drivers-training.test.ts
-depends: [0741-core-mass-body]
+  - src/drivers/scenarios.ts
+  - tests/drivers-roster.test.ts
+  - tests/golden/hashes.json
+  - docs/GDD.md
+  - tests/*.test.ts
+  - src/shell/anim/shot-looks.ts
+  - content/arcade.json
+  - tools/planes-data.ts
+depends: [0746-content-ooze-moves]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/drivers-keys.test.ts tests/drivers-training.test.ts
+  - pnpm exec vitest run tests/drivers-roster.test.ts
   - pnpm fb run training-keys-slime --seeds 1..20
-  - pnpm fb run roster --seeds 1..10
 ---
 
 ## Goal
 
-The two drivers read the scale and the ground speed of a fighter from the core. Then a body that grows does not break a plan. The training page gets two keys for the mass.
+The key bot eats to each step and plays each move of that step, with real inputs. The scenario then lists nothing that the style cannot do.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
-- The task `0741-core-mass-body` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0741-core-mass-body/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `11`, and the sections before it give each rule and each table.
+- The task `0746-content-ooze-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/reach.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`.
+The files of this task: `src/drivers/keys.ts`, `src/drivers/scenarios.ts`, `tests/drivers-roster.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `tests/*.test.ts`, `src/shell/anim/shot-looks.ts`, `content/arcade.json`, `tools/planes-data.ts`.
 
 The acceptance items, from the design text:
 
-- `grep -n bodyScalePermille src/drivers/keys.ts src/drivers/training.ts` finds no line.
-- A driver test sets a test fighter to step 2 with `set-mass`. Then each ground normal hits the dummy from the planned distance.
-- The key `7` takes one point from the player, and the key `8` adds one. A test of `trainingKeyCommand` shows the two commands.
-- No golden hash changes in this task.
-- `pnpm fb run training-keys-slime --seeds 1..20` and `pnpm fb run roster --seeds 1..10` are clean.
+- `pnpm fb run training-keys-slime --seeds 1..20` is clean, and the `cannot` list of the scenario is empty.
+- Each run has a `mass_changed` event with `stepTo` 2 and one with `stepTo` 3.
+- Each run has a `hit` of each record of Curd spit and of Rolling boil.
+- The bot plays Rolling boil before a spit takes it under step 3.
+- `docs/GDD.md`, section 16, has the proof.
 
 ## Notes
 
@@ -61,6 +64,7 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- The design text gives the keys `7` and `8` to the mass. Another design uses those two keys for the input mode and the speed. Use `Minus` and `Equal` in their place: `Minus` takes one point, and `Equal` adds one. The key line shows them as `-` and `=`.
+- Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 
 ## Open questions

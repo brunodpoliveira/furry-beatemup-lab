@@ -1,49 +1,38 @@
 ---
-id: 0748-shell-mass-hud
-title: Slime growth - the points and the size on the screen
+id: 0743-core-mass-moves
+title: Slime growth - a move can need a step and can cost mass
 owns:
-  - src/shell/hud.ts
-  - src/shell/main.ts
-  - src/shell/arcade/screen-model.ts
-  - src/arcade/data.ts
-  - content/arcade.json
-  - tests/shell-hud.test.ts
-  - tests/shell-arcade.test.ts
-  - tests/arcade-data.test.ts
-  - docs/CONTRACT.md
-depends: [0744-driver-mass-reach, 0747-shell-mass-scale]
+  - src/core/moves.ts
+  - tests/core-mass-moves.test.ts
+  - tests/*.test.ts
+  - tests/golden/hashes.json
+depends: [0740-core-mass-data]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-hud.test.ts tests/shell-arcade.test.ts tests/arcade-data.test.ts
-  - pnpm fb arcade --seeds 1..5
-  - pnpm fb shots --shot mass4 'p1=slime&p2=dummy&seed=1&skip=30&pause=1&boxes=1&mass=4'
+  - pnpm exec vitest run tests/core-mass-moves.test.ts
 ---
 
 ## Goal
 
-The player sees the points and the size, in the training page and in the arcade game. A URL option sets the points for a shot.
+A move can need a step, and a move can cost points.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `9`, and the sections before it give each rule and each table.
-- For this task only, the lead gives you these lead-only paths: `docs/CONTRACT.md`.
-- The task `0744-driver-mass-reach` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0744-driver-mass-reach/` (the newest folder, `builder-report.md`).
-- The task `0747-shell-mass-scale` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0747-shell-mass-scale/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `4`, and the sections before it give each rule and each table.
+- The task `0740-core-mass-data` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0740-core-mass-data/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/hud.ts`, `src/shell/main.ts`, `src/shell/arcade/screen-model.ts`, `src/arcade/data.ts`, `content/arcade.json`, `tests/shell-hud.test.ts`, `tests/shell-arcade.test.ts`, `tests/arcade-data.test.ts`, `docs/CONTRACT.md`.
+The files of this task: `src/core/moves.ts`, `tests/core-mass-moves.test.ts` (new), `tests/*.test.ts`, `tests/golden/hashes.json`.
 
 The acceptance items, from the design text:
 
-- The HUD model has the points, the maximum, the step and the step limits for a fighter with mass data. It has null for each other fighter.
-- The screen model of the arcade game has one box for each point of the player.
-- The key line of the training page names the keys `7` and `8`. The words of the arcade screen are in `content/arcade.json`.
-- The URL option `mass=4` gives 4 points at the start. `docs/CONTRACT.md`, section 7, has the option.
-- `pnpm fb shots` with `p1=slime`, `boxes=1` and `mass=0`, `mass=2` and `mass=4`: the figure fills its body box in each shot.
+- The tests 10, 11 and 12 of section 5.3 pass.
+- The cost gives one `mass_changed` with the cause `cost` and the move id.
+- No golden hash changes in this task. `pnpm verify` is clean.
 
 ## Notes
 
@@ -67,7 +56,6 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- The design text gives the keys `7` and `8` to the mass. Another design uses those two keys for the input mode and the speed. Use `Minus` and `Equal` in their place: `Minus` takes one point, and `Equal` adds one. The key line shows them as `-` and `=`.
-- Bruno must see the growth. Take the three pictures of the last acceptance item, look at each one, and say in the report how large the figure is against the dummy.
+- An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 
 ## Open questions
