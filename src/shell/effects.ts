@@ -7,10 +7,11 @@
 import * as THREE from 'three';
 import { bodyScale, hurtBox, placeBox, planeZ, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3 } from '../core/index.ts';
 import type { Buff, Move } from '../content/schema.ts';
-import { beamLook, shotLook, STRIKE_LOOKS, tonesOf } from './anim/shot-looks.ts';
+import { beamLook, CRASH_LOOKS, HOLD_LOOKS, shotLook, STRIKE_LOOKS, tonesOf } from './anim/shot-looks.ts';
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
+import { hasBurst } from './look/beam.ts';
 import {
-  FX_TICKS, fxParts, fxSize, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
+  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
   type BuffKind, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
 } from './look/fx-shapes.ts';
 import { levelMarks, standTop, type LevelMark, type MarkLevel } from './look/levels.ts';
@@ -27,6 +28,7 @@ type Beam = NonNullable<Move['beam']>;
 /**
  * armor: the armor of a move takes a hit. warp_sink: a body starts to go into the floor. warp_out, warp_in: the two ends of a warp.
  * shot_spark: a shot starts. strike: a strike with a row in `STRIKE_LOOKS` fills its box.
+ * crash, shock: a strike with a row in `CRASH_LOOKS` breaks the floor. flock: a hold with a row in `HOLD_LOOKS`.
  * plane_arc: a body travels to another plane. guard_failed: the word over a body whose guard did not stop the level of a hit.
  */
 export type EffectKind = FxKind | StyleKind;
@@ -63,7 +65,9 @@ export interface Effect {
   readonly box?: { readonly w: number; readonly h: number };
   /** The fighter that starts a beam. */
   readonly owner?: number;
-  /** The fighter that changes its plane, or whose guard failed. */
+  /** The freeze is as long as that of a hyper for two bars. */
+  readonly big?: boolean;
+  /** The fighter that changes its plane, whose guard failed, or that a hold has. */
   readonly fighter?: number;
   /** The level that beat the guard. */
   readonly level?: MarkLevel;
@@ -91,6 +95,63 @@ function beforeBeam({ at, kind, strength }: FeelCue, size: number, nearX: number
   const radius = kind === 'guard' ? GUARD_SIZES[strength ?? 'medium'] : SPARK_SIZES[strength ?? 'medium'].radius;
   const least = nearX + (facing * radius * size) / M;
   return { ...at, x: facing === 1 ? Math.max(at.x, least) : Math.min(at.x, least) };
+}
+
+// Proposal, not confirmed by Bruno: the marks in a hyper with many blows, and the larger freeze.
+/** A mark of a hit in a series has this part of its size, so the poses stay visible. */
+const SERIES_SIZE = 0.42;
+/**
+ * The mark of a hit in a hold is at this part of the height of the target, and this far behind it, in core units. It is over the head,
+ * because an attacker on a target that lies on the floor is there with its own head.
+ */
+const HOLD_MARK = { up: 1.2, away: 2500 } as const;
+/** A freeze of this many ticks, or a longer one, has the larger effect. */
+const BIG_FREEZE_TICKS = 45;
+
+/** True for a hit of a hyper with many blows: a hold, some hit windows, a part of a series, a volley, or a beam. */
+function inSeries({ group, hits, beam, projectile, link, onlyFrom }: Move, hold: boolean): boolean {
+  return group === 'hyper'
+    && (hold || hits.length > 1 || link !== undefined || onlyFrom === 'link' || beam !== null || projectile?.volley !== undefined);
+}
+
+/** The spark and the end of each shot of a volley are as small as the marks of a series. */
+const shotSize = (move: Move | undefined): Partial<Effect> => (move && inSeries(move, false) ? { size: SERIES_SIZE } : {});
+
+/** The place of the mark of a hit in a hold: over and behind the head of the target, away from the two bodies. */
+function besideTarget(target: FighterState, dir: number, ctx: StepContext): Vec3 {
+  const { x0, x1, y0, y1 } = hurtBox(target, ctx);
+  return { x: dir === -1 ? x0 - HOLD_MARK.away : x1 + HOLD_MARK.away, y: Math.round(y0 + (y1 - y0) * HOLD_MARK.up), z: target.pos.z };
+}
+
+/** The effect of one hit window of a strike with a row in `STRIKE_LOOKS` or in `CRASH_LOOKS`. */
+function windowEffect(f: FighterState, move: Move, i: number, tick: number, ctx: StepContext): Effect | null {
+  const hit = move.hits[i];
+  const crash = CRASH_LOOKS[move.id]?.windows[i];
+  const strike = STRIKE_LOOKS[move.id];
+  if (!hit || (!crash && !strike)) return null;
+  const box = placeBox(hit.box, f.pos, f.facing, bodyScale(f, ctx), ctx);
+  return {
+    kind: crash ?? 'strike', at: { x: (box.x0 + box.x1) / 2, y: box.y0, z: f.pos.z }, size: 1, bornTick: tick, moveId: move.id,
+    box: { w: box.x1 - box.x0, h: box.y1 - box.y0 }, ...(crash ? {} : { ticks: hit.toFrame - hit.fromFrame + 1 + (strike?.goo ? GOO_END_TICKS : STRIKE_END_TICKS) }),
+  };
+}
+
+/** The move and the frame that each fighter plays, as one text. */
+export type Frames = ReadonlyMap<number, string>;
+export const framesOf = (state: GameState): Frames =>
+  new Map(state.fighters.flatMap((f) => (f.move ? [[f.id, `${f.move.moveId} ${f.move.frame}`] as const] : [])));
+
+/**
+ * The effects of the hit windows after the first one. No event tells their start, so they come from the frame of the move. `before` has the
+ * frames of the tick before: a hit stop or a freeze holds a frame, and its effect must come one time.
+ */
+export function laterWindows(state: GameState, before: Frames, ctx: StepContext): Effect[] {
+  const now = framesOf(state);
+  return state.fighters.flatMap((f) => {
+    const move = f.move && ctx.moveById.get(f.move.moveId);
+    if (!move || now.get(f.id) === before.get(f.id)) return [];
+    return move.hits.flatMap((hit, i) => (i > 0 && hit.fromFrame === f.move?.frame ? windowEffect(f, move, i, state.tick, ctx) ?? [] : []));
+  });
 }
 
 /** The middle of the word of a guard that failed is this far over the standing body, in core units. Proposal, not confirmed by Bruno. */
@@ -134,10 +195,15 @@ export function effectsOf(
     switch (e.name) {
       case 'hit':
       case 'guarded': {
-        const cue = blows.shift();
+        const blow = blows.shift();
         const attacker = state.fighters[Number(d.attacker)];
-        const size = cue ? fxSize(cue) : 1;
-        const at = cue && attacker && move?.beam ? beforeBeam(cue, size, beamStart(attacker, move.beam, ctx).at.x, attacker.facing) : cue?.at;
+        const series = move !== undefined && inSeries(move, d.hold === true);
+        // The marks of a series have no white first drawing, and one shape. So they do not flicker beside the bodies (rule L17).
+        const cue = series && blow ? { ...blow, repeat: true, small: true } : blow;
+        const size = cue ? (series ? SERIES_SIZE : fxSize(cue)) : 1;
+        const held = series && d.hold === true ? state.fighters[Number(d.target)] : undefined;
+        const at = cue && held ? besideTarget(held, cue.dir, ctx)
+          : cue && attacker && move?.beam ? beforeBeam(cue, size, beamStart(attacker, move.beam, ctx).at.x, attacker.facing) : cue?.at;
         if (cue?.armorLeft === null && at) put(e.name, at, { size, cue });
         else if (cue) put('armor', cue.at, { size: plateSize(cue), cue });
         break;
@@ -172,16 +238,18 @@ export function effectsOf(
       case 'projectile_spawned': {
         const owner = state.fighters[Number(d.owner)];
         const at = owner && move ? shotStart(owner, move) : null;
-        if (owner && move && at && shotLook(move.id).spark) put('shot_spark', at, { dir: owner.facing, moveId: move.id });
+        if (owner && move && at && shotLook(move.id).spark) put('shot_spark', at, { dir: owner.facing, moveId: move.id, ...shotSize(move) });
         break;
       }
       case 'move_active': {
-        const hit = move?.hits[0];
-        if (!fighter || !move || !hit || !STRIKE_LOOKS[move.id]) break;
-        const box = placeBox(hit.box, fighter.pos, fighter.facing, bodyScale(fighter, ctx), ctx);
-        put('strike', { x: (box.x0 + box.x1) / 2, y: box.y0, z: fighter.pos.z }, {
-          moveId: move.id, box: { w: box.x1 - box.x0, h: box.y1 - box.y0 }, ticks: move.active + STRIKE_END_TICKS,
-        });
+        const first = fighter && move ? windowEffect(fighter, move, 0, state.tick, ctx) : null;
+        if (first) effects.push(first);
+        break;
+      }
+      case 'grab_connected': {
+        const target = state.fighters[Number(d.target)];
+        const look = HOLD_LOOKS[String(d.moveId)];
+        if (target && look) put(look.shape, target.pos, { moveId: String(d.moveId), fighter: target.id, ticks: Number(d.holdTicks) + FLOCK_END_TICKS });
         break;
       }
       case 'launched': {
@@ -189,28 +257,35 @@ export function effectsOf(
         const target = state.fighters[Number(d.target)];
         const blow = blows.find((c) => c.fighter === target?.id);
         const launcher = cues.some((c) => c.kind === 'launch' && c.fighter === target?.id);
-        if (target && (launcher || !blow)) put(e.name, target.pos);
+        // A series of a hyper has none: arrows for its blows hide the bodies and flicker (rule L17).
+        const by = ctx.moveById.get(String(events.find((h) => h.name === 'hit' && h.detail.target === d.target)?.detail.moveId));
+        if (target && !(by && inSeries(by, false)) && (launcher || !blow)) put(e.name, target.pos);
         break;
       }
       case 'knocked_down': {
+        // In a hyper, the pattern hides the floor. The cloud of the fall shows, and a ring on no floor only adds to the flicker (rule L17).
         const target = state.fighters[Number(d.target)];
-        if (target) put(e.name, target.pos);
+        const inHyper = state.fighters.some((f) => f.move && ctx.moveById.get(f.move.moveId)?.group === 'hyper');
+        if (target && !inHyper) put(e.name, target.pos);
         break;
       }
       case 'projectile_ended': {
         const track = tracks.get(Number(d.id));
-        if (track) put(e.name, track.pos, { moveId: track.moveId });
+        if (track) put(e.name, track.pos, { moveId: track.moveId, ...shotSize(ctx.moveById.get(track.moveId)) });
         break;
       }
       case 'beam_started': {
         const owner = state.fighters[Number(d.owner)];
-        if (!owner || !move?.beam) break;
+        // The next part of a chain goes on with the light of the first one. A burst for each part flickers (rule L17).
+        if (!owner || !move?.beam || !hasBurst(beamLook(move.id)) || move.onlyFrom === 'link') break;
         const { at, box } = beamStart(owner, move.beam, ctx);
-        put(e.name, at, { dir: owner.facing, moveId: move.id, box, owner: owner.id });
+        put(e.name, at, { dir: owner.facing, moveId: move.id, box, owner: owner.id, ticks: Math.max(EFFECT_TICKS.beam_started, move.active) });
         break;
       }
       case 'freeze_started': {
-        if (fighter) put(e.name, middle(fighter));
+        // The larger effect lives as long as its freeze.
+        const ticks = Number(d.ticks);
+        if (fighter) put(e.name, middle(fighter), ticks >= BIG_FREEZE_TICKS ? { ticks, big: true } : {});
         break;
       }
       case 'plane_change_started': {
@@ -256,6 +331,19 @@ export function followTarget(word: Effect, state: GameState): Effect {
 
 const lifeOf = (effect: Effect): number => effect.ticks ?? EFFECT_TICKS[effect.kind];
 
+/**
+ * The flock of a hold after one more tick. It goes with the held target, and what stops the ticks of the hold also stops the flock.
+ * When the hold ends early, the flock opens at once.
+ */
+export function followHold(flock: Effect, state: GameState): Effect {
+  const f = state.fighters[flock.fighter ?? -1];
+  if (!f) return flock;
+  const holdTicks = lifeOf(flock) - FLOCK_END_TICKS;
+  const held = f.status === 'thrown';
+  const bornTick = held ? state.tick - (holdTicks - f.ticksLeft) : Math.min(flock.bornTick, state.tick - holdTicks);
+  return { ...flock, bornTick, at: held ? { ...f.pos } : flock.at };
+}
+
 /** The part of the life that is over, from 0 to below 1, or null when the effect is not alive at this tick. */
 export function effectAge(effect: Effect, tick: number): number | null {
   const age = tick - effect.bornTick;
@@ -270,7 +358,7 @@ const FLOOR_NEAR = 500;
 
 /** What the drawings of an effect read, in metres. The spark, the guard mark and the dust read their cue. */
 function styleOf(kind: StyleKind, effect: Effect): StyleFx {
-  const { at, dir = 1, to = at, drain, buff = 'plain', moveId = '', box, cue, level = 'low' } = effect;
+  const { at, dir = 1, to = at, drain, buff = 'plain', moveId = '', box, cue, level = 'low', big = false } = effect;
   switch (kind) {
     case 'armor': return { kind, armorLeft: cue?.armorLeft ?? 0 };
     case 'warp_sink':
@@ -295,6 +383,18 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
       if (!box) throw new Error(`the beam "${moveId}" has no box`);
       return { kind, dir, tones: beamLook(moveId).tones, h: box.h * M };
     }
+    case 'crash':
+    case 'shock': {
+      const look = CRASH_LOOKS[moveId];
+      if (!look || !box) throw new Error(`the crash "${moveId}" has no look or no box`);
+      return { kind, tones: tonesOf(moveId, look.tones), w: box.w * M, h: box.h * M };
+    }
+    case 'flock': {
+      const look = HOLD_LOOKS[moveId];
+      if (!look) throw new Error(`the hold "${moveId}" has no look`);
+      return { kind, tones: tonesOf(moveId, look.tones) };
+    }
+    case 'freeze_started': return { kind, big };
     case 'plane_arc': return { kind, dir, way: (at.z - to.z) * M };
     case 'guard_failed': return { kind, level };
     default: return { kind };
@@ -381,6 +481,7 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
   /** The live effects. The group is null before the first draw. */
   const live = new Map<Effect, THREE.Group | null>();
   let tracks: ProjectileTracks = new Map();
+  let frames: Frames = new Map();
   /** The marks of the last tick, and the group of each fighter that has one. */
   let marks: readonly LevelMark[] = [];
   const markGroups = new Map<number, THREE.Group>();
@@ -404,16 +505,28 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
   return {
     note(events, state, cues = feelCues(events, state, tracks, ctx)) {
       for (const [effect, group] of [...live]) {
-        if (effect.kind !== 'plane_arc' && effect.kind !== 'guard_failed') continue;
+        if (effect.kind !== 'plane_arc' && effect.kind !== 'guard_failed' && effect.kind !== 'flock') continue;
         // One body shows one word at a time: the word of its last guard.
         const isOld = effect.kind === 'guard_failed' && events.some((e) => e.name === 'guard_failed' && e.detail.target === effect.fighter);
-        const next = isOld ? null : effect.kind === 'plane_arc' ? followChange(effect, state, ctx) : followTarget(effect, state);
+        const next = isOld ? null : effect.kind === 'plane_arc' ? followChange(effect, state, ctx)
+          : effect.kind === 'flock' ? followHold(effect, state) : followTarget(effect, state);
         if (next === effect) continue;
         live.delete(effect);
         if (next) live.set(next, group);
         else if (group) scene.remove(group);
       }
-      for (const effect of [...dustOf(cues), ...effectsOf(events, state, tracks, ctx, cues)]) live.set(effect, null);
+      const all = [...dustOf(cues), ...effectsOf(events, state, tracks, ctx, cues), ...laterWindows(state, frames, ctx)];
+      // The rocks of a crash take the place of the dust, also of the dust of the landing. The two together flicker (rule L17).
+      const isDust = (e: Effect): boolean => e.kind === 'dust' || e.kind === 'knocked_down';
+      const breaks = [...all, ...live.keys()].some((e) => e.kind === 'crash' || e.kind === 'shock');
+      for (const [effect, group] of breaks ? [...live] : []) {
+        if (!isDust(effect)) continue;
+        live.delete(effect);
+        if (group) scene.remove(group);
+      }
+      const fresh = breaks ? all.filter((e) => !isDust(e)) : all;
+      for (const effect of fresh) live.set(effect, null);
+      frames = framesOf(state);
       tracks = trackProjectiles(state, ctx);
       marks = levelMarks(state, ctx);
     },

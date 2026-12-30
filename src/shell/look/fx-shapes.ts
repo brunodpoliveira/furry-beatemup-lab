@@ -6,7 +6,7 @@
 // Pure: each function gives the parts at an age. `effects.ts` and `view.ts` draw them. Each shape is our own drawing.
 
 import type { Strength } from '../../content/schema.ts';
-import { tonesOf, type ShotLook, type StrikeLook, type Tones } from '../anim/shot-looks.ts';
+import { tonesOf, type CrashShape, type ShotLook, type StrikeLook, type Tones } from '../anim/shot-looks.ts';
 import type { FeelCue } from '../feel.ts';
 import type { MarkLevel } from './levels.ts';
 
@@ -79,7 +79,7 @@ const FLASH_RADIUS = 0.64;
 export const GUARD_SIZES: Readonly<Record<Strength, number>> = { light: 0.5, medium: 0.58, heavy: 0.68, special: 0.74, hyper: 0.8 };
 const REPEAT_STREAKS = 3;
 /** The streaks and the chips of the hits of a beam keep their paths for this many ticks. Then they get new ones. */
-const STEADY_TICKS = 12;
+const STEADY_TICKS = 40;
 /** The size of one more hit of a beam, and of each other hit with no flash. A hit with a flash has 1. */
 const REPEAT_SIZE = 0.6;
 /** The plate of one more guard gets this part of its size, in addition to `REPEAT_SIZE`. */
@@ -153,10 +153,10 @@ const byStrength = (make: (rays: number, seed: number) => Outline): Readonly<Rec
 };
 const BURSTS = byStrength((rays, i) => burst(rays, 0.44, rays * 10 + i));
 const FLASHES = byStrength((rays, i) => burst(rays - 1, 0.36, rays * 10 + i + 500));
-const LUMPS = variants(lump);
+export const LUMPS = variants(lump);
 /** A thin drop from (0, 0) to (1, 0). Its thick end is at 0. */
-const STREAK: Outline = [[0, 0], [0.16, 0.5], [1, 0], [0.16, -0.5]];
-const CHIP: Outline = [[1, 0], [-0.6, 0.8], [-0.4, -0.7]];
+export const STREAK: Outline = [[0, 0], [0.16, 0.5], [1, 0], [0.16, -0.5]];
+export const CHIP: Outline = [[1, 0], [-0.6, 0.8], [-0.4, -0.7]];
 /** A tall bent plate with hard corners. Its round side is at -x, toward the attacker. */
 const PLATE: Outline = [[0.3, 1], [-0.12, 0.72], [-0.38, 0.26], [-0.38, -0.26], [-0.12, -0.72], [0.3, -1], [0.12, -0.4], [0.12, 0.4]];
 
@@ -204,7 +204,8 @@ function sparkDrawing(cue: FxCue, drawing: number): FxPart[] {
   const radius = full * (steady && !isSmall(cue) ? REPEAT_SIZE : 1);
   const step = Math.max(0, drawing - 1);
   const [strong, light, core] = SPARK_BANDS[step] ?? [0, 0, 0];
-  const way = SPARK_WAY[step] ?? 1;
+  // The streaks of the next hits of a beam stand still too. When they start again each 3 ticks, they flicker over the beam.
+  const way = steady && isSmall(cue) ? SPARK_WAY[1] : SPARK_WAY[step] ?? 1;
   const star = pick(BURSTS[strength], steady ? 0 : seed);
   const next = numbers(steady ? Math.floor(seed / STEADY_TICKS) : seed);
   const count = steady ? REPEAT_STREAKS : streaks;
@@ -325,6 +326,18 @@ interface GuardFailedFx {
   readonly kind: 'guard_failed';
   readonly level: MarkLevel;
 }
+/** The floor breaks. Its place is the middle of the hit box on the floor, and `w` and `h` are the size of that box. */
+interface CrashFx {
+  readonly kind: CrashShape;
+  readonly tones: Tones;
+  readonly w: number;
+  readonly h: number;
+}
+/** Small dark shapes that turn round a held target. Its place is the floor under the target. */
+interface FlockFx {
+  readonly kind: 'flock';
+  readonly tones: Tones;
+}
 /** What the drawings of each other effect read. Lengths are in metres. */
 export type StyleFx =
   | { readonly kind: 'armor'; readonly armorLeft: number }
@@ -338,7 +351,11 @@ export type StyleFx =
   | BeamStartFx
   | PlaneArcFx
   | GuardFailedFx
-  | { readonly kind: 'launched' | 'knocked_down' | 'freeze_started' };
+  | CrashFx
+  | FlockFx
+  /** `big`: the longer freeze of a hyper for two bars. */
+  | { readonly kind: 'freeze_started'; readonly big?: boolean }
+  | { readonly kind: 'launched' | 'knocked_down' };
 export type StyleKind = StyleFx['kind'];
 
 /**
@@ -348,10 +365,14 @@ export type StyleKind = StyleFx['kind'];
 export const STYLE_TICKS: Readonly<Record<StyleKind, number>> = {
   armor: 18, warp_sink: 8, warp_out: 10, warp_in: 12, air_dash: 14, air_dash_ended: 10, buff_started: 30, buff_ended: 18, drained: 26,
   shot_spark: 10, projectile_ended: 14, strike: 16, launched: 18, knocked_down: 20, beam_started: 16, freeze_started: 30,
-  plane_arc: 8, guard_failed: 30,
+  plane_arc: 8, guard_failed: 30, crash: 50, shock: 22, flock: 76,
 };
 /** The light of a strike gets thin in these ticks after the last active frame. */
 export const STRIKE_END_TICKS = 8;
+/** A pillar of slime stands for these ticks after its last active frame. A pillar that goes away at once gives a flicker (rule L17). */
+export const GOO_END_TICKS = 20;
+/** A flock opens in these ticks after the end of the hold. */
+export const FLOCK_END_TICKS = 10;
 
 /** The tones of each effect that has no look of a shot or of a strike. */
 export const STYLE_TONES = {
@@ -395,6 +416,18 @@ function columnOutline(first: 0 | 1): Outline {
   return [...side, ...side.map(([x, y]) => [-x, y] as const).reverse()];
 }
 const COLUMNS: readonly Outline[] = [columnOutline(0), columnOutline(1)];
+/** A pillar of slime, 1 wide and 1 high from the floor: a wide foot, a thin neck and a round head. */
+const GOO_COLUMN: Outline = [
+  [-0.5, 0], [-0.36, 0.08], [-0.27, 0.24], [-0.32, 0.44], [-0.28, 0.58], [-0.42, 0.7], [-0.46, 0.82], [-0.36, 0.94], [-0.14, 1],
+  [0.12, 0.97], [0.36, 0.9], [0.5, 0.76], [0.44, 0.62], [0.26, 0.54], [0.24, 0.38], [0.31, 0.22], [0.38, 0.07], [0.5, 0],
+];
+/** A small night moth from above: two bent wings and a short body. `wide` is half of its width, and `up` is the height of its wings. */
+const moth = (wide: number, up: number): Outline => [
+  [0, 0.34], [0.22 * wide, 0.2], [0.62 * wide, up], [wide, up - 0.24], [0.72 * wide, up - 0.5], [0.34 * wide, -0.3], [0, -0.52],
+  [-0.34 * wide, -0.3], [-0.72 * wide, up - 0.5], [-wide, up - 0.24], [-0.62 * wide, up], [-0.22 * wide, 0.2],
+];
+/** The second one has its wings half closed. */
+const MOTHS: readonly Outline[] = [moth(1, 0.42), moth(0.72, 0.7)];
 /** A flame that flies to +x: a round front, and a tail of three tongues. It is 1 long and 1 high. */
 const FLARES: readonly Outline[] = [
   [[0.34, 0], [0.27, 0.24], [0.1, 0.42], [-0.08, 0.5], [-0.42, 0.42], [-0.24, 0.24], [-0.66, 0.04], [-0.26, -0.16], [-0.5, -0.36], [-0.08, -0.48], [0.1, -0.42], [0.27, -0.24]],
@@ -410,7 +443,7 @@ const STONE: Outline = [[-0.5, 0], [-0.34, 0.62], [0.02, 1], [0.3, 0.66], [0.5, 
 type Inner = readonly [light: number, core: number];
 
 /** The bands of one shape, from the edge to the core. `inner` gives the sizes of the light band and of the core. `along` is for x only. */
-function bands(outline: Outline, tones: Tones, place: Place, inner: Inner = [0.7, 0.36], along: Inner = inner): FxPart[] {
+export function bands(outline: Outline, tones: Tones, place: Place, inner: Inner = [0.7, 0.36], along: Inner = inner): FxPart[] {
   const { scaleX = 1, scaleY = 1 } = place;
   const band = (color: number, layer: number, x: number, y: number): FxPart =>
     part(outline, color, layer, { ...place, scaleX: scaleX * x, scaleY: scaleY * y });
@@ -623,8 +656,16 @@ function shotEndDrawing({ tones }: ShotLook, { t }: Moment): FxPart[] {
 const STRIKE_WIDTHS = [0.78, 0.5, 0.26, 0.08] as const;
 
 /** A pillar of light with the size of the hit box. It is full on each active frame, and then it gets thin. The bodies stand before it. */
-function strikeDrawing({ look: { tones }, w, h }: StrikeFx, { d, count }: Moment): FxPart[] {
+function strikeDrawing({ look: { tones, goo }, w, h }: StrikeFx, { d, count }: Moment): FxPart[] {
   const wide = STRIKE_WIDTHS[d - (count - STRIKE_WIDTHS.length)] ?? 1;
+  // Five pillars of slime come in one second. So each one keeps its shape, and it has no motes (rule L17).
+  if (goo) {
+    const s = endSize({ d, count });
+    return [
+      ...bands(SPLAT, tones, { plane: 'floor', ...square(w * 0.45 * s) }, [0.8, 0.5]),
+      ...bands(GOO_COLUMN, tones, { plane: 'behind', scaleX: w * s, scaleY: h }, [0.94, 0.84], [0.72, 0.36]),
+    ];
+  }
   const motes = [-0.38, -0.14, 0.16, 0.4].flatMap((x, i) => bands(STREAK, tones, {
     x: x * w * wide, y: h * ((0.1 + 0.23 * i + 0.09 * d) % 0.8), plane: 'behind', turn: Math.PI / 2, scaleX: 0.5 * wide, scaleY: 0.13 * wide,
   }));
@@ -637,22 +678,89 @@ function strikeDrawing({ look: { tones }, w, h }: StrikeFx, { d, count }: Moment
 
 /**
  * The size of the burst at the start of a beam, in metres: a fixed part, and a part of the height of the hit box.
- * `turn` is its turn in each drawing. A faster turn of the largest burst gives a flicker above the limit of rule L17.
+ * It stands still at the angle `turn` for its whole life, which is as long as its beam, and `last` gives its size in the last drawings.
+ * A burst that turns, or that comes and goes in some ticks, gives a flicker above the limit of rule L17 over the pattern of a hyper.
  */
-const BEAM_START = { size: 0.42, ofHeight: 0.5, turn: 0.12 } as const;
+const BEAM_START = { size: 0.3, ofHeight: 0.5, turn: 0.12, last: [0.7, 0.3] } as const;
 
 /**
  * The burst at the start of a beam to the right. Its rearmost ray touches x 0, the near side of the hit box, in each drawing.
  * So the body of the attacker is free, and the burst closes into the round start of the beam. It is behind the bands of the beam, and
  * its rays stand out round them. Over the white core of the beam, a burst that gets small gives a flicker (rule L17).
  */
-function beamStartDrawing({ tones, h }: BeamStartFx, { d, t }: Moment): FxPart[] {
+function beamStartDrawing({ tones, h }: BeamStartFx, { d, count }: Moment): FxPart[] {
   const outline = pick(BURSTS.hyper, 0);
-  const turn = d * BEAM_START.turn;
-  const size = (BEAM_START.size + BEAM_START.ofHeight * h) * shrink(t, 0.25);
+  const turn = BEAM_START.turn;
+  const size = (BEAM_START.size + BEAM_START.ofHeight * h) * (BEAM_START.last[d - (count - BEAM_START.last.length)] ?? 1);
   const back = Math.max(...outline.map(([x, y]) => y * Math.sin(turn) - x * Math.cos(turn)));
   return bands(outline, tones, { x: back * size * (tones.rim === undefined ? 1 : RIM), turn, plane: 'near', ...square(size) })
     .map((p) => ({ ...p, layer: p.layer - LAYER.top }));
+}
+
+// Proposal, not confirmed by Bruno: the drawings of the objects of the hypers.
+
+/** The rocks of a crash: [along the box from -1 to 1, height, width in metres, lean]. */
+const ROCKS = [
+  [-0.92, 0.42, 0.42, 0.5], [-0.66, 0.7, 0.5, 0.34], [-0.4, 0.92, 0.52, 0.18], [0.38, 1, 0.56, -0.16], [0.64, 0.66, 0.46, -0.36], [0.94, 0.46, 0.44, -0.52],
+] as const;
+/** The height of the rocks in the first drawings. After them, the rocks stand still. */
+const ROCK_RISE = [0.45, 0.85, 1] as const;
+/** The size of a rock, a stone or a pillar of slime: it is small in its last drawing, and before it, it stands still (rule L17). */
+const endSize = ({ d, count }: Pick<Moment, 'd' | 'count'>): number => (d < count - 1 ? 1 : 0.3);
+
+/** Rocks burst up behind the body on both sides, and the floor breaks under it. The middle stays free. */
+function crashDrawing({ tones, w, h }: CrashFx, { d, count, t }: Moment): FxPart[] {
+  const s = endSize({ d, count });
+  const high = (ROCK_RISE[d] ?? 1) * s;
+  const rocks = ROCKS.flatMap(([along, tall, wide, turn]) =>
+    bands(STONE, tones, { plane: 'behind', x: (along * w) / 2, turn, scaleX: wide * s, scaleY: tall * 0.8 * h * high }, [0.72, 0.36]));
+  const chips = Array.from({ length: 4 }, (_, i) => {
+    const side = i % 2 === 0 ? 1 : -1;
+    const x = side * w * (0.2 + 0.05 * i) * (0.6 + 0.5 * ease(t));
+    return bands(CHIP, tones, { x, y: h * (0.3 + 0.08 * i) * (1.6 * t + 0.3) * (1.5 - t), turn: i + 4 * t, ...square(0.07 * (1 - 0.8 * t)) });
+  }).flat();
+  return [...bands(SPLAT, tones, { plane: 'floor', ...square(0.5 * w * s) }, [0.8, 0.4]), ...rocks, ...chips];
+}
+
+/**
+ * The stones of each side of the shock. Lengths are in metres: the first stone, the space between two stones, the width of a stone, and
+ * the way of the front in one drawing. The last stone has `low` of the height of the first one.
+ */
+const SHOCK_STONES = { from: 0.8, gap: 0.5, wide: 0.36, step: 0.9, low: 0.45 } as const;
+
+/**
+ * A row of stones on each side comes up from near to far, up to the ends of the hit box. A stone stays where it came up, so each place
+ * changes one time and not with each stone (rule L17).
+ */
+function shockDrawing({ tones, w, h }: CrashFx, { d, count }: Moment): FxPart[] {
+  const { from, gap, wide, step, low } = SHOCK_STONES;
+  const s = endSize({ d, count });
+  const end = w / 2 - wide / 2;
+  const all = Math.max(1, Math.floor((end - from) / gap) + 1);
+  const front = from + step * (d + 1);
+  return [1, -1].flatMap((side) => Array.from({ length: all }, (_, i) => {
+    const x = end - gap * (all - 1 - i);
+    const tall = 1 - (1 - low) * (i / Math.max(1, all - 1));
+    return x > front ? [] : bands(STONE, tones, { plane: 'near', x: side * x, turn: -side * 0.2, scaleX: wide * s, scaleY: tall * h * s });
+  }).flat());
+}
+
+/** `turn` is the way of a moth round the target in one drawing, in radians. A fast flock gives a flicker (rule L17). */
+const FLOCK = { count: 14, wide: 0.78, low: 0.16, high: 1.5, size: 0.16, turn: 0.016, gather: 4 } as const;
+
+/** The moths come from all sides, turn round the target, and fly away at the end. Half of the way they are behind the body. */
+function flockDrawing({ tones }: FlockFx, { d, count }: Moment): FxPart[] {
+  const { count: all, wide, low, high, size, turn, gather } = FLOCK;
+  const come = clamp((d + 1) / gather);
+  const last = FLOCK_END_TICKS / DRAWING_TICKS;
+  const gone = clamp((d - (count - 1 - last)) / last);
+  const far = wide * (1 + 0.9 * (1 - come) + 1.6 * gone);
+  return Array.from({ length: all }, (_, i) => {
+    const a = i * 2.4 + d * turn;
+    const y = low + ((high - low) * ((i * 7) % all)) / (all - 1) + 0.05 * Math.sin(d * 0.35 + i) + 0.5 * gone;
+    const s = size * (0.8 + 0.1 * (i % 5)) * (0.5 + 0.5 * come) * (1 - 0.8 * gone);
+    return bands(pick(MOTHS, (d >> 3) + i), tones, { plane: Math.sin(a) > 0 ? 'behind' : 'over', x: far * Math.cos(a), y, turn: 0.4 * Math.cos(a), ...square(s) }, [0.6, 0.2]);
+  }).flat();
 }
 
 /**
@@ -673,6 +781,24 @@ function freezeDrawing(now: Moment): FxPart[] {
     return bands(STREAK, tones, { x, y, turn, scaleX: (0.45 + 0.35 * (i % 2)) * (1 - 0.8 * t), scaleY: 0.17 * (1 - 0.7 * t) });
   }).flat();
   return [...hoop(tones, { rx: r, ry: r, thick: 0.2 * (1 - 0.88 * t), count: 28, fill: 1 }), ...spikes];
+}
+
+/** The larger freeze: the ring of each freeze at `size`, and a circle of long needles outside it that stands still. Lengths are in metres. */
+const BIG_FREEZE = { size: 1.35, far: 1.75, needles: 18, long: 0.75 } as const;
+
+function bigFreezeDrawing(now: Moment): FxPart[] {
+  const { size, far, needles, long } = BIG_FREEZE;
+  // The larger ring closes only a little. The whole way of the small one is too much light and dark at this size (rule L17).
+  const ring = freezeDrawing({ ...now, t: 0.2 * now.t }).map((p) => ({ ...p, x: p.x * size, y: p.y * size, scaleX: p.scaleX * size, scaleY: p.scaleY * size }));
+  // The needles stand still and go away with the freeze. Needles that get small uncover the rays, and the lines then change them again.
+  const s = 1 - 0.15 * now.t;
+  const outer = Array.from({ length: needles }, (_, i) => {
+    const turn = ((i + 0.5) / needles) * 2 * Math.PI;
+    const [x, y] = polar(turn, far + long);
+    // The thick end is outside, so the needles point at the fighter.
+    return bands(STREAK, STYLE_TONES.power, { x, y, turn: turn + Math.PI, scaleX: long * (0.7 + 0.3 * (i % 2)) * s, scaleY: 0.2 * s });
+  }).flat();
+  return [...ring, ...outer];
 }
 
 /** The arrows of a launch are over the pillar of light, and both are behind the bodies. */
@@ -817,7 +943,10 @@ function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
     case 'launched': return launchDrawing(now);
     case 'knocked_down': return fallDrawing(now);
     case 'beam_started': return beamStartDrawing(fx, now);
-    case 'freeze_started': return freezeDrawing(now);
+    case 'freeze_started': return fx.big ? bigFreezeDrawing(now) : freezeDrawing(now);
+    case 'crash':
+    case 'shock': return fx.kind === 'crash' ? crashDrawing(fx, now) : shockDrawing(fx, now);
+    case 'flock': return flockDrawing(fx, now);
     case 'plane_arc': return planeArcDrawing(fx.way, now);
     case 'guard_failed': return guardFailedDrawing(fx.level, now);
   }

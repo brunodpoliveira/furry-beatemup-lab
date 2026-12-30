@@ -87,31 +87,40 @@ export function shotLook(moveId: string): ShotLook {
 }
 
 // Proposal, not confirmed by Bruno: the tones of each beam (rule L18 of the look study).
+/**
+ * ray: straight bands with teeth and a burst at the far end. wave: a low wall of water with crests. storm: six lines that whip.
+ * breath: a cone that is wide at its far end. scan: one thin flat line between two hairlines. ring: an open ring round the attacker, behind
+ * the bodies. howl: bows that grow as they go. none: the figure draws the beam, so only dust shows behind it.
+ */
+export type BeamShape = 'ray' | 'wave' | 'storm' | 'breath' | 'scan' | 'ring' | 'howl' | 'none';
+
 /** The look of a beam. `look/beam.ts` gives its flat shapes. */
 export interface BeamLook {
-  /** The tones of the three bands, of the round start and of the burst at the far end. The core is the lightest one. */
+  readonly shape: BeamShape;
+  /** The tones of the bands, and of the burst at the start. The core is the lightest one. */
   readonly tones: Tones;
 }
 
 /** The beam of each move with no row. */
-export const DEFAULT_BEAM: BeamLook = { tones: { light: 0xff8af0, strong: 0xc81aff } };
+export const DEFAULT_BEAM: BeamLook = { shape: 'ray', tones: { light: 0xff8af0, strong: 0xc81aff } };
 
-const NINE_TAIL_FLARE: BeamLook = { tones: { light: 0xffc21a, strong: 0xff3d1a } };
-const LUMEN_LANCE: BeamLook = { tones: { light: 0x4ae3ff, strong: 0x1a7cff } };
-const PRISM_FLOOD: BeamLook = { tones: { light: 0x4ae3ff, strong: 0x1a4cff } };
+const NINE_TAIL_FLARE: BeamLook = { shape: 'ray', tones: { light: 0xffc21a, strong: 0xff3d1a } };
+const LUMEN_LANCE: BeamLook = { shape: 'ray', tones: { light: 0x4ae3ff, strong: 0x1a7cff } };
+/** The colors of a prism: the violet edge makes it a different beam from the lance of the same style. */
+const PRISM_FLOOD: BeamLook = { shape: 'ray', tones: { light: 0x4ae3ff, strong: 0x1a4cff, rim: 0xb01aff } };
 // The bodies of these two moves are the beam (`Figure.drawsBeam`). Their rows show only on a plain body.
-const HIGH_TIDE: BeamLook = { tones: { light: 0xa8ff6a, strong: 0x1a9a4a } };
-const SIX_LINE_SQUALL: BeamLook = { tones: { light: 0xd8a8ff, strong: 0x7a2ae0 } };
+const HIGH_TIDE: BeamLook = { shape: 'wave', tones: { light: 0xa8ff6a, strong: 0x1a9a4a } };
+const SIX_LINE_SQUALL: BeamLook = { shape: 'storm', tones: { core: 0xe4b8ff, light: 0xd8a8ff, strong: 0x7a2ae0 } };
 /** The ball of leaves and thorns. The type of its move is a beam, because it hits many times. */
-const THORNBALL: BeamLook = { tones: { light: 0xc8e86a, strong: 0x4a7a2a } };
+const THORNBALL: BeamLook = { shape: 'none', tones: { core: 0xd8f08c, light: 0xc8e86a, strong: 0x35601f } };
 /** A breath of ash and sparks: the core is hot, and the edge is dark. */
-const CALDERA_VENT: BeamLook = { tones: { core: 0xffe8a0, light: 0xff8a2a, strong: 0x6a3a3a } };
+const CALDERA_VENT: BeamLook = { shape: 'breath', tones: { core: 0xffe8a0, light: 0xff8a2a, strong: 0x6a3a3a } };
 /** The three beams of the sweep have one look, because they are one scan. */
-const RASTER_SWEEP: BeamLook = { tones: { light: 0x6affd8, strong: 0x0a8ac8 } };
+const RASTER_SWEEP: BeamLook = { shape: 'scan', tones: { core: 0xb8fff0, light: 0x6affd8, strong: 0x0a8ac8 } };
 /** The heat of the whole body. It is the only warm light of its style. */
-const FLASHOVER_RING: BeamLook = { tones: { light: 0xffe06a, strong: 0xff6a1a } };
+const FLASHOVER_RING: BeamLook = { shape: 'ring', tones: { core: 0xfff2b0, light: 0xffe87a, strong: 0xff6a1a } };
 /** A cold breath from an empty belly. */
-const HOLLOW_BELLY_HOWL: BeamLook = { tones: { light: 0xb8d8ff, strong: 0x4a5ab8 } };
+const HOLLOW_BELLY_HOWL: BeamLook = { shape: 'howl', tones: { core: 0xc8e4ff, light: 0xb8d8ff, strong: 0x4a5ab8 } };
 
 /** The looks by move id. A new beam hyper gets one row here. */
 export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
@@ -143,16 +152,46 @@ export function shotAngle({ projectile }: Pick<Move, 'projectile'>): number {
 
 /** A strike whose hit box is far from the body. The effect fills the box, so the player sees where it hits. */
 export interface StrikeLook {
-  /** column: light that stands on the floor of the box. */
+  /** column: a pillar that stands on the floor of the box. */
   readonly shape: 'column';
+  /** True: the pillar is slime with a round head. Default: light with ragged sides. */
+  readonly goo?: true;
   readonly tones: Tones;
 }
 
 const BEACON_PILLAR: StrikeLook = { shape: 'column', tones: { light: 0x4ae3ff, strong: 0x1a7cff } };
+/** The columns of slime that come up from near to far, one for each hit window. */
+const FIVE_WELLS: StrikeLook = { shape: 'column', goo: true, tones: { core: 0xd0ffb0, light: 0xa8ff6a, strong: 0x1a9a4a } };
 
-/** The strikes with an effect at their box, by move id. */
+/** The strikes with an effect at their box, by move id. Each hit window has its own effect. */
 export const STRIKE_LOOKS: Readonly<Partial<Record<string, StrikeLook>>> = {
   'beacon-pillar-l': BEACON_PILLAR,
   'beacon-pillar-m': BEACON_PILLAR,
   'beacon-pillar-h': BEACON_PILLAR,
+  'five-wells': FIVE_WELLS,
+};
+
+// Proposal, not confirmed by Bruno: the looks of the hypers below.
+/** crash: rocks burst up round the body. shock: a row of stones comes up on each side, from near to far. */
+export type CrashShape = 'crash' | 'shock';
+/** A strike that breaks the floor. */
+export interface CrashLook {
+  /** The drawing of each hit window, in the order of the data. */
+  readonly windows: readonly CrashShape[];
+  readonly tones: Tones;
+}
+/** The strikes that break the floor, by move id. */
+export const CRASH_LOOKS: Readonly<Partial<Record<string, CrashLook>>> = {
+  'summit-collapse-2': { windows: ['crash', 'shock'], tones: { core: 0xffd29a, light: 0xffc07a, strong: 0x8a4428 } },
+};
+
+/** The look of a hold: it stays round the held target. */
+export interface HoldLook {
+  /** flock: small dark shapes that turn round the target. */
+  readonly shape: 'flock';
+  readonly tones: Tones;
+}
+/** The holds with an effect round the target, by move id. */
+export const HOLD_LOOKS: Readonly<Partial<Record<string, HoldLook>>> = {
+  'moonless-hour': { shape: 'flock', tones: { core: 0x8268d0, light: 0x6246b0, strong: 0x1c0f3e } },
 };
