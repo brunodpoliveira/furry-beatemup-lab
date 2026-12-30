@@ -37,6 +37,8 @@ export interface Painted<M extends THREE.Material> {
 export interface ToonLook extends Painted<THREE.MeshToonMaterial> {
   /** Null: no tint. It changes a uniform only, so it costs no new shader. */
   setTint(tint: Tint | null): void;
+  /** The tones go this part of the way to the shade color of the stage. 0: the full tones. It changes a uniform only. */
+  setDull(part: number): void;
 }
 
 /** The way to the light in the frame of the camera. It is the same for each fighter: the lights of the scene do not change the tones. */
@@ -65,9 +67,10 @@ export function setStageTones(stage: StageTones | null): void {
   stageUniforms.stageShade.value.set(shade.r, shade.g, shade.b);
 }
 
-/** Shows the flat tone in place of the light of three. */
+/** Shows the flat tone in place of the light of three. `dull` makes it duller. With no stage, there is no shade color, so `dull` does nothing. */
 const SHOW_TONE = `
  toneShown = toneOnStage( toneShown, dot( normal, vec3( ${TO_LIGHT.toArray().map(glslNumber).join(', ')} ) ), stageLight, stageShade, stageOn );
+ toneShown = toneDull( toneShown, stageShade, stageOn * dull );
  gl_FragColor.rgb = sRGBTransferEOTF( vec4( toneShown, 1.0 ) ).rgb;`;
 
 interface Painter {
@@ -111,10 +114,11 @@ export function toonMaterial(paint: Paint): ToonLook {
   setPaint(paint);
   const tintColor = { value: new THREE.Color(0xffffff) };
   const tintAmount = { value: 0 };
+  const dull = { value: 0 };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, stageUniforms, { tintColor, tintAmount });
+    Object.assign(shader.uniforms, uniforms, stageUniforms, { tintColor, tintAmount, dull });
     const { functions, read } = text();
-    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\nuniform vec3 stageLight;\nuniform vec3 stageShade;\nuniform float stageOn;\n${tonesGlsl()}${functions}${shader.fragmentShader.replace(
+    shader.fragmentShader = `uniform vec3 tintColor;\nuniform float tintAmount;\nuniform float dull;\nuniform vec3 stageLight;\nuniform vec3 stageShade;\nuniform float stageOn;\n${tonesGlsl()}${functions}${shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `#include <opaque_fragment>${read}${SHOW_TONE}\n gl_FragColor.rgb = mix( gl_FragColor.rgb, tintColor, tintAmount );`,
     )}`;
@@ -125,6 +129,9 @@ export function toonMaterial(paint: Paint): ToonLook {
     setTint(tint) {
       tintAmount.value = tint?.amount ?? 0;
       if (tint) tintColor.value.set(tint.color);
+    },
+    setDull(part) {
+      dull.value = part;
     },
   };
 }
@@ -255,9 +262,14 @@ export interface BodyMaterials {
   readonly setTint: ToonLook['setTint'];
 }
 
-const wearers = new WeakMap<THREE.Object3D, (set: number) => void>();
+/** What the view can change on a body after its start. `bodyMaterials` makes one for each body. */
+interface Wearer {
+  wear(set: number): void;
+  readonly setDull: ToonLook['setDull'];
+}
+const wearers = new WeakMap<THREE.Object3D, Wearer>();
 
-/** Makes the materials of a body: the texture of the model, or one flat color in its place. `wearColorSet` finds them by `owner`. */
+/** Makes the materials of a body: the texture of the model, or one flat color in its place. `wearColorSet` and `dullTones` find them by `owner`. */
 export function bodyMaterials(owner: THREE.Object3D, texture: BodyTexture, color?: number): BodyMaterials {
   const { map, tone } = texture;
   const textured = (set: number): Paint | null => {
@@ -267,16 +279,24 @@ export function bodyMaterials(owner: THREE.Object3D, texture: BodyTexture, color
   };
   const paint = (color === undefined ? textured(0) : null) ?? { color: color ?? 0xffffff };
   const [body, line] = [toonMaterial(paint), outlineMaterial(paint)];
-  wearers.set(owner, (set) => {
-    const other = textured(set);
-    if (!other) return;
-    body.setPaint(other);
-    line.setPaint(other);
+  wearers.set(owner, {
+    wear(set) {
+      const other = textured(set);
+      if (!other) return;
+      body.setPaint(other);
+      line.setPaint(other);
+    },
+    setDull: body.setDull,
   });
   return { body: body.material, line: line.material, setTint: body.setTint };
 }
 
 /** Shows a figure in a color set of `COLOR_SETS`, also a figure that has one flat color. A body with no texture keeps its flat color. */
 export function wearColorSet(figure: THREE.Object3D, set: number): void {
-  figure.traverse((o) => wearers.get(o)?.(set));
+  figure.traverse((o) => wearers.get(o)?.wear(set));
+}
+
+/** Moves the tones of a figure this part of the way to the shade color of the stage. The outline keeps its dark tone, so the form stays clear. */
+export function dullTones(figure: THREE.Object3D, part: number): void {
+  figure.traverse((o) => wearers.get(o)?.setDull(part));
 }

@@ -18,7 +18,7 @@ import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
 import { flameParts, shotParts } from './look/fx-shapes.ts';
 import { drawingTick, HYPER_BACK_SHADERS, hyperPattern, PATTERN_TONES, patternTones, shownHue, type HyperPattern } from './look/hyper-back.ts';
-import { BAND_LINE_COLOR, bandTone, litBand, planeBands, PLAYER_COLOR, tonedColor } from './look/planes.ts';
+import { BAND_LINE_COLOR, bandTone, dullPart, dullStep, litBand, planeBands, PLAYER_COLOR, RING_WIDE, tonedColor } from './look/planes.ts';
 import { dotGrid, LOOK, lookWith, type LookSettings } from './look/settings.ts';
 import { buildStage, type Room } from './look/stage.ts';
 import { CITY_COLORS, CITY_TONES, SHADOW } from './look/stage-table.ts';
@@ -26,7 +26,8 @@ import { createModelStore } from './rig/model-store.ts';
 import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/registry.ts';
 import { BODIES } from './rig/skeleton.ts';
 import { skinOf, type Skin } from './rig/skins.ts';
-import { setOutlineLines, setStageTones, wearColorSet, type Tint } from './rig/toon.ts';
+import { dullColor, type Rgb } from './rig/tones.ts';
+import { dullTones, setOutlineLines, setStageTones, wearColorSet, type Tint } from './rig/toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
@@ -59,12 +60,16 @@ interface FighterView {
   /** The name over a plain body. Null for a fighter with a model. */
   readonly label: THREE.Sprite | null;
   readonly body: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
-  readonly nose: THREE.Mesh;
-  readonly shadow: THREE.Mesh;
+  readonly nose: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
+  /** The full colors of the plain body and of its nose, as the screen shows them. */
+  readonly plain: { readonly body: Rgb; readonly nose: Rgb };
+  readonly shadow: THREE.Mesh<THREE.CircleGeometry>;
   /** Holds the model. Its x scale is the facing. Null for a plain body. */
   readonly holder: THREE.Group | null;
   /** The model. Null for a plain body. */
   readonly figure: Figure | null;
+  /** The tone step that the body shows (`dullStep`). A new body has the full tones. */
+  dull: number;
 }
 
 export interface View {
@@ -242,13 +247,39 @@ function buildFigure(make: FigureMaker, f: FighterState, twin: boolean, ctx: Ste
 const SHADOW_BODY = 0.5;
 
 /** The shadow of a fighter: one flat ellipse (the look rule L12). The grey room keeps its dark glass. */
-function buildShadow(greybox: boolean): THREE.Mesh {
+function buildShadow(greybox: boolean): FighterView['shadow'] {
   const [radius, material] = greybox
     ? [0.34, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })] as const
     : [(SHADOW_BODY * SHADOW.wide) / 2, new THREE.MeshBasicMaterial({ color: SHADOW.color })] as const;
+  // The shadows draw after the floor and its lines, and before the ring and the bodies. They write no depth, so no shadow cuts the ring.
+  material.depthWrite = false;
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), material);
   shadow.rotation.x = -Math.PI / 2;
+  shadow.renderOrder = -0.3;
   return shadow;
+}
+
+/** The ring of the player: a circle with the radius 1. The graphics card draws a line with one pixel of the canvas, so it is one dot thick. */
+function buildRing(): THREE.LineLoop {
+  const around = Array.from({ length: 48 }, (_, i) => (i * Math.PI) / 24);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(around.flatMap((a) => [Math.cos(a), 0, Math.sin(a)]), 3));
+  const ring = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color: COLORS.player, depthWrite: false }));
+  ring.name = 'player ring';
+  ring.renderOrder = -0.2;
+  return ring;
+}
+
+/** Moves the tones of a body toward the shade color of the stage. The grey room has no stage tones, but its plain bodies get duller too. */
+function showDull(view: FighterView, step: number): void {
+  if (view.dull === step) return;
+  view.dull = step;
+  const part = dullPart(step);
+  if (view.figure) dullTones(view.figure.object, part);
+  for (const name of ['body', 'nose'] as const) {
+    const { r, g, b } = dullColor(view.plain[name], CITY_TONES.shade, part);
+    view[name].material.color.setRGB(r, g, b, THREE.SRGBColorSpace);
+  }
 }
 
 /** The height of the name over a plain body, in metres. */
@@ -291,7 +322,7 @@ function removeFighter(scene: THREE.Scene, view: FighterView): void {
   });
 }
 
-function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | null, twin: boolean, figure: Figure | null, shadow: THREE.Mesh, ctx: StepContext): FighterView {
+function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | null, twin: boolean, figure: Figure | null, shadow: FighterView['shadow'], ctx: StepContext): FighterView {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
   // The greybox view of the biped keeps its two colors.
@@ -306,7 +337,9 @@ function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | 
   else group.add(body, nose);
   if (label) group.add(label);
   scene.add(group, shadow);
-  return { fighterId: f.fighterId, model, twin, group, label, body, nose, shadow, holder, figure };
+  const shownColor = ({ material }: FighterView['nose']): Rgb => material.color.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  const plain = { body: shownColor(body), nose: shownColor(nose) };
+  return { fighterId: f.fighterId, model, twin, group, label, body, nose, plain, shadow, holder, figure, dull: 0 };
 }
 
 const FOOT_BONE = /Foot$/;
@@ -377,7 +410,8 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   /** The lit band of the last `draw`. Undefined: there was no `draw`. */
   let shownLit: number | null | undefined;
   const hyperBack = createHyperBack();
-  scene.add(room.object, hyperBack.object, ...bandLines.objects);
+  const ring = buildRing();
+  scene.add(room.object, hyperBack.object, ...bandLines.objects, ring);
 
   const fighters: FighterView[] = [];
   const layers = { hurt: new BoxLayer(COLORS.hurt), hit: new BoxLayer(COLORS.hit), push: new BoxLayer(COLORS.push) };
@@ -469,6 +503,8 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     const hurt: WorldBox[] = [];
     const hit: WorldBox[] = [];
     const push: WorldBox[] = [];
+    const player = state.fighters[PLAYER];
+    ring.visible = false;
     for (const f of state.fighters) {
       const view = fighters[f.id];
       if (!view) continue;
@@ -481,6 +517,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const h = (box.y1 - box.y0) * M;
       const d = (box.z1 - box.z0) * M;
       const lying = f.status === 'knockdown';
+      showDull(view, player ? dullStep(f.pos.z, player.pos.z, ctx) : 0);
       // The shake moves the picture of the body only. The boxes and the shadow stay at the core position.
       const { flash, shakeX } = feel.body(f.id);
       const tint = flash ? FLASHES[flash] : null;
@@ -506,6 +543,12 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       // The size comes from the width of the body only. The depth of a box is a rule of the hits.
       const deep = Math.min(w, SHADOW.deepest / SHADOW.wide);
       view.shadow.scale.set((shrink * w) / SHADOW_BODY, (shrink * deep) / SHADOW_BODY, 1);
+      if (f.id === PLAYER) {
+        const wide = view.shadow.geometry.parameters.radius * RING_WIDE;
+        ring.visible = shown;
+        ring.position.copy(view.shadow.position);
+        ring.scale.set(view.shadow.scale.x * wide, 1, view.shadow.scale.y * wide);
+      }
       if (shown) hurt.push(box);
       hit.push(...activeHitBoxes(f, ctx));
       if (shown && f.grounded) push.push(pushBox(f, ctx));
