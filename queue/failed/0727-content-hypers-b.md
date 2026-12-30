@@ -20,6 +20,8 @@ owns:
   - tests/golden/hashes.json
   - tests/*.test.ts
   - src/shell/anim/shot-looks.ts
+  - content/arcade.json
+  - docs/styles/EASY.md
 depends: [0726-content-hypers-a]
 merge: authorized
 timeout_min: 120
@@ -44,7 +46,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/hypers/HYPERS.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
 - The task `0726-content-hypers-a` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0726-content-hypers-a/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-tendril.test.ts`, `tests/content-bruiser.test.ts`, `tests/content-grappler.test.ts`, `src/shell/anim/tentacle-moves.ts`, `src/shell/anim/bruiser-moves.ts`, `src/shell/anim/grappler-moves.ts`, `tests/shell-anim-tentacle.test.ts`, `tests/shell-anim-bruiser.test.ts`, `tests/shell-anim-grappler.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/bruiser.md`, `docs/styles/grappler.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `src/shell/anim/shot-looks.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-tendril.test.ts`, `tests/content-bruiser.test.ts`, `tests/content-grappler.test.ts`, `src/shell/anim/tentacle-moves.ts`, `src/shell/anim/bruiser-moves.ts`, `src/shell/anim/grappler-moves.ts`, `tests/shell-anim-tentacle.test.ts`, `tests/shell-anim-bruiser.test.ts`, `tests/shell-anim-grappler.test.ts`, `src/drivers/scenarios.ts`, `docs/GDD.md`, `docs/styles/bruiser.md`, `docs/styles/grappler.md`, `tests/golden/hashes.json`, `tests/*.test.ts`, `src/shell/anim/shot-looks.ts`, `content/arcade.json`, `docs/styles/EASY.md`.
 
 The acceptance items, from the design text:
 
@@ -91,3 +93,11 @@ The acceptance items, from the design text:
 - The script cannot calculate a reach any more: write `reach` in the data by hand. A new move with `reach: 1` also needs its id in the list `WIDE` of `tests/content.test.ts`.
 
 ## Open questions
+
+## Runner report (2026-12-30T11:18:33.712Z)
+
+- Result: FAILED
+- Reason: the builder reported STATUS: partial
+- Run folder: runs/task-0727-content-hypers-b/20261230-075137
+- Time: 26.9 min. Tokens: 10.01 M.
+- The branch task/0727-content-hypers-b stays for review.
