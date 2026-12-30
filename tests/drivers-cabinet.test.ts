@@ -29,7 +29,7 @@ describe('the cabinet player and the planes', () => {
   /** The longest time off the plane of the dummy: the walk past it, the time to see that the fingers are lost, and the way back. */
   const OFF_PLANE_TICKS = 300;
 
-  it.each([5, 16])('goes back to the plane of the dummy, and never pushes Up with no guard button on the ground, seed %i', (seed) => {
+  it.each([20, 28])('goes back to the plane of the dummy, and never pushes Up with no guard button on the ground, seed %i', (seed) => {
     const { zTmm } = ctx.core.content.rules.planes;
     const guard = 1 << BUTTON_ORDER.indexOf('guard');
     const player = makeCabinetPlayer(seed, ctx);

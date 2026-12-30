@@ -2,7 +2,7 @@
 // The light, the medium and the heavy form of a special share one clip. Their frame data makes them different.
 
 import type { Pose } from '../rig/sampler.ts';
-import type { MoveClip, PartKey } from './clip.ts';
+import type { FreeKey, MoveClip, PartKey } from './clip.ts';
 import { d, P, R, w } from './pose.ts';
 
 /** The stance at the start (`at: 0`) or at the end (`at: 1`) of a move. */
@@ -587,6 +587,78 @@ const NINE_TAIL_FLARE: MoveClip = {
   ],
 };
 
+// --- hyper 2 and hyper 3 ----------------------------------------------------------------------------------------
+// First clips from the key poses above. A later task makes the poses of the design.
+
+/** The crouch before a leap. `deep` is how far the back bends more, in degrees. */
+const ladderCrouch = (deep: number): Pose => P({
+  ...LANDED, spine: [['x', 26 + deep]], chest: [['x', 14 + deep / 2]], upperArmL: w(0.3, -0.9, -0.35), forearmL: w(0.6, -0.8, 0), upperArmR: w(-0.1, -0.93, 0.4), forearmR: w(0.5, -0.85, 0.15),
+});
+/** One rung of the ladder: a leap with both fangs up and one full turn of the body. `reach` is 0 for the first rung and 1 for the last one. */
+const rung = (reach: number, startup: MoveClip['startup'], recovery: MoveClip['recovery']): MoveClip => ({
+  startup,
+  active: [
+    { at: 0, e: 'out', root: R(0.1 + 0.02 * reach, 0, 72), pose: { ...FANG_POSE, upperArmL: w(0.9, 0.35 + 0.1 * reach, -0.3), forearmL: w(0.6, 0.8, 0.1), upperArmR: w(0.8, 0.45 + 0.1 * reach, 0.4), forearmR: w(0.45, 0.88, -0.1) } },
+    { at: 0.5, root: R(0.12, 0, 250), pose: { ...FANG_POSE, thighR: w(0.3 + 0.3 * reach, -0.9, 0.05), shinR: w(-0.6, -0.8, 0) } },
+    { at: 1, root: R(0.12, 0, 432), pose: { ...FANG_POSE, forearmL: w(0.05, 0.98, 0.2), forearmR: w(0.1, 0.98, -0.25), thighL: w(0.35 + 0.3 * reach, -0.93, 0), shinL: w(-0.6, -0.8, 0) } },
+  ],
+  fall: [{ ...FALLING, root: { ...FALLING.root, yaw: 420 } }],
+  recovery,
+});
+/** The two ticks on the floor between two rungs. The next rung starts from this pose. */
+const LADDER_STEP: MoveClip['recovery'] = [{ at: 1, e: 'out', root: R(0, 0, 415), pose: ladderCrouch(0) }];
+const FANG_LADDER = rung(0, [
+  // The first key holds in the freeze: the body is low, and the fists are at the floor.
+  { at: 0, root: R(-0.04, 0, 52), pose: ladderCrouch(8) },
+  { at: 0.5, root: R(0.02, 0, 62), pose: ladderCrouch(14) },
+], LADDER_STEP);
+const ladderNext = (reach: number, recovery: MoveClip['recovery']): MoveClip =>
+  rung(reach, [{ at: 0, root: R(), pose: ladderCrouch(0) }, { at: 0.6, root: R(0.02, 0, 62), pose: ladderCrouch(10) }], recovery);
+const FANG_LADDER_2 = ladderNext(0.5, LADDER_STEP);
+const FANG_LADDER_3 = ladderNext(1, [
+  { at: 0.3, e: 'out', root: R(0, 0, 415), pose: ladderCrouch(12) },
+  { at: 1, root: R(0, 0, 415), pose: P() },
+]);
+
+/** The run is low. The front hand points at the target, and the tail flies level behind the body. */
+const CHASE_BODY: Partial<Pose> = {
+  hips: [['x', 14]], spine: [['x', 24]], chest: [['x', 12]], neck: [['x', -18]], head: [['x', -14], ['y', 4]], tail1: d(0, 0.35, -1), tail2: d(0, 0.1, -1),
+  upperArmL: w(0.92, -0.35, -0.2), forearmL: w(0.98, 0.15, 0.1), upperArmR: w(-0.75, -0.3, 0.55), forearmR: w(-0.85, 0.3, 0.3),
+};
+const CHASE_LONG = P({ ...CHASE_BODY, thighL: w(0.85, -0.5, 0), shinL: w(0.3, -0.95, 0), footL: w(0.95, 0.1, 0), thighR: w(-0.65, -0.76, 0.05), shinR: w(-0.85, -0.5, 0), footR: w(-0.2, -1, 0) });
+const CHASE_SHORT = P({ ...CHASE_BODY, thighL: w(-0.15, -0.98, 0), shinL: w(-0.6, -0.8, 0), footL: w(0.6, -0.8, 0), thighR: w(0.6, -0.8, 0.05), shinR: w(-0.75, -0.66, 0), footR: w(0.3, -0.95, 0) });
+/** The wide kick at the end of the run and at the end of the hold. */
+const CHASE_KICK: FreeKey = {
+  root: R(0.2, 0, 112), pose: P({ ...ROUNDHOUSE_BODY, head: [['y', -34]], footL: w(0.3, -0.28, 0.9), thighR: w(0.95, 0.2, 0.2), shinR: w(0.97, 0.2, 0.1), footR: w(0.95, 0.3, 0.05) }),
+};
+const KICK_BACK: FreeKey = { root: RUSH_CHAMBER.root, pose: RUSH_CHAMBER.pose };
+const WILDFIRE_CHASE: MoveClip = {
+  startup: [
+    { at: 0, root: R(-0.1, 0, 56), pose: P({ ...COILED, hips: [['x', 14]], spine: [['x', 30]], chest: [['x', 14]], neck: [['x', -16]], head: [['x', -16], ['y', 20]], tail1: d(0, 0.9, -0.8), tail2: d(0, 1, 0.1), upperArmL: w(0.4, -0.85, -0.3), forearmL: w(0.6, -0.75, 0), upperArmR: w(-0.6, -0.6, 0.5), forearmR: w(-0.3, -0.9, 0.2) }) },
+    { at: 0.6, root: R(-0.06, 0, 62), pose: P({ ...LUNGE, spine: [['x', 32]], chest: [['x', 14]], neck: [['x', -18]], head: [['x', -16], ['y', 12]], tail1: d(0, 0.5, -1), tail2: d(0, 0.3, -1) }) },
+  ],
+  active: [
+    { at: 0, e: 'out', root: R(0.12, 0, 74), pose: CHASE_LONG },
+    { at: 0.5, root: R(0.12, 0.03, 74), pose: CHASE_SHORT },
+    { at: 1, ...CHASE_KICK },
+  ],
+  hold: {
+    grip: [{ at: 0, root: R(0.12, 0, 74), pose: CHASE_LONG }],
+    // A straight kick, a strike with the tail, and a kick that goes up.
+    hits: [
+      { back: KICK_BACK, strike: { e: 'out', root: R(0.14, 0, 86), pose: P({ ...RUSH_BODY, thighR: w(0.98, 0.16, 0.05), shinR: w(0.98, 0.12, 0), footR: w(0.35, 0.94, 0) }) } },
+      { back: { root: R(0.06, 0, 180), pose: SPIN_BODY }, strike: { e: 'lin', root: R(0.06, 0, 270), pose: SPIN_BODY } },
+      { back: KICK_BACK, strike: { e: 'out', root: R(0.16, 0, 92), pose: P({ ...RUSH_BODY, hips: [['x', -28]], thighR: w(0.86, 0.5, 0.04), shinR: w(0.88, 0.48, 0), footR: w(0.5, 0.86, 0) }) } },
+    ],
+    end: [{ at: 0.5, ...KICK_BACK }, { at: 1, e: 'out', ...CHASE_KICK }],
+  },
+  recovery: [
+    { at: 0.25, root: R(0.16, 0, 130), pose: P({ ...ROUNDHOUSE_BODY, head: [['y', -50]], footL: w(-0.1, -0.28, 1), thighR: w(0.6, -0.4, -0.5), shinR: w(0.1, -0.9, -0.4), footR: w(0.4, -0.6, -0.7) }) },
+    { at: 0.6, root: R(0.05, 0, 66), pose: P(LANDED) },
+    stance(1),
+  ],
+};
+
 /** By move id. */
 export const MOVE_CLIPS: Readonly<Partial<Record<string, MoveClip>>> = {
   'jab': JAB,
@@ -617,4 +689,8 @@ export const MOVE_CLIPS: Readonly<Partial<Record<string, MoveClip>>> = {
   'crescent-tail-h': CRESCENT_TAIL,
   'scruff-toss': SCRUFF_TOSS,
   'nine-tail-flare': NINE_TAIL_FLARE,
+  'fang-ladder': FANG_LADDER,
+  'fang-ladder-2': FANG_LADDER_2,
+  'fang-ladder-3': FANG_LADDER_3,
+  'wildfire-chase': WILDFIRE_CHASE,
 };

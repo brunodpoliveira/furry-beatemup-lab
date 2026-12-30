@@ -85,13 +85,15 @@ const BITES: readonly (readonly [string, number])[] = [
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = ['bramble-frenzy'];
+/** The hypers in the order of their slots, and the second part of the series. */
+const hyperIds = ['bramble-frenzy', 'undergrowth-maul', 'thornball-tumble'];
+const partIds = ['thornball-tumble-2'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('feral: the GDD tables', () => {
-  it('has 31 moves with ids and names of its own', () => {
-    const ids = [...GROUND, ...AIR, ...COMMAND, ...FROM_RUN].map((r) => r[0]).concat(specialIds, 'jaw-fling', hyperIds);
-    expect(ids).toHaveLength(31);
+  it('has 34 moves with ids and names of its own', () => {
+    const ids = [...GROUND, ...AIR, ...COMMAND, ...FROM_RUN].map((r) => r[0]).concat(specialIds, 'jaw-fling', hyperIds, partIds);
+    expect(ids).toHaveLength(34);
     expect([...listed].sort()).toEqual([...ids].sort());
     const others = styles.filter((s) => s.id !== 'feral').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -144,7 +146,8 @@ describe('feral: the GDD tables', () => {
   });
 
   it('only the moves of the table need the run, and the fighter has a run', () => {
-    expect(listed.filter((id) => move(id).onlyFrom).sort()).toEqual(FROM_RUN.map((r) => r[0]).sort());
+    expect(listed.filter((id) => move(id).onlyFrom === 'run').sort()).toEqual(FROM_RUN.map((r) => r[0]).sort());
+    expect(listed.filter((id) => move(id).onlyFrom === 'link')).toEqual(partIds);
     expect(quad.movement?.run).toBeDefined();
   });
 
@@ -166,8 +169,8 @@ describe('feral: the GDD tables', () => {
     expect(m.grab).toMatchObject({ attackerWaits: true, damage: 0, holdHits: { count, gapTicks: 8, damage: 25 }, pin: {} });
   });
 
-  it('only the pounces, the throw and the hyper hold a target', () => {
-    expect(listed.filter((id) => move(id).grab).sort()).toEqual([...BITES.map(([id]) => id), 'jaw-fling', ...hyperIds].sort());
+  it('only the pounces, the throw and two hypers hold a target', () => {
+    expect(listed.filter((id) => move(id).grab).sort()).toEqual([...BITES.map(([id]) => id), 'jaw-fling', 'bramble-frenzy', 'undergrowth-maul'].sort());
   });
 
   it('jaw fling: 100 damage, and a throw to 2 m', () => {
@@ -189,6 +192,34 @@ describe('feral: the GDD tables', () => {
       grab: { reach: 2, targets: 'both', holdTicks: 40, attackerWaits: true, holdHits: { count: 7, firstTick: 6, gapTicks: 5, damage: 35 }, throw: {} },
     });
     expect(onlyHit(m)).toMatchObject({ damage: 50, grabs: true });
+  });
+
+  it('undergrowth maul: a grab with a run and the pair LK and MK', () => {
+    expect(move('undergrowth-maul')).toMatchObject({
+      name: 'Undergrowth maul', type: 'grab', group: 'hyper', strength: 'hyper', stance: 'ground',
+      startup: 6, active: 14, recovery: 30, freezeTicks: 30, meterCost: 1000, hyperKind: 'grab', input: { motion: 'qcf', buttons: ['lk', 'mk'] },
+      hits: [], selfMotion: [{ fromFrame: 7, toFrame: 20, vx: 1100, vy: 0 }],
+      grab: {
+        rangeTmm: 10000, reach: 2, damage: 50, holdTicks: 46, attackerWaits: true,
+        holdHits: { count: 8, firstTick: 6, gapTicks: 5, damage: 32 }, throw: { vx: 400, vy: 900 },
+      },
+    });
+    expect(move('undergrowth-maul').grab?.targets ?? 'ground').toBe('ground');
+  });
+
+  it('thornball tumble: two parts with the pair HP and HK', () => {
+    expect(move('thornball-tumble')).toMatchObject({
+      name: 'Thornball tumble', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground', link: { to: 'thornball-tumble-2' },
+      startup: 8, active: 40, recovery: 2, freezeTicks: 45, meterCost: 2000, hyperKind: 'martial', input: { motion: 'qcf', buttons: ['hp', 'hk'] },
+      selfMotion: [{ fromFrame: 9, toFrame: 48, vx: 700, vy: 0 }],
+      beam: { box: { x: -3000, y: 0, w: 11000, h: 9000, reach: 2 }, hitEveryTicks: 4, hit: { damage: 28 } },
+    });
+    const part = move('thornball-tumble-2');
+    expect(part).toMatchObject({
+      name: 'Thornball tumble', type: 'strike', group: 'hyper', onlyFrom: 'link', startup: 4, active: 10, recovery: 26, endsOnLanding: true,
+      freezeTicks: 0, meterCost: 0, selfMotion: [{ fromFrame: 5, toFrame: 5, vx: 500, vy: 702 }],
+    });
+    expect(onlyHit(part)).toMatchObject({ damage: 160, launch: { vx: 400, vy: 1100 }, knockdown: true });
   });
 });
 
@@ -224,7 +255,7 @@ describe('feral: cancels (GDD, section 7)', () => {
   });
 
   it('the other moves have no cancel', () => {
-    for (const id of ['ankle-snap', 'belly-slide', 'full-tilt-pounce', 'jaw-fling', ...hyperIds]) expect(move(id).cancels).toEqual([]);
+    for (const id of ['ankle-snap', 'belly-slide', 'full-tilt-pounce', 'jaw-fling', ...hyperIds, ...partIds]) expect(move(id).cancels).toEqual([]);
   });
 });
 
@@ -262,11 +293,14 @@ describe('feral: balance and bodies', () => {
     for (const m of listed.map(move).filter((x) => x.group === 'normal')) expect(m.startup + 1, m.id).toBeGreaterThanOrEqual(5);
   });
 
-  it('has the weak points of the design: a short reach, no projectile, no beam and no safe frames', () => {
+  it('has the weak points of the design: a short reach, no projectile, no beam that leaves the body and no safe frames', () => {
     const pastBody = (list: readonly Move[], w: number): number => Math.max(...list.map((m) => onlyHit(m).box.x + onlyHit(m).box.w - (w >> 1)));
-    expect(pastBody(ground, quad.boxes.stand.w)).toBeLessThan(pastBody(foxGround, ctx.fighterById.get('fox')!.boxes.stand.w));
+    const foxPast = pastBody(foxGround, ctx.fighterById.get('fox')!.boxes.stand.w);
+    expect(pastBody(ground, quad.boxes.stand.w)).toBeLessThan(foxPast);
     for (const m of listed.map(move)) {
-      expect(['strike', 'rush', 'grab']).toContain(m.type);
+      // The ball of Thornball tumble has the type "beam" for its many hits. Its box is around the body.
+      if (m.beam) expect(m.beam.box.x + m.beam.box.w - (quad.boxes.stand.w >> 1), m.id).toBeLessThan(foxPast);
+      else expect(['strike', 'rush', 'grab']).toContain(m.type);
       expect(m.safe).toEqual([]);
     }
   });
@@ -380,13 +414,17 @@ class Sim {
     return this.all('move_started').map((e) => e.detail.moveId);
   }
 
+  /** Two bars pay for each hyper. */
   fill(): this {
-    this.f.meter = rules.meter.barPoints;
+    this.f.meter = 2 * rules.meter.barPoints;
     return this;
   }
 }
 
-const groundIds = listed.filter((id) => move(id).stance === 'ground');
+/** The moves that an input starts on the ground. Only a link starts a part. */
+const groundIds = listed.filter((id) => move(id).stance === 'ground' && move(id).onlyFrom !== 'link');
+/** The move and the parts that follow it. */
+const seriesOf = (id: string): string[] => [id, ...(move(id).link ? seriesOf(move(id).link!.to) : [])];
 const dummies = fighters.map((f) => f.id);
 /** The bodies that a combo with light and medium hits can hold. Armor lets the others go on (core-armor.test.ts). */
 const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).map((f) => f.id);
@@ -401,7 +439,7 @@ describe.each([1, -1] as const)('feral in play, facing %i', (facing) => {
       const contact = sim.gap - (m.onlyFrom ? 30000 : 500);
       sim.input(m, contact + 2500);
       sim.settle();
-      expect(sim.started(), dummy).toEqual([id]);
+      expect(sim.started(), dummy).toEqual(seriesOf(id));
       expect(sim.all('hit').length + sim.all('grab_connected').length, `${id} on ${dummy}`).toBeGreaterThan(0);
     }
   });
@@ -421,7 +459,7 @@ describe.each([1, -1] as const)('feral in play, facing %i', (facing) => {
 });
 
 describe('feral in play: guard and combos', () => {
-  it.each([...BITES.map(([id]) => id), ...hyperIds])('the guard stops %s', (id) => {
+  it.each([...BITES.map(([id]) => id), 'bramble-frenzy'])('the guard stops %s', (id) => {
     const m = move(id);
     const sim = new Sim({ mode: 'guard-all', slack: m.onlyFrom ? 30000 : 500 }).fill();
     sim.input(m, sim.gap - 27500);
@@ -467,6 +505,57 @@ describe('feral in play: guard and combos', () => {
       expect(sim.all('combo_ended').map((e) => [e.detail.hits, e.detail.damage])).toEqual([[8, 295]]);
       expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw']);
       expect(ticksOf(sim)).toBeLessThanOrEqual(151);
+    });
+  });
+
+  describe('hyper 2 and hyper 3 (section 7 of the design of the hypers)', () => {
+    /** Plays a hyper alone to its end. `sim.f` paid only for this hyper. */
+    function play(id: string, slack: number, mode: DummyMode = 'stand', dummy = 'dummy'): Sim {
+      const sim = new Sim({ slack, mode, dummy }).fill();
+      sim.input(move(id));
+      sim.settle();
+      expect(sim.started()).toEqual(seriesOf(id));
+      expect(sim.f.meter).toBe(2 * rules.meter.barPoints - move(id).meterCost);
+      return sim;
+    }
+    /** The ticks of the status `move`, for all parts together. */
+    const ticksOf = (sim: Sim): number => sim.all('move_ended').at(-1)!.time - sim.all('move_started')[0]!.time + 1;
+    const damages = (sim: Sim): unknown[] => sim.all('hit').map((e) => e.detail.damage);
+    const combos = (sim: Sim): unknown[] => sim.all('combo_ended').map((e) => [e.detail.hits, e.detail.damage]);
+    const times = (count: number, damage: number): number[] => Array.from({ length: count }, () => damage);
+
+    it.each([['dummy', 500], ['dummy', 10000], ['bear', 500], ['quad', 500]] as const)('undergrowth maul takes %s at the distance %i: 9 hits, 306 damage and a throw', (dummy, slack) => {
+      const sim = play('undergrowth-maul', slack, 'stand', dummy);
+      expect(combos(sim)).toEqual([[9, 306]]);
+      expect(sim.all('hit').filter((e) => e.detail.hold === true).map((e) => e.detail.damage)).toEqual(times(8, 32));
+      expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw']);
+      expect(ticksOf(sim)).toBeLessThanOrEqual(127 + 10);
+    });
+
+    it('undergrowth maul beats the guard, and a miss is one grab_missed and the recovery', () => {
+      expect(combos(play('undergrowth-maul', 500, 'guard-all'))).toEqual([[9, 306]]);
+      const miss = play('undergrowth-maul', 60000);
+      expect(miss.all('grab_missed')).toHaveLength(1);
+      expect([...miss.all('hit'), ...miss.all('grab_connected')]).toEqual([]);
+      expect(ticksOf(miss)).toBe(30 + 6 + 14 + 30);
+    });
+
+    it.each(['dummy', 'bear'])('thornball tumble hits %s 10 times in the roll and one time with the pounce: 440 damage', (dummy) => {
+      const sim = play('thornball-tumble', 500, 'stand', dummy);
+      expect(damages(sim)).toEqual([...times(10, 28), 160]);
+      expect(combos(sim)).toEqual([[11, 440]]);
+      expect(ticksOf(sim)).toBeLessThanOrEqual(167 + 10);
+    });
+
+    it('thornball tumble plays in full on a guard and on a miss', () => {
+      const guard = play('thornball-tumble', 500, 'guard-all');
+      expect(guard.all('hit')).toEqual([]);
+      expect(guard.all('guarded')).toHaveLength(11);
+      expect(guard.all('guarded').at(-1)!.detail.advantage as number).toBeLessThan(-5);
+      expect(ticksOf(guard)).toBeLessThanOrEqual(167 + 10);
+      const miss = play('thornball-tumble', 80000);
+      expect([...miss.all('hit'), ...miss.all('guarded')]).toEqual([]);
+      expect(ticksOf(miss)).toBeLessThanOrEqual(ticksOf(guard));
     });
   });
 

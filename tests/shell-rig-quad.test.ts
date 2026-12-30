@@ -268,6 +268,7 @@ describe('the quadruped model', () => {
     'air-nip': 'head', 'paw-tap': 'front', 'air-rake': 'front', 'brush-flick': 'tail', 'jaw-slam': 'head', 'four-paw-stomp': 'front',
     'snout-heave': 'head', 'ankle-snap': 'head', 'passing-bite': 'head', 'belly-slide': 'front', 'full-tilt-pounce': 'front',
     'thicket-ram': 'head', 'pinning-pounce': 'front', 'treetop-snap': 'head', 'brush-whirl': 'tail', 'bramble-frenzy': 'head',
+    'thornball-tumble-2': 'front',
   };
   const BONES: Readonly<Record<string, (name: string) => boolean>> = {
     head: (n) => n === 'head', front: (n) => /^(forearm|hand)/.test(n), rear: (n) => /^(shin|foot)/.test(n),

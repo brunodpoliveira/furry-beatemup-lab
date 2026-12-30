@@ -393,6 +393,67 @@ const HIGH_TIDE: Clip = {
   ],
 };
 
+// --- hyper 2 and hyper 3 ----------------------------------------------------------------------------------------
+// First clips from the key poses above. A later task makes the poses of the design.
+
+/** The arm goes along the floor and comes up in column `i`, 0.7 m farther for each one. `up` is the height of its end. */
+const well = (i: number, up: number): SlimePose => {
+  const x = 0.72 + 0.7 * i;
+  return S({ body: hard(-0.05, -0.1), grow: 0.55, base: 1.3, pod: pod([0.12, 0.12, 0], [x, up, 0], [0.16, 0.12, 0.19], { bow: [0.3 * x, -0.42 * up, 0], flat: 1.2 }) });
+};
+const wellPart = (i: number): MoveClip<SlimePose>['active'] => [{ at: 0, e: 'out', root: R(0.02), pose: well(i, 1.05) }, { at: 1, root: R(0.02), pose: well(i, 1.2) }];
+/** The body sinks flat, and one arm goes into the floor. It comes up five times, from near to far. */
+const FIVE_WELLS: Clip = {
+  startup: [
+    { at: 0, root: R(-0.04), pose: S({ body: hard(-0.05, 0.1), grow: 1.4, fat: 0.95, base: 1.05, top: 1.15 }) },
+    { at: 0.5, root: R(), pose: S({ body: lean(0, 0.1), grow: 0.6, base: 1.24 }) },
+    { at: 0.8, root: R(0.01), pose: S({ body: lean(0.05, 0.15), grow: 0.52, base: 1.3, pod: pod([0.12, 0.1, 0], [0.5, 0.08, 0], [0.14, 0.1, 0.1], { flat: 1.8 }) }) },
+  ],
+  active: wellPart(0),
+  more: [wellPart(1), wellPart(2), wellPart(3), wellPart(4)],
+  recovery: [
+    { at: 0.4, root: R(0.02), pose: S({ body: lean(0.05, 0.1), grow: 0.6, base: 1.22, pod: pod([0.1, 0.1, 0], [1.1, 0.08, 0], [0.14, 0.1, 0.08], { flat: 2.2 }) }) },
+    { at: 0.75, root: R(), pose: S({ grow: 0.85, base: 1.08 }) },
+    stance(1),
+  ],
+};
+
+/** The body lies wide and low, and its front lip is up. */
+const SINKHOLE_OPEN: FreeKey<SlimePose> = {
+  root: R(0.2), pose: S({ body: hard(0.2, 0.5), grow: 0.6, fat: 1.15, base: 1.5, top: 1.1, pod: pod([0.1, 0.24, 0], [1.05, 0.4, 0], [0.24, 0.17, 0.15], { flat: 2.2, bow: [0.1, -0.12, 0] }) }),
+};
+/** The lip closes over the target. The target comes out here too. */
+const SINKHOLE_SHUT: FreeKey<SlimePose> = {
+  root: R(0.24), pose: S({ body: hard(0.4, 1.2), grow: 1, base: 1.3, top: 1.15, pod: pod([0.1, 0.46, 0], [0.95, 0.32, 0], [0.3, 0.26, 0.22], { flat: 1.8, bow: [0.04, 0.28, 0] }) }),
+};
+/** The body runs low along the floor and closes over the target. It is large and round in the hold, and it pulses on each hit. */
+const SINKHOLE_FEAST: Clip = {
+  startup: [
+    { at: 0, root: R(-0.08), pose: S({ body: hard(-0.1, 0.1), grow: 1.45, fat: 1.05, base: 1.12, top: 1.3 }) },
+    { at: 0.6, root: R(-0.06), pose: S({ body: lean(-0.1, -0.2), grow: 0.5, base: 1.4 }) },
+  ],
+  active: [
+    { at: 0, e: 'out', ...SINKHOLE_OPEN },
+    { at: 1, ...SINKHOLE_SHUT },
+  ],
+  hold: {
+    grip: [{ at: 0, ...SINKHOLE_SHUT }],
+    hits: [
+      { back: { root: R(), pose: S({ body: lean(0, 0.05), grow: 0.95, fat: 1.05, base: 1.08 }) }, strike: { e: 'in', root: R(), pose: S({ body: hard(0), grow: 1.2, fat: 1.18, base: 1.16, top: 1.12 }) } },
+      { back: { root: R(), pose: S({ body: lean(0, -0.05), grow: 0.92, fat: 1.05, base: 1.1 }) }, strike: { e: 'in', root: R(), pose: S({ body: hard(0), grow: 1.08, fat: 1.24, base: 1.22, top: 1.08 }) } },
+    ],
+    end: [
+      { at: 0.6, root: R(-0.12), pose: S({ body: lean(-0.3, -0.7), grow: 1, base: 1.14 }) },
+      { at: 1, e: 'in', ...SINKHOLE_SHUT },
+    ],
+  },
+  recovery: [
+    { at: 0.35, root: R(0.14), pose: S({ body: lean(0.3, 0.8), grow: 0.64, base: 1.22, pod: pod([0.08, 0.3, 0], [0.5, 0.2, 0], [0.24, 0.18, 0.15], { flat: 1.6 }) }) },
+    { at: 0.7, root: R(0.02), pose: S({ body: lean(-0.05, -0.12), grow: 1.08 }) },
+    stance(1),
+  ],
+};
+
 /** By move id. */
 export const SLIME_MOVE_CLIPS: MoveClips<SlimePose> = {
   'goo-prod': GOO_PROD,
@@ -423,4 +484,6 @@ export const SLIME_MOVE_CLIPS: MoveClips<SlimePose> = {
   'puddle-ring-h': PUDDLE_RING,
   'swallow-whole': SWALLOW_WHOLE,
   'high-tide': HIGH_TIDE,
+  'five-wells': FIVE_WELLS,
+  'sinkhole-feast': SINKHOLE_FEAST,
 };

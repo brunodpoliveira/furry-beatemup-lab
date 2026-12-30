@@ -111,6 +111,8 @@ function easyInputs(styleId: string, ctx: StepContext): ReadonlyMap<string, Easy
 export function moveList(styleId: string, ctx: StepContext): MoveRow[] {
   const families = new Map<string, Move[]>();
   for (const move of ctx.movesByStyle.get(styleId) ?? []) {
+    // A part of a series gets no row: only a link starts it.
+    if (move.onlyFrom === 'link') continue;
     const key = [move.name, move.group, move.stance, move.input.motion, move.onlyFrom ?? ''].join('|');
     const family = families.get(key);
     if (family) family.push(move);

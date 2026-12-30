@@ -178,7 +178,7 @@ describe('the shape of an input keeps real ticks', () => {
 
 /** The second fighter starts a hyper far away. `keys` are the inputs of the player from the first freeze tick. */
 function freeze(keys: readonly Key[]): { sim: Sim; first: number; free: number } {
-  const hyper = only(style.find((m) => m.group === 'hyper' && m.stance === 'ground' && m.input.motion === 'qcf'), 'hyper');
+  const hyper = only(style.find((m) => m.group === 'hyper' && m.stance === 'ground' && m.input.motion === 'qcf' && m.onlyFrom !== 'link'), 'hyper');
   const sim = new Sim(60000);
   Object.assign(sim.at(DUMMY), { control: 'player', meter: hyper.meterCost });
   const turns = QCF.map((place, i): Key => ({ at: 2 * i, ticks: 2, place }));

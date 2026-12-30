@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Button, Hit, Motion, Move } from '../src/content/schema.ts';
-import { BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step, type Command, type GameEvent, type Sign } from '../src/core/index.ts';
+import {
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, pushBox, step, type Command, type DummyMode, type GameEvent, type Sign,
+} from '../src/core/index.ts';
 import { loadAndCheckContent } from '../tools/content.ts';
 
 const { bundle, problems } = loadAndCheckContent();
@@ -78,16 +80,18 @@ const SUFFIXES = ['l', 'm', 'h'];
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
 const specialIds = SPECIALS.flatMap((s) => SUFFIXES.map((x) => `${s.id}-${x}`));
-const hyperIds = ['nine-tail-flare'];
+/** The hypers in the order of their slots, and the parts of the series. */
+const hyperIds = ['nine-tail-flare', 'fang-ladder', 'wildfire-chase'];
+const partIds = ['fang-ladder-2', 'fang-ladder-3'];
 /** Ticks in the air for a jump with this y speed: 44 for the jump of the rules, as in GDD section 5. */
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 /** The distance between two fighters whose push boxes touch. */
 const contact = fighters.find((f) => f.id === 'fox')?.boxes.push.w ?? 0;
 
 describe('brawler: the GDD tables', () => {
-  it('has the 28 moves, and the style lists each one', () => {
-    const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'scruff-toss', hyperIds);
-    expect(ids).toHaveLength(28);
+  it('has the 32 moves, and the style lists each one', () => {
+    const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'scruff-toss', hyperIds, partIds);
+    expect(ids).toHaveLength(32);
     expect(moves.map((m) => m.id).sort()).toEqual([...ids].sort());
     expect([...(styles.find((s) => s.id === 'brawler')?.moves ?? [])].sort()).toEqual([...ids].sort());
   });
@@ -168,6 +172,41 @@ describe('brawler: the GDD tables', () => {
       input: { motion: 'qcf', buttons: ['lp', 'mp'] }, beam: { box: { w: 60000 }, hit: { damage: 17 } },
     });
   });
+
+  it('fang ladder: three parts with the pair LK and MK, and each leap is higher', () => {
+    const parts = ['fang-ladder', ...partIds].map(move);
+    expect(parts[0]).toMatchObject({
+      freezeTicks: 30, meterCost: 1000, hyperKind: 'martial', link: { to: 'fang-ladder-2' }, safe: [{ fromFrame: 1, toFrame: 8, against: 'strike' }],
+    });
+    expect(parts[1]).toMatchObject({ freezeTicks: 0, meterCost: 0, onlyFrom: 'link', link: { to: 'fang-ladder-3' } });
+    expect(parts[2]).toMatchObject({ freezeTicks: 0, meterCost: 0, onlyFrom: 'link' });
+    for (const m of parts) {
+      expect(m).toMatchObject({ name: 'Fang ladder', type: 'strike', group: 'hyper', strength: 'hyper', stance: 'ground', endsOnLanding: true, input: { motion: 'qcf', buttons: ['lk', 'mk'] } });
+    }
+    expect(parts.map((m) => [m.startup, m.active, m.recovery])).toEqual([[6, 6, 2], [3, 6, 2], [3, 9, 26]]);
+    // Each part leaps on its first active frame.
+    expect(parts.map((m) => m.selfMotion)).toEqual([[300, 648], [300, 756], [200, 918]].map(([vx, vy], i) => {
+      const frame = parts[i]!.startup + 1;
+      return [{ fromFrame: frame, toFrame: frame, vx, vy }];
+    }));
+    expect(parts.map((m) => onlyHit(m).damage)).toEqual([80, 80, 130]);
+    expect(parts.map((m) => onlyHit(m).launch)).toEqual([{ vx: 150, vy: 1000 }, { vx: 150, vy: 1100 }, { vx: 300, vy: 1150 }]);
+    expect(parts.map((m) => onlyHit(m).knockdown)).toEqual([false, false, true]);
+  });
+
+  it('wildfire chase: a beatdown with the pair HP and HK', () => {
+    const m = move('wildfire-chase');
+    expect(m).toMatchObject({
+      name: 'Wildfire chase', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground', hyperKind: 'beatdown', endsOnGuard: true,
+      startup: 8, active: 22, recovery: 34, freezeTicks: 45, meterCost: 2000, input: { motion: 'qcf', buttons: ['hp', 'hk'] },
+      selfMotion: [{ fromFrame: 9, toFrame: 30, vx: 1300, vy: 0 }],
+      grab: {
+        reach: 2, targets: 'both', damage: 0, holdTicks: 60, attackerWaits: true,
+        holdHits: { count: 12, firstTick: 5, gapTicks: 4, damage: 35 }, throw: { vx: 500, vy: 1000 },
+      },
+    });
+    expect(onlyHit(m)).toMatchObject({ damage: 50, grabs: true, blockStun: 22 });
+  });
 });
 
 describe('brawler: cancels (GDD, section 7)', () => {
@@ -199,7 +238,7 @@ describe('brawler: cancels (GDD, section 7)', () => {
   });
 
   it('the other moves have no cancel', () => {
-    for (const id of ['tail-sweep', 'scruff-toss', ...hyperIds]) expect(move(id).cancels).toEqual([]);
+    for (const id of ['tail-sweep', 'scruff-toss', ...hyperIds, ...partIds]) expect(move(id).cancels).toEqual([]);
   });
 });
 
@@ -268,6 +307,115 @@ describe('brawler in play: the beam hyper', () => {
     expect(hits).toHaveLength(17);
     expect(hits.length * (move('nine-tail-flare').beam?.hit.damage ?? 0)).toBe(289);
     expect(hits.reduce((n, e) => n + Number(e.detail.damage), 0)).toBe(289);
+  });
+});
+
+describe('brawler in play: hyper 2 and hyper 3 (section 7 of the design of the hypers)', () => {
+  const ctx = makeContext(bundle);
+
+  interface Played {
+    /** The ticks of the status `move`, for all parts together. */
+    readonly ticks: number;
+    readonly damages: readonly unknown[];
+    /** The hits and the damage of each combo. */
+    readonly combos: readonly unknown[];
+    all(name: GameEvent['name']): GameEvent[];
+  }
+
+  /** Plays a hyper alone with real inputs until both fighters are free. `slack` is the space between the two push boxes, and `lift` puts the target in the air. */
+  function play(id: string, options: { slack?: number; mode?: DummyMode; dummy?: string; facing?: 1 | -1; lift?: number } = {}): Played {
+    const { slack = 500, mode = 'stand', dummy: dummyFighter = 'dummy', facing = 1, lift = 0 } = options;
+    const hyper = move(id);
+    let state = createGame({ seed: 1, playerFighter: 'fox', dummyFighter }, ctx);
+    const events: GameEvent[] = [];
+    const tick = (commands: Command[] = []): void => {
+      const result = step(state, commands, ctx);
+      state = result.state;
+      events.push(...result.events);
+    };
+    const [f, target] = [state.fighters[PLAYER]!, state.fighters[DUMMY]!];
+    const half = [f, target].map((x) => x.pos.x - pushBox(x, ctx).x0).reduce((a, b) => a + b, 0);
+    f.pos.x = 60000;
+    f.facing = facing;
+    f.meter = 2 * rules.meter.barPoints;
+    target.pos.x = 60000 + facing * (half + slack);
+    target.facing = facing === 1 ? -1 : 1;
+    const input = (x: Sign, z: Sign, buttons: number): Command => ({ kind: 'input', fighter: PLAYER, x: (x * facing || 0) as Sign, z, buttons });
+    tick([{ kind: 'set-dummy-mode', mode }]);
+    for (const [x, z] of [[0, 1], [1, 1], [1, 0]] as const) {
+      tick([input(x, z, 0)]);
+      tick();
+    }
+    tick([input(1, 0, hyper.input.buttons.reduce((mask, b) => mask | (1 << BUTTON_ORDER.indexOf(b)), 0))]);
+    tick([input(0, 0, 0)]);
+    const until = (done: () => boolean): void => {
+      for (let i = 0; !done(); i++) {
+        if (i > 400) throw new Error(`${id} did not end`);
+        tick();
+      }
+    };
+    if (lift > 0) {
+      until(() => state.fighters[PLAYER]!.move?.frame === hyper.startup);
+      const lifted = state.fighters[DUMMY]!;
+      Object.assign(lifted, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+      lifted.pos.y = lift;
+    }
+    until(() => state.fighters.every((x) => x.grounded && (x.status === 'neutral' || x.status === 'guard')));
+    const all = (name: GameEvent['name']): GameEvent[] => events.filter((e) => e.name === name);
+    expect(all('move_started').map((e) => e.detail.moveId)).toEqual(id === 'fang-ladder' ? [id, ...partIds] : [id]);
+    expect(state.fighters[PLAYER]!.meter).toBe(2 * rules.meter.barPoints - hyper.meterCost);
+    return {
+      all, damages: all('hit').map((e) => e.detail.damage), combos: all('combo_ended').map((e) => [e.detail.hits, e.detail.damage]),
+      ticks: all('move_ended').at(-1)!.time - all('move_started')[0]!.time + 1,
+    };
+  }
+  const sides = [1, -1] as const;
+
+  it.each(['dummy', 'bear', 'quad', 'slime'])('all three parts of fang ladder hit %s in one combo: 290 damage', (dummy) => {
+    for (const facing of sides) {
+      for (const slack of [0, 500, 1500]) {
+        const sim = play('fang-ladder', { dummy, facing, slack });
+        expect(sim.damages, String(slack)).toEqual([80, 80, 130]);
+        expect(sim.combos, String(slack)).toEqual([[3, 290]]);
+        expect(sim.ticks, String(slack)).toBeLessThanOrEqual(206 + 10);
+      }
+    }
+  });
+
+  it('fang ladder plays its three parts on a guard and on a miss', () => {
+    const guard = play('fang-ladder', { mode: 'guard-all' });
+    expect(guard.damages).toEqual([]);
+    // A guard takes no launch. So the first leap goes over the target, and the later parts are past it.
+    expect(guard.all('guarded').map((e) => e.detail.chip)).toEqual([8]);
+    expect(guard.all('move_ended').map((e) => e.detail.reason)).toEqual(['link', 'link', 'land']);
+    expect(guard.ticks).toBeLessThanOrEqual(206 + 10);
+    const miss = play('fang-ladder', { slack: 80000 });
+    expect([...miss.damages, ...miss.all('guarded')]).toEqual([]);
+    expect(miss.ticks).toBeLessThan(guard.ticks);
+  });
+
+  it.each([['dummy', 500, 0], ['dummy', 20000, 0], ['dummy', 500, 4000], ['bear', 500, 0], ['quad', 500, 0], ['slime', 500, 0]] as const)(
+    'wildfire chase on %s at the distance %i and the height %i: 13 hits, 470 damage and a throw', (dummy, slack, lift) => {
+      for (const facing of sides) {
+        const sim = play('wildfire-chase', { dummy, slack, lift, facing });
+        expect(sim.damages).toEqual([50, ...Array.from({ length: 12 }, () => 35)]);
+        expect(sim.combos).toEqual([[13, 470]]);
+        expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw']);
+        expect(sim.ticks).toBeLessThanOrEqual(186 + 10);
+      }
+    });
+
+  it.each([500, 10000, 20000])('a guard at the distance %i stops wildfire chase at once, and no hold comes', (slack) => {
+    const sim = play('wildfire-chase', { slack, mode: 'guard-all' });
+    expect(sim.all('guarded').map((e) => [e.detail.chip, e.detail.advantage])).toEqual([[5, 22 - 34]]);
+    expect(sim.all('move_recovery')[0]!.time - sim.all('guarded')[0]!.time).toBeLessThanOrEqual(17);
+    expect([...sim.all('grab_connected'), ...sim.all('hit')]).toEqual([]);
+  });
+
+  it('a miss of wildfire chase is a run and a recovery, with no hit', () => {
+    const sim = play('wildfire-chase', { slack: 60000 });
+    expect([...sim.all('hit'), ...sim.all('guarded'), ...sim.all('grab_connected')]).toEqual([]);
+    expect(sim.ticks).toBe(45 + 8 + 22 + 34);
   });
 });
 

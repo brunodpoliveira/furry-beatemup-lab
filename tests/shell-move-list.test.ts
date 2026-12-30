@@ -38,7 +38,8 @@ const textOf = (model: PanelModel): string[] =>
 describe('moveList', () => {
   it.each(styles)('%s: one row for each family, in the priority order', (style) => {
     const rows = moveList(style, ctx);
-    const moves = ctx.movesByStyle.get(style) ?? [];
+    // A part of a series has no input of its own, so it has no row.
+    const moves = (ctx.movesByStyle.get(style) ?? []).filter((m) => m.onlyFrom !== 'link');
     expect(rows.map((r) => r.name)).toEqual([...new Set(moves.map((m) => m.name))]);
 
     const order: MoveGroup[] = ['hyper', 'special', 'throw', 'command', 'normal'];
@@ -56,10 +57,11 @@ describe('moveList', () => {
     expect(rowOf('brawler', 'Scruff toss').buttons).toEqual(['lp', 'lk']);
   });
 
-  it('a hyper costs one bar and starts with a hyper kind. Each other row costs nothing.', () => {
+  it('a hyper costs one bar, or two with the pair of the heavy buttons, and starts with a hyper kind. Each other row costs nothing.', () => {
     const hyperKinds: MoveKind[] = ['beatdown', 'grab', 'beam', 'martial'];
     for (const row of styles.flatMap((s) => moveList(s, ctx))) {
-      expect(row.bars, row.name).toBe(row.group === 'hyper' ? 1 : 0);
+      const heavy = String(row.buttons) === 'hp,hk';
+      expect(row.bars, row.name).toBe(row.group !== 'hyper' ? 0 : heavy ? 2 : 1);
       if (row.group === 'hyper') expect(hyperKinds, row.name).toContain(row.kinds[0]);
     }
   });
@@ -156,7 +158,7 @@ describe('the panel', () => {
     const manual = panel('moves', room('fox'));
     const column = (model: PanelModel): string[] => model.moves.flatMap((s) => s.rows.map((r) => r.easy));
     expect(easy.easy).toBe(true);
-    expect(column(easy).filter((text) => text !== '').sort()).toEqual(['S+D', 'X+C', '↑ S+D', '→ S+D', '↓ S+D'].sort());
+    expect(column(easy).filter((text) => text !== '').sort()).toEqual(['S+D', 'X+C', '→ X+C', '↓ X+C', '↑ S+D', '→ S+D', '↓ S+D'].sort());
     expect(manual.easy).toBe(false);
     expect(column(manual).every((text) => text === '')).toBe(true);
     expect(textOf(easy)).toEqual(textOf(manual));
@@ -167,7 +169,7 @@ describe('the panel', () => {
     const model = panel('moves', room('slime'));
     expect(model.title).toBe('MOVES OF DOLLOP');
     expect(textOf(model)).toEqual([
-      'HYPER', 'HIGH TIDE | ↓↘→ A+S | 1 | BEAM',
+      'HYPER', 'HIGH TIDE | ↓↘→ A+S | 1 | BEAM', 'FIVE WELLS | ↓↘→ Z+X | 1 | MARTIAL', 'SINKHOLE FEAST | ↓↘→ D+C | 2 | GRAB, DEVOUR',
       'SPECIAL', 'GULP LUNGE | ↓↘→ A/S/D |  | DEVOUR, GRAB', 'SLAB DROP | ↓↘→ Z/X/C |  | RUSH',
       'CELLAR SPOUT | →↓↘ A/S/D |  | STRIKE', 'PUDDLE RING | ↓↙← Z/X/C |  | STRIKE',
       'THROW', 'SWALLOW WHOLE | A+Z |  | DEVOUR, THROW',

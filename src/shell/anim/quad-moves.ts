@@ -817,6 +817,106 @@ const BRAMBLE_FRENZY: Clip = {
   recovery: [skid(0.4), stance(1)],
 };
 
+// --- hyper 2 and hyper 3 ----------------------------------------------------------------------------------------
+// First clips from the key poses above. A later task makes the poses of the design.
+
+/** The front paws are on the target, and the rear paws stand behind it. */
+const MAUL_LEGS: Legs = legs(paw(0.4, 0.16, 8), paw(0.28, 0.12, 12), paw(0.12), paw(0));
+/** One shake of the head: `side` 1 turns it to the far side, and -1 to the camera. */
+const shake = (side: 1 | -1): HoldClip<QuadPose>['hits'][number] => ({
+  back: { e: 'out', root: R(0.08, -0.03), pose: Q({ hips: pitch(-10), spine: pitch(2), chest: [['y', 8 * side]], neck: [['x', 12], ['y', 22 * side]], head: [['x', 8], ['y', 14 * side], ['z', 10 * side]], legs: MAUL_LEGS, tail: { root: d(-0.3 * side, 0.6, -1), tip: d(-0.6 * side, 0.7, -1) } }) },
+  strike: { e: 'in', root: R(0.14, -0.08), pose: Q({ hips: pitch(4), spine: pitch(8), chest: [['x', 6], ['y', -10 * side]], neck: [['x', 50], ['y', -26 * side]], head: [['x', -6], ['y', -18 * side], ['z', -16 * side]], legs: MAUL_LEGS, tail: { root: d(0.3 * side, 0.8, -1), tip: d(0.6 * side, 0.9, -0.6) } }) },
+});
+/** The jaws let the target go forward. */
+const MAUL_THROW: FreeKey<QuadPose> = {
+  root: R(0.16, -0.08), pose: Q({ hips: pitch(-6), spine: pitch(-2), neck: pitch(28), head: pitch(-30), legs: legs(paw(0.34), paw(0.24), paw(0.12), paw(0)), tail: { root: d(0, 0.5, -1), tip: d(0, 0.3, -1) } }),
+};
+/** A flat leap at the legs of the target. Then the body stands over it, bites and shakes, and the jaws throw it. */
+const UNDERGROWTH_MAUL: Clip = {
+  startup: [
+    {
+      at: 0, root: R(-0.1, -0.28), pose: Q({
+        hips: pitch(-4), spine: pitch(10), chest: pitch(6), neck: pitch(40), head: [['x', -22], ['y', -10]], legs: legs(paw(0.14), paw(0.04), paw(0.08), paw(-0.04)),
+        tail: { root: d(0, 0.1, -1), tip: d(0, 0.6, -1) },
+      }),
+    },
+    { at: 0.5, root: R(-0.16, -0.3), pose: Q({ hips: pitch(-6), spine: pitch(12), chest: pitch(6), neck: pitch(34), head: pitch(-14), legs: legs(paw(0.08), paw(0), paw(0.12), paw(0.02)), tail: { root: d(0, -0.1, -1), tip: d(0, 0.2, -1) } }) },
+  ],
+  active: [
+    {
+      at: 0, e: 'out', root: R(0.18, -0.12), pose: Q({
+        hips: pitch(2), spine: pitch(-3), chest: pitch(-3), neck: pitch(42), head: pitch(-34), lift: 0.06,
+        legs: legs([w(1, -0.12, -0.05), w(1, -0.05, 0), w(0.95, -0.3, 0)], [w(0.95, -0.3, 0.05), w(1, -0.15, 0), w(0.95, -0.3, 0)], [w(-0.6, -0.6, -0.1), w(-0.9, -0.3, 0), w(-0.8, -0.4, 0)], [w(-0.45, -0.75, 0.1), w(-0.85, -0.4, 0), w(-0.8, -0.4, 0)]),
+        tail: { root: d(0, 0.2, -1), tip: d(0, 0, -1) },
+      }),
+    },
+    { at: 1, e: 'in', ...MAUL_THROW },
+  ],
+  hold: {
+    grip: [{ at: 0, root: R(0.16, -0.06), pose: Q({ hips: pitch(-4), spine: pitch(0), neck: pitch(38), head: pitch(-20), legs: MAUL_LEGS, tail: { root: d(0, 0.4, -1), tip: d(0, 0.4, -1) } }) }],
+    hits: [shake(1), shake(-1)],
+    end: [
+      { at: 0.4, root: R(0, -0.14), pose: Q({ hips: pitch(-4), spine: pitch(8), chest: pitch(6), neck: pitch(44), head: pitch(10), legs: MAUL_LEGS, tail: { root: d(0, 0.1, -1), tip: d(0, -0.3, -1) } }) },
+      { at: 1, e: 'in', ...MAUL_THROW },
+    ],
+  },
+  recovery: [skid(0.4), stance(1)],
+};
+
+/** The distance from the hips to the middle of the rolled body, in metres. */
+const BALL_MIDDLE = 0.24;
+/** The ball after a forward roll of `degrees`. It turns about its middle, so its middle stays over the place of the fighter. */
+const ball = (degrees: number): FreeKey<QuadPose> => ({
+  root: R(MIDDLE + 0.05 - BALL_MIDDLE * Math.cos((degrees * Math.PI) / 180), -0.2), pose: Q({
+    hips: pitch(degrees), spine: pitch(42), chest: pitch(36), neck: pitch(52), head: pitch(34), legs: TUCKED, tail: { root: d(0, -0.9, -0.5), tip: d(0, -0.8, 0.6), lag: 0.2 },
+  }),
+});
+/** The body folds up and rolls along the floor as a ball. */
+const THORNBALL_TUMBLE: Clip = {
+  startup: [
+    {
+      at: 0, root: R(-0.08, -0.26), pose: Q({
+        hips: pitch(10), spine: pitch(16), chest: pitch(10), neck: pitch(30), head: pitch(24), legs: legs(paw(0.06), paw(-0.04), paw(0.12), paw(0.04)), tail: { root: d(0, 1, -0.6), tip: d(0, 1, 0.4) },
+      }),
+    },
+    { at: 0.55, root: R(-0.02, -0.28), pose: Q({ hips: pitch(18), spine: pitch(26), chest: pitch(18), neck: pitch(48), head: pitch(34), legs: legs(paw(0.02), paw(-0.08), paw(0.16), paw(0.08)), tail: { root: d(0, 0.6, -1), tip: d(0, 0.2, -1) } }) },
+  ],
+  // One round is one full roll.
+  active: [
+    { at: 0, e: 'lin', ...ball(60) },
+    { at: 0.25, e: 'lin', ...ball(150) },
+    { at: 0.5, e: 'lin', ...ball(240) },
+    { at: 0.75, e: 'lin', ...ball(330) },
+  ],
+  round: 16,
+  recovery: [stance(1)],
+};
+/** The ball opens, and the body leaps with all four paws in front of it. */
+const THORNBALL_POUNCE: Clip = {
+  startup: [
+    { at: 0, root: R(0, -0.22), pose: Q({ hips: pitch(6), spine: pitch(18), chest: pitch(12), neck: pitch(34), head: pitch(16), legs: legs(paw(0.06), paw(-0.02), paw(0.12), paw(0.02)), tail: { root: d(0, 0.4, -1), tip: d(0, 0.8, -0.6) } }) },
+    { at: 0.55, root: R(-0.08, -0.26), pose: Q({ hips: pitch(-8), spine: pitch(10), chest: pitch(4), neck: pitch(18), head: pitch(0), legs: legs(paw(0.06), paw(-0.02), paw(0.12), paw(0.02)), tail: { root: d(0, 0, -1), tip: d(0, 0.5, -1) } }) },
+  ],
+  active: [
+    {
+      at: 0, e: 'out', root: R(0.08, -0.02), pose: Q({
+        hips: pitch(-26), spine: pitch(8), chest: pitch(4), neck: pitch(28), head: pitch(6),
+        legs: legs([w(1, 0.1, -0.1), w(1, 0.02, 0), w(0.8, 0.5, 0)], [w(1, -0.12, 0.1), w(1, -0.15, 0), w(0.8, 0.4, 0)], [w(0.85, -0.5, -0.1), w(0.8, -0.6, 0), w(0.9, 0.2, 0)], [w(0.75, -0.65, 0.1), w(0.7, -0.7, 0), w(0.9, 0.1, 0)]),
+        tail: { root: d(0, -0.1, -1), tip: d(0, -0.3, -1) },
+      }),
+    },
+    {
+      at: 1, root: R(0.1, -0.04), pose: Q({
+        hips: pitch(-16), spine: pitch(10), chest: pitch(6), neck: pitch(26), head: pitch(10),
+        legs: legs([w(1, -0.1, -0.1), w(1, -0.15, 0), w(0.85, 0.3, 0)], [w(0.95, -0.28, 0.1), w(1, -0.25, 0), w(0.85, 0.2, 0)], [w(0.75, -0.65, -0.1), w(0.7, -0.7, 0), w(0.9, 0, 0)], [w(0.65, -0.75, 0.1), w(0.6, -0.8, 0), w(0.9, -0.1, 0)]),
+        tail: { root: d(0, 0.2, -1), tip: d(0, 0.3, -1) },
+      }),
+    },
+  ],
+  fall: [DESCENT],
+  recovery: LANDING,
+};
+
 const PINNING_POUNCE = pounce(stance(0));
 
 /** By move id. */
@@ -852,4 +952,7 @@ export const QUAD_MOVE_CLIPS: MoveClips<QuadPose> = {
   'brush-whirl-h': BRUSH_WHIRL,
   'jaw-fling': JAW_FLING,
   'bramble-frenzy': BRAMBLE_FRENZY,
+  'undergrowth-maul': UNDERGROWTH_MAUL,
+  'thornball-tumble': THORNBALL_TUMBLE,
+  'thornball-tumble-2': THORNBALL_POUNCE,
 };

@@ -11,7 +11,7 @@
       "dash-kicks-l", "dash-kicks-m", "dash-kicks-h",
       "crescent-tail-l", "crescent-tail-m", "crescent-tail-h",
       "scruff-toss",
-      "nine-tail-flare"
+      "nine-tail-flare", "fang-ladder", "fang-ladder-2", "fang-ladder-3", "wildfire-chase"
     ],
     "lends": ["fox-fire-l", "fox-fire-m", "fox-fire-h"],
     "easy": {
@@ -23,7 +23,9 @@
           "down": "crescent-tail-m"
         },
         "hyper": {
-          "neutral": "nine-tail-flare"
+          "neutral": "nine-tail-flare",
+          "side": "fang-ladder",
+          "down": "wildfire-chase"
         },
         "auto": ["jab", "shin-kick", "cross", "side-kick", "sky-upper", "jump"]
       },
@@ -47,7 +49,7 @@
       "treetop-snap-l", "treetop-snap-m", "treetop-snap-h",
       "brush-whirl-l", "brush-whirl-m", "brush-whirl-h",
       "jaw-fling",
-      "bramble-frenzy"
+      "bramble-frenzy", "undergrowth-maul", "thornball-tumble", "thornball-tumble-2"
     ],
     "lends": ["thicket-ram-l", "thicket-ram-m", "thicket-ram-h"],
     "easy": {
@@ -59,7 +61,9 @@
           "down": "brush-whirl-m"
         },
         "hyper": {
-          "neutral": "bramble-frenzy"
+          "neutral": "bramble-frenzy",
+          "side": "undergrowth-maul",
+          "down": "thornball-tumble"
         },
         "auto": ["nip", "paw-swat", "raking-claw", "shoulder-bump", "deep-bite", "buck-kick", "snout-heave", "jump"]
       },
@@ -82,7 +86,7 @@
       "cellar-spout-l", "cellar-spout-m", "cellar-spout-h",
       "puddle-ring-l", "puddle-ring-m", "puddle-ring-h",
       "swallow-whole",
-      "high-tide"
+      "high-tide", "five-wells", "sinkhole-feast"
     ],
     "lends": ["slab-drop-l", "slab-drop-m", "slab-drop-h"],
     "easy": {
@@ -94,7 +98,9 @@
           "down": "puddle-ring-m"
         },
         "hyper": {
-          "neutral": "high-tide"
+          "neutral": "high-tide",
+          "side": "five-wells",
+          "down": "sinkhole-feast"
         },
         "auto": ["goo-prod", "puddle-lap", "taffy-reach", "belly-bulge", "geyser-hoist", "jump"]
       },
