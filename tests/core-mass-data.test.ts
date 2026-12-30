@@ -1,10 +1,11 @@
-// The mass data, the state and the command `set-mass` (docs/CONTRACT.md, "The mass"). No rule of a fight reads the mass yet.
+// The mass data, the state and the command `set-mass` (docs/CONTRACT.md, "The mass").
+// `tests/core-mass-body.test.ts` has the scale of the boxes and the ground speeds.
 import { describe, expect, it } from 'vitest';
 import {
-  createGame, DUMMY, hashState, makeContext, PLAYER, step,
+  createGame, DUMMY, hashState, makeContext, massScale, massSpeed, massStep, PLAYER, step,
   type Command, type GameEvent, type GameState,
 } from '../src/core/index.ts';
-import { changeMass, massScale, massSpeed, massStep } from '../src/core/mass.ts';
+import { changeMass } from '../src/core/mass.ts';
 import { massBundle, testFighter, testMass } from './helpers/bundle.ts';
 
 /** The fox starts with 0 points, `heavy` starts with 3, and the dummy has no mass data. */

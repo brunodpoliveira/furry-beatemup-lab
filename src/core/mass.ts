@@ -33,7 +33,7 @@ export function massStep(f: MassHolder, ctx: StepContext): number {
   return mass ? stepAt(mass, f.mass) : 1;
 }
 
-/** The box scale of the step of a fighter. It does not have the scale of the body type. 1000 with no mass data. */
+/** The box scale of the step of a fighter, without the scale of the body type: `bodyScale` has the two. 1000 with no mass data. */
 export function massScale(f: MassHolder, ctx: StepContext): number {
   return stepData(f, ctx)?.scalePermille ?? 1000;
 }
