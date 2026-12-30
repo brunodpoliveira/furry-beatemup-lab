@@ -153,12 +153,13 @@ function isPart(m: Move): boolean {
   return m.onlyFrom === 'link';
 }
 
-/** The head of the series pays, freezes and has the kind. */
+/** The head of the series pays, freezes, and has the kind and the mass data. */
 function checkPart(m: Move, at: (message: string) => void): void {
   if (m.meterCost > 0) at(`a part of a series costs no meter, and it has the cost ${m.meterCost}`);
   if (m.freezeTicks > 0) at(`a part of a series has no freeze, and it has ${m.freezeTicks} ticks`);
   if (m.cancels.length > 0) at('a part of a series has no cancel');
   if (m.hyperKind) at('a part of a series has no hyperKind: its head has it');
+  if (m.mass) at('a part of a series has no mass data: only its head has minStep and cost');
 }
 
 function checkVolley(

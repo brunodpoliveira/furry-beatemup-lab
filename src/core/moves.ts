@@ -9,6 +9,7 @@ import { isRunning, movementOf } from './context.ts';
 import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
+import { changeMass, massStep } from './mass.ts';
 import {
   canAirJump, canMoveFromPlaneChange, endAirDash, endFollow, endPlaneChange, isInJumpStart, isPlaneChangeOver, keepInRoom,
   motionOn, startAirJump, startFollowJump, startJump, turn,
@@ -33,6 +34,7 @@ interface Choice {
  * or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
  * or the move replaces a move that just started from one of its buttons (`canReplace`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
+ * A move with mass data needs its step and its points (`hasMassFor`), and its start takes the points.
  * When only the meter is too low for a hyper, `meter_short` tells it, and a move with a lower priority can start.
  * While a borrow runs, the input of a move with borrow data starts a lent move (`moveToStart`). The buttons, the motion and the
  * place in the priority are those of the input. All the other conditions are those of the move that starts.
@@ -144,6 +146,7 @@ function canStart(state: GameState, f: FighterState, m: Move, way: InputWay, fre
   return fitsStance(f, starts)
     && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && startedFree(f) && canReplace(f, m, way, ctx)))
     && hasObjectLeft(state, f, starts)
+    && hasMassFor(f, starts, ctx)
     && (isFree(f) || canMoveFromPlaneChange(f, ctx) || canMoveFromJumpStart(f, m, way)
       || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
     && motionDone(f.input, way.input.motion, state.tick, ctx);
@@ -266,6 +269,11 @@ function hasObjectLeft(state: GameState, f: FighterState, m: Move): boolean {
   return state.projectiles.filter((p) => p.owner === f.id && p.moveId === m.id).length < m.projectile.max;
 }
 
+/** True: the fighter is at the step of mass that this move needs, or above it, and it has the points that the move costs. */
+function hasMassFor(f: FighterState, { mass }: Move, ctx: StepContext): boolean {
+  return !mass || (massStep(f, ctx) >= (mass.minStep ?? 1) && f.mass >= (mass.cost ?? 0));
+}
+
 /** True: the move that plays has a cancel rule for this target, and its frame and its result fit now. */
 function hasCancel(f: FighterState, into: CancelTarget, ctx: StepContext): boolean {
   const { move } = f;
@@ -313,6 +321,7 @@ function startMove(
     f.meter -= m.meterCost;
     emit(state, events, 'meter_changed', { fighter: f.id, from, to: f.meter, cause: 'cost' });
   }
+  if (m.mass?.cost) changeMass(state, f, f.mass - m.mass.cost, 'cost', m.id, ctx, events);
   if (m.freezeTicks > 0) {
     state.freeze = m.freezeTicks;
     emit(state, events, 'freeze_started', { fighter: f.id, moveId: m.id, ticks: m.freezeTicks });
@@ -337,7 +346,7 @@ function linkedPart(f: FighterState, { link }: Move, ctx: StepContext): Move | u
 
 /**
  * Starts the next part of a series on the tick when the part before it ended. The next tick plays its first frame. It needs no
- * input, no meter and no freeze, and the status stays "move". It has no buttons and no open groups, so no move replaces it.
+ * input, no meter, no mass and no freeze, and the status stays "move". It has no buttons and no open groups, so no move replaces it.
  */
 function startPart(state: GameState, f: FighterState, part: Move, linkOf: string, events: GameEvent[]): void {
   putMove(f, part, [], []);

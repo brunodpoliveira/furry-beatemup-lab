@@ -9,7 +9,7 @@ import { CONTENT_DIR, loadAndCheckContent, loadContext as loadChecked } from '..
 import { levelOf, runMode } from '../tools/planes-data.ts';
 import {
   buffMoves, circleMoves, contactMoves, hyperMoves, hyperReach, leechMoves, lentMoves, massBundle, massMoves, mobileMoves, planMoves, rosterMoves,
-  seriesMoves, testBundle, testFighter, testHit, testMass, testMove, testMoves, testRules,
+  seriesBundle, seriesMoves, testBundle, testFighter, testHit, testMass, testMove, testMoves, testRules,
 } from './helpers/bundle.ts';
 import { loadContext } from './helpers/context.ts';
 
@@ -450,6 +450,16 @@ describe('content check', () => {
     it('refuses a cost above the maximum of a fighter of the style', () => {
       expect(withGate({ cost: 6 })).toEqual([]);
       expect(withGate({ cost: 7 })).toEqual(['styles.json: brawler: "g-gate" costs 7 points of mass, but the fighter "fox" has at most 6']);
+    });
+
+    it('takes mass data in the first part of a series, and refuses it in a later part', () => {
+      const fighters = [testFighter('fox', { mass: testMass() }), testFighter('dummy', { mass: testMass() })];
+      const withSeries = (id: string, mass: NonNullable<Move['mass']>): string[] =>
+        problems(seriesBundle((m) => (m.id === id ? { ...m, mass } : m), fighters));
+      for (const mass of [{ minStep: 2 }, { cost: 1 }, { minStep: 2, cost: 1 }]) {
+        expect(withSeries('s-chop', mass)).toEqual([]);
+        expect(withSeries('s-chop-2', mass)).toEqual(['moves.json: s-chop-2: a part of a series has no mass data: only its head has minStep and cost']);
+      }
     });
 
     it('refuses a lent move with mass data', () => {
