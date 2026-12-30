@@ -76,5 +76,13 @@ Ways that keep the energy without the flicker (you choose, and the report says w
 - `main` moves while you work, because other tasks merge. Do not merge and do not rebase: the runner makes the trial merge.
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The three planes are in `main`: `KeyQ` and `KeyE` change the plane, Up is the jump and Down is the crouch.
+- The task `0733-shell-hyper-cues` is in `main` since 2026-12-30. It gives the slams and crashes of the hypers a shake of the floor in `src/shell/feel.ts`. Measure the picture with these shakes too, and make them calmer if they are the cause.
 
 ## Open questions
+
+## Runner report (2026-12-30T15:40:16.807Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-123707-verify-618251 (188.5 s, 428.9 CPU s))
+- Run folder: runs/task-0739-shell-hyper-flash/20261230-115956
+- Time: 40.3 min. Tokens: 13.02 M.
