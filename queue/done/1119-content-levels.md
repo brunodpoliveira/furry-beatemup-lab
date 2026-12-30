@@ -8,7 +8,7 @@ owns:
   - content/moves.json
   - tests/helpers/bundle.ts
   - tests/*.test.ts
-depends: [1108-core-plane-hits]
+depends: [1108-core-plane-hits, 1160-tests-speed-2]
 merge: authorized
 timeout_min: 120
 proof:
@@ -82,3 +82,10 @@ The acceptance items, from the design text:
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
 
 ## Open questions
+
+## Runner report (2026-12-30T08:18:24.919Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-051604-verify-494852 (140.3 s, 341.3 CPU s))
+- Run folder: runs/task-1119-content-levels/20261230-050506
+- Time: 13.3 min. Tokens: 3.66 M.
