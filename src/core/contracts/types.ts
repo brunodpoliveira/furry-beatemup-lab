@@ -102,7 +102,7 @@ export interface FighterInput {
  * dash: a dash, or the run of a fighter with `movement.run`.
  * move: a move plays (`move` is set). launched: in the air after a hit, not free. thrown: a grab holds it.
  * plane: a plane change (`planeTo` is set). jumpstart: the startup of a jump, on the ground. crouch: the stick is at Down, free.
- * No rule sets these three yet. Proposal, not confirmed by Bruno.
+ * These three are a proposal, not confirmed by Bruno.
  */
 export type FighterStatus =
   | 'neutral' | 'dash' | 'backdash' | 'air' | 'guard' | 'move'
@@ -181,6 +181,13 @@ export interface FighterState {
    * For a move that started from a free status, it is equal to `move.frame` when `moveSelect` runs.
    */
   statusTicks: number;
+  /**
+   * The status before the status of now, and the `statusTicks` that it had at its end. Only the poses of the shell read the two:
+   * no rule of the core does. `setStatus` writes them. It passes over a status that ended with 0 ticks: its time did not start.
+   * At the start of a game and after a reset of the room: `neutral` and 0.
+   */
+  statusBefore: FighterStatus;
+  ticksBefore: number;
   /** Ticks left of hitstun, blockstun, knockdown, getup, dash, backdash or thrown. A run has no time limit: 0. */
   ticksLeft: number;
   /** Ticks left of the hit stop. A fighter in hit stop does not move and its move frame does not advance. */
@@ -190,7 +197,10 @@ export interface FighterState {
   /** The tick of the newest press that a `meter_short` event told about, or -1. */
   meterShortTick: number;
   move: ActiveMove | null;
-  /** 1: the move of now, or the first move before its cancels, started from a run. */
+  /**
+   * 1: the move of now, or the first move before its cancels, started from a run.
+   * In the status `jumpstart`, 1 means that the jump started from a run.
+   */
   moveFromRun: 0 | 1;
   /** Above 0: the move waits for the hold of its grab (`grab.attackerWaits`). It plays on when this goes down to 0. */
   waitTicks: number;
@@ -228,7 +238,7 @@ export interface FighterState {
   heldBy: number;
   /** The index in `content.moves` of the move that holds it, or -1. */
   heldMove: number;
-  /** The number of the plane to which a plane change or the slide of a shove moves the fighter, or -1. No rule sets it yet. */
+  /** The number of the plane to which a plane change or the slide of a shove moves the fighter, or -1. No rule sets it for a shove yet. */
   planeTo: number;
   /** Ticks left of the slide after a shove. 0: no slide. No rule sets it yet. */
   shoveTicks: number;
@@ -268,7 +278,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 14;
+  version: 15;
   seed: number;
   tick: number;
   rng: RngState;

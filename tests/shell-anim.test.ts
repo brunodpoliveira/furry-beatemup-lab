@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Move } from '../src/content/schema.ts';
 import {
   createGame, DUMMY, makeContext, PLAYER, step,
-  type Command, type FighterState, type FighterStatus, type GameState,
+  type Command, type FighterState, type FighterStatus, type GameState, type InputState,
 } from '../src/core/index.ts';
+import { keyFrameCommands, makeKeyPlayer, withOpponent } from '../src/drivers/index.ts';
 import { LOW_TICKS, lowPart, motionFrame, moveFrame, planeSide, poseOf, type MoveFrame, type PlanClips } from '../src/shell/anim/animate.ts';
 import { BEAMTECH_MOVE_CLIPS } from '../src/shell/anim/beamtech-moves.ts';
 import { BRUISER_MOVE_CLIPS } from '../src/shell/anim/bruiser-moves.ts';
@@ -576,13 +577,22 @@ const playerOf = (s: GameState): FighterState => {
 };
 /** The held stick and buttons for a number of ticks. */
 type Hold = readonly [ticks: number, x: -1 | 0 | 1, z: -1 | 0 | 1, ...buttons: Parameters<typeof buttonBit>[0][]];
-/**
- * The rules with no jump startup. `lowPart` infers the status before this one from the input history, and it does not know the startup.
- * So the tests of a jump right after the crouch use these rules. The known fault with the startup has a test of its own below.
- */
+/** The rules with no jump startup: the status `air` comes right after the crouch. */
 const noStartup = makeContext({
   ...ctx.content, rules: { ...ctx.content.rules, movement: { ...ctx.content.rules.movement, jumpStartTicks: 0 } },
 });
+const HURT: readonly FighterStatus[] = ['hitstun', 'blockstun', 'launched', 'knockdown', 'getup', 'thrown'];
+/**
+ * The ways out of the crouch of one fighter into a status that is no hit, with the low part on the first tick of that status.
+ * The freeze of a hyper holds its first pose, so it does not count.
+ */
+function waysOut(states: readonly GameState[], id: number): { name: string; low: number; crouchTicks: number }[] {
+  return states.slice(1).flatMap((s, i) => {
+    const [was, f] = [states[i]?.fighters[id], s.fighters[id]];
+    if (!was || !f || was.status !== 'crouch' || f.status === 'crouch' || HURT.includes(f.status) || s.freeze > 0) return [];
+    return [{ name: `tick ${s.tick}, crouch ${was.statusTicks} to ${f.status}`, low: lowPart(f, ctx), crouchTicks: was.statusTicks }];
+  });
+}
 /** Plays the holds with one fighter, and gives the player of each tick. The dummy stands far away, or `near` metres in front. */
 function playPlan(id: string, holds: readonly Hold[], prepare: (s: GameState) => void = () => {}, rules = ctx): GameState[] {
   let state = createGame({ seed: 1, playerFighter: id }, rules);
@@ -623,7 +633,7 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
 
   it('starts the next status from the low pose, with no jump of a part', () => {
     const next: Readonly<Record<string, Hold>> = {
-      neutral: [12, 0, 0], guard: [12, 0, 0, 'guard'], air: [12, 0, 0, 'jump'], plane: [12, 0, 0, 'plane-front'], move: [12, 0, 0, 'lp'],
+      neutral: [12, 0, 0], guard: [12, 0, 0, 'guard'], jumpstart: [12, 0, -1], air: [12, 0, 0, 'jump'], plane: [12, 0, 0, 'plane-front'], move: [12, 0, 0, 'lp'],
     };
     for (const [status, hold] of Object.entries(next)) {
       const fs = playPlan(plan.id, [[20, 0, 0], [30, 0, 1], hold], undefined, status === 'air' ? noStartup : ctx).map(playerOf);
@@ -632,23 +642,50 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
       const [low, now] = [fs[first - 1], fs[first]] as [FighterState, FighterState];
       expect(low.status, status).toBe('crouch');
       expect(lowPart(now, ctx), status).toBeGreaterThan(0.5);
-      // The same tick with no history shows the clip with no way out of the crouch.
-      const cut = moved(plan, low, { ...now, input: { ...now.input, history: [] } });
+      // The same tick after another status shows the clip with no way out of the crouch.
+      const cut = moved(plan, low, { ...now, statusBefore: 'neutral' });
       expect(moved(plan, low, now), status).toBeLessThan(0.65 * cut);
-      // The travel of a plane change starts after its startup, and it is a jump of its own.
-      for (const i of range(first - 1, first + (status === 'plane' ? PLANE_RULE.startupTicks - 2 : LOW_TICKS))) {
+      // The travel of a plane change starts after its startup, and it is a jump of its own. So is the first tick in the air after a jump startup.
+      const own = status === 'plane' ? PLANE_RULE.startupTicks : status === 'jumpstart' ? ctx.content.rules.movement.jumpStartTicks : LOW_TICKS + 2;
+      for (const i of range(first - 1, first + own - 2)) {
         expect(moved(plan, fs[i] as FighterState, fs[i + 1] as FighterState), `${status} ${i - first}`).toBeLessThan(plan.step);
       }
     }
   });
 
-  // KNOWN FAULT: the body stands in the 4 ticks of the jump startup, and then the first ticks in the air show the low pose again.
-  // The task 1159-core-status-before gives the poses the true status before this one. Then this test turns red: change it to `it`.
-  it.fails('shows no low start in the air after the jump startup, because the body stood up in it', () => {
+  it('shows no low start in the air after the jump startup, because the body stood up in it', () => {
     const fs = playPlan(plan.id, [[20, 0, 0], [30, 0, 1], [12, 0, 0, 'jump']]).map(playerOf);
+    expect(fs.filter((f) => f.status === 'jumpstart').map((f) => lowPart(f, ctx))).toEqual([0.75, 0.5, 0.25, 0]);
     const air = fs.find((f) => f.status === 'air');
-    if (!air) return; // With no jump, the test turns red too.
+    if (!air) throw new Error('no jump');
     expect(lowPart(air, ctx)).toBe(0);
+  });
+
+  it('starts from a body that is half down after a crouch of 2 ticks', () => {
+    const fs = playPlan(plan.id, [[20, 0, 0], [2, 0, 1], [6, 0, 0]]).map(playerOf);
+    expect(fs.slice(20).map((f) => f.status)).toEqual(['crouch', 'crouch', ...Array<string>(6).fill('neutral')]);
+    expect(fs.slice(20).map((f) => lowPart(f, ctx))).toEqual([0.25, 0.5, 0.375, 0.25, 0.125, 0, 0, 0]);
+  });
+
+  it('starts from the stand after a short status between the crouch and this one: the state keeps only one status before', () => {
+    const fs = playPlan(plan.id, [[20, 0, 0], [30, 0, 1], [2, 0, 0], [6, 0, 0, 'guard']]).map(playerOf);
+    expect(fs.slice(50).map((f) => [f.status, lowPart(f, ctx)])).toEqual([
+      ['neutral', 0.75], ['neutral', 0.5], ...Array.from({ length: 6 }, () => ['guard', 0]),
+    ]);
+  });
+
+  it('loses no way out of the crouch with the bot script', () => {
+    let state = createGame(withOpponent({ seed: 1, playerFighter: plan.id, dummyFighter: 'dummy' }, ctx), ctx);
+    const player = makeKeyPlayer(1);
+    let held: InputState = { x: 0, z: 0, buttons: 0 };
+    const states = [state, ...range(1, 6000).map(() => {
+      const next = keyFrameCommands(player.next(state, ctx), held, state);
+      held = next.held;
+      return (state = step(state, next.commands, ctx).state);
+    })];
+    const ways = waysOut(states, PLAYER);
+    expect(ways.length).toBeGreaterThan(5);
+    expect(ways.filter(({ low }) => low === 0)).toEqual([]);
   });
 
   it('goes through the crouch of a quarter circle into the special with no jump of a part', () => {
@@ -693,7 +730,7 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
   });
 
   it.each(['manual', 'easy'] as const)('never shows a low start after a status that was not low, with the input mode %s', (inputMode) => {
-    // The true answer comes from the status of each tick. The pose has only the state of now, and in doubt it says 0.
+    // The true answer comes from the status of each tick. The state keeps one status before this one, and for an older one the pose says 0.
     let seed = 7;
     const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
     const buttons = ['lp', 'hk', 'jump', 'guard', 'plane-front', 'plane-back'] as const;
@@ -705,28 +742,30 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
       const dummy = s.fighters[DUMMY];
       if (dummy) dummy.pos.x = playerOf(s).pos.x + 9000;
       playerOf(s).inputMode = inputMode;
-    }, noStartup).map(playerOf);
+    }).map(playerOf);
     let start = 0;
     let known = 0;
-    let right = 0;
+    /** The status of now came right after a crouch that started from the stand. */
+    let direct = false;
+    let crouchFrom = 0;
     fs.slice(1).forEach((f, i) => {
       const before = fs[i] as FighterState;
       if (f.status !== before.status || f.statusTicks < before.statusTicks) {
         const part = Math.min(1, before.statusTicks / LOW_TICKS);
+        direct = before.status === 'crouch' && crouchFrom === 0;
         start = before.status === 'crouch' ? Math.min(1, start + part) : start * (1 - part);
+        if (f.status === 'crouch') crouchFrom = start;
       }
       const ticks = f.statusTicks;
       const truth = f.status === 'crouch' ? Math.min(1, start + ticks / LOW_TICKS) : start * Math.max(0, 1 - ticks / LOW_TICKS);
       const shown = lowPart(f, ctx);
       expect(shown, `tick ${i + 1}, ${before.status} to ${f.status}`).toBeLessThanOrEqual(truth + 1e-9);
-      if (ticks < LOW_TICKS && start > 0 && f.status !== 'move') {
+      if (ticks < LOW_TICKS && direct && f.status !== 'move' && !HURT.includes(f.status)) {
         known += 1;
-        if (Math.abs(shown - truth) < 1e-9) right += 1;
+        expect(shown, `tick ${i + 1}, ${before.status} to ${f.status}`).toBeCloseTo(truth, 9);
       }
     });
     expect(known).toBeGreaterThan(40);
-    // The random presses overlap much more than those of a player, and they still leave the doubt in less than each second case.
-    expect(right / known).toBeGreaterThan(0.5);
   });
 
   it('shows the exact first active pose of a move from the crouch, and a hit at once', () => {
@@ -735,7 +774,11 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
     expect(active.length).toBeGreaterThan(0);
     for (const f of active) expect(lowPart(f, ctx)).toBe(0);
     const crouch = fs[45] as FighterState;
-    expect(lowPart({ ...crouch, status: 'hitstun', statusTicks: 1, ticksLeft: 12 }, ctx)).toBe(0);
+    for (const status of HURT) {
+      for (const statusTicks of [0, 1, 2]) {
+        expect(lowPart({ ...crouch, status, statusTicks, ticksLeft: 12, statusBefore: 'crouch', ticksBefore: 25 }, ctx), status).toBe(0);
+      }
+    }
   });
 
   it('winds up, travels and settles on the ticks of the rule, and ends in the stand', () => {
@@ -797,6 +840,42 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
       expect(ticks.length).toBeGreaterThan(8);
       ticks.forEach((i, tick) => expect(plan.pointsOf(shown[i] as FighterState), `${status} ${tick}`).toEqual(plan.pointsOf(playerOf(states[i - (tick % 2)] as GameState))));
     }
+  });
+});
+
+describe('two fighters that attack with seeded random keys', () => {
+  let seed = 11;
+  const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+  let state = createGame({ seed: 1, playerFighter: 'fox', dummyFighter: 'quad', dummyControl: 'player' }, ctx);
+  const until = [0, 0];
+  const held: Command[] = [];
+  const states = [state, ...range(0, 7999).map((tick) => {
+    for (const id of [PLAYER, DUMMY]) {
+      if (tick < (until[id] ?? 0)) continue;
+      until[id] = tick + 1 + random(14);
+      const button = random(16);
+      held[id] = {
+        kind: 'input', fighter: id, x: ([0, 1, -1] as const)[random(3)] ?? 0, z: ([1, 1, 0, -1] as const)[random(4)] ?? 0,
+        buttons: button < 10 ? 1 << button : 0,
+      };
+    }
+    return (state = step(state, held, ctx).state);
+  })];
+
+  it('lose no way out of the crouch, and each one starts at least as low as the crouch was long', () => {
+    const ways = [PLAYER, DUMMY].flatMap((id) => waysOut(states, id));
+    expect(ways.length).toBeGreaterThan(80);
+    expect(ways.filter(({ low }) => low === 0)).toEqual([]);
+    // The shortest startup of a move has less time for the way up, so its first tick is a little higher.
+    for (const { name, low, crouchTicks } of ways) {
+      if (!name.endsWith('move')) expect(low, name).toBeCloseTo(0.75 * Math.min(1, crouchTicks / LOW_TICKS), 9);
+    }
+  });
+
+  it('show each hit on a crouching fighter at once', () => {
+    const hits = states.slice(1).flatMap((s, i) => s.fighters.filter((f) => HURT.includes(f.status) && states[i]?.fighters[f.id]?.status === 'crouch'));
+    expect(hits.length).toBeGreaterThan(0);
+    for (const f of hits) expect(lowPart(f, ctx), f.status).toBe(0);
   });
 });
 
