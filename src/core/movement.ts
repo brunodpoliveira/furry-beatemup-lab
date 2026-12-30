@@ -124,6 +124,21 @@ export function endPlaneChange(state: GameState, f: FighterState, events: GameEv
   f.planeTo = -1;
 }
 
+/**
+ * A hit or a grab ends the plane change of its target, if there is one, and puts it on the nearer plane at once. At the exact middle,
+ * that is the plane to which it goes. The caller sets the status. The pull of a hold can bring the target to another plane after that.
+ */
+export function breakPlaneChange(state: GameState, f: FighterState, reason: 'hit' | 'grab', ctx: StepContext, events: GameEvent[]): void {
+  if (f.status !== 'plane') return;
+  const nearest = planeOf(f.pos.z, ctx);
+  const wayTo = (plane: number): number => Math.abs(planeZ(plane, ctx) - f.pos.z);
+  const plane = wayTo(f.planeTo) === wayTo(nearest) ? f.planeTo : nearest;
+  f.pos.z = planeZ(plane, ctx);
+  // The last tick of the change gave the event already.
+  if (!isPlaneChangeOver(f)) emit(state, events, 'plane_change_ended', { fighter: f.id, plane, reason });
+  f.planeTo = -1;
+}
+
 function leavePlaneChange(state: GameState, f: FighterState, to: 'neutral' | 'guard', events: GameEvent[]): void {
   f.planeTo = -1;
   setStatus(state, f, to, 0, events);
@@ -500,12 +515,8 @@ function takeOff(
   emit(state, events, 'jumped', { fighter: f.id, vx: f.vel.x, kind });
 }
 
-/**
- * After all fighters moved: push boxes of fighters on the ground do not overlap, and every fighter stays inside the room.
- * It also clears the target plane of a fighter that a hit or a grab took out of its plane change: it runs in a hit stop too.
- */
+/** After all fighters moved: push boxes of fighters on the ground do not overlap, and every fighter stays inside the room. */
 export function pushTick(state: GameState, ctx: StepContext, _events: GameEvent[]): void {
-  for (const f of state.fighters) if (f.status !== 'plane') f.planeTo = -1;
   const fighters = state.fighters.filter((f) => f.status !== 'thrown');
   // The walls come first, so a fighter that walked into a wall counts from the wall. `separate` keeps both in the room.
   for (const f of fighters) keepInRoom(f, ctx);

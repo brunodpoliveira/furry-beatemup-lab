@@ -10,7 +10,7 @@ import { emit } from './emit.ts';
 import { bodyScale, hitBox, hurtBox, mulPermille, overlap } from './geometry.ts';
 import { isHeld } from './input.ts';
 import { drainTick, gainMeter, type DrainHit } from './meter.ts';
-import { endAirDash, endFollow, fallTicks, keepInRoom, touchDown } from './movement.ts';
+import { breakPlaneChange, endAirDash, endFollow, fallTicks, keepInRoom, touchDown } from './movement.ts';
 import { currentMove, isActiveFrame } from './moves.ts';
 import { reachHalf } from './planes.ts';
 import { setStatus } from './status.ts';
@@ -150,7 +150,7 @@ function react(
   state: GameState, attacker: FighterState, target: FighterState, hit: HitData, away: number, ctx: StepContext, events: GameEvent[],
 ): void {
   const rules = ctx.content.rules.hit;
-  breakMove(state, target, ctx, events);
+  breakMove(state, target, 'hit', ctx, events);
   target.recoilX = 0;
   if (!target.grounded || hit.launch) {
     if (!target.grounded) target.combo.gravityPermille += rules.gravityStepPermille;
@@ -171,8 +171,9 @@ function react(
   }
 }
 
-/** Ends the move, the dash in the air, the rule of the follow jump and the flight of a target that a hit or a grab touched. */
-function breakMove(state: GameState, target: FighterState, ctx: StepContext, events: GameEvent[]): void {
+/** Ends the plane change, the move, the dash in the air, the rule of the follow jump and the flight of a target that a hit or a grab touched. */
+function breakMove(state: GameState, target: FighterState, by: 'hit' | 'grab', ctx: StepContext, events: GameEvent[]): void {
+  breakPlaneChange(state, target, by, ctx, events);
   endAirDash(state, target, 'hit', events);
   endFollow(target);
   endFlight(state, target, 'hit', ctx, events);
@@ -609,7 +610,7 @@ function connectGrab(
 ): void {
   const { move, grab } = hold;
   emit(state, events, 'grab_connected', { ...grabDetail(attacker, target, hold), holdTicks: grab.holdTicks });
-  breakMove(state, target, ctx, events);
+  breakMove(state, target, 'grab', ctx, events);
   endFollow(attacker);
   target.recoilX = 0;
   if (grab.damage > 0) {
