@@ -27,9 +27,12 @@ function onlyHit(m: Move): Hit {
   return h;
 }
 
-/** A box of the design, in centimetres: the near and the far edge, the low and the high edge, and the half width. */
+/**
+ * A box of the design, in centimetres: the near and the far edge, the low and the high edge, and the half width.
+ * No box here is of a hyper, so only the half width gives the reach.
+ */
 const cm = (x0: number, x1: number, y0: number, y1: number, depth = 30): Hit['box'] =>
-  ({ x: x0 * 100, y: y0 * 100, w: (x1 - x0) * 100, h: (y1 - y0) * 100, depth: depth * 100 });
+  ({ x: x0 * 100, y: y0 * 100, w: (x1 - x0) * 100, h: (y1 - y0) * 100, depth: depth * 100, reach: depth >= 50 ? 1 : 0 });
 
 // id, name, button, startup, active, recovery, damage, advantage on hit, advantage on guard, box, reach down.
 // The order is the chain.

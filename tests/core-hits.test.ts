@@ -200,7 +200,7 @@ describe('a strike', () => {
     // The landing recovery plays frames that are inside the hit window of the data.
     const long = testMove({
       id: 't-long', stance: 'air', input: { motion: 'none', buttons: ['mk'] }, startup: 4, active: 40, recovery: 20, endsOnLanding: true,
-      hits: [testHit({ fromFrame: 5, toFrame: 44, box: { x: 0, y: 0, w: 6000, h: 4000, depth: 3000 } })], cancels: [],
+      hits: [testHit({ fromFrame: 5, toFrame: 44, box: { x: 0, y: 0, w: 6000, h: 4000, depth: 3000, reach: 0 } })], cancels: [],
     });
     const sim = new Sim({ context: withMoves(long) });
     sim.dummy.pos.z = 2500; // Out of the way until the landing.

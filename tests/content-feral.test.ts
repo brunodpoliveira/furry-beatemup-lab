@@ -185,7 +185,7 @@ describe('feral: the GDD tables', () => {
     expect(m).toMatchObject({
       name: 'Bramble frenzy', type: 'rush', group: 'hyper', strength: 'hyper', stance: 'ground',
       startup: 8, freezeTicks: 30, meterCost: 1000,
-      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, grab: { targets: 'both', holdHits: { count: 7, damage: 30 } },
+      input: { motion: 'qcf', buttons: ['lp', 'mp'] }, grab: { reach: 2, targets: 'both', holdHits: { count: 7, damage: 30 } },
     });
     expect(onlyHit(m)).toMatchObject({ damage: 50, grabs: true });
   });

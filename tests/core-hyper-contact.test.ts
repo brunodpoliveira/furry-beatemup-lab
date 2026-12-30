@@ -276,7 +276,7 @@ describe('rule 2: a guard stops a move with endsOnGuard', () => {
   it('a move in the air keeps its fall, and it ends with its landing', () => {
     const sim = new Sim({
       gap: 9000,
-      context: withMove('t-air', { endsOnGuard: true, hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 0, y: -4000, w: 9000, h: 12000, depth: 3000 } })] }),
+      context: withMove('t-air', { endsOnGuard: true, hits: [testHit({ fromFrame: 5, toFrame: 10, box: { x: 0, y: -4000, w: 9000, h: 12000, depth: 3000, reach: 0 } })] }),
     });
     sim.hold(DUMMY, 0, 0, 'guard');
     Object.assign(sim.f, { status: 'air', grounded: false, vel: { x: 300, y: -100, z: 0 } });
@@ -445,7 +445,7 @@ describe('rule 6: the scale of a hyper', () => {
 
   it('the connection of a grab hyper and its hold have one scale', () => {
     const grab = { ...move('k-dive').grab!, holdHits: { count: 3, firstTick: 5, gapTicks: 5, damage: 40 } };
-    const sim = new Sim({ gap: 7000, context: withMove('k-dive', { group: 'hyper', strength: 'hyper', freezeTicks: 30, meterCost: 1000, grab }) });
+    const sim = new Sim({ gap: 7000, context: withMove('k-dive', { group: 'hyper', strength: 'hyper', freezeTicks: 30, meterCost: 1000, grab: { ...grab, reach: 2 } }) });
     // No grab takes a target in hit stun, so the combo is on a target that is free now.
     sim.start('k-dive');
     sim.untilFrame(6);
@@ -474,7 +474,10 @@ describe('rule 6: the scale of a hyper', () => {
 
   it('a special keeps the old scale: its hits go down', () => {
     // With `mk`, no other special of the test style comes first.
-    const change = { group: 'special', strength: 'special', freezeTicks: 0, meterCost: 0, active: 30, input: { motion: 'qcf-qcf', buttons: ['mk'] } } satisfies Partial<Move>;
+    // The box is wide, so its reach is 1 in a special.
+    const flare = move('t-beam').beam!;
+    const beam = { ...flare, box: { ...flare.box, reach: 1 } } satisfies Move['beam'];
+    const change = { beam, group: 'special', strength: 'special', freezeTicks: 0, meterCost: 0, active: 30, input: { motion: 'qcf-qcf', buttons: ['mk'] } } satisfies Partial<Move>;
     const sim = new Sim({ context: withMove('t-beam', change) });
     sim.start('t-beam').finish();
     expect(sim.scales()).toEqual([1000, 1000, 900, 800, 700, 600, 500, 400, 300, 300]);
@@ -550,7 +553,7 @@ describe('the content check', () => {
     expect(problems('t-beam', { hyperKind: 'beam' })).toEqual([]);
     expect(problems('k-beat', { type: 'strike' })).toEqual(['k-beat: hyperKind "beatdown" needs the type "rush", and not "strike"']);
     expect(problems('k-beat', { endsOnGuard: false })).toEqual(['k-beat: hyperKind "beatdown" needs endsOnGuard']);
-    const late = [testHit({ fromFrame: 9, toFrame: 10 }), { ...beat.hits[0]!, fromFrame: 11 }];
+    const late = [testHit({ fromFrame: 9, toFrame: 10, box: beat.hits[0]!.box }), { ...beat.hits[0]!, fromFrame: 11 }];
     expect(problems('k-beat', { hits: late })).toEqual(['k-beat: hyperKind "beatdown" needs a first hit with "grabs"']);
     expect(problems('k-beat', { hits: [...late].reverse() })).toEqual(['k-beat: hyperKind "beatdown" needs a first hit with "grabs"']);
   });

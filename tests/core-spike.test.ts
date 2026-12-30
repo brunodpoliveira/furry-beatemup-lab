@@ -222,7 +222,7 @@ describe('the bounce', () => {
     const probe = new Sim().spike().untilCount('bounced');
     // The jab hits on the tick 4 after its press.
     const press = probe.all('bounced')[0]!.time - 4;
-    const jab = testMoves().map((m) => (m.id === 't-jab' ? { ...m, hits: [testHit({ box: { x: 0, y: 0, w: 9000, h: 3000, depth: 3000 } })] } : m));
+    const jab = testMoves().map((m) => (m.id === 't-jab' ? { ...m, hits: [testHit({ box: { x: 0, y: 0, w: 9000, h: 3000, depth: 3000, reach: 0 } })] } : m));
     const moves = jab.map((m) => (m.id === 't-air-heavy' ? { ...m, hits: m.hits.map((h) => ({ ...h, spike: SPIKE })) } : m));
     const sim = new Sim({ context: testContext({ moves }) }).spike().land();
     sim.until(() => sim.state.tick === press, 'the press');

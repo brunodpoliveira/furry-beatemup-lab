@@ -1,7 +1,7 @@
 // The drivers and the new rules of the hypers: a series, a hold after a hit, a run that a guard stops, a volley, and three
 // hypers in one style. Each test uses test content, because the real content does not use these rules yet.
 import { describe, expect, it } from 'vitest';
-import type { Button, Move } from '../src/content/schema.ts';
+import type { Box, Button, Move } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type GameEvent, type GameState, type StepContext,
@@ -10,7 +10,7 @@ import { comboHypers, comboTicks, fullTicks, hypersThatFit, seriesOf, shortForm,
 import { checkRange, checkTraining, checkTrainingKeys, findScenario, measureMoves, runScenario, type SimResult } from '../src/drivers/index.ts';
 import { STATUS_CAP } from '../src/drivers/keys.ts';
 import { loadContext } from '../tools/content.ts';
-import { contactBundle, contactMoves, hyperBundle, seriesBundle, seriesMoves, testBundle, testMove, testMoves } from './helpers/bundle.ts';
+import { contactBundle, contactMoves, hyperBundle, hyperReach, seriesBundle, seriesMoves, testBundle, testMove, testMoves } from './helpers/bundle.ts';
 
 const START_X = 40000;
 const LP_MP: readonly Button[] = ['lp', 'mp'];
@@ -140,18 +140,18 @@ describe('the lists of the combos', () => {
 
 const real = loadContext();
 const hyper = { group: 'hyper', strength: 'hyper', chainStep: null, cancels: [], freezeTicks: 30, meterCost: 1000 } satisfies Partial<Move>;
-const reachAll = { x: 0, y: 3000, w: 14000, h: 12000, depth: 4000 };
+const reachAll: Box = { x: 0, y: 3000, w: 14000, h: 12000, depth: 4000, reach: 0 };
 
 const pairInput = (buttons: readonly Button[]): Partial<Move> => ({ input: { motion: 'qcf', buttons: [...buttons] } });
 
 /** The moves of a series with a new input for each part. */
 const seriesWith = (head: string, buttons: readonly Button[]): Move[] => {
-  const all = seriesMoves().map((m) => ({ ...m, hits: m.hits.map((h) => ({ ...h, box: reachAll })) }));
+  const all = seriesMoves().map((m) => hyperReach({ ...m, hits: m.hits.map((h) => ({ ...h, box: reachAll })) }));
   return seriesOf(find(all, head), all).map((m) => ({ ...m, ...pairInput(buttons) }));
 };
-const contactWith = (id: string, buttons: readonly Button[]): Move => ({ ...find(contactMoves(), id), ...hyper, ...pairInput(buttons) });
+const contactWith = (id: string, buttons: readonly Button[]): Move => hyperReach({ ...find(contactMoves(), id), ...hyper, ...pairInput(buttons) });
 const beam = (buttons: readonly Button[]): Move => ({ ...find(testMoves(), 't-beam'), ...pairInput(buttons) });
-const volley = (buttons: readonly Button[]): Move => ({ ...find(seriesMoves(), 's-volley'), ...hyper, ...pairInput(buttons) });
+const volley = (buttons: readonly Button[]): Move => hyperReach({ ...find(seriesMoves(), 's-volley'), ...hyper, ...pairInput(buttons) });
 
 /** The real style of the fox with other hypers. */
 function withHypers(hypers: readonly Move[], change: (m: Move) => Move = (m) => m): StepContext {

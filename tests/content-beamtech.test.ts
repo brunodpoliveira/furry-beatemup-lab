@@ -188,7 +188,7 @@ describe('beamtech: the tables of the design', () => {
     expect(m).toMatchObject({
       name: 'Prism flood', type: 'beam', group: 'hyper', strength: 'hyper', stance: 'ground', startup: 10, active: 60, recovery: 36,
       freezeTicks: 30, meterCost: 1000, hyperKind: 'beam', input: { motion: 'qcf', buttons: ['lp', 'mp'] }, safe: [],
-      beam: { box: { x: 4000, y: 5000, w: 80000, h: 12000, depth: 9000 }, hitEveryTicks: 3, hit: { damage: 15 } },
+      beam: { box: { x: 4000, y: 5000, w: 80000, h: 12000, depth: 9000, reach: 2 }, hitEveryTicks: 3, hit: { damage: 15 } },
     });
   });
 });

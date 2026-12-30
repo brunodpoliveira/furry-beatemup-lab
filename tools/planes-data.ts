@@ -6,12 +6,13 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import ts from 'typescript';
 import { CONTENT_DIR } from './content.ts';
 
 export interface ModeResult {
   /** The new text of the file. With no change, it is the old text. */
   readonly text: string;
-  /** What the mode changes in this file: a word for each kind of change, and its number. */
+  /** What the mode changes in this file, or finds there: a word for each kind, and its number. */
   readonly counts: Readonly<Record<string, number>>;
 }
 
@@ -21,7 +22,7 @@ export interface ModeSource {
   readonly bodyScalePermille: Readonly<Record<string, number>>;
 }
 
-/** One mode: the text of one content file goes in, and the changed text comes out. */
+/** One mode: the text of one file goes in, and the changed text comes out. */
 export type Mode = (text: string, source: ModeSource) => ModeResult;
 
 /** The speed of the old walk in depth. The mode `walk` removes it. */
@@ -61,7 +62,131 @@ export function crouch(text: string, { file, bodyScalePermille }: ModeSource): M
   }));
 }
 
-export const MODES: Readonly<Record<string, Mode>> = { walk, crouch };
+/** The field of a box of a move, and of a grab: how many planes it touches past its own plane. */
+const REACH_KEY = 'reach';
+/** The reach of each box and of the grab of a hyper: each plane (docs/RULINGS.md, round 24). */
+const HYPER_REACH = 2;
+/** The least depth of a wide box, which has the reach 1. PROPOSED. */
+const WIDE_DEPTH_TMM = 5000;
+/** A box of a move has these keys and a depth. A body box has no x and no y. */
+const BOX_KEYS = ['x', 'y', 'w', 'h'];
+
+/** The reach of a box of a move. */
+export function reachOf(group: string | undefined, depth: number): number {
+  if (group === 'hyper') return HYPER_REACH;
+  return depth >= WIDE_DEPTH_TMM ? 1 : 0;
+}
+
+/**
+ * Gives each box of a move its reach, after its depth, and gives the grab of each hyper the reach 2. The counts have each box and
+ * each grab of a hyper, and the values that are new or different. In a test file, the mode skips a box and a grab that the code
+ * builds: with a spread, or with a depth that is not a plain number.
+ */
+export function reach(text: string, { file }: Pick<ModeSource, 'file'>): ModeResult {
+  const isJson = file.endsWith('.json');
+  const source: ts.SourceFile = isJson ? ts.parseJsonText(file, text) : ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const counts: Record<string, number> = { 'reach 0': 0, 'reach 1': 0, 'reach 2': 0, 'grab reach 2': 0, 'new or different': 0 };
+  const edits: { readonly from: number; readonly to: number; readonly written: string }[] = [];
+  const add = (count: string): void => {
+    counts[count] = (counts[count] ?? 0) + 1;
+  };
+
+  /** Writes the reach: over the old value, or after the member `anchor`, or as the first member. */
+  const put = (object: ts.ObjectLiteralExpression, anchor: string, value: number): void => {
+    const old = memberOf(object, REACH_KEY);
+    if (old && ts.isNumericLiteral(old) && Number(old.text) === value) return;
+    add('new or different');
+    const member = `${isJson ? `"${REACH_KEY}"` : REACH_KEY}: ${value}`;
+    const after = memberOf(object, anchor)?.end;
+    const first = object.properties[0]?.getStart(source) ?? object.end - 1;
+    if (old) edits.push({ from: old.getStart(source), to: old.end, written: String(value) });
+    else if (after !== undefined) edits.push({ from: after, to: after, written: `, ${member}` });
+    else edits.push({ from: first, to: first, written: `${member}, ` });
+  };
+
+  /** `around` is the group of the nearest object around the node that names one. */
+  const visit = (node: ts.Node, around: string | undefined, parent?: ts.Node): void => {
+    let group = around;
+    if (ts.isObjectLiteralExpression(node)) {
+      group = groupOf(node) ?? around;
+      const isPlain = !node.properties.some(ts.isSpreadAssignment);
+      const depth = memberOf(node, 'depth');
+      if (isPlain && depth && ts.isNumericLiteral(depth) && BOX_KEYS.every((key) => memberOf(node, key))) {
+        const value = reachOf(group, Number(depth.text));
+        add(`reach ${value}`);
+        put(node, 'depth', value);
+      }
+      if (isPlain && group === 'hyper' && parent && ts.isPropertyAssignment(parent) && nameOf(parent) === 'grab') {
+        add('grab reach 2');
+        put(node, 'depthTmm', HYPER_REACH);
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, group, node));
+  };
+  visit(source, undefined);
+
+  // From the end to the start, so each place stays true.
+  const after = edits.sort((a, b) => b.from - a.from).reduce((now, { from, to, written }) => now.slice(0, from) + written + now.slice(to), text);
+  if (isJson && !isDeepStrictEqual(JSON.parse(after), withReach(JSON.parse(text)))) {
+    throw new Error(`the edit of the text does not write exactly the key "${REACH_KEY}" of each box and of the grab of each hyper`);
+  }
+  return { text: after, counts };
+}
+
+/** The same rule on parsed data. It proves the edit of a JSON text. */
+function withReach(value: unknown, around?: string): unknown {
+  if (Array.isArray(value)) return value.map((entry) => withReach(entry, around));
+  if (typeof value !== 'object' || value === null) return value;
+  const group = 'group' in value && typeof value.group === 'string' ? value.group : around;
+  const copy: JsonObject = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, withReach(child, group)]));
+  if (typeof copy.depth === 'number' && BOX_KEYS.every((key) => key in copy)) copy[REACH_KEY] = reachOf(group, copy.depth);
+  if (group === 'hyper' && typeof copy.grab === 'object' && copy.grab !== null) copy.grab = { ...copy.grab, [REACH_KEY]: HYPER_REACH };
+  return copy;
+}
+
+function nameOf({ name }: ts.PropertyAssignment): string | undefined {
+  return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined;
+}
+
+/** The value of a member of an object literal. */
+function memberOf(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
+  return object.properties.filter(ts.isPropertyAssignment).find((member) => nameOf(member) === name)?.initializer;
+}
+
+/** The `group` of an object literal. A spread of a constant of the same file gives the group of the constant. The last one wins. */
+function groupOf(object: ts.ObjectLiteralExpression): string | undefined {
+  let group: string | undefined;
+  for (const member of object.properties) {
+    if (ts.isPropertyAssignment(member) && nameOf(member) === 'group') {
+      group = ts.isStringLiteral(member.initializer) ? member.initializer.text : undefined;
+    } else if (ts.isSpreadAssignment(member) && ts.isIdentifier(member.expression)) {
+      const spread = constantOf(member.expression);
+      group = (spread && groupOf(spread)) ?? group;
+    }
+  }
+  return group;
+}
+
+/** The object literal of the nearest constant with this name, in the blocks around the name. */
+function constantOf(name: ts.Identifier): ts.ObjectLiteralExpression | undefined {
+  for (let scope: ts.Node | undefined = name.parent; scope; scope = scope.parent) {
+    if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+    const found = scope.statements.filter(ts.isVariableStatement).flatMap((statement) => [...statement.declarationList.declarations])
+      .find((declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name.text);
+    if (!found) continue;
+    let value = found.initializer;
+    while (value && (ts.isAsExpression(value) || ts.isSatisfiesExpression(value))) value = value.expression;
+    return value && ts.isObjectLiteralExpression(value) ? value : undefined;
+  }
+  return undefined;
+}
+
+export const MODES: Readonly<Record<string, Mode>> = { walk, crouch, reach };
+
+/** The modes that also change the test helper and the test files. */
+const MODES_WITH_TESTS: ReadonlySet<string> = new Set(['reach']);
+const TESTS_DIR = 'tests';
+const TEST_HELPER = join('helpers', 'bundle.ts');
 
 type JsonObject = Record<string, unknown>;
 
@@ -136,20 +261,26 @@ function deleteKey(value: unknown, key: string): number {
   return Object.values(value).reduce<number>((sum, child) => sum + deleteKey(child, key), removed);
 }
 
-/** Runs a mode on each content file. With `write`, it changes the files after each of them passed. Returns the lines to print. */
-export function runMode(name: string, write: boolean, dir = CONTENT_DIR): string[] {
+/**
+ * Runs a mode on each content file, and a mode of `MODES_WITH_TESTS` also on the test files. With `write`, it changes the files
+ * after each of them passed. Returns the lines to print. A test file with only zeros gets no line.
+ */
+export function runMode(name: string, write: boolean, dir = CONTENT_DIR, testsDir = TESTS_DIR): string[] {
   const mode = Object.hasOwn(MODES, name) ? MODES[name] : undefined;
   if (!mode) throw new Error(`unknown mode "${name}". Known: ${Object.keys(MODES).join(', ')}`);
-  const texts = readdirSync(dir).filter((file) => file.endsWith('.json')).sort().map((file) => {
-    const path = join(dir, file);
-    return { file, path, before: readFileSync(path, 'utf8') };
-  });
+  const paths = readdirSync(dir).filter((file) => file.endsWith('.json')).sort().map((file) => ({ file, path: join(dir, file) }));
+  if (MODES_WITH_TESTS.has(name)) {
+    const tests = readdirSync(testsDir).filter((file) => file.endsWith('.test.ts')).sort();
+    paths.push(...[TEST_HELPER, ...tests].map((file) => ({ file, path: join(testsDir, file) })));
+  }
+  const texts = paths.map(({ file, path }) => ({ file, path, before: readFileSync(path, 'utf8') }));
   const rules = JSON.parse(texts.find(({ file }) => file === 'rules.json')?.before ?? '{}') as Partial<ModeSource>;
   const files = texts.map((f) => ({ ...f, ...mode(f.before, { file: f.file, bodyScalePermille: rules.bodyScalePermille ?? {} }) }));
   const changed = files.filter((f) => f.text !== f.before);
   if (write) for (const { path, text } of changed) writeFileSync(path, text);
+  const shown = files.filter(({ file, counts }) => file.endsWith('.json') || Object.values(counts).some((count) => count > 0));
   return [
-    ...files.map(({ file, counts }) => `${file}: ${Object.entries(counts).map(([what, count]) => `${what} ${count}`).join(', ')}`),
+    ...shown.map(({ file, counts }) => `${file}: ${Object.entries(counts).map(([what, count]) => `${what} ${count}`).join(', ')}`),
     `${name}: ${changed.length} of ${files.length} files ${write ? 'changed' : 'to change'}`,
   ];
 }
