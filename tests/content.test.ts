@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checkContent } from '../src/content/check.ts';
-import { BoxSchema, GrabSchema, HYPER_KINDS, PLANE_BUTTONS, type Box, type ContentBundle, type FighterDef, type Move } from '../src/content/schema.ts';
+import { checkContent, levelHits } from '../src/content/check.ts';
+import {
+  BoxSchema, GrabSchema, HIT_LEVELS, HitSchema, HYPER_KINDS, MoveSchema, PLANE_BUTTONS,
+  type Box, type ContentBundle, type FighterDef, type HitLevel, type Move,
+} from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { CONTENT_DIR, loadAndCheckContent, loadContext as loadChecked } from '../tools/content.ts';
-import { runMode } from '../tools/planes-data.ts';
+import { levelOf, runMode } from '../tools/planes-data.ts';
 import {
   buffMoves, circleMoves, contactMoves, hyperMoves, hyperReach, leechMoves, lentMoves, mobileMoves, planMoves, rosterMoves, seriesMoves,
   testBundle, testFighter, testHit, testMove, testMoves, testRules,
@@ -15,7 +18,7 @@ function problemsOf(overrides: Partial<ContentBundle>): string[] {
 }
 
 /** The test moves, with one of them changed. */
-function withMove(id: string, change: Parameters<typeof testMove>[0]): ContentBundle['moves'] {
+function withMove(id: string, change: Partial<Move>):ContentBundle['moves'] {
   return testMoves().map((m) => (m.id === id ? { ...m, ...change } : m));
 }
 
@@ -165,6 +168,91 @@ describe('content check', () => {
       const lines = runMode(mode, false, CONTENT_DIR, 'tests', true);
       expect(lines.at(-1)).toMatch(new RegExp(`^${mode}: 0 of \\d+ files to change$`));
       expect(lines.some((line) => line.startsWith('moves.json: '))).toBe(true);
+    });
+  });
+
+  describe('the level of a hit', () => {
+    /** Each level that a designer set by hand against the rule of the data script, with the move and the place of the hit as its key. */
+    const BY_HAND: Readonly<Record<string, HitLevel>> = {};
+    const moveOf = (id: string): Move => testMoves().find((m) => m.id === id)!;
+    /** The problems of a jab with one hit window for each pair of a level and a box. */
+    const withHits = (...hits: (readonly [HitLevel, { y: number; h: number }])[]): string[] =>
+      problemsOf({ moves: withMove('t-jab', { hits: hits.map(([level, edges]) => testHit({ level, box: { ...testHit().box, ...edges } })) }) });
+    const tooDeep = (where: string, edge: number): string => `${where}: the level "high" needs a low edge of 5000 or more, and the box has ${edge}`;
+    const tooTall = (where: string, edge: number): string => `${where}: the level "low" needs a top edge of 10000 or less, and the box has ${edge}`;
+
+    it('has the value of the five rules in each move of the content, or the value that a designer set by hand', () => {
+      const all = (loadAndCheckContent().bundle?.moves ?? []).flatMap((m) => levelHits(m).map((found) => ({ m, found, key: `${m.id} ${found.where}` })));
+      for (const { m, found, key } of all) expect(found.hit.level, key).toBe(BY_HAND[key] ?? levelOf(m, found));
+      expect(new Set(all.map(({ found }) => found.hit.level))).toEqual(new Set(HIT_LEVELS));
+      expect(new Set(all.map(({ found }) => found.kind))).toEqual(new Set(['window', 'projectile', 'beam']));
+      const keys = all.map(({ key }) => key);
+      expect(Object.keys(BY_HAND).filter((key) => !keys.includes(key))).toEqual([]);
+    });
+
+    it('stays the same when the data script runs again', () => {
+      const lines = runMode('level', false);
+      expect(lines.at(-1)).toMatch(/^level: 0 of \d+ files to change$/);
+      expect(lines.find((line) => line.startsWith('moves.json: '))).toMatch(new RegExp(`set by hand ${Object.keys(BY_HAND).length}$`));
+    });
+
+    it('must be in the data of a hit window, a projectile and a beam, and it is one of the four words', () => {
+      const { level: _window, ...hit } = testHit();
+      const [shot, ray] = [moveOf('t-shot').projectile!, moveOf('t-beam').beam!];
+      const { level: _shot, ...shotHit } = shot.hit;
+      const { level: _ray, ...rayHit } = ray.hit;
+      for (const level of [...HIT_LEVELS, 'top', null, undefined]) {
+        const field = level === undefined ? {} : { level };
+        const isRight = HIT_LEVELS.some((known) => known === level);
+        expect(HitSchema.safeParse({ ...hit, ...field }).success, `a window with ${level}`).toBe(isRight);
+        expect(MoveSchema.safeParse({ ...moveOf('t-shot'), projectile: { ...shot, hit: { ...shotHit, ...field } } }).success, `a projectile with ${level}`).toBe(isRight);
+        expect(MoveSchema.safeParse({ ...moveOf('t-beam'), beam: { ...ray, hit: { ...rayHit, ...field } } }).success, `a beam with ${level}`).toBe(isRight);
+      }
+    });
+
+    it('is mid in a test move whose hit has none, and stays as the test sets it', () => {
+      for (const id of ['t-jab', 't-air', 't-shot', 't-beam']) expect(levelHits(moveOf(id)).map(({ hit }) => hit.level), id).toEqual(['mid']);
+      const { level: _level, ...hit } = testHit();
+      expect(testMove({ hits: [hit, testHit({ level: 'low' })] }).hits.map((h) => h.level)).toEqual(['mid', 'low']);
+    });
+
+    it('is not high with a low edge under 5000, and not low with a top edge above 10000', () => {
+      expect(withHits(['high', { y: 5000, h: 1000 }], ['low', { y: 5000, h: 5000 }])).toEqual([]);
+      expect(withHits(['mid', { y: 0, h: 1000 }], ['high', { y: 4999, h: 9000 }])).toEqual([`moves.json: t-jab: ${tooDeep('hits[1]', 4999)}`]);
+      expect(withHits(['low', { y: 5000, h: 5001 }])).toEqual([`moves.json: t-jab: ${tooTall('hits[0]', 10001)}`]);
+      for (const level of ['mid', 'over'] as const) expect(withHits([level, { y: 0, h: 20000 }])).toEqual([]);
+    });
+
+    it('is checked for a projectile at its start, and for a beam', () => {
+      // The box of the shot is from -1500 to 1500, around the start point.
+      const shot = (level: HitLevel, y: number): string[] => {
+        const { projectile } = moveOf('t-shot');
+        return problemsOf({ moves: withMove('t-shot', { projectile: { ...projectile!, offset: { x: 6000, y }, hit: { ...projectile!.hit, level } } }) });
+      };
+      expect([...shot('high', 6500), ...shot('low', 8500)]).toEqual([]);
+      expect(shot('high', 6499)).toEqual([`moves.json: t-shot: ${tooDeep('projectile.hit', 4999)}`]);
+      expect(shot('low', 8501)).toEqual([`moves.json: t-shot: ${tooTall('projectile.hit', 10001)}`]);
+      // The box of the beam is from 8000 to 13000.
+      const { beam } = moveOf('t-beam');
+      const ray = (level: HitLevel): string[] => problemsOf({ moves: withMove('t-beam', { beam: { ...beam!, hit: { ...beam!.hit, level } } }) });
+      expect(ray('high')).toEqual([]);
+      expect(ray('low')).toEqual([`moves.json: t-beam: ${tooTall('beam.hit', 13000)}`]);
+    });
+
+    it('is not high in an air move', () => {
+      const air = (level: HitLevel): string[] =>
+        problemsOf({ moves: withMove('t-air', { hits: [testHit({ level, box: { ...testHit().box, y: 12000 } })] }) });
+      expect(air('high')).toEqual(['moves.json: t-air: hits[0]: a hit of an air move does not have the level "high"']);
+      for (const level of ['mid', 'over'] as const) expect(air(level)).toEqual([]);
+    });
+
+    it('is not low in one hit and over in another hit of the same move', () => {
+      const [low, tall] = [{ y: 0, h: 4000 }, { y: 6000, h: 6000 }];
+      expect(withHits(['low', low], ['mid', tall], ['over', tall])).toEqual([
+        'moves.json: t-jab: a move does not have a "low" hit and an "over" hit together: the target would need two guards',
+      ]);
+      expect(withHits(['low', low], ['mid', tall], ['high', tall])).toEqual([]);
+      expect(withHits(['over', tall], ['mid', tall], ['high', tall])).toEqual([]);
     });
   });
 

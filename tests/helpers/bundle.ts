@@ -2,7 +2,7 @@
 // Core tests use it so they do not break when the content agent changes the real data.
 // Lead-owned. A task that needs a different move makes it in its own test with `testMove`.
 
-import type { Box, ContentBundle, FighterDef, Hit, Move, Rules } from '../../src/content/schema.ts';
+import type { Box, ContentBundle, FighterDef, Hit, HitLevel, Move, Rules } from '../../src/content/schema.ts';
 import { makeContext, type StepContext } from '../../src/core/index.ts';
 
 export function testRules(): Rules {
@@ -37,10 +37,24 @@ export function testRules(): Rules {
 
 export function testHit(overrides: Partial<Hit> = {}): Hit {
   return {
-    fromFrame: 5, toFrame: 7, box: { x: 2000, y: 9000, w: 7000, h: 3000, reach: 0 },
+    fromFrame: 5, toFrame: 7, box: { x: 2000, y: 9000, w: 7000, h: 3000, reach: 0 }, level: 'mid',
     damage: 30, hitStun: 14, blockStun: 10, push: 150, launch: null, knockdown: false,
     ...overrides,
   };
+}
+
+type LevelOptional<H extends { level: HitLevel }> = Omit<H, 'level'> & Partial<Pick<H, 'level'>>;
+type WithBuiltHit<T extends { hit: { level: HitLevel } }> = Omit<T, 'hit'> & { hit: LevelOptional<T['hit']> };
+
+/** The values of a move that a test sets. A hit can have no level, and then `testMove` gives it `mid`. */
+export type TestMoveValues = Partial<Omit<Move, 'hits' | 'projectile' | 'beam'>> & {
+  hits?: LevelOptional<Hit>[];
+  projectile?: WithBuiltHit<NonNullable<Move['projectile']>> | null;
+  beam?: WithBuiltHit<NonNullable<Move['beam']>> | null;
+};
+
+function withLevel<H extends { level?: HitLevel }>(hit: H): H & { level: HitLevel } {
+  return { ...hit, level: hit.level ?? 'mid' };
 }
 
 /**
@@ -60,20 +74,23 @@ export function hyperReach(m: Move): Move {
 }
 
 /** A light punch: startup 4, active 3 (frames 5 to 7), recovery 7. Change what the test needs. */
-export function testMove(overrides: Partial<Move> = {}): Move {
+export function testMove({ hits = [testHit()], projectile = null, beam = null, ...overrides }: TestMoveValues = {}): Move {
   return hyperReach({
     id: 't-jab', name: 'Test jab', type: 'strike', group: 'normal', strength: 'light', stance: 'ground',
     input: { motion: 'none', buttons: ['lp'] }, chainStep: 1,
     startup: 4, active: 3, recovery: 7, endsOnLanding: false, freezeTicks: 0, meterCost: 0,
-    hits: [testHit()], selfMotion: [], safe: [],
+    selfMotion: [], safe: [],
     cancels: [
       { into: 'chain', on: ['hit', 'guard'], fromFrame: 5, toFrame: 14 },
       { into: 'command', on: ['hit', 'guard'], fromFrame: 5, toFrame: 14 },
       { into: 'special', on: ['hit', 'guard'], fromFrame: 5, toFrame: 14 },
       { into: 'hyper', on: ['hit', 'guard'], fromFrame: 5, toFrame: 14 },
     ],
-    projectile: null, beam: null, grab: null,
+    grab: null,
     ...overrides,
+    hits: hits.map(withLevel),
+    projectile: projectile && { ...projectile, hit: withLevel(projectile.hit) },
+    beam: beam && { ...beam, hit: withLevel(beam.hit) },
   });
 }
 
@@ -335,7 +352,7 @@ export function mobileMoves(): Move[] {
   const step = { ...special, type: 'self', startup: 8, active: 1, recovery: 10, safe: [{ fromFrame: 5, toFrame: 11, against: 'all' }] } satisfies Partial<Move>;
   const airNormal = { stance: 'air', strength: 'medium', startup: 4, active: 6, recovery: 5, endsOnLanding: true, airRecovery: 8 } as const;
   const airBox: Box = { x: 1000, y: 2000, w: 6000, h: 5000, reach: 0 };
-  const shotHit: NonNullable<Move['projectile']>['hit'] = {
+  const shotHit: NonNullable<TestMoveValues['projectile']>['hit'] = {
     box: { x: -1000, y: -1000, w: 2000, h: 2000, reach: 0 }, damage: 30, hitStun: 14, blockStun: 10, push: 160, launch: null, knockdown: false,
   };
   return [

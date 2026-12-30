@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BoxSchema, FighterMovementSchema, FighterSchema, GrabSchema, MovementSchema, RulesSchema } from '../src/content/schema.ts';
-import { crouch, crouchHeight, DEPTH_WALK_KEY as KEY, drop, reach, reachOf, runMode, walk } from '../tools/planes-data.ts';
+import { crouch, crouchHeight, DEPTH_WALK_KEY as KEY, drop, level, levelOf, reach, reachOf, runMode, walk } from '../tools/planes-data.ts';
 import { testFighter, testHit, testMoves, testRules } from './helpers/bundle.ts';
 
 describe('the mode walk', () => {
@@ -179,6 +179,68 @@ const g = '{ x: 1, y: 2, w: 3, h: 4, depth: 5 }'; // { x: 1, y: 2, w: 3, h: 4, d
   });
 });
 
+describe('the mode level', () => {
+  const change = (text: string, all = false): ReturnType<typeof level> => level(text, { file: 'moves.json', all });
+  const NONE = { high: 0, mid: 0, low: 0, over: 0, 'new or different': 0, 'set by hand': 0 };
+
+  it.each([
+    ['a window of an air move', 'air', 'window', 0, 3000, 'over'],
+    ['a high window of an air move', 'air', 'window', 12000, 14000, 'over'],
+    ['a projectile of an air move', 'air', 'projectile', 12000, 14000, 'mid'],
+    ['a low beam of an air move', 'air', 'beam', 0, 3000, 'mid'],
+    ['a low edge at the limit', 'ground', 'window', 10000, 13000, 'high'],
+    ['a low edge under the limit', 'ground', 'window', 9999, 13000, 'mid'],
+    ['a high projectile', 'ground', 'projectile', 10000, 10001, 'high'],
+    ['a top edge at the limit', 'ground', 'window', 0, 6000, 'low'],
+    ['a top edge above the limit', 'ground', 'window', 0, 6001, 'mid'],
+    ['a low beam', 'ground', 'beam', 0, 6000, 'low'],
+  ] as const)('gives %s its level', (_name, stance, kind, lowEdge, topEdge, value) => {
+    expect(levelOf({ stance, selfMotion: [] }, { kind, lowEdge, topEdge })).toBe(value);
+  });
+
+  it('gives no hit of a move that goes up the level low, and reads no motion for the other levels', () => {
+    const levels = (...speeds: number[]): string[] => {
+      const selfMotion = speeds.map((vy) => ({ fromFrame: 1, toFrame: 2, vx: 500, vy }));
+      return [0, 7000, 10000].map((lowEdge) => levelOf({ stance: 'ground', selfMotion }, { kind: 'window', lowEdge, topEdge: lowEdge + 3000 }));
+    };
+    expect(levels(0, -300)).toEqual(['low', 'mid', 'high']);
+    expect(levels(0, 1)).toEqual(['mid', 'mid', 'high']);
+  });
+
+  /** Three moves, with a text for the level of each hit. The beam has no box in its hit, so the field comes first there. */
+  const text = (v: readonly string[]): string => `[
+  { "stance": "ground", "selfMotion": [], "hits": [
+    { "box": { "x": 1, "y": 0, "w": 3, "h": 6000 }${v[0]}, "damage": 1 }, {"box":{"x":1,"y":-5,"w":3,"h":9000}${v[1]}}
+  ], "projectile": null, "beam": null, "grab": { "damage": 5 } },\r
+  { "stance": "ground", "selfMotion": [], "hits": [], "beam": null,
+    "projectile": { "hit": { "damage": 1, "box": { "x": 1, "y": -500, "w": 3, "h": 9 }${v[2]} }, "offset": { "x": 1, "y": 10500 } } },
+  { "stance": "ground", "selfMotion": [], "hits": [], "projectile": null, "beam": { "box": { "x": 1, "y": 8000, "w": 3, "h": 5000 }, "hit": { ${v[3]}"damage": 1 } } },
+  { "stance": "air", "selfMotion": [], "hits": [{ "box": { "x": 1, "y": 1, "w": 3, "h": 4 }${v[4]} }], "projectile": null, "beam": null }
+]
+`;
+  const after = text([', "level": "low"', ', "level": "mid"', ', "level": "high"', '"level": "mid", ', ', "level": "over"']);
+
+  it('writes the field for a hit window, a projectile and a beam, and keeps the other text', () => {
+    const counts = { ...NONE, high: 1, mid: 2, low: 1, over: 1 };
+    expect(change(text(['', '', '', '', '']))).toEqual({ text: after, counts: { ...counts, 'new or different': 5 } });
+    for (const all of [false, true]) expect(change(after, all)).toEqual({ text: after, counts });
+  });
+
+  it('keeps a value that a designer set by hand, and writes over it only with all', () => {
+    const byHand = (last: string): string => text([', "level": "low"', ', "level": "over"', ', "level": "high"', '"level": "mid", ', last]);
+    expect(change(byHand(''))).toEqual({
+      text: byHand(', "level": "over"'), counts: { high: 1, mid: 1, low: 1, over: 2, 'new or different': 1, 'set by hand': 1 },
+    });
+    expect(change(byHand(''), true)).toEqual({ text: after, counts: { high: 1, mid: 2, low: 1, over: 1, 'new or different': 2, 'set by hand': 0 } });
+  });
+
+  it('changes no other file, and stops at a value that it cannot change', () => {
+    expect(level(after, { file: 'styles.json', all: true })).toEqual({ text: after, counts: NONE });
+    const double = text([', "level": "mid", "level": "high"', '', '', '', '']);
+    expect(() => change(double, true)).toThrow(/does not write exactly the key "level" of each hit/);
+  });
+});
+
 describe('a run of the script', () => {
   const before = `[\n  { "a": 1, "${KEY}": 5 },\n  { "${KEY}": 6, "b": 2 }\n]\n`;
   let dir = '';
@@ -222,6 +284,15 @@ describe('a run of the script', () => {
     for (const file of ['helpers/bundle.ts', 'a.test.ts']) expect(read(`tests/${file}`)).toBe(box(', reach: 1', ''));
     expect(read('tests/helpers/other.ts')).toBe(box());
     expect(runMode('drop', true, dir, tests).at(-1)).toBe('drop: 0 of 5 files changed');
+  });
+
+  it('gives `all` to the mode level', () => {
+    const hit = (value: string): string => `[{ "stance": "air", "selfMotion": [], "hits": [{ "box": { "y": 1, "h": 2 }, "level": "${value}" }] }]\n`;
+    writeFileSync(join(dir, 'moves.json'), hit('mid'));
+    expect(runMode('level', true, dir).at(-1)).toBe('level: 0 of 3 files changed');
+    expect(read('moves.json')).toBe(hit('mid'));
+    expect(runMode('level', true, dir, 'tests', false, true).at(-1)).toBe('level: 1 of 3 files changed');
+    expect(read('moves.json')).toBe(hit('over'));
   });
 
   it('changes no file when one file fails', () => {

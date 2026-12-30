@@ -1,5 +1,6 @@
 // Changes the content data for the three planes, by one rule for each mode. No other way changes these values.
 // `pnpm exec tsx tools/planes-data.ts <mode>` prints the counts. `--write` also changes the files. A second run changes nothing.
+// The mode `level` keeps each value that is there. With `--all`, it writes each one again.
 // A mode edits the text of a file, so the order of the keys, the indent and the line ends stay.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -7,6 +8,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
+import { levelHits, type LevelHit } from '../src/content/check.ts';
+import type { HitLevel, Move } from '../src/content/schema.ts';
 import { CONTENT_DIR } from './content.ts';
 
 export interface ModeResult {
@@ -20,6 +23,8 @@ export interface ModeResult {
 export interface ModeSource {
   readonly file: string;
   readonly bodyScalePermille: Readonly<Record<string, number>>;
+  /** Only the mode `level` reads it. True: it also writes over a value that is there. Default: false. */
+  readonly all?: boolean;
 }
 
 /** One mode: the text of one file goes in, and the changed text comes out. */
@@ -91,17 +96,11 @@ export function reach(text: string, { file }: Pick<ModeSource, 'file'>): ModeRes
     counts[count] = (counts[count] ?? 0) + 1;
   };
 
-  /** Writes the reach: over the old value, or after the member `anchor`, or as the first member. */
   const put = (object: ts.ObjectLiteralExpression, anchor: string, value: number): void => {
-    const old = memberOf(object, REACH_KEY);
-    if (old && ts.isNumericLiteral(old) && Number(old.text) === value) return;
+    const edit = putMember(object, REACH_KEY, String(value), anchor, source);
+    if (!edit) return;
     add('new or different');
-    const member = `${isJson ? `"${REACH_KEY}"` : REACH_KEY}: ${value}`;
-    const after = memberOf(object, anchor)?.end;
-    const first = object.properties[0]?.getStart(source) ?? object.end - 1;
-    if (old) edits.push({ from: old.getStart(source), to: old.end, written: String(value) });
-    else if (after !== undefined) edits.push({ from: after, to: after, written: `, ${member}` });
-    else edits.push({ from: first, to: first, written: `${member}, ` });
+    edits.push(edit);
   };
 
   /** `around` is the group of the nearest object around the node that names one. */
@@ -198,11 +197,88 @@ function withoutDepth(value: unknown, name?: string): unknown {
   return Object.fromEntries(Object.entries(value).filter(([key]) => key !== found?.key).map(([key, child]) => [key, withoutDepth(child, key)]));
 }
 
+/** The field of a hit: what it asks of a guard. */
+const LEVEL_KEY = 'level';
+/** A hit with its low edge here or higher is high. PROPOSED. */
+const HIGH_EDGE_TMM = 10000;
+/** A hit with its top edge here or lower is low. PROPOSED. */
+const LOW_EDGE_TMM = 6000;
+
+/**
+ * The level of a hit, by the first rule that fits. A hit window of an air move is `over`, and a projectile or a beam of one is
+ * `mid`. On the ground, a hit is `high` or `low` by its edges. A move that goes up comes down on its target, so it is not `low`.
+ */
+export function levelOf({ stance, selfMotion }: Pick<Move, 'stance' | 'selfMotion'>, { kind, lowEdge, topEdge }: Omit<LevelHit, 'hit' | 'where'>): HitLevel {
+  if (stance === 'air') return kind === 'window' ? 'over' : 'mid';
+  if (lowEdge >= HIGH_EDGE_TMM) return 'high';
+  if (topEdge <= LOW_EDGE_TMM && !selfMotion.some(({ vy }) => vy > 0)) return 'low';
+  return 'mid';
+}
+
+/**
+ * Gives each hit with no level its level. With `all`, it writes each hit again, also one that a designer set by hand. The counts
+ * have the levels after the run, the values that are new or different, and the values that stay against the rule.
+ */
+export function level(text: string, { file, all = false }: Pick<ModeSource, 'file' | 'all'>): ModeResult {
+  const counts: Record<HitLevel | 'new or different' | 'set by hand', number> = { high: 0, mid: 0, low: 0, over: 0, 'new or different': 0, 'set by hand': 0 };
+  if (file !== 'moves.json') return { text, counts };
+  const source = parse(text, file);
+  const [root] = source.statements;
+  const objects = root && ts.isExpressionStatement(root) ? itemsOf(root.expression) : [];
+  const moves = JSON.parse(text) as Move[];
+  const edits: Edit[] = [];
+  for (const [i, move] of moves.entries()) {
+    const literals = hitLiterals(objects[i]);
+    for (const [n, found] of levelHits(move).entries()) {
+      const hit: { level?: HitLevel } = found.hit;
+      const rule = levelOf(move, found);
+      const value = all ? rule : (hit.level ?? rule);
+      counts[value] += 1;
+      if (value !== rule) counts['set by hand'] += 1;
+      hit.level = value;
+      const literal = literals[n];
+      const edit = literal && putMember(literal, LEVEL_KEY, JSON.stringify(value), 'box', source);
+      if (!edit) continue;
+      counts['new or different'] += 1;
+      edits.push(edit);
+    }
+  }
+  const after = applyEdits(text, edits);
+  if (!isDeepStrictEqual(JSON.parse(after), moves)) throw new Error(`the edit of the text does not write exactly the key "${LEVEL_KEY}" of each hit`);
+  return { text: after, counts };
+}
+
+/** The object literals of the hits of a move, in the order of `levelHits`. */
+function hitLiterals(move: ts.Expression | undefined): ts.ObjectLiteralExpression[] {
+  const member = (object: ts.Expression | undefined, name: string): ts.Expression | undefined =>
+    object && ts.isObjectLiteralExpression(object) ? memberOf(object, name) : undefined;
+  return [...itemsOf(member(move, 'hits')), member(member(move, 'projectile'), 'hit'), member(member(move, 'beam'), 'hit')]
+    .filter((hit) => hit !== undefined).filter(ts.isObjectLiteralExpression);
+}
+
+function itemsOf(list: ts.Expression | undefined): readonly ts.Expression[] {
+  return list && ts.isArrayLiteralExpression(list) ? list.elements : [];
+}
+
 /** One change of a text: `written` replaces the part from `from` to `to`. */
 interface Edit {
   readonly from: number;
   readonly to: number;
   readonly written: string;
+}
+
+/**
+ * Writes a member of an object: over the old value, or after the member `anchor`, or as the first member. `value` is the text of
+ * the value. It gives nothing when the object has that value.
+ */
+function putMember(object: ts.ObjectLiteralExpression, key: string, value: string, anchor: string, source: ts.SourceFile): Edit | undefined {
+  const old = memberOf(object, key);
+  if (old) return old.getText(source) === value ? undefined : { from: old.getStart(source), to: old.end, written: value };
+  const member = `${source.fileName.endsWith('.json') ? `"${key}"` : key}: ${value}`;
+  const after = memberOf(object, anchor)?.end;
+  if (after !== undefined) return { from: after, to: after, written: `, ${member}` };
+  const first = object.properties[0]?.getStart(source) ?? object.end - 1;
+  return { from: first, to: first, written: `${member}, ` };
 }
 
 function applyEdits(text: string, edits: readonly Edit[]): string {
@@ -251,7 +327,7 @@ function constantOf(name: ts.Identifier): ts.ObjectLiteralExpression | undefined
   return undefined;
 }
 
-export const MODES: Readonly<Record<string, Mode>> = { walk, crouch, reach, drop };
+export const MODES: Readonly<Record<string, Mode>> = { walk, crouch, reach, drop, level };
 
 /** The modes that also change the test helper and the test files. */
 const MODES_WITH_TESTS: ReadonlySet<string> = new Set(['reach', 'drop']);
@@ -334,9 +410,9 @@ function deleteKey(value: unknown, key: string): number {
 /**
  * Runs a mode on each content file, and a mode of `MODES_WITH_TESTS` also on the test files. With `write`, it changes the files
  * after each of them passed. Returns the lines to print. A test file with only zeros gets no line. With `helperOnly`, the mode reads
- * the test helper and no test file: that is fast.
+ * the test helper and no test file: that is fast. `all` goes to the mode (`ModeSource`).
  */
-export function runMode(name: string, write: boolean, dir = CONTENT_DIR, testsDir = TESTS_DIR, helperOnly = false): string[] {
+export function runMode(name: string, write: boolean, dir = CONTENT_DIR, testsDir = TESTS_DIR, helperOnly = false, all = false): string[] {
   const mode = Object.hasOwn(MODES, name) ? MODES[name] : undefined;
   if (!mode) throw new Error(`unknown mode "${name}". Known: ${Object.keys(MODES).join(', ')}`);
   const paths = readdirSync(dir).filter((file) => file.endsWith('.json')).sort().map((file) => ({ file, path: join(dir, file) }));
@@ -346,7 +422,7 @@ export function runMode(name: string, write: boolean, dir = CONTENT_DIR, testsDi
   }
   const texts = paths.map(({ file, path }) => ({ file, path, before: readFileSync(path, 'utf8') }));
   const rules = JSON.parse(texts.find(({ file }) => file === 'rules.json')?.before ?? '{}') as Partial<ModeSource>;
-  const files = texts.map((f) => ({ ...f, ...mode(f.before, { file: f.file, bodyScalePermille: rules.bodyScalePermille ?? {} }) }));
+  const files = texts.map((f) => ({ ...f, ...mode(f.before, { file: f.file, bodyScalePermille: rules.bodyScalePermille ?? {}, all }) }));
   const changed = files.filter((f) => f.text !== f.before);
   if (write) for (const { path, text } of changed) writeFileSync(path, text);
   const shown = files.filter(({ file, counts }) => file.endsWith('.json') || Object.values(counts).some((count) => count > 0));
@@ -358,12 +434,12 @@ export function runMode(name: string, write: boolean, dir = CONTENT_DIR, testsDi
 
 function main(args: readonly string[]): number {
   const [name, ...flags] = args;
-  if (name === undefined || flags.some((flag) => flag !== '--write')) {
-    console.error(`usage: tsx tools/planes-data.ts <${Object.keys(MODES).join('|')}> [--write]`);
+  if (name === undefined || flags.some((flag) => flag !== '--write' && !(flag === '--all' && name === LEVEL_KEY))) {
+    console.error(`usage: tsx tools/planes-data.ts <${Object.keys(MODES).join('|')}> [--write], and [--all] for the mode ${LEVEL_KEY}`);
     return 2;
   }
   try {
-    for (const line of runMode(name, flags.includes('--write'))) console.log(line);
+    for (const line of runMode(name, flags.includes('--write'), CONTENT_DIR, TESTS_DIR, false, flags.includes('--all'))) console.log(line);
     return 0;
   } catch (err) {
     console.error((err as Error).message);

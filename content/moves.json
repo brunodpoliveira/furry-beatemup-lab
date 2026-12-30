@@ -4,7 +4,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 3, "recovery": 7, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 11000, "w": 7000, "h": 2500, "reach": 0 }, "reachDown": 4500, "damage": 30, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 11000, "w": 7000, "h": 2500, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 30, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -20,7 +20,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 3, "recovery": 9, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 2000, "w": 8000, "h": 4000, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 2000, "w": 8000, "h": 4000, "reach": 0 }, "level": "low", "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -36,7 +36,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 4, "recovery": 12, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 11000, "w": 8500, "h": 3000, "reach": 0 }, "reachDown": 4500, "damage": 55, "hitStun": 17, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 11000, "w": 8500, "h": 3000, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 55, "hitStun": 17, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -52,7 +52,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 4, "recovery": 14, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 11, "box": { "x": 1000, "y": 7500, "w": 10500, "h": 3500, "reach": 0 }, "reachDown": 1000, "damage": 60, "hitStun": 19, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 11, "box": { "x": 1000, "y": 7500, "w": 10500, "h": 3500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 60, "hitStun": 19, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -68,7 +68,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 9, "active": 5, "recovery": 18, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 14, "box": { "x": 1000, "y": 10500, "w": 10000, "h": 4500, "reach": 0 }, "reachDown": 4000, "damage": 85, "hitStun": 22, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 14, "box": { "x": 1000, "y": 10500, "w": 10000, "h": 4500, "reach": 0 }, "level": "high", "reachDown": 4000, "damage": 85, "hitStun": 22, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -84,7 +84,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 11, "active": 5, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 1000, "y": 10000, "w": 12500, "h": 5000, "reach": 0 }, "reachDown": 3500, "damage": 95, "hitStun": 24, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 1000, "y": 10000, "w": 12500, "h": 5000, "reach": 0 }, "level": "high", "reachDown": 3500, "damage": 95, "hitStun": 24, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -100,7 +100,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 6, "recovery": 4, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -114,7 +114,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 6, "recovery": 4, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "level": "over", "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -128,7 +128,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "level": "over", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -142,7 +142,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2500, "w": 10000, "h": 5000, "reach": 0 }, "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2500, "w": 10000, "h": 5000, "reach": 0 }, "level": "over", "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -156,7 +156,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9500, "h": 8000, "reach": 0 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9500, "h": 8000, "reach": 0 }, "level": "over", "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -170,7 +170,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 9, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11500, "h": 8000, "reach": 0 }, "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11500, "h": 8000, "reach": 0 }, "level": "over", "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -184,7 +184,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 8, "active": 5, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 13, "box": { "x": 500, "y": 6000, "w": 8000, "h": 13000, "reach": 0 }, "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 13, "box": { "x": 500, "y": 6000, "w": 8000, "h": 13000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -197,7 +197,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 10, "active": 5, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 500, "y": 0, "w": 12500, "h": 3500, "reach": 1 }, "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 500, "y": 0, "w": 12500, "h": 3500, "reach": 1 }, "level": "low", "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null, "grab": null
@@ -212,7 +212,7 @@
     ],
     "projectile": {
       "offset": { "x": 5000, "y": 10000 }, "speed": 500, "lifeTicks": 240, "max": 1,
-      "hit": { "box": { "x": -1500, "y": -1500, "w": 3000, "h": 3000, "reach": 0 }, "reachDown": 2000, "damage": 70, "hitStun": 24, "blockStun": 16, "push": 360, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1500, "y": -1500, "w": 3000, "h": 3000, "reach": 0 }, "level": "mid", "reachDown": 2000, "damage": 70, "hitStun": 24, "blockStun": 16, "push": 360, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -226,7 +226,7 @@
     ],
     "projectile": {
       "offset": { "x": 5000, "y": 10000 }, "speed": 700, "lifeTicks": 240, "max": 1,
-      "hit": { "box": { "x": -1500, "y": -1500, "w": 3000, "h": 3000, "reach": 0 }, "reachDown": 2000, "damage": 70, "hitStun": 24, "blockStun": 16, "push": 360, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1500, "y": -1500, "w": 3000, "h": 3000, "reach": 0 }, "level": "mid", "reachDown": 2000, "damage": 70, "hitStun": 24, "blockStun": 16, "push": 360, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -240,7 +240,7 @@
     ],
     "projectile": {
       "offset": { "x": 5000, "y": 10000 }, "speed": 900, "lifeTicks": 240, "max": 1,
-      "hit": { "box": { "x": -1500, "y": -1500, "w": 3000, "h": 3000, "reach": 0 }, "reachDown": 2000, "damage": 70, "hitStun": 24, "blockStun": 16, "push": 360, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1500, "y": -1500, "w": 3000, "h": 3000, "reach": 0 }, "level": "mid", "reachDown": 2000, "damage": 70, "hitStun": 24, "blockStun": 16, "push": 360, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -249,7 +249,7 @@
     "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
     "startup": 4, "active": 10, "recovery": 18, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 14, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 90, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1080 }, "knockdown": true }
+      { "fromFrame": 5, "toFrame": 14, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 90, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1080 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 5, "vx": 150, "vy": 810 }
@@ -265,7 +265,7 @@
     "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
     "startup": 5, "active": 12, "recovery": 22, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 17, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 110, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1188 }, "knockdown": true }
+      { "fromFrame": 6, "toFrame": 17, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 110, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1188 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 6, "toFrame": 6, "vx": 150, "vy": 945 }
@@ -281,7 +281,7 @@
     "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
     "startup": 6, "active": 14, "recovery": 26, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 20, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 130, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 20, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 130, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 7, "vx": 150, "vy": 1080 }
@@ -299,8 +299,8 @@
     "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
     "startup": 10, "active": 13, "recovery": 18, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 14, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 20, "toFrame": 23, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 11, "toFrame": 14, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 20, "toFrame": 23, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 23, "vx": 500, "vy": 0 }
@@ -316,9 +316,9 @@
     "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
     "startup": 12, "active": 22, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 16, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 22, "toFrame": 25, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 31, "toFrame": 34, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 13, "toFrame": 16, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 22, "toFrame": 25, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 31, "toFrame": 34, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 34, "vx": 550, "vy": 0 }
@@ -334,10 +334,10 @@
     "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
     "startup": 14, "active": 31, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 18, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 24, "toFrame": 27, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 33, "toFrame": 36, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 42, "toFrame": 45, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 35, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 15, "toFrame": 18, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 24, "toFrame": 27, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 33, "toFrame": 36, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 16, "blockStun": 12, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 42, "toFrame": 45, "box": { "x": 1000, "y": 7500, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 35, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 45, "vx": 600, "vy": 0 }
@@ -353,7 +353,7 @@
     "input": { "motion": "qcb", "buttons": ["lk"] }, "chainStep": null,
     "startup": 9, "active": 6, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": -10000, "y": 5000, "w": 20000, "h": 5000, "reach": 1 }, "damage": 80, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": -10000, "y": 5000, "w": 20000, "h": 5000, "reach": 1 }, "level": "mid", "damage": 80, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -366,7 +366,7 @@
     "input": { "motion": "qcb", "buttons": ["mk"] }, "chainStep": null,
     "startup": 11, "active": 6, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 17, "box": { "x": -10000, "y": 5000, "w": 20000, "h": 5000, "reach": 1 }, "damage": 95, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 17, "box": { "x": -10000, "y": 5000, "w": 20000, "h": 5000, "reach": 1 }, "level": "mid", "damage": 95, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -379,7 +379,7 @@
     "input": { "motion": "qcb", "buttons": ["hk"] }, "chainStep": null,
     "startup": 13, "active": 6, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 19, "box": { "x": -10000, "y": 5000, "w": 20000, "h": 5000, "reach": 1 }, "damage": 110, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 14, "toFrame": 19, "box": { "x": -10000, "y": 5000, "w": 20000, "h": 5000, "reach": 1 }, "level": "mid", "damage": 110, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -403,7 +403,7 @@
     "projectile": null,
     "beam": {
       "box": { "x": 4000, "y": 8000, "w": 60000, "h": 5000, "reach": 2 }, "hitEveryTicks": 3,
-      "hit": { "reachDown": 1500, "damage": 17, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
+      "hit": { "level": "mid", "reachDown": 1500, "damage": 17, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -412,7 +412,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 3, "recovery": 7, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 7, "box": { "x": 3000, "y": 5500, "w": 5500, "h": 4000, "reach": 0 }, "damage": 30, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 7, "box": { "x": 3000, "y": 5500, "w": 5500, "h": 4000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 4, "vx": 150, "vy": 0 }
@@ -431,7 +431,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 2500, "y": 0, "w": 5500, "h": 4500, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 2500, "y": 0, "w": 5500, "h": 4500, "reach": 0 }, "level": "low", "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 5, "vx": 150, "vy": 0 }
@@ -450,7 +450,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 4, "recovery": 12, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 10, "box": { "x": 2500, "y": 1500, "w": 7000, "h": 6500, "reach": 0 }, "damage": 50, "hitStun": 17, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 10, "box": { "x": 2500, "y": 1500, "w": 7000, "h": 6500, "reach": 0 }, "level": "mid", "damage": 50, "hitStun": 17, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 6, "vx": 200, "vy": 0 }
@@ -469,7 +469,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 4, "recovery": 13, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 11, "box": { "x": 2000, "y": 3000, "w": 7000, "h": 6500, "reach": 0 }, "damage": 60, "hitStun": 18, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 11, "box": { "x": 2000, "y": 3000, "w": 7000, "h": 6500, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 18, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 7, "vx": 260, "vy": 0 }
@@ -488,7 +488,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 9, "active": 4, "recovery": 19, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 13, "box": { "x": 3000, "y": 4000, "w": 7500, "h": 6000, "reach": 0 }, "damage": 90, "hitStun": 22, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 13, "box": { "x": 3000, "y": 4000, "w": 7500, "h": 6000, "reach": 0 }, "level": "mid", "damage": 90, "hitStun": 22, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 9, "vx": 260, "vy": 0 }
@@ -507,7 +507,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 11, "active": 5, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 2000, "y": 2500, "w": 9000, "h": 7000, "reach": 0 }, "damage": 90, "hitStun": 24, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 2000, "y": 2500, "w": 9000, "h": 7000, "reach": 0 }, "level": "mid", "damage": 90, "hitStun": 24, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 11, "vx": 200, "vy": 0 }
@@ -526,7 +526,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 6, "recovery": 4, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5500, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5500, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -540,7 +540,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 6, "recovery": 4, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": -500, "w": 8000, "h": 5500, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": -500, "w": 8000, "h": 5500, "reach": 0 }, "level": "over", "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -554,7 +554,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 1000, "w": 9000, "h": 7000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 1000, "w": 9000, "h": 7000, "reach": 0 }, "level": "over", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -568,7 +568,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2000, "w": 10000, "h": 6500, "reach": 0 }, "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2000, "w": 10000, "h": 6500, "reach": 0 }, "level": "over", "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -582,7 +582,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 1500, "w": 9500, "h": 8000, "reach": 0 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 1500, "w": 9500, "h": 8000, "reach": 0 }, "level": "over", "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -596,7 +596,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 9, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": -3500, "y": -1500, "w": 12000, "h": 7000, "reach": 0 }, "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": -3500, "y": -1500, "w": 12000, "h": 7000, "reach": 0 }, "level": "over", "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -610,7 +610,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 8, "active": 5, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 13, "box": { "x": 2000, "y": 1500, "w": 7500, "h": 13500, "reach": 0 }, "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 13, "box": { "x": 2000, "y": 1500, "w": 7500, "h": 13500, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 8, "vx": 200, "vy": 0 }
@@ -626,7 +626,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 10, "active": 4, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 14, "box": { "x": 3000, "y": 0, "w": 7500, "h": 3500, "reach": 0 }, "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 11, "toFrame": 14, "box": { "x": 3000, "y": 0, "w": 7500, "h": 3500, "reach": 0 }, "level": "low", "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 10, "vx": 350, "vy": 0 }
@@ -639,7 +639,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": null,
     "startup": 6, "active": 6, "recovery": 13, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 3000, "y": 4000, "w": 6000, "h": 5500, "reach": 0 }, "damage": 55, "hitStun": 22, "blockStun": 14, "push": 500, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 3000, "y": 4000, "w": 6000, "h": 5500, "reach": 0 }, "level": "mid", "damage": 55, "hitStun": 22, "blockStun": 14, "push": 500, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 12, "vx": 1000, "vy": 0 }
@@ -656,7 +656,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": null,
     "startup": 7, "active": 12, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 19, "box": { "x": 2000, "y": 0, "w": 7000, "h": 3000, "reach": 0 }, "damage": 65, "hitStun": 0, "blockStun": 14, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 8, "toFrame": 19, "box": { "x": 2000, "y": 0, "w": 7000, "h": 3000, "reach": 0 }, "level": "low", "damage": 65, "hitStun": 0, "blockStun": 14, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 19, "vx": 1100, "vy": 0 }
@@ -669,7 +669,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": null,
     "startup": 8, "active": 10, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 18, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "damage": 45, "hitStun": 20, "blockStun": 16, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 9, "toFrame": 18, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 20, "blockStun": 16, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 18, "vx": 1250, "vy": 0 }
@@ -683,7 +683,7 @@
     "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
     "startup": 9, "active": 8, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 17, "box": { "x": 1000, "y": 3000, "w": 7500, "h": 7000, "reach": 0 }, "damage": 75, "hitStun": 26, "blockStun": 14, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 17, "box": { "x": 1000, "y": 3000, "w": 7500, "h": 7000, "reach": 0 }, "level": "mid", "damage": 75, "hitStun": 26, "blockStun": 14, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 17, "vx": 800, "vy": 0 }
@@ -699,7 +699,7 @@
     "input": { "motion": "qcf", "buttons": ["mp"] }, "chainStep": null,
     "startup": 11, "active": 12, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 23, "box": { "x": 1000, "y": 3000, "w": 7500, "h": 7000, "reach": 0 }, "damage": 95, "hitStun": 30, "blockStun": 14, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 23, "box": { "x": 1000, "y": 3000, "w": 7500, "h": 7000, "reach": 0 }, "level": "mid", "damage": 95, "hitStun": 30, "blockStun": 14, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 23, "vx": 900, "vy": 0 }
@@ -715,7 +715,7 @@
     "input": { "motion": "qcf", "buttons": ["hp"] }, "chainStep": null,
     "startup": 13, "active": 16, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 29, "box": { "x": 1000, "y": 3000, "w": 7500, "h": 7000, "reach": 0 }, "damage": 115, "hitStun": 34, "blockStun": 14, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 14, "toFrame": 29, "box": { "x": 1000, "y": 3000, "w": 7500, "h": 7000, "reach": 0 }, "level": "mid", "damage": 115, "hitStun": 34, "blockStun": 14, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 29, "vx": 1000, "vy": 0 }
@@ -731,7 +731,7 @@
     "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
     "startup": 10, "active": 8, "recovery": 18, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 18, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 11, "toFrame": 18, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 18, "vx": 900, "vy": 0 }
@@ -748,7 +748,7 @@
     "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
     "startup": 12, "active": 10, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 22, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 13, "toFrame": 22, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 22, "vx": 1000, "vy": 0 }
@@ -765,7 +765,7 @@
     "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
     "startup": 14, "active": 12, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 26, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 15, "toFrame": 26, "box": { "x": 2000, "y": 1500, "w": 7000, "h": 8000, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 26, "vx": 1100, "vy": 0 }
@@ -782,7 +782,7 @@
     "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
     "startup": 5, "active": 10, "recovery": 20, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 15, "box": { "x": 1000, "y": 5000, "w": 7500, "h": 9500, "reach": 0 }, "damage": 85, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 250, "vy": 1080 }, "knockdown": true }
+      { "fromFrame": 6, "toFrame": 15, "box": { "x": 1000, "y": 5000, "w": 7500, "h": 9500, "reach": 0 }, "level": "mid", "damage": 85, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 250, "vy": 1080 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 6, "toFrame": 6, "vx": 300, "vy": 780 }
@@ -798,7 +798,7 @@
     "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
     "startup": 6, "active": 12, "recovery": 24, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 18, "box": { "x": 1000, "y": 5000, "w": 7500, "h": 9500, "reach": 0 }, "damage": 105, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 250, "vy": 1188 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 18, "box": { "x": 1000, "y": 5000, "w": 7500, "h": 9500, "reach": 0 }, "level": "mid", "damage": 105, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 250, "vy": 1188 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 7, "vx": 300, "vy": 910 }
@@ -814,7 +814,7 @@
     "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
     "startup": 7, "active": 14, "recovery": 28, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 21, "box": { "x": 1000, "y": 5000, "w": 7500, "h": 9500, "reach": 0 }, "damage": 125, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 250, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 8, "toFrame": 21, "box": { "x": 1000, "y": 5000, "w": 7500, "h": 9500, "reach": 0 }, "level": "mid", "damage": 125, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 250, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 8, "toFrame": 8, "vx": 300, "vy": 1040 }
@@ -830,7 +830,7 @@
     "input": { "motion": "qcb", "buttons": ["lk"] }, "chainStep": null,
     "startup": 10, "active": 6, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 16, "box": { "x": -10500, "y": 1500, "w": 21000, "h": 6500, "reach": 1 }, "damage": 75, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 16, "box": { "x": -10500, "y": 1500, "w": 21000, "h": 6500, "reach": 1 }, "level": "mid", "damage": 75, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -843,7 +843,7 @@
     "input": { "motion": "qcb", "buttons": ["mk"] }, "chainStep": null,
     "startup": 12, "active": 6, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 18, "box": { "x": -10500, "y": 1500, "w": 21000, "h": 6500, "reach": 1 }, "damage": 90, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 13, "toFrame": 18, "box": { "x": -10500, "y": 1500, "w": 21000, "h": 6500, "reach": 1 }, "level": "mid", "damage": 90, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -856,7 +856,7 @@
     "input": { "motion": "qcb", "buttons": ["hk"] }, "chainStep": null,
     "startup": 14, "active": 6, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 20, "box": { "x": -10500, "y": 1500, "w": 21000, "h": 6500, "reach": 1 }, "damage": 105, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 15, "toFrame": 20, "box": { "x": -10500, "y": 1500, "w": 21000, "h": 6500, "reach": 1 }, "level": "mid", "damage": 105, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -877,7 +877,7 @@
     "input": { "motion": "qcf", "buttons": ["lp", "mp"] }, "chainStep": null,
     "startup": 8, "active": 24, "recovery": 32, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
     "hits": [
-      { "fromFrame": 9, "toFrame": 32, "box": { "x": 2000, "y": 1000, "w": 7500, "h": 9000, "reach": 2 }, "damage": 50, "hitStun": 30, "blockStun": 22, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 9, "toFrame": 32, "box": { "x": 2000, "y": 1000, "w": 7500, "h": 9000, "reach": 2 }, "level": "mid", "damage": 50, "hitStun": 30, "blockStun": 22, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 32, "vx": 1100, "vy": 0 }
@@ -891,7 +891,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 4500, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 4500, "reach": 0 }, "level": "mid", "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -907,7 +907,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 6, "active": 3, "recovery": 10, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 9, "box": { "x": 2000, "y": 0, "w": 9000, "h": 6000, "reach": 0 }, "damage": 40, "hitStun": 15, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 9, "box": { "x": 2000, "y": 0, "w": 9000, "h": 6000, "reach": 0 }, "level": "low", "damage": 40, "hitStun": 15, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -923,7 +923,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 7, "active": 4, "recovery": 14, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 11, "box": { "x": 2000, "y": 3000, "w": 10500, "h": 4500, "reach": 0 }, "damage": 60, "hitStun": 19, "blockStun": 14, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 11, "box": { "x": 2000, "y": 3000, "w": 10500, "h": 4500, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 19, "blockStun": 14, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -939,7 +939,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 8, "active": 4, "recovery": 16, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1500, "y": 1000, "w": 9500, "h": 6500, "reach": 0 }, "damage": 65, "hitStun": 21, "blockStun": 15, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1500, "y": 1000, "w": 9500, "h": 6500, "reach": 0 }, "level": "mid", "damage": 65, "hitStun": 21, "blockStun": 15, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 8, "vx": 150, "vy": 0 }
@@ -958,7 +958,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 11, "active": 5, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 2000, "y": 3000, "w": 12500, "h": 4000, "reach": 0 }, "damage": 95, "hitStun": 24, "blockStun": 18, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 2000, "y": 3000, "w": 12500, "h": 4000, "reach": 0 }, "level": "mid", "damage": 95, "hitStun": 24, "blockStun": 18, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -974,7 +974,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 13, "active": 6, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 19, "box": { "x": 1500, "y": 0, "w": 15500, "h": 7500, "reach": 0 }, "damage": 105, "hitStun": 27, "blockStun": 20, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 14, "toFrame": 19, "box": { "x": 1500, "y": 0, "w": 15500, "h": 7500, "reach": 0 }, "level": "mid", "damage": 105, "hitStun": 27, "blockStun": 20, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 13, "vx": 150, "vy": 0 }
@@ -993,7 +993,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 2000, "w": 9000, "h": 5000, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 2000, "w": 9000, "h": 5000, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1007,7 +1007,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": -1500, "w": 8500, "h": 6000, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": -1500, "w": 8500, "h": 6000, "reach": 0 }, "level": "over", "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1021,7 +1021,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 7, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 1000, "w": 11000, "h": 7000, "reach": 0 }, "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 1000, "w": 11000, "h": 7000, "reach": 0 }, "level": "over", "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1035,7 +1035,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": -6500, "y": 500, "w": 16500, "h": 6000, "reach": 1 }, "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": -6500, "y": 500, "w": 16500, "h": 6000, "reach": 1 }, "level": "over", "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1049,7 +1049,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 9, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 1000, "w": 10500, "h": 8500, "reach": 0 }, "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 1000, "w": 10500, "h": 8500, "reach": 0 }, "level": "over", "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1063,7 +1063,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 10, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 16, "box": { "x": -5000, "y": -1500, "w": 14000, "h": 7500, "reach": 0 }, "damage": 85, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 11, "toFrame": 16, "box": { "x": -5000, "y": -1500, "w": 14000, "h": 7500, "reach": 0 }, "level": "over", "damage": 85, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1077,7 +1077,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 10, "active": 5, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 0, "w": 9000, "h": 14000, "reach": 0 }, "damage": 85, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 0, "w": 9000, "h": 14000, "reach": 0 }, "level": "mid", "damage": 85, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1090,7 +1090,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 12, "active": 6, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 18, "box": { "x": 1000, "y": 0, "w": 14000, "h": 2000, "reach": 1 }, "damage": 85, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 13, "toFrame": 18, "box": { "x": 1000, "y": 0, "w": 14000, "h": 2000, "reach": 1 }, "level": "low", "damage": 85, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null, "grab": null
@@ -1100,7 +1100,7 @@
     "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
     "startup": 11, "active": 8, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 19, "box": { "x": 2000, "y": 0, "w": 8500, "h": 7500, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 12, "toFrame": 19, "box": { "x": 2000, "y": 0, "w": 8500, "h": 7500, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 19, "vx": 550, "vy": 0 }
@@ -1117,7 +1117,7 @@
     "input": { "motion": "qcf", "buttons": ["mp"] }, "chainStep": null,
     "startup": 13, "active": 10, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 23, "box": { "x": 2000, "y": 0, "w": 8500, "h": 7500, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 14, "toFrame": 23, "box": { "x": 2000, "y": 0, "w": 8500, "h": 7500, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 23, "vx": 650, "vy": 0 }
@@ -1134,7 +1134,7 @@
     "input": { "motion": "qcf", "buttons": ["hp"] }, "chainStep": null,
     "startup": 15, "active": 12, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 16, "toFrame": 27, "box": { "x": 2000, "y": 0, "w": 8500, "h": 7500, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 16, "toFrame": 27, "box": { "x": 2000, "y": 0, "w": 8500, "h": 7500, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 27, "vx": 750, "vy": 0 }
@@ -1151,7 +1151,7 @@
     "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
     "startup": 15, "active": 10, "recovery": 20, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 16, "toFrame": 25, "box": { "x": -3500, "y": -1000, "w": 11500, "h": 6500, "reach": 0 }, "damage": 90, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 16, "toFrame": 25, "box": { "x": -3500, "y": -1000, "w": 11500, "h": 6500, "reach": 0 }, "level": "mid", "damage": 90, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 6, "toFrame": 6, "vx": 350, "vy": 540 }
@@ -1167,7 +1167,7 @@
     "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
     "startup": 18, "active": 13, "recovery": 22, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 19, "toFrame": 31, "box": { "x": -3500, "y": -1000, "w": 11500, "h": 6500, "reach": 0 }, "damage": 110, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 19, "toFrame": 31, "box": { "x": -3500, "y": -1000, "w": 11500, "h": 6500, "reach": 0 }, "level": "mid", "damage": 110, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 7, "vx": 375, "vy": 675 }
@@ -1183,7 +1183,7 @@
     "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
     "startup": 21, "active": 16, "recovery": 24, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 22, "toFrame": 37, "box": { "x": -3500, "y": -1000, "w": 11500, "h": 6500, "reach": 0 }, "damage": 130, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 22, "toFrame": 37, "box": { "x": -3500, "y": -1000, "w": 11500, "h": 6500, "reach": 0 }, "level": "mid", "damage": 130, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 8, "toFrame": 8, "vx": 400, "vy": 810 }
@@ -1199,7 +1199,7 @@
     "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
     "startup": 6, "active": 10, "recovery": 22, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 16, "box": { "x": 0, "y": 2000, "w": 8500, "h": 13000, "reach": 0 }, "damage": 85, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1080 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 16, "box": { "x": 0, "y": 2000, "w": 8500, "h": 13000, "reach": 0 }, "level": "mid", "damage": 85, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1080 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 7, "vx": 100, "vy": 700 }
@@ -1215,7 +1215,7 @@
     "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
     "startup": 7, "active": 12, "recovery": 26, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 19, "box": { "x": 0, "y": 2000, "w": 8500, "h": 13000, "reach": 0 }, "damage": 105, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1188 }, "knockdown": true }
+      { "fromFrame": 8, "toFrame": 19, "box": { "x": 0, "y": 2000, "w": 8500, "h": 13000, "reach": 0 }, "level": "mid", "damage": 105, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1188 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 8, "toFrame": 8, "vx": 100, "vy": 820 }
@@ -1231,7 +1231,7 @@
     "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
     "startup": 8, "active": 14, "recovery": 30, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 22, "box": { "x": 0, "y": 2000, "w": 8500, "h": 13000, "reach": 0 }, "damage": 125, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 9, "toFrame": 22, "box": { "x": 0, "y": 2000, "w": 8500, "h": 13000, "reach": 0 }, "level": "mid", "damage": 125, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 9, "toFrame": 9, "vx": 100, "vy": 940 }
@@ -1247,7 +1247,7 @@
     "input": { "motion": "qcb", "buttons": ["lk"] }, "chainStep": null,
     "startup": 11, "active": 6, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 17, "box": { "x": -12000, "y": 0, "w": 24000, "h": 3000, "reach": 1 }, "damage": 75, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 17, "box": { "x": -12000, "y": 0, "w": 24000, "h": 3000, "reach": 1 }, "level": "low", "damage": 75, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1260,7 +1260,7 @@
     "input": { "motion": "qcb", "buttons": ["mk"] }, "chainStep": null,
     "startup": 13, "active": 6, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 19, "box": { "x": -12000, "y": 0, "w": 24000, "h": 3000, "reach": 1 }, "damage": 90, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 14, "toFrame": 19, "box": { "x": -12000, "y": 0, "w": 24000, "h": 3000, "reach": 1 }, "level": "low", "damage": 90, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1273,7 +1273,7 @@
     "input": { "motion": "qcb", "buttons": ["hk"] }, "chainStep": null,
     "startup": 15, "active": 6, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 16, "toFrame": 21, "box": { "x": -12000, "y": 0, "w": 24000, "h": 3000, "reach": 1 }, "damage": 105, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 16, "toFrame": 21, "box": { "x": -12000, "y": 0, "w": 24000, "h": 3000, "reach": 1 }, "level": "low", "damage": 105, "hitStun": 24, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [],
     "safe": [
@@ -1300,7 +1300,7 @@
     "projectile": null,
     "beam": {
       "box": { "x": 4000, "y": 0, "w": 45000, "h": 7000, "reach": 2 }, "hitEveryTicks": 4,
-      "hit": { "damage": 23, "hitStun": 16, "blockStun": 13, "push": 60, "launch": null, "knockdown": false }
+      "hit": { "level": "mid", "damage": 23, "hitStun": 16, "blockStun": 13, "push": 60, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -1309,7 +1309,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 2000, "y": 5500, "w": 8500, "h": 3000, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 2000, "y": 5500, "w": 8500, "h": 3000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1325,7 +1325,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 6, "active": 3, "recovery": 10, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 9, "box": { "x": 2000, "y": 0, "w": 9500, "h": 3500, "reach": 0 }, "damage": 30, "hitStun": 15, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 9, "box": { "x": 2000, "y": 0, "w": 9500, "h": 3500, "reach": 0 }, "level": "low", "damage": 30, "hitStun": 15, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1341,7 +1341,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 7, "active": 4, "recovery": 13, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 11, "box": { "x": 2000, "y": 5500, "w": 11000, "h": 3000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 11, "box": { "x": 2000, "y": 5500, "w": 11000, "h": 3000, "reach": 0 }, "level": "mid", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1357,7 +1357,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 8, "active": 4, "recovery": 16, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 2000, "y": 1500, "w": 12000, "h": 3500, "reach": 0 }, "damage": 55, "hitStun": 21, "blockStun": 15, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 2000, "y": 1500, "w": 12000, "h": 3500, "reach": 0 }, "level": "low", "damage": 55, "hitStun": 21, "blockStun": 15, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1373,7 +1373,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 10, "active": 5, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 2000, "y": 4000, "w": 12500, "h": 6500, "reach": 0 }, "damage": 80, "hitStun": 24, "blockStun": 18, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 2000, "y": 4000, "w": 12500, "h": 6500, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 24, "blockStun": 18, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 10, "vx": 100, "vy": 0 }
@@ -1392,7 +1392,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 12, "active": 5, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 17, "box": { "x": 2000, "y": 0, "w": 13000, "h": 3500, "reach": 0 }, "damage": 90, "hitStun": 26, "blockStun": 19, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 13, "toFrame": 17, "box": { "x": 2000, "y": 0, "w": 13000, "h": 3500, "reach": 0 }, "level": "low", "damage": 90, "hitStun": 26, "blockStun": 19, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [
       { "fromFrame": 1, "toFrame": 12, "vx": 100, "vy": 0 }
@@ -1411,7 +1411,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 3500, "w": 10000, "h": 4500, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 3500, "w": 10000, "h": 4500, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1425,7 +1425,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": -1500, "w": 9500, "h": 6500, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": -1500, "w": 9500, "h": 6500, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1439,7 +1439,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 2500, "w": 11000, "h": 6000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 2500, "w": 11000, "h": 6000, "reach": 0 }, "level": "over", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1453,7 +1453,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 0, "w": 12000, "h": 6000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 0, "w": 12000, "h": 6000, "reach": 0 }, "level": "over", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1467,7 +1467,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 9, "active": 6, "recovery": 7, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 1000, "w": 11000, "h": 9500, "reach": 0 }, "damage": 70, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 1000, "w": 11000, "h": 9500, "reach": 0 }, "level": "over", "damage": 70, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1481,7 +1481,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 10, "active": 6, "recovery": 7, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 16, "box": { "x": -3500, "y": -3000, "w": 13500, "h": 9000, "reach": 0 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 11, "toFrame": 16, "box": { "x": -3500, "y": -3000, "w": 13500, "h": 9000, "reach": 0 }, "level": "over", "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1495,7 +1495,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 9, "active": 5, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 14, "box": { "x": 500, "y": 2000, "w": 10000, "h": 14000, "reach": 0 }, "damage": 75, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 14, "box": { "x": 500, "y": 2000, "w": 10000, "h": 14000, "reach": 0 }, "level": "mid", "damage": 75, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1508,7 +1508,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 11, "active": 5, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 500, "y": 0, "w": 13500, "h": 2500, "reach": 1 }, "damage": 75, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 500, "y": 0, "w": 13500, "h": 2500, "reach": 1 }, "level": "low", "damage": 75, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null, "grab": null
@@ -1551,7 +1551,7 @@
     "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
     "startup": 13, "active": 5, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 18, "box": { "x": 2000, "y": 3500, "w": 15000, "h": 5000, "reach": 0 }, "damage": 75, "hitStun": 30, "blockStun": 16, "push": 1000, "launch": null, "knockdown": false }
+      { "fromFrame": 14, "toFrame": 18, "box": { "x": 2000, "y": 3500, "w": 15000, "h": 5000, "reach": 0 }, "level": "mid", "damage": 75, "hitStun": 30, "blockStun": 16, "push": 1000, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1564,7 +1564,7 @@
     "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
     "startup": 15, "active": 5, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 16, "toFrame": 20, "box": { "x": 2000, "y": 3500, "w": 18000, "h": 5000, "reach": 0 }, "damage": 90, "hitStun": 30, "blockStun": 16, "push": 1200, "launch": null, "knockdown": false }
+      { "fromFrame": 16, "toFrame": 20, "box": { "x": 2000, "y": 3500, "w": 18000, "h": 5000, "reach": 0 }, "level": "mid", "damage": 90, "hitStun": 30, "blockStun": 16, "push": 1200, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1577,7 +1577,7 @@
     "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
     "startup": 17, "active": 5, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 18, "toFrame": 22, "box": { "x": 2000, "y": 3500, "w": 21000, "h": 5000, "reach": 0 }, "damage": 105, "hitStun": 30, "blockStun": 16, "push": 1400, "launch": null, "knockdown": false }
+      { "fromFrame": 18, "toFrame": 22, "box": { "x": 2000, "y": 3500, "w": 21000, "h": 5000, "reach": 0 }, "level": "mid", "damage": 105, "hitStun": 30, "blockStun": 16, "push": 1400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1590,7 +1590,7 @@
     "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
     "startup": 5, "active": 10, "recovery": 22, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 15, "box": { "x": -5500, "y": 2000, "w": 14000, "h": 14000, "reach": 0 }, "damage": 80, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1080 }, "knockdown": true }
+      { "fromFrame": 6, "toFrame": 15, "box": { "x": -5500, "y": 2000, "w": 14000, "h": 14000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1080 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 6, "toFrame": 6, "vx": 100, "vy": 700 }
@@ -1606,7 +1606,7 @@
     "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
     "startup": 6, "active": 12, "recovery": 26, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 18, "box": { "x": -5500, "y": 2000, "w": 14000, "h": 14000, "reach": 0 }, "damage": 100, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1188 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 18, "box": { "x": -5500, "y": 2000, "w": 14000, "h": 14000, "reach": 0 }, "level": "mid", "damage": 100, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1188 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 7, "vx": 100, "vy": 820 }
@@ -1622,7 +1622,7 @@
     "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
     "startup": 7, "active": 14, "recovery": 30, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 21, "box": { "x": -5500, "y": 2000, "w": 14000, "h": 14000, "reach": 0 }, "damage": 120, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 8, "toFrame": 21, "box": { "x": -5500, "y": 2000, "w": 14000, "h": 14000, "reach": 0 }, "level": "mid", "damage": 120, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 8, "toFrame": 8, "vx": 100, "vy": 940 }
@@ -1638,7 +1638,7 @@
     "input": { "motion": "qcb", "buttons": ["lk"] }, "chainStep": null,
     "startup": 10, "active": 6, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 16, "box": { "x": -14000, "y": 1000, "w": 28000, "h": 4500, "reach": 1 }, "damage": 70, "hitStun": 26, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 16, "box": { "x": -14000, "y": 1000, "w": 28000, "h": 4500, "reach": 1 }, "level": "low", "damage": 70, "hitStun": 26, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1651,7 +1651,7 @@
     "input": { "motion": "qcb", "buttons": ["mk"] }, "chainStep": null,
     "startup": 12, "active": 6, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 18, "box": { "x": -14000, "y": 1000, "w": 28000, "h": 4500, "reach": 1 }, "damage": 85, "hitStun": 26, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 13, "toFrame": 18, "box": { "x": -14000, "y": 1000, "w": 28000, "h": 4500, "reach": 1 }, "level": "low", "damage": 85, "hitStun": 26, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1664,7 +1664,7 @@
     "input": { "motion": "qcb", "buttons": ["hk"] }, "chainStep": null,
     "startup": 14, "active": 6, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 20, "box": { "x": -14000, "y": 1000, "w": 28000, "h": 4500, "reach": 1 }, "damage": 100, "hitStun": 26, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 15, "toFrame": 20, "box": { "x": -14000, "y": 1000, "w": 28000, "h": 4500, "reach": 1 }, "level": "low", "damage": 100, "hitStun": 26, "blockStun": 14, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1688,7 +1688,7 @@
     "projectile": null,
     "beam": {
       "box": { "x": 3000, "y": 500, "w": 37000, "h": 11000, "reach": 2 }, "hitEveryTicks": 4,
-      "hit": { "damage": 25, "hitStun": 16, "blockStun": 13, "push": 60, "launch": null, "knockdown": false }
+      "hit": { "level": "mid", "damage": 25, "hitStun": 16, "blockStun": 13, "push": 60, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -1697,7 +1697,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 6, "active": 3, "recovery": 9, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 9, "box": { "x": 1000, "y": 10000, "w": 6500, "h": 3000, "reach": 0 }, "reachDown": 5000, "damage": 40, "hitStun": 16, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 9, "box": { "x": 1000, "y": 10000, "w": 6500, "h": 3000, "reach": 0 }, "level": "high", "reachDown": 5000, "damage": 40, "hitStun": 16, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1713,7 +1713,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 7, "active": 3, "recovery": 10, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 10, "box": { "x": 1000, "y": 1000, "w": 7500, "h": 4000, "reach": 0 }, "damage": 45, "hitStun": 17, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 10, "box": { "x": 1000, "y": 1000, "w": 7500, "h": 4000, "reach": 0 }, "level": "low", "damage": 45, "hitStun": 17, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1729,7 +1729,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 8, "active": 4, "recovery": 14, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 9500, "w": 8500, "h": 4000, "reach": 0 }, "reachDown": 4500, "damage": 65, "hitStun": 20, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 9500, "w": 8500, "h": 4000, "reach": 0 }, "level": "mid", "reachDown": 4500, "damage": 65, "hitStun": 20, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1745,7 +1745,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 9, "active": 4, "recovery": 16, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 13, "box": { "x": 1000, "y": 6000, "w": 9500, "h": 4500, "reach": 0 }, "reachDown": 1000, "damage": 75, "hitStun": 22, "blockStun": 14, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 13, "box": { "x": 1000, "y": 6000, "w": 9500, "h": 4500, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 75, "hitStun": 22, "blockStun": 14, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1761,7 +1761,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 12, "active": 5, "recovery": 21, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 17, "box": { "x": 1000, "y": 9000, "w": 10000, "h": 6000, "reach": 0 }, "reachDown": 4000, "damage": 100, "hitStun": 25, "blockStun": 17, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 13, "toFrame": 17, "box": { "x": 1000, "y": 9000, "w": 10000, "h": 6000, "reach": 0 }, "level": "mid", "reachDown": 4000, "damage": 100, "hitStun": 25, "blockStun": 17, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1777,7 +1777,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 14, "active": 5, "recovery": 23, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 19, "box": { "x": 1000, "y": 2000, "w": 11000, "h": 8000, "reach": 0 }, "damage": 110, "hitStun": 27, "blockStun": 18, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 15, "toFrame": 19, "box": { "x": 1000, "y": 2000, "w": 11000, "h": 8000, "reach": 0 }, "level": "mid", "damage": 110, "hitStun": 27, "blockStun": 18, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1793,7 +1793,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 6000, "w": 7000, "h": 4000, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 6000, "w": 7000, "h": 4000, "reach": 0 }, "level": "over", "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1807,7 +1807,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 3000, "w": 7500, "h": 5000, "reach": 0 }, "damage": 40, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 3000, "w": 7500, "h": 5000, "reach": 0 }, "level": "over", "damage": 40, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1821,7 +1821,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 7, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "damage": 60, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "level": "over", "damage": 60, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1835,7 +1835,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 2000, "w": 9500, "h": 5000, "reach": 0 }, "damage": 65, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 2000, "w": 9500, "h": 5000, "reach": 0 }, "level": "over", "damage": 65, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1849,7 +1849,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 9, "active": 6, "recovery": 7, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "damage": 90, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "level": "over", "damage": 90, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1863,7 +1863,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 10, "active": 6, "recovery": 7, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 16, "box": { "x": -1000, "y": -2000, "w": 11000, "h": 8000, "reach": 0 }, "damage": 95, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 11, "toFrame": 16, "box": { "x": -1000, "y": -2000, "w": 11000, "h": 8000, "reach": 0 }, "level": "over", "damage": 95, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1877,7 +1877,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 11, "active": 5, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 500, "y": 5000, "w": 8500, "h": 14000, "reach": 0 }, "damage": 95, "hitStun": 0, "blockStun": 17, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 500, "y": 5000, "w": 8500, "h": 14000, "reach": 0 }, "level": "mid", "damage": 95, "hitStun": 0, "blockStun": 17, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -1890,7 +1890,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 13, "active": 5, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 18, "box": { "x": 500, "y": 0, "w": 15500, "h": 3000, "reach": 1 }, "damage": 90, "hitStun": 0, "blockStun": 17, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 14, "toFrame": 18, "box": { "x": 500, "y": 0, "w": 15500, "h": 3000, "reach": 1 }, "level": "low", "damage": 90, "hitStun": 0, "blockStun": 17, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null, "grab": null
@@ -1900,8 +1900,8 @@
     "input": { "motion": "charge", "buttons": ["lp"] }, "chainStep": null,
     "startup": 12, "active": 14, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 16, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 60, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 21, "toFrame": 24, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 60, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 13, "toFrame": 16, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 21, "toFrame": 24, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 26, "vx": 700, "vy": 0 }
@@ -1918,8 +1918,8 @@
     "input": { "motion": "charge", "buttons": ["mp"] }, "chainStep": null,
     "startup": 14, "active": 18, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 18, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 70, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 25, "toFrame": 28, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 70, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 15, "toFrame": 18, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 70, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 25, "toFrame": 28, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 70, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 32, "vx": 800, "vy": 0 }
@@ -1936,9 +1936,9 @@
     "input": { "motion": "charge", "buttons": ["hp"] }, "chainStep": null,
     "startup": 16, "active": 22, "recovery": 30, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 17, "toFrame": 20, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 60, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 26, "toFrame": 29, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 60, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 35, "toFrame": 38, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 60, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 17, "toFrame": 20, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 26, "toFrame": 29, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 20, "blockStun": 16, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 35, "toFrame": 38, "box": { "x": 2000, "y": 3000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 0, "blockStun": 16, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 38, "vx": 900, "vy": 0 }
@@ -1955,7 +1955,7 @@
     "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
     "startup": 18, "active": 6, "recovery": 30, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 19, "toFrame": 24, "box": { "x": 1000, "y": 4000, "w": 12000, "h": 13000, "reach": 0 }, "damage": 120, "hitStun": 0, "blockStun": 20, "push": 300, "launch": { "vx": 700, "vy": 700 }, "knockdown": true }
+      { "fromFrame": 19, "toFrame": 24, "box": { "x": 1000, "y": 4000, "w": 12000, "h": 13000, "reach": 0 }, "level": "mid", "damage": 120, "hitStun": 0, "blockStun": 20, "push": 300, "launch": { "vx": 700, "vy": 700 }, "knockdown": true }
     ],
     "selfMotion": [], "safe": [],
     "armor": { "fromFrame": 4, "toFrame": 24, "hits": 1, "strengths": ["light", "medium", "heavy", "special"] },
@@ -1969,7 +1969,7 @@
     "input": { "motion": "qcf", "buttons": ["mp"] }, "chainStep": null,
     "startup": 22, "active": 6, "recovery": 32, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 23, "toFrame": 28, "box": { "x": 1000, "y": 4000, "w": 12000, "h": 13000, "reach": 0 }, "damage": 135, "hitStun": 0, "blockStun": 20, "push": 300, "launch": { "vx": 700, "vy": 700 }, "knockdown": true }
+      { "fromFrame": 23, "toFrame": 28, "box": { "x": 1000, "y": 4000, "w": 12000, "h": 13000, "reach": 0 }, "level": "mid", "damage": 135, "hitStun": 0, "blockStun": 20, "push": 300, "launch": { "vx": 700, "vy": 700 }, "knockdown": true }
     ],
     "selfMotion": [], "safe": [],
     "armor": { "fromFrame": 4, "toFrame": 28, "hits": 2, "strengths": ["light", "medium", "heavy", "special"] },
@@ -1983,7 +1983,7 @@
     "input": { "motion": "qcf", "buttons": ["hp"] }, "chainStep": null,
     "startup": 26, "active": 6, "recovery": 34, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 27, "toFrame": 32, "box": { "x": 1000, "y": 4000, "w": 12000, "h": 13000, "reach": 0 }, "damage": 150, "hitStun": 0, "blockStun": 20, "push": 300, "launch": { "vx": 700, "vy": 700 }, "knockdown": true }
+      { "fromFrame": 27, "toFrame": 32, "box": { "x": 1000, "y": 4000, "w": 12000, "h": 13000, "reach": 0 }, "level": "mid", "damage": 150, "hitStun": 0, "blockStun": 20, "push": 300, "launch": { "vx": 700, "vy": 700 }, "knockdown": true }
     ],
     "selfMotion": [], "safe": [],
     "armor": { "fromFrame": 4, "toFrame": 32, "hits": 3, "strengths": ["light", "medium", "heavy", "special"] },
@@ -2002,7 +2002,7 @@
     ],
     "projectile": {
       "offset": { "x": 6000, "y": 0 }, "speed": 600, "lifeTicks": 30, "max": 1,
-      "hit": { "box": { "x": -2500, "y": 0, "w": 5000, "h": 4000, "reach": 1 }, "damage": 70, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      "hit": { "box": { "x": -2500, "y": 0, "w": 5000, "h": 4000, "reach": 1 }, "level": "low", "damage": 70, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     },
     "beam": null, "grab": null
   },
@@ -2016,7 +2016,7 @@
     ],
     "projectile": {
       "offset": { "x": 6000, "y": 0 }, "speed": 750, "lifeTicks": 36, "max": 1,
-      "hit": { "box": { "x": -2500, "y": 0, "w": 5000, "h": 4000, "reach": 1 }, "damage": 80, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      "hit": { "box": { "x": -2500, "y": 0, "w": 5000, "h": 4000, "reach": 1 }, "level": "low", "damage": 80, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     },
     "beam": null, "grab": null
   },
@@ -2030,7 +2030,7 @@
     ],
     "projectile": {
       "offset": { "x": 6000, "y": 0 }, "speed": 900, "lifeTicks": 42, "max": 1,
-      "hit": { "box": { "x": -2500, "y": 0, "w": 5000, "h": 4000, "reach": 1 }, "damage": 90, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      "hit": { "box": { "x": -2500, "y": 0, "w": 5000, "h": 4000, "reach": 1 }, "level": "low", "damage": 90, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     },
     "beam": null, "grab": null
   },
@@ -2039,7 +2039,7 @@
     "input": { "motion": "rise", "buttons": ["lk"] }, "chainStep": null,
     "startup": 25, "active": 17, "recovery": 24, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 26, "toFrame": 42, "box": { "x": -4000, "y": -3000, "w": 12000, "h": 9000, "reach": 0 }, "damage": 120, "hitStun": 0, "blockStun": 18, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 26, "toFrame": 42, "box": { "x": -4000, "y": -3000, "w": 12000, "h": 9000, "reach": 0 }, "level": "mid", "damage": 120, "hitStun": 0, "blockStun": 18, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 9, "toFrame": 9, "vx": 350, "vy": 900 }
@@ -2055,7 +2055,7 @@
     "input": { "motion": "rise", "buttons": ["mk"] }, "chainStep": null,
     "startup": 27, "active": 19, "recovery": 26, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 28, "toFrame": 46, "box": { "x": -4000, "y": -3000, "w": 12000, "h": 9000, "reach": 0 }, "damage": 140, "hitStun": 0, "blockStun": 18, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 28, "toFrame": 46, "box": { "x": -4000, "y": -3000, "w": 12000, "h": 9000, "reach": 0 }, "level": "mid", "damage": 140, "hitStun": 0, "blockStun": 18, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 9, "toFrame": 9, "vx": 550, "vy": 1000 }
@@ -2071,7 +2071,7 @@
     "input": { "motion": "rise", "buttons": ["hk"] }, "chainStep": null,
     "startup": 29, "active": 21, "recovery": 28, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 30, "toFrame": 50, "box": { "x": -4000, "y": -3000, "w": 12000, "h": 9000, "reach": 0 }, "damage": 160, "hitStun": 0, "blockStun": 18, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 30, "toFrame": 50, "box": { "x": -4000, "y": -3000, "w": 12000, "h": 9000, "reach": 0 }, "level": "mid", "damage": 160, "hitStun": 0, "blockStun": 18, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 9, "toFrame": 9, "vx": 750, "vy": 1100 }
@@ -2095,10 +2095,10 @@
     "input": { "motion": "qcf", "buttons": ["lp", "mp"] }, "chainStep": null, "hyperKind": "martial",
     "startup": 12, "active": 28, "recovery": 40, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
     "hits": [
-      { "fromFrame": 13, "toFrame": 15, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "damage": 75, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 0, "vy": 900 }, "knockdown": true },
-      { "fromFrame": 21, "toFrame": 23, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "damage": 75, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 0, "vy": 900 }, "knockdown": true },
-      { "fromFrame": 29, "toFrame": 31, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "damage": 75, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 0, "vy": 900 }, "knockdown": true },
-      { "fromFrame": 37, "toFrame": 40, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "damage": 105, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 500, "vy": 1100 }, "knockdown": true }
+      { "fromFrame": 13, "toFrame": 15, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "level": "mid", "damage": 75, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 0, "vy": 900 }, "knockdown": true },
+      { "fromFrame": 21, "toFrame": 23, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "level": "mid", "damage": 75, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 0, "vy": 900 }, "knockdown": true },
+      { "fromFrame": 29, "toFrame": 31, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "level": "mid", "damage": 75, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 0, "vy": 900 }, "knockdown": true },
+      { "fromFrame": 37, "toFrame": 40, "box": { "x": 0, "y": 0, "w": 26000, "h": 24000, "reach": 2 }, "level": "mid", "damage": 105, "hitStun": 0, "blockStun": 18, "push": 60, "launch": { "vx": 500, "vy": 1100 }, "knockdown": true }
     ],
     "selfMotion": [], "safe": [],
     "armor": { "fromFrame": 1, "toFrame": 40, "hits": 3, "strengths": ["light", "medium", "heavy", "special"] },
@@ -2110,7 +2110,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 10000, "w": 6000, "h": 3000, "reach": 0 }, "reachDown": 5000, "damage": 35, "hitStun": 15, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 10000, "w": 6000, "h": 3000, "reach": 0 }, "level": "high", "reachDown": 5000, "damage": 35, "hitStun": 15, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2125,7 +2125,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 6, "active": 3, "recovery": 10, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 9, "box": { "x": 1000, "y": 1000, "w": 7000, "h": 4000, "reach": 0 }, "damage": 40, "hitStun": 16, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 9, "box": { "x": 1000, "y": 1000, "w": 7000, "h": 4000, "reach": 0 }, "level": "low", "damage": 40, "hitStun": 16, "blockStun": 10, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2140,7 +2140,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 8, "active": 4, "recovery": 13, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 9500, "w": 8000, "h": 4000, "reach": 0 }, "reachDown": 4500, "damage": 60, "hitStun": 19, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 9500, "w": 8000, "h": 4000, "reach": 0 }, "level": "mid", "reachDown": 4500, "damage": 60, "hitStun": 19, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2155,7 +2155,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 9, "active": 4, "recovery": 15, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 13, "box": { "x": 1000, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "damage": 65, "hitStun": 21, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 13, "box": { "x": 1000, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "level": "mid", "damage": 65, "hitStun": 21, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2170,7 +2170,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 11, "active": 5, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 1000, "y": 9000, "w": 9500, "h": 6000, "reach": 0 }, "reachDown": 4000, "damage": 85, "hitStun": 24, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 1000, "y": 9000, "w": 9500, "h": 6000, "reach": 0 }, "level": "mid", "reachDown": 4000, "damage": 85, "hitStun": 24, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2185,7 +2185,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 13, "active": 5, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 14, "toFrame": 18, "box": { "x": 1000, "y": 2000, "w": 10500, "h": 8000, "reach": 0 }, "damage": 95, "hitStun": 26, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 14, "toFrame": 18, "box": { "x": 1000, "y": 2000, "w": 10500, "h": 8000, "reach": 0 }, "level": "mid", "damage": 95, "hitStun": 26, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2200,7 +2200,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 6000, "w": 7000, "h": 4000, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 6000, "w": 7000, "h": 4000, "reach": 0 }, "level": "over", "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2214,7 +2214,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 3000, "w": 7500, "h": 5000, "reach": 0 }, "damage": 40, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 3000, "w": 7500, "h": 5000, "reach": 0 }, "level": "over", "damage": 40, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2228,7 +2228,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 7, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "level": "over", "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2242,7 +2242,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": -2000, "y": -1000, "w": 11000, "h": 6000, "reach": 0 }, "damage": 60, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": -2000, "y": -1000, "w": 11000, "h": 6000, "reach": 0 }, "level": "over", "damage": 60, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2256,7 +2256,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 9, "active": 6, "recovery": 7, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "level": "over", "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2270,7 +2270,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 10, "active": 6, "recovery": 7, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 16, "box": { "x": -3000, "y": -3000, "w": 11000, "h": 8000, "reach": 0 }, "damage": 85, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 11, "toFrame": 16, "box": { "x": -3000, "y": -3000, "w": 11000, "h": 8000, "reach": 0 }, "level": "over", "damage": 85, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2284,7 +2284,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 10, "active": 5, "recovery": 25, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 500, "y": 5000, "w": 8000, "h": 14000, "reach": 0 }, "damage": 85, "hitStun": 0, "blockStun": 17, "push": 300, "launch": { "vx": 100, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 500, "y": 5000, "w": 8000, "h": 14000, "reach": 0 }, "level": "mid", "damage": 85, "hitStun": 0, "blockStun": 17, "push": 300, "launch": { "vx": 100, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2297,7 +2297,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 12, "active": 6, "recovery": 27, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 18, "box": { "x": 500, "y": 0, "w": 12500, "h": 4500, "reach": 1 }, "damage": 80, "hitStun": 0, "blockStun": 17, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 13, "toFrame": 18, "box": { "x": 500, "y": 0, "w": 12500, "h": 4500, "reach": 1 }, "level": "low", "damage": 80, "hitStun": 0, "blockStun": 17, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 18, "vx": 400, "vy": 0 }
@@ -2334,7 +2334,7 @@
     "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
     "startup": 12, "active": 8, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 20, "box": { "x": 2000, "y": 2000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 13, "toFrame": 20, "box": { "x": 2000, "y": 2000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 20, "vx": 650, "vy": 0 }
@@ -2348,7 +2348,7 @@
     "input": { "motion": "qcf", "buttons": ["mp"] }, "chainStep": null,
     "startup": 14, "active": 10, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 24, "box": { "x": 2000, "y": 2000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 15, "toFrame": 24, "box": { "x": 2000, "y": 2000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 24, "vx": 700, "vy": 0 }
@@ -2362,7 +2362,7 @@
     "input": { "motion": "qcf", "buttons": ["hp"] }, "chainStep": null,
     "startup": 16, "active": 12, "recovery": 30, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 17, "toFrame": 28, "box": { "x": 2000, "y": 2000, "w": 8000, "h": 12000, "reach": 0 }, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 17, "toFrame": 28, "box": { "x": 2000, "y": 2000, "w": 8000, "h": 12000, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 28, "vx": 750, "vy": 0 }
@@ -2478,7 +2478,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 3, "recovery": 6, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 11000, "w": 7000, "h": 2500, "reach": 0 }, "reachDown": 4500, "damage": 25, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 11000, "w": 7000, "h": 2500, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 25, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2494,7 +2494,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 4, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 1500, "w": 8000, "h": 4000, "reach": 0 }, "damage": 30, "hitStun": 13, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 1500, "w": 8000, "h": 4000, "reach": 0 }, "level": "low", "damage": 30, "hitStun": 13, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2510,7 +2510,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 5, "active": 4, "recovery": 11, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 9, "box": { "x": 1000, "y": 10500, "w": 9000, "h": 3500, "reach": 0 }, "reachDown": 4500, "damage": 45, "hitStun": 16, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 9, "box": { "x": 1000, "y": 10500, "w": 9000, "h": 3500, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 45, "hitStun": 16, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2526,7 +2526,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 6, "active": 4, "recovery": 13, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 7000, "w": 10000, "h": 4000, "reach": 0 }, "reachDown": 1000, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 7000, "w": 10000, "h": 4000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2542,7 +2542,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 8, "active": 5, "recovery": 17, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 13, "box": { "x": 1000, "y": 10000, "w": 10500, "h": 5500, "reach": 0 }, "reachDown": 4000, "damage": 75, "hitStun": 21, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 13, "box": { "x": 1000, "y": 10000, "w": 10500, "h": 5500, "reach": 0 }, "level": "high", "reachDown": 4000, "damage": 75, "hitStun": 21, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2558,7 +2558,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 10, "active": 5, "recovery": 19, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 9500, "w": 12000, "h": 6500, "reach": 0 }, "reachDown": 3500, "damage": 85, "hitStun": 23, "blockStun": 16, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 9500, "w": 12000, "h": 6500, "reach": 0 }, "level": "mid", "reachDown": 3500, "damage": 85, "hitStun": 23, "blockStun": 16, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2574,7 +2574,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 6, "recovery": 4, "endsOnLanding": true, "airRecovery": 6, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "damage": 25, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "level": "over", "damage": 25, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2588,7 +2588,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 4, "active": 6, "recovery": 4, "endsOnLanding": true, "airRecovery": 6, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2602,7 +2602,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 5, "active": 6, "recovery": 5, "endsOnLanding": true, "airRecovery": 8, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 5000, "w": 9000, "h": 5000, "reach": 0 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 5000, "w": 9000, "h": 5000, "reach": 0 }, "level": "over", "damage": 45, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2616,7 +2616,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "airRecovery": 8, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 2500, "w": 10000, "h": 5000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 2500, "w": 10000, "h": 5000, "reach": 0 }, "level": "over", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2630,7 +2630,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 7, "active": 6, "recovery": 6, "endsOnLanding": true, "airRecovery": 12, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "damage": 65, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "level": "over", "damage": 65, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2644,7 +2644,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "airRecovery": 12, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": -1000, "w": 11000, "h": 8000, "reach": 0 }, "damage": 70, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": -1000, "w": 11000, "h": 8000, "reach": 0 }, "level": "over", "damage": 70, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2658,7 +2658,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 7, "active": 5, "recovery": 21, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 12, "box": { "x": 500, "y": 6000, "w": 8000, "h": 13000, "reach": 0 }, "damage": 65, "hitStun": 0, "blockStun": 15, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 12, "box": { "x": 500, "y": 6000, "w": 8000, "h": 13000, "reach": 0 }, "level": "mid", "damage": 65, "hitStun": 0, "blockStun": 15, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2671,7 +2671,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 9, "active": 6, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 500, "y": 0, "w": 11500, "h": 3500, "reach": 0 }, "damage": 60, "hitStun": 0, "blockStun": 15, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 500, "y": 0, "w": 11500, "h": 3500, "reach": 0 }, "level": "low", "damage": 60, "hitStun": 0, "blockStun": 15, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 15, "vx": 600, "vy": 0 }
@@ -2689,7 +2689,7 @@
     ],
     "projectile": {
       "offset": { "x": 5000, "y": 11000 }, "speed": 900, "lifeTicks": 40, "max": 1,
-      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "reachDown": 4500, "damage": 35, "hitStun": 16, "blockStun": 11, "push": 200, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 35, "hitStun": 16, "blockStun": 11, "push": 200, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -2703,7 +2703,7 @@
     ],
     "projectile": {
       "offset": { "x": 5000, "y": 11000 }, "speed": 1100, "lifeTicks": 40, "max": 1,
-      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "reachDown": 4500, "damage": 35, "hitStun": 16, "blockStun": 11, "push": 200, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 35, "hitStun": 16, "blockStun": 11, "push": 200, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -2717,7 +2717,7 @@
     ],
     "projectile": {
       "offset": { "x": 5000, "y": 11000 }, "speed": 1300, "lifeTicks": 40, "max": 1,
-      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "reachDown": 4500, "damage": 35, "hitStun": 16, "blockStun": 11, "push": 200, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 35, "hitStun": 16, "blockStun": 11, "push": 200, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -2726,10 +2726,10 @@
     "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
     "startup": 8, "active": 16, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 13, "toFrame": 16, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 17, "toFrame": 20, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 21, "toFrame": 24, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 0, "blockStun": 11, "push": 360, "launch": { "vx": 200, "vy": 1000 }, "knockdown": true }
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 13, "toFrame": 16, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 17, "toFrame": 20, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 21, "toFrame": 24, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 0, "blockStun": 11, "push": 360, "launch": { "vx": 200, "vy": 1000 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 24, "vx": 550, "vy": 0 }
@@ -2745,11 +2745,11 @@
     "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
     "startup": 9, "active": 20, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 13, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 14, "toFrame": 17, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 18, "toFrame": 21, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 22, "toFrame": 25, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 26, "toFrame": 29, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 0, "blockStun": 11, "push": 360, "launch": { "vx": 200, "vy": 1000 }, "knockdown": true }
+      { "fromFrame": 10, "toFrame": 13, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 14, "toFrame": 17, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 18, "toFrame": 21, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 22, "toFrame": 25, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 26, "toFrame": 29, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 0, "blockStun": 11, "push": 360, "launch": { "vx": 200, "vy": 1000 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 29, "vx": 600, "vy": 0 }
@@ -2765,12 +2765,12 @@
     "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
     "startup": 10, "active": 24, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 14, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 15, "toFrame": 18, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 19, "toFrame": 22, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 23, "toFrame": 26, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 27, "toFrame": 30, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 31, "toFrame": 34, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 20, "hitStun": 0, "blockStun": 11, "push": 360, "launch": { "vx": 200, "vy": 1000 }, "knockdown": true }
+      { "fromFrame": 11, "toFrame": 14, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 15, "toFrame": 18, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 19, "toFrame": 22, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 23, "toFrame": 26, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 27, "toFrame": 30, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 14, "blockStun": 11, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 31, "toFrame": 34, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 20, "hitStun": 0, "blockStun": 11, "push": 360, "launch": { "vx": 200, "vy": 1000 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 34, "vx": 650, "vy": 0 }
@@ -2786,8 +2786,8 @@
     "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
     "startup": 4, "active": 12, "recovery": 24, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 8, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
-      { "fromFrame": 9, "toFrame": 16, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 45, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 5, "toFrame": 8, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
+      { "fromFrame": 9, "toFrame": 16, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 5, "vx": 150, "vy": 800 }
@@ -2803,9 +2803,9 @@
     "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
     "startup": 5, "active": 14, "recovery": 26, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
-      { "fromFrame": 9, "toFrame": 11, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
-      { "fromFrame": 12, "toFrame": 19, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 45, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
+      { "fromFrame": 9, "toFrame": 11, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
+      { "fromFrame": 12, "toFrame": 19, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 6, "toFrame": 6, "vx": 150, "vy": 950 }
@@ -2821,10 +2821,10 @@
     "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
     "startup": 6, "active": 16, "recovery": 28, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 9, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
-      { "fromFrame": 10, "toFrame": 12, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
-      { "fromFrame": 13, "toFrame": 15, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
-      { "fromFrame": 16, "toFrame": 22, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 40, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 9, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
+      { "fromFrame": 10, "toFrame": 12, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
+      { "fromFrame": 13, "toFrame": 15, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 100, "vy": 700 }, "knockdown": false },
+      { "fromFrame": 16, "toFrame": 22, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 7, "vx": 150, "vy": 1100 }
@@ -2880,7 +2880,7 @@
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": {
       "offset": { "x": 4000, "y": 6000 }, "speed": 700, "speedY": -700, "lifeTicks": 40, "max": 1,
-      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 160, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 160, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -2891,7 +2891,7 @@
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": {
       "offset": { "x": 4000, "y": 6000 }, "speed": 900, "speedY": -450, "lifeTicks": 40, "max": 1,
-      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 160, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 160, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -2902,7 +2902,7 @@
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": {
       "offset": { "x": 4000, "y": 6000 }, "speed": 1100, "speedY": -200, "lifeTicks": 40, "max": 1,
-      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 160, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1000, "y": -600, "w": 2000, "h": 1200, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 160, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -2919,13 +2919,13 @@
     "input": { "motion": "qcf", "buttons": ["lp", "mp"] }, "chainStep": null,
     "startup": 6, "active": 30, "recovery": 30, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
     "hits": [
-      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 11, "toFrame": 14, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 15, "toFrame": 18, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 19, "toFrame": 22, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 23, "toFrame": 26, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 27, "toFrame": 30, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 33, "toFrame": 36, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 90, "hitStun": 0, "blockStun": 12, "push": 60, "launch": { "vx": 500, "vy": 1100 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 11, "toFrame": 14, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 15, "toFrame": 18, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 19, "toFrame": 22, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 23, "toFrame": 26, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 27, "toFrame": 30, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 40, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 33, "toFrame": 36, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 90, "hitStun": 0, "blockStun": 12, "push": 60, "launch": { "vx": 500, "vy": 1100 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 32, "vx": 500, "vy": 0 }
@@ -2941,7 +2941,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 5, "active": 3, "recovery": 8, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 11000, "w": 7000, "h": 2500, "reach": 0 }, "reachDown": 4500, "damage": 25, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 11000, "w": 7000, "h": 2500, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 25, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2957,7 +2957,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 6, "active": 3, "recovery": 9, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 9, "box": { "x": 1000, "y": 1500, "w": 8000, "h": 4000, "reach": 0 }, "damage": 30, "hitStun": 15, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 9, "box": { "x": 1000, "y": 1500, "w": 8000, "h": 4000, "reach": 0 }, "level": "low", "damage": 30, "hitStun": 15, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2973,7 +2973,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 7, "active": 4, "recovery": 13, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 11, "box": { "x": 1000, "y": 10500, "w": 9500, "h": 3500, "reach": 0 }, "reachDown": 4500, "damage": 45, "hitStun": 18, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 11, "box": { "x": 1000, "y": 10500, "w": 9500, "h": 3500, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 45, "hitStun": 18, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -2989,7 +2989,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 8, "active": 4, "recovery": 15, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 7000, "w": 11000, "h": 4000, "reach": 0 }, "reachDown": 1000, "damage": 55, "hitStun": 20, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 7000, "w": 11000, "h": 4000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 55, "hitStun": 20, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3005,7 +3005,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 10, "active": 5, "recovery": 19, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 10000, "w": 11500, "h": 5500, "reach": 0 }, "reachDown": 4000, "damage": 75, "hitStun": 23, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 10000, "w": 11500, "h": 5500, "reach": 0 }, "level": "high", "reachDown": 4000, "damage": 75, "hitStun": 23, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3021,7 +3021,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 12, "active": 5, "recovery": 21, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 17, "box": { "x": 1000, "y": 9500, "w": 13000, "h": 6500, "reach": 0 }, "reachDown": 3500, "damage": 85, "hitStun": 25, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 13, "toFrame": 17, "box": { "x": 1000, "y": 9500, "w": 13000, "h": 6500, "reach": 0 }, "level": "mid", "reachDown": 3500, "damage": 85, "hitStun": 25, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3037,7 +3037,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 6, "recovery": 4, "endsOnLanding": true, "airRecovery": 8, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "damage": 25, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "level": "over", "damage": 25, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3051,7 +3051,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 6, "recovery": 4, "endsOnLanding": true, "airRecovery": 8, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3065,7 +3065,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "airRecovery": 10, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 5000, "w": 9500, "h": 5000, "reach": 0 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 5000, "w": 9500, "h": 5000, "reach": 0 }, "level": "over", "damage": 45, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3079,7 +3079,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 6, "recovery": 5, "endsOnLanding": true, "airRecovery": 10, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2500, "w": 10500, "h": 5000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2500, "w": 10500, "h": 5000, "reach": 0 }, "level": "over", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3093,7 +3093,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9500, "h": 8000, "reach": 0 }, "damage": 70, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9500, "h": 8000, "reach": 0 }, "level": "over", "damage": 70, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3107,7 +3107,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 9, "active": 6, "recovery": 6, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11500, "h": 8000, "reach": 0 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11500, "h": 8000, "reach": 0 }, "level": "over", "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3121,7 +3121,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 9, "active": 5, "recovery": 23, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 14, "box": { "x": 500, "y": 6000, "w": 8500, "h": 13000, "reach": 0 }, "damage": 70, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 14, "box": { "x": 500, "y": 6000, "w": 8500, "h": 13000, "reach": 0 }, "level": "mid", "damage": 70, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3134,7 +3134,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 11, "active": 5, "recovery": 25, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 500, "y": 0, "w": 12500, "h": 3500, "reach": 1 }, "damage": 70, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 500, "y": 0, "w": 12500, "h": 3500, "reach": 1 }, "level": "low", "damage": 70, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null, "grab": null
@@ -3149,7 +3149,7 @@
     ],
     "projectile": {
       "offset": { "x": 5500, "y": 10500 }, "speed": 700, "lifeTicks": 90, "max": 1,
-      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "level": "mid", "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -3163,7 +3163,7 @@
     ],
     "projectile": {
       "offset": { "x": 5500, "y": 10500 }, "speed": 950, "lifeTicks": 90, "max": 1,
-      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "level": "mid", "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -3177,7 +3177,7 @@
     ],
     "projectile": {
       "offset": { "x": 5500, "y": 10500 }, "speed": 1200, "lifeTicks": 90, "max": 1,
-      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "level": "mid", "reachDown": 3000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 300, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -3192,7 +3192,7 @@
     "projectile": null,
     "beam": {
       "box": { "x": 4000, "y": 9000, "w": 30000, "h": 4000, "reach": 0 }, "hitEveryTicks": 4,
-      "hit": { "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
+      "hit": { "level": "mid", "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -3207,7 +3207,7 @@
     "projectile": null,
     "beam": {
       "box": { "x": 4000, "y": 9000, "w": 45000, "h": 4000, "reach": 0 }, "hitEveryTicks": 4,
-      "hit": { "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
+      "hit": { "level": "mid", "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -3222,7 +3222,7 @@
     "projectile": null,
     "beam": {
       "box": { "x": 4000, "y": 9000, "w": 60000, "h": 4000, "reach": 0 }, "hitEveryTicks": 4,
-      "hit": { "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
+      "hit": { "level": "mid", "reachDown": 4000, "damage": 22, "hitStun": 14, "blockStun": 12, "push": 80, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -3231,7 +3231,7 @@
     "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
     "startup": 12, "active": 6, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 18, "box": { "x": 5000, "y": 0, "w": 8000, "h": 26000, "reach": 0 }, "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
+      { "fromFrame": 13, "toFrame": 18, "box": { "x": 5000, "y": 0, "w": 8000, "h": 26000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3244,7 +3244,7 @@
     "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
     "startup": 14, "active": 6, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 20, "box": { "x": 17000, "y": 0, "w": 8000, "h": 26000, "reach": 0 }, "damage": 85, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
+      { "fromFrame": 15, "toFrame": 20, "box": { "x": 17000, "y": 0, "w": 8000, "h": 26000, "reach": 0 }, "level": "mid", "damage": 85, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3257,7 +3257,7 @@
     "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
     "startup": 16, "active": 6, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 17, "toFrame": 22, "box": { "x": 29000, "y": 0, "w": 8000, "h": 26000, "reach": 0 }, "damage": 90, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
+      { "fromFrame": 17, "toFrame": 22, "box": { "x": 29000, "y": 0, "w": 8000, "h": 26000, "reach": 0 }, "level": "mid", "damage": 90, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 100, "vy": 1150 }, "knockdown": true }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3311,7 +3311,7 @@
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": {
       "offset": { "x": 4500, "y": 7000 }, "speed": 600, "speedY": -600, "lifeTicks": 60, "max": 1,
-      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -3322,7 +3322,7 @@
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": {
       "offset": { "x": 4500, "y": 7000 }, "speed": 800, "speedY": -400, "lifeTicks": 60, "max": 1,
-      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -3333,7 +3333,7 @@
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": {
       "offset": { "x": 4500, "y": 7000 }, "speed": 1000, "speedY": -200, "lifeTicks": 60, "max": 1,
-      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
+      "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
     },
     "beam": null, "grab": null
   },
@@ -3353,7 +3353,7 @@
     "projectile": null,
     "beam": {
       "box": { "x": 4000, "y": 5000, "w": 80000, "h": 12000, "reach": 2 }, "hitEveryTicks": 3,
-      "hit": { "reachDown": 2000, "damage": 15, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
+      "hit": { "level": "mid", "reachDown": 2000, "damage": 15, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false }
     },
     "grab": null
   },
@@ -3362,7 +3362,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 3, "recovery": 7, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 11000, "w": 6500, "h": 2500, "reach": 0 }, "reachDown": 4500, "damage": 30, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 7, "box": { "x": 1000, "y": 11000, "w": 6500, "h": 2500, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 30, "hitStun": 13, "blockStun": 8, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3378,7 +3378,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 3, "recovery": 9, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 1500, "w": 7500, "h": 4000, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 8, "box": { "x": 1000, "y": 1500, "w": 7500, "h": 4000, "reach": 0 }, "level": "low", "damage": 35, "hitStun": 14, "blockStun": 9, "push": 240, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3394,7 +3394,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 4, "recovery": 12, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 10500, "w": 8500, "h": 3500, "reach": 0 }, "reachDown": 4500, "damage": 50, "hitStun": 17, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 10, "box": { "x": 1000, "y": 10500, "w": 8500, "h": 3500, "reach": 0 }, "level": "high", "reachDown": 4500, "damage": 50, "hitStun": 17, "blockStun": 12, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3410,7 +3410,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 4, "recovery": 14, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 11, "box": { "x": 1000, "y": 7000, "w": 9500, "h": 4000, "reach": 0 }, "reachDown": 1000, "damage": 55, "hitStun": 19, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 11, "box": { "x": 1000, "y": 7000, "w": 9500, "h": 4000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 55, "hitStun": 19, "blockStun": 13, "push": 360, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3426,7 +3426,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 9, "active": 5, "recovery": 18, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 14, "box": { "x": 1000, "y": 10000, "w": 10000, "h": 5500, "reach": 0 }, "reachDown": 4000, "damage": 80, "hitStun": 22, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 10, "toFrame": 14, "box": { "x": 1000, "y": 10000, "w": 10000, "h": 5500, "reach": 0 }, "level": "high", "reachDown": 4000, "damage": 80, "hitStun": 22, "blockStun": 16, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3442,7 +3442,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 11, "active": 5, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 16, "box": { "x": 1000, "y": 9500, "w": 11500, "h": 6500, "reach": 0 }, "reachDown": 3500, "damage": 95, "hitStun": 24, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
+      { "fromFrame": 12, "toFrame": 16, "box": { "x": 1000, "y": 9500, "w": 11500, "h": 6500, "reach": 0 }, "level": "mid", "reachDown": 3500, "damage": 95, "hitStun": 24, "blockStun": 17, "push": 600, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3458,7 +3458,7 @@
     "input": { "motion": "none", "buttons": ["lp"] }, "chainStep": 1,
     "startup": 4, "active": 6, "recovery": 4, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 5, "toFrame": 10, "box": { "x": 0, "y": 6000, "w": 7500, "h": 4000, "reach": 0 }, "level": "over", "damage": 30, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3472,7 +3472,7 @@
     "input": { "motion": "none", "buttons": ["lk"] }, "chainStep": 2,
     "startup": 5, "active": 6, "recovery": 4, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 6, "toFrame": 11, "box": { "x": 0, "y": 3000, "w": 8000, "h": 5000, "reach": 0 }, "level": "over", "damage": 35, "hitStun": 14, "blockStun": 10, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3486,7 +3486,7 @@
     "input": { "motion": "none", "buttons": ["mp"] }, "chainStep": 3,
     "startup": 6, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 7, "toFrame": 12, "box": { "x": 0, "y": 5000, "w": 8500, "h": 5000, "reach": 0 }, "level": "over", "damage": 50, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3500,7 +3500,7 @@
     "input": { "motion": "none", "buttons": ["mk"] }, "chainStep": 4,
     "startup": 7, "active": 6, "recovery": 5, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2500, "w": 9500, "h": 5000, "reach": 0 }, "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
+      { "fromFrame": 8, "toFrame": 13, "box": { "x": 0, "y": 2500, "w": 9500, "h": 5000, "reach": 0 }, "level": "over", "damage": 55, "hitStun": 18, "blockStun": 13, "push": 400, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3514,7 +3514,7 @@
     "input": { "motion": "none", "buttons": ["hp"] }, "chainStep": 5,
     "startup": 8, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 9, "toFrame": 14, "box": { "x": 0, "y": 3000, "w": 9000, "h": 8000, "reach": 0 }, "level": "over", "damage": 75, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3528,7 +3528,7 @@
     "input": { "motion": "none", "buttons": ["hk"] }, "chainStep": 6,
     "startup": 9, "active": 6, "recovery": 6, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11000, "h": 8000, "reach": 0 }, "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
+      { "fromFrame": 10, "toFrame": 15, "box": { "x": 0, "y": -1000, "w": 11000, "h": 8000, "reach": 0 }, "level": "over", "damage": 80, "hitStun": 20, "blockStun": 16, "push": 400, "launch": null, "knockdown": true, "spike": { "vx": 40, "speedDown": 1500, "bounceSpeed": 1500 } }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3542,7 +3542,7 @@
     "input": { "motion": "forward", "buttons": ["hp"] }, "chainStep": null,
     "startup": 8, "active": 5, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 9, "toFrame": 13, "box": { "x": 500, "y": 6000, "w": 8000, "h": 13000, "reach": 0 }, "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
+      { "fromFrame": 9, "toFrame": 13, "box": { "x": 500, "y": 6000, "w": 8000, "h": 13000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 0, "blockStun": 16, "push": 300, "launch": { "vx": 300, "vy": 1300 }, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "cancels": [
@@ -3555,7 +3555,7 @@
     "input": { "motion": "forward", "buttons": ["hk"] }, "chainStep": null,
     "startup": 10, "active": 5, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 500, "y": 0, "w": 12000, "h": 3500, "reach": 1 }, "damage": 75, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 500, "y": 0, "w": 12000, "h": 3500, "reach": 1 }, "level": "low", "damage": 75, "hitStun": 0, "blockStun": 16, "push": 300, "launch": null, "knockdown": true }
     ],
     "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null, "grab": null
@@ -3565,8 +3565,8 @@
     "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
     "startup": 9, "active": 10, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 10, "toFrame": 12, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 16, "toFrame": 19, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 40, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 10, "toFrame": 12, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 16, "toFrame": 19, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 40, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 19, "vx": 600, "vy": 0 }
@@ -3583,8 +3583,8 @@
     "input": { "motion": "qcf", "buttons": ["mp"] }, "chainStep": null,
     "startup": 10, "active": 13, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 13, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 19, "toFrame": 23, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 50, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 11, "toFrame": 13, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 50, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 19, "toFrame": 23, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 50, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 23, "vx": 650, "vy": 0 }
@@ -3601,9 +3601,9 @@
     "input": { "motion": "qcf", "buttons": ["hp"] }, "chainStep": null,
     "startup": 11, "active": 16, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 12, "toFrame": 14, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 18, "toFrame": 20, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
-      { "fromFrame": 24, "toFrame": 27, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "reachDown": 1000, "damage": 40, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
+      { "fromFrame": 12, "toFrame": 14, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 18, "toFrame": 20, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 40, "hitStun": 20, "blockStun": 14, "push": 240, "launch": null, "knockdown": false },
+      { "fromFrame": 24, "toFrame": 27, "box": { "x": 1000, "y": 6000, "w": 9000, "h": 8000, "reach": 0 }, "level": "mid", "reachDown": 1000, "damage": 40, "hitStun": 0, "blockStun": 14, "push": 360, "launch": null, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 27, "vx": 700, "vy": 0 }
@@ -3620,7 +3620,7 @@
     "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
     "startup": 10, "active": 5, "recovery": 20, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 2000, "w": 13000, "h": 7000, "reach": 0 }, "damage": 60, "hitStun": 22, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 11, "toFrame": 15, "box": { "x": 1000, "y": 2000, "w": 13000, "h": 7000, "reach": 0 }, "level": "mid", "damage": 60, "hitStun": 22, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "drain": { "meter": 100 },
@@ -3634,7 +3634,7 @@
     "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
     "startup": 12, "active": 5, "recovery": 22, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 17, "box": { "x": 1000, "y": 2000, "w": 13000, "h": 7000, "reach": 0 }, "damage": 70, "hitStun": 24, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 13, "toFrame": 17, "box": { "x": 1000, "y": 2000, "w": 13000, "h": 7000, "reach": 0 }, "level": "mid", "damage": 70, "hitStun": 24, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "drain": { "meter": 150 },
@@ -3648,7 +3648,7 @@
     "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
     "startup": 14, "active": 5, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 19, "box": { "x": 1000, "y": 2000, "w": 13000, "h": 7000, "reach": 0 }, "damage": 80, "hitStun": 26, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
+      { "fromFrame": 15, "toFrame": 19, "box": { "x": 1000, "y": 2000, "w": 13000, "h": 7000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 26, "blockStun": 15, "push": 540, "launch": null, "knockdown": false }
     ],
     "selfMotion": [], "safe": [],
     "drain": { "meter": 200 },
@@ -3662,7 +3662,7 @@
     "input": { "motion": "rise", "buttons": ["lp"] }, "chainStep": null,
     "startup": 5, "active": 12, "recovery": 24, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 6, "toFrame": 17, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 70, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 6, "toFrame": 17, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 70, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 6, "toFrame": 6, "vx": 150, "vy": 810 }
@@ -3679,7 +3679,7 @@
     "input": { "motion": "rise", "buttons": ["mp"] }, "chainStep": null,
     "startup": 6, "active": 13, "recovery": 25, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 7, "toFrame": 19, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 85, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 7, "toFrame": 19, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 85, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 7, "toFrame": 7, "vx": 150, "vy": 945 }
@@ -3696,7 +3696,7 @@
     "input": { "motion": "rise", "buttons": ["hp"] }, "chainStep": null,
     "startup": 7, "active": 14, "recovery": 26, "endsOnLanding": true, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 8, "toFrame": 21, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "damage": 100, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
+      { "fromFrame": 8, "toFrame": 21, "box": { "x": 0, "y": 6000, "w": 7500, "h": 12000, "reach": 0 }, "level": "mid", "damage": 100, "hitStun": 0, "blockStun": 14, "push": 300, "launch": { "vx": 200, "vy": 1296 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 8, "toFrame": 8, "vx": 150, "vy": 1080 }
@@ -3713,7 +3713,7 @@
     "input": { "motion": "rise", "buttons": ["lk"] }, "chainStep": null,
     "startup": 10, "active": 6, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 11, "toFrame": 16, "box": { "x": 2000, "y": 3000, "w": 7500, "h": 11000, "reach": 0 }, "damage": 30, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 11, "toFrame": 16, "box": { "x": 2000, "y": 3000, "w": 7500, "h": 11000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 16, "vx": 500, "vy": 0 }
@@ -3730,7 +3730,7 @@
     "input": { "motion": "rise", "buttons": ["mk"] }, "chainStep": null,
     "startup": 12, "active": 6, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 13, "toFrame": 18, "box": { "x": 2000, "y": 3000, "w": 7500, "h": 11000, "reach": 0 }, "damage": 30, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 13, "toFrame": 18, "box": { "x": 2000, "y": 3000, "w": 7500, "h": 11000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 18, "vx": 600, "vy": 0 }
@@ -3747,7 +3747,7 @@
     "input": { "motion": "rise", "buttons": ["hk"] }, "chainStep": null,
     "startup": 14, "active": 6, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [
-      { "fromFrame": 15, "toFrame": 20, "box": { "x": 2000, "y": 3000, "w": 7500, "h": 11000, "reach": 0 }, "damage": 30, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
+      { "fromFrame": 15, "toFrame": 20, "box": { "x": 2000, "y": 3000, "w": 7500, "h": 11000, "reach": 0 }, "level": "mid", "damage": 30, "hitStun": 20, "blockStun": 14, "push": 0, "launch": null, "knockdown": false, "grabs": true }
     ],
     "selfMotion": [
       { "fromFrame": 5, "toFrame": 20, "vx": 700, "vy": 0 }
@@ -3774,14 +3774,14 @@
     "input": { "motion": "qcf", "buttons": ["lp", "mp"] }, "chainStep": null,
     "startup": 8, "active": 30, "recovery": 30, "endsOnLanding": false, "freezeTicks": 30, "meterCost": 1000,
     "hits": [
-      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 13, "toFrame": 16, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 17, "toFrame": 20, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 21, "toFrame": 24, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 25, "toFrame": 28, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 29, "toFrame": 32, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 33, "toFrame": 35, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
-      { "fromFrame": 36, "toFrame": 38, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "reachDown": 2000, "damage": 80, "hitStun": 0, "blockStun": 12, "push": 60, "launch": { "vx": 400, "vy": 1100 }, "knockdown": true }
+      { "fromFrame": 9, "toFrame": 12, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 13, "toFrame": 16, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 17, "toFrame": 20, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 21, "toFrame": 24, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 25, "toFrame": 28, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 29, "toFrame": 32, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 33, "toFrame": 35, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 30, "hitStun": 14, "blockStun": 12, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 36, "toFrame": 38, "box": { "x": 1000, "y": 4000, "w": 11000, "h": 12000, "reach": 2 }, "level": "mid", "reachDown": 2000, "damage": 80, "hitStun": 0, "blockStun": 12, "push": 60, "launch": { "vx": 400, "vy": 1100 }, "knockdown": true }
     ],
     "selfMotion": [
       { "fromFrame": 9, "toFrame": 34, "vx": 450, "vy": 0 }
