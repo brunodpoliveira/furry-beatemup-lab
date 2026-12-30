@@ -1,46 +1,43 @@
 ---
-id: 0763-driver-forms
-title: Gunslinger - the drivers play a follow move of a form
+id: 0772-driver-tech-keys
+title: Tech - the key bot shows each new special
 owns:
   - src/drivers/keys.ts
-  - src/drivers/training.ts
-  - src/drivers/combos.ts
   - src/drivers/signature.ts
   - src/drivers/scenarios.ts
   - tests/drivers-styles.test.ts
-  - tests/drivers-keys.test.ts
   - tests/golden/hashes.json
-depends: [0762-content-gunslinger]
+  - docs/GDD.md
+  - tests/*.test.ts
+depends: [0770-content-tech-moves]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/drivers-styles.test.ts tests/drivers-keys.test.ts
-  - pnpm fb run training-keys-hare --seeds 1..20
+  - pnpm exec vitest run tests/drivers-styles.test.ts
+  - pnpm fb run training-keys-protogen --seeds 1..20
 ---
 
 ## Goal
 
-The training drivers can do a follow move: they first do a move that gives its form. The scenario `training-keys-hare` plays each move of the style with real keys.
+The key bot shows each new special with real inputs. It fires the three drops in one flight.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `4`, and the sections before it give each rule and each table.
-- The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/beamtech-2.md`. Its part "Tasks" has this task as `3`, and the sections before it give each rule and each table.
+- The task `0770-content-tech-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0770-content-tech-moves/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/combos.ts`, `src/drivers/signature.ts`, `src/drivers/scenarios.ts`, `tests/drivers-styles.test.ts`, `tests/drivers-keys.test.ts`, `tests/golden/hashes.json`.
+The files of this task: `src/drivers/keys.ts`, `src/drivers/signature.ts`, `src/drivers/scenarios.ts`, `tests/drivers-styles.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
-1. `pnpm fb run training-keys-hare --seed 1` is CLEAN.
-2. Its log has one `move_started` or more for each of the 34 move ids.
-3. Its log has `form_started` for each of the three forms, and `form_ended` with each of the reasons `time`, `move` and `guard`.
-4. No status lasts more than 240 ticks. A combo that cannot fit has a `cannot` entry with its cause, as three fighters have today.
-5. The plan is general: it reads `form.needs` and `form.gives`, and it names no move id.
-6. Each old scenario keeps its hash.
+- `pnpm fb run training-keys-protogen --seeds 1..20` is clean. The `cannot` list of the scenario is empty.
+- Each run has a `hit` of each of the 6 new records.
+- Each run has one flight with three `projectile_spawned` events of the drop records.
+- `docs/GDD.md`, section 16, has the proof.
 
 ## Notes
 
@@ -64,6 +61,6 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- A new scenario makes verify longer. Keep one run of the scenario under 2 s of CPU time, and give the measured time in the report.
+- Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
 
 ## Open questions

@@ -1,44 +1,44 @@
 ---
-id: 0771-shell-tech-poses
-title: Tech - the poses and the devices of the two new specials
+id: 0765-shell-poses-gunslinger
+title: Gunslinger - the poses of the 34 moves and of the three forms
 owns:
-  - src/shell/anim/beamtech-moves.ts
-  - src/shell/anim/shot-looks.ts
-  - src/shell/effects.ts
-  - tests/shell-anim-beamtech.test.ts
-  - tests/shell-anim-shots.test.ts
-  - src/shell/look/fx-shapes.ts
-  - tests/shell-effects.test.ts
-depends: [0770-content-tech-moves]
+  - src/shell/anim/gunslinger-moves.ts
+  - src/shell/anim/animate.ts
+  - tests/shell-anim.test.ts
+  - tests/shell-anim-gunslinger.test.ts
+  - src/shell/anim/stances.ts
+  - tests/shell-anim-stances.test.ts
+  - tests/*.test.ts
+depends: [0762-content-gunslinger]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-anim-beamtech.test.ts tests/shell-anim-shots.test.ts tests/shell-effects.test.ts
-  - pnpm fb shots --shot stand 'p1=protogen&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
+  - pnpm exec vitest run tests/shell-anim.test.ts tests/shell-anim-gunslinger.test.ts
+  - pnpm fb shots --shot stand 'p1=hare&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
 ---
 
 ## Goal
 
-Each new special has its own pose and its device. The drop has its own shot look.
+Each move of the style has key poses, and each form has a pose that stays. The player reads the three forms by their outline.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/beamtech-2.md`. Its part "Tasks" has this task as `2`, and the sections before it give each rule and each table.
-- The task `0770-content-tech-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0770-content-tech-moves/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
+- The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `src/shell/effects.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`.
+The files of this task: `src/shell/anim/gunslinger-moves.ts` (new), `src/shell/anim/animate.ts`, `tests/shell-anim.test.ts`, `tests/shell-anim-gunslinger.test.ts` (new), `src/shell/anim/stances.ts`, `tests/shell-anim-stances.test.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
-- Each of the 6 new records has a clip. A test shows that no record of the style uses the plain move pose.
-- The shot of Volt drop has its own look.
-- A test shows the ring of lamps in each ring frame of the crown, and no ring after the blast.
-- `pnpm fb shots` with `p1=protogen` and `boxes=1`: one shot of each new record on its first active frame.
-- The builder looks at each shot and says what it shows.
+1. Each of the 34 move ids has a clip. The tests of `STYLES_WITH_CLIPS` pass for the style.
+2. On the first frame of each shot window, the firing hand is at most 0.25 m from its box. A test calculates the hand from the pose.
+3. The three form poses have the numbers of the table in section 7.1.
+4. With `form` 0 or more and a frame after the plain end, `animate` gives the form pose. With `form` -1 it gives the pose of before.
+5. `pnpm fb shots` gives one picture of each form. The builder looks at each one, and the report says what it shows.
 
 ## Notes
 
@@ -62,6 +62,10 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
+- The files `src/shell/anim/bruiser-moves.ts` and `tests/shell-anim-bruiser.test.ts` show the manner: one clip file and one test file for the style.
+- Keep each pose of a clip within 0.4 m of the place of the fighter in the core. If a move needs more, give the distance and the cause in the report.
+- Each pose is original. Copy no pose of a film or of another game.
+- If `src/shell/anim/stances.ts` is in your `main` (task `0694-shell-anim-stances`), the style `gunslinger` needs a row of its own in `STANCES`: a stance and an idle by the rules A9 to A11 of `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/anim/ANIM.md`. Its strikes then obey the rules A15 to A24. You own that file and its test.
+- The bodies and stances of the tasks `0692` to `0695` wait for Bruno, so `src/shell/anim/stances.ts` and `src/shell/rig/shapes.ts` can be absent in your `main`. Then do not make them: use the stand pose and the mesh of today, and say so in the report.
 
 ## Open questions

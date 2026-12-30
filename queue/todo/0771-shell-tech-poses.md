@@ -1,44 +1,46 @@
 ---
-id: 0766-shell-props-hud
-title: Gunslinger - the two pistols and the form display
+id: 0771-shell-tech-poses
+title: Tech - the poses and the devices of the two new specials
 owns:
-  - src/shell/view.ts
-  - src/shell/hud.ts
-  - tests/shell-hud.test.ts
-  - tests/shell-props.test.ts
-depends: [0762-content-gunslinger]
+  - src/shell/anim/beamtech-moves.ts
+  - src/shell/anim/shot-looks.ts
+  - src/shell/effects.ts
+  - tests/shell-anim-beamtech.test.ts
+  - tests/shell-anim-shots.test.ts
+  - src/shell/look/fx-shapes.ts
+  - tests/shell-effects.test.ts
+  - tests/*.test.ts
+  - src/shell/look/beam.ts
+depends: [0770-content-tech-moves]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-hud.test.ts tests/shell-props.test.ts
-  - pnpm fb shots --shot stand 'p1=hare&p2=dummy&seed=1&skip=30&pause=1'
-  - pnpm fb perf --seconds 10 --query 'p1=hare&p2=hare&seed=1&boxes=1'
+  - pnpm exec vitest run tests/shell-anim-beamtech.test.ts tests/shell-anim-shots.test.ts tests/shell-effects.test.ts
+  - pnpm fb shots --shot stand 'p1=protogen&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
 ---
 
 ## Goal
 
-A fighter of the style holds two pistols on the page. The display shows the form, its time and the used forms.
+Each new special has its own pose and its device. The drop has its own shot look.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `7`, and the sections before it give each rule and each table.
-- The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/beamtech-2.md`. Its part "Tasks" has this task as `2`, and the sections before it give each rule and each table.
+- The task `0770-content-tech-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0770-content-tech-moves/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/hud.ts`, `tests/shell-hud.test.ts`, `tests/shell-props.test.ts` (new).
+The files of this task: `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `src/shell/effects.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`, `tests/*.test.ts`, `src/shell/look/beam.ts`.
 
 The acceptance items, from the design text:
 
-1. A biped model of a fighter of the style gets two pistols. Each one is at most 0.10 m from its hand bone, in each pose of a test.
-2. A fighter of another style, a body with no hand bones and a plain body get no pistol.
-3. The model of the display gives the name `Fold` and 18 ticks for a state with `form` 1 and `formTicks` 18.
-4. It gives three marks with the right state for `formsUsed` 3: two used forms and one free form.
-5. A fighter of a style with no forms gets no mark.
-6. `pnpm fb perf --seconds 10` with two fighters of the style stays inside the frame budget.
-7. `pnpm fb shots` gives one picture with the pistols. The builder looks at it, and the report says what it shows.
+- Each of the 6 new records has a clip. A test shows that no record of the style uses the plain move pose.
+- The shot of Volt drop has its own look.
+- A test shows the ring of lamps in each ring frame of the crown, and no ring after the blast.
+- `pnpm fb shots` with `p1=protogen` and `boxes=1`: one shot of each new record on its first active frame.
+- The builder looks at each shot and says what it shows.
 
 ## Notes
 
@@ -62,5 +64,7 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
+- The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
+- The task `0739-shell-hyper-flash` puts each hyper of the content in one flash test with the real camera (rule L17, limit 2.8 percent of the picture). Measure Dynamo crown and Volt drop with the same helper `tests/helpers/flash-limit.ts`, and write the numbers in the report.
 
 ## Open questions

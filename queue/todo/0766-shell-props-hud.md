@@ -1,46 +1,45 @@
 ---
-id: 0767-shell-skin-hare
-title: Gunslinger - the colors of the hare on the rabbit mesh
+id: 0766-shell-props-hud
+title: Gunslinger - the two pistols and the form display
 owns:
-  - src/shell/rig/skins.ts
-  - content/fighters.json
-  - tests/shell-skins.test.ts
-  - src/shell/rig/shapes.ts
-  - tests/shell-rig-shapes.test.ts
-depends: [0762-content-gunslinger]
+  - src/shell/view.ts
+  - src/shell/hud.ts
+  - tests/shell-hud.test.ts
+  - tests/shell-props.test.ts
+  - tests/*.test.ts
+depends: [0762-content-gunslinger, 0739-shell-hyper-flash]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-skins.test.ts
-  - pnpm fb content-check
-  - pnpm fb shots --shot stand 'p1=hare&p2=rabbit&seed=1&skip=30&pause=1'
+  - pnpm exec vitest run tests/shell-hud.test.ts tests/shell-props.test.ts
+  - pnpm fb shots --shot stand 'p1=hare&p2=dummy&seed=1&skip=30&pause=1'
+  - pnpm fb perf --seconds 10 --query 'p1=hare&p2=hare&seed=1&boxes=1'
 ---
 
 ## Goal
 
-The fighter `hare` gets its own colors on the mesh of the rabbit, at no cost. Then the player sees at once that it is not the rabbit.
+A fighter of the style holds two pistols on the page. The display shows the form, its time and the used forms.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
-- The lead made the art part of this task, because your shell refuses `python3`. The file `art/species/hare/hare.glb`, the script `art/species/recolor_texture.py` and the text in `art/species/README.md` are in `main`. Do not change them. The items 1 to 5 below are complete.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `7`, and the sections before it give each rule and each table.
 - The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/rig/skins.ts`, `content/fighters.json`, `tests/shell-skins.test.ts`, `src/shell/rig/shapes.ts`, `tests/shell-rig-shapes.test.ts`.
+The files of this task: `src/shell/view.ts`, `src/shell/hud.ts`, `tests/shell-hud.test.ts`, `tests/shell-props.test.ts` (new), `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
-1. The script runs with `python3 -I` and with no network. The task makes no RFab call and spends no token.
-2. The new file has the mesh and the 23 bones of the rabbit file. Its base color picture is 2048 dots wide.
-3. The size of the new file is at most 10 percent more than the size of the rabbit file.
-4. The script prints the mean color of each range before and after. The fur moves to red-brown, and the clothes move to slate grey.
-5. The mean color of the white parts changes by less than 5 percent.
-6. Each fighter has a row in `SKINS`, and each row has a fighter.
-7. `pnpm fb shots` gives a picture of the hare next to the rabbit. The builder looks at it, and the report says what it shows.
+1. A biped model of a fighter of the style gets two pistols. Each one is at most 0.10 m from its hand bone, in each pose of a test.
+2. A fighter of another style, a body with no hand bones and a plain body get no pistol.
+3. The model of the display gives the name `Fold` and 18 ticks for a state with `form` 1 and `formTicks` 18.
+4. It gives three marks with the right state for `formsUsed` 3: two used forms and one free form.
+5. A fighter of a style with no forms gets no mark.
+6. `pnpm fb perf --seconds 10` with two fighters of the style stays inside the frame budget.
+7. `pnpm fb shots` gives one picture with the pistols. The builder looks at it, and the report says what it shows.
 
 ## Notes
 
@@ -64,9 +63,5 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- This task spends no RFab token and makes no call to a paid service. Paid art needs the word of Bruno for each job.
-- Read `art/species/rabbit/rabbit.glb` and `art/species/hare/hare.glb`, and do not change them.
-- The lead looked at the hare in the game: bold rust-red fur, slate shorts, white hands and white feet. The values of the script are in `art/species/README.md`.
-- The body and animation study (tasks `0692` to `0699`) gives tables with one row for each style or species. If `src/shell/rig/shapes.ts` is in your `main`, the species `hare` needs a row there. Take the row of the rabbit, with longer ears.
 
 ## Open questions

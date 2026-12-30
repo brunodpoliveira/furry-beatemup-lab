@@ -21,6 +21,14 @@ owns:
   - src/drivers/easy.ts
   - src/shell/anim/stances.ts
   - tests/shell-anim-stances.test.ts
+  - tests/*.test.ts
+  - content/arcade.json
+  - tools/planes-data.ts
+  - src/shell/anim/shot-looks.ts
+  - src/shell/look/beam.ts
+  - src/shell/anim/gunslinger-moves.ts
+  - src/shell/anim/animate.ts
+  - src/shell/move-list.ts
 depends: [0760-core-shot, 0761-core-forms, 0751-arcade-move-list-room]
 merge: authorized
 timeout_min: 120
@@ -43,7 +51,7 @@ Start:
 - The task `0760-core-shot` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0760-core-shot/` (the newest folder, `builder-report.md`).
 - The task `0761-core-forms` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0761-core-forms/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `content/fighters.json`, `tests/content-gunslinger.test.ts` (new), `tests/content*.test.ts`, `docs/GDD.md`, `docs/styles/gunslinger.md`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`, `src/shell/look/hyper-back.ts`, `tests/shell-feel.test.ts`, `tests/shell-skins.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/roster.ts`, `src/drivers/easy.ts`, `src/shell/anim/stances.ts`, `tests/shell-anim-stances.test.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `content/fighters.json`, `tests/content-gunslinger.test.ts` (new), `tests/content*.test.ts`, `docs/GDD.md`, `docs/styles/gunslinger.md`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`, `src/shell/look/hyper-back.ts`, `tests/shell-feel.test.ts`, `tests/shell-skins.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/roster.ts`, `src/drivers/easy.ts`, `src/shell/anim/stances.ts`, `tests/shell-anim-stances.test.ts`, `tests/*.test.ts`, `content/arcade.json`, `tools/planes-data.ts`, `src/shell/anim/shot-looks.ts`, `src/shell/look/beam.ts`, `src/shell/anim/gunslinger-moves.ts`, `src/shell/anim/animate.ts`, `src/shell/move-list.ts`.
 
 The acceptance items, from the design text:
 
@@ -87,5 +95,10 @@ The acceptance items, from the design text:
 - The lead tried this task on 2026-12-29 with a cloned fighter, style and moves, and ran all tests. These old tests need a change, and you own each file. (1) `tests/shell-feel.test.ts`: the table `MAIN_HUES` in `src/shell/look/hyper-back.ts` needs a row for `hare`. While it has the model of the rabbit, its hue is the hue of the rabbit. (2) `tests/drivers-roster.test.ts`: the content has one more kind of player, and the keys 5 and 6 go through one more fighter. (3) `tests/shell-skins.test.ts`: two tests count the loads over the whole list of fighters. (4) `tests/content-roster.test.ts` and `tests/content-leech.test.ts`: the counts. Change only the numbers and the lists. Keep what each test proves.
 - Three scenarios play each fighter or each style: `roster`, `species` and `easy-keys`. So their golden hashes change, and no other old hash changes. Item 6 of the acceptance is for each other hash. The script of `roster` needs about 38,600 ticks for 45 pairs, and its length is 40,800. With one more kind of player it plays 50 pairs, so raise its length in `src/drivers/scenarios.ts` by the ticks that it needs. A run needs 300 quiet ticks after its script.
 - The body and animation study (tasks `0692` to `0699`) gives tables with one row for each style or species. If `src/shell/anim/stances.ts` is in your `main`, the new style needs a first row there, or the tests of the stances fail. Take the row of the brawler. The task `0765-shell-poses-gunslinger` makes the real row.
+- The task `0739-shell-hyper-flash` puts each hyper of the content in one flash test with the real camera (rule L17, limit 2.8 percent of the picture). The hypers of the hare are in that test as soon as they are in the content. Give each one a simple look that passes. The task `0764-shell-flash` makes the final look. Never change the limit.
+- The state has version 16 or later: three planes, `reach` on each box, `level` on each hit (`high`, `mid`, `low`, `over`), and guard rules for each level. Give each new hit its `level` and each new box its `reach`, and run `pnpm fb content-check`.
+- The counts in the acceptance items come from an older design text. Hypers, beatdowns and slime growth added moves since then. Take the count of your `main` before your change, add your new records, and write both numbers in the report. No old move, fighter or style goes away.
+- A new fighter and a new style can change the hash of a run that reads the whole roster. Such a hash changes with `pnpm fb hashes --write`, and the report names each one with its cause. Each other golden hash stays.
+- The bodies and stances of the tasks `0692` to `0695` wait for Bruno, so `src/shell/anim/stances.ts` and `src/shell/rig/shapes.ts` can be absent in your `main`. Then do not make them: use the stand pose and the mesh of today, and say so in the report.
 
 ## Open questions

@@ -17,6 +17,9 @@ owns:
   - tests/drivers-roster.test.ts
   - tests/drivers-easy.test.ts
   - src/drivers/easy.ts
+  - tests/*.test.ts
+  - content/arcade.json
+  - tools/planes-data.ts
 depends: [0700-tests-speed, 0738-shell-easy-special2]
 merge: authorized
 timeout_min: 120
@@ -41,7 +44,7 @@ Start:
 - The task `0700-tests-speed` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0700-tests-speed/` (the newest folder, `builder-report.md`).
 - The task `0738-shell-easy-special2` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0738-shell-easy-special2/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-beamtech.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `docs/styles/EASY.md`, `tests/drivers-styles.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/easy.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-beamtech.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `docs/styles/EASY.md`, `tests/drivers-styles.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/easy.ts`, `tests/*.test.ts`, `content/arcade.json`, `tools/planes-data.ts`.
 
 The acceptance items, from the design text:
 
@@ -85,5 +88,7 @@ The acceptance items, from the design text:
 - The test `tests/shell-anim-shots.test.ts` wants a row in `src/shell/anim/shot-looks.ts` for each shot of this style. Make a first row for each new shot from the look of a similar shot. The poses task makes the real look.
 - The scenario `easy-keys` plays each entry of each easy table. On 2026-12-28 its length is 13,500 ticks in `src/drivers/scenarios.ts`, and its script needs about 12,800. If your entries make the script longer, raise this length by the ticks that the script needs, and write the two numbers in the report. It is the length of one script, and not a limit of the judge.
 - The lead tried new specials on 2026-12-29 with cloned moves, and ran all tests. These old tests broke outside the content tests: `tests/drivers-styles.test.ts` and `tests/drivers-roster.test.ts` (each one plays the whole script of the fighter with the flight in 7000 or 7500 ticks). The causes were a longer script than the fixed `ticks` of a test, a list of rows, or a new move with no `cannot` entry. Change an old test only where your change breaks it, and keep the rule that it tests. The three golden hashes of `training-keys-protogen` change too. If the script of that run does not end, raise its `ticks` in `src/drivers/scenarios.ts` by the ticks that it needs. It is the length of one script, and not a limit of the judge.
+- The state has version 16 or later: three planes, `reach` on each box, `level` on each hit (`high`, `mid`, `low`, `over`), and guard rules for each level. Give each new hit its `level` and each new box its `reach`, and run `pnpm fb content-check`.
+- The counts in the acceptance items come from an older design text. Hypers, beatdowns and slime growth added moves since then. Take the count of your `main` before your change, add your new records, and write both numbers in the report. No old move, fighter or style goes away.
 
 ## Open questions

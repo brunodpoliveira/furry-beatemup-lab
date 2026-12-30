@@ -1,48 +1,47 @@
 ---
-id: 0764-shell-flash
-title: Gunslinger - the flash of a shot and its sounds
+id: 0767-shell-skin-hare
+title: Gunslinger - the colors of the hare on the rabbit mesh
 owns:
-  - src/shell/effects.ts
-  - src/shell/anim/shot-looks.ts
-  - src/shell/sound-cues.ts
-  - src/shell/sound.ts
-  - src/shell/feel.ts
-  - tests/shell-feel.test.ts
-  - tests/shell-sound.test.ts
-  - src/shell/look/fx-shapes.ts
-  - tests/shell-effects.test.ts
+  - src/shell/rig/skins.ts
+  - content/fighters.json
+  - tests/shell-skins.test.ts
+  - src/shell/rig/shapes.ts
+  - tests/shell-rig-shapes.test.ts
+  - tests/*.test.ts
 depends: [0762-content-gunslinger]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-feel.test.ts tests/shell-sound.test.ts tests/shell-effects.test.ts
-  - pnpm fb shots --shot stand 'p1=hare&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
-  - pnpm fb perf --seconds 10 --query 'p1=hare&p2=hare&seed=1&boxes=1'
+  - pnpm exec vitest run tests/shell-skins.test.ts
+  - pnpm fb content-check
+  - pnpm fb shots --shot stand 'p1=hare&p2=rabbit&seed=1&skip=30&pause=1'
 ---
 
 ## Goal
 
-The page shows a flash for each `shot_fired` with the length of its box, and it plays a shot sound. The start of a form has a small effect and a click.
+The fighter `hare` gets its own colors on the mesh of the rabbit, at no cost. Then the player sees at once that it is not the rabbit.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `8`, and the sections before it give each rule and each table.
+- The lead made the art part of this task, because your shell refuses `python3`. The file `art/species/hare/hare.glb`, the script `art/species/recolor_texture.py` and the text in `art/species/README.md` are in `main`. Do not change them. The items 1 to 5 below are complete.
 - The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/effects.ts`, `src/shell/anim/shot-looks.ts`, `src/shell/sound-cues.ts`, `src/shell/sound.ts`, `src/shell/feel.ts`, `tests/shell-feel.test.ts`, `tests/shell-sound.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`.
+The files of this task: `src/shell/rig/skins.ts`, `content/fighters.json`, `tests/shell-skins.test.ts`, `src/shell/rig/shapes.ts`, `tests/shell-rig-shapes.test.ts`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
-1. For a `shot_fired` event, the far tip of the flash is at the far edge of the box of the event. A test compares the two numbers for each of the four directions.
-2. A box of 1.4 m and a box of 3.4 m give flashes of two different lengths.
-3. Each of the four sound names has a recipe, and an event of its kind gives one cue. Two `shot_fired` events on one tick give one cue.
-4. A style with no shot gives no new effect and no new sound.
-5. `pnpm fb shots` gives a picture of `both-barrels` on its first active frame. The builder looks at it, and the report says what it shows.
-6. `pnpm fb perf --seconds 10` with two fighters of the style stays inside the frame budget.
+1. The script runs with `python3 -I` and with no network. The task makes no RFab call and spends no token.
+2. The new file has the mesh and the 23 bones of the rabbit file. Its base color picture is 2048 dots wide.
+3. The size of the new file is at most 10 percent more than the size of the rabbit file.
+4. The script prints the mean color of each range before and after. The fur moves to red-brown, and the clothes move to slate grey.
+5. The mean color of the white parts changes by less than 5 percent.
+6. Each fighter has a row in `SKINS`, and each row has a fighter.
+7. `pnpm fb shots` gives a picture of the hare next to the rabbit. The builder looks at it, and the report says what it shows.
 
 ## Notes
 
@@ -66,8 +65,10 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- Bruno asked for this style on 2026-12-28: "a gunslinger archetype, gunkatas? the pistols don't use projectiles, but a large muzzle flash indicates the range instead" and "flowy".
-- The flash is the range of the shot for the eye of the player. In your picture, the flash must end where the hit box ends (`boxes=1` shows the box). Look at the picture and say what it shows.
-- The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
+- This task spends no RFab token and makes no call to a paid service. Paid art needs the word of Bruno for each job.
+- Read `art/species/rabbit/rabbit.glb` and `art/species/hare/hare.glb`, and do not change them.
+- The lead looked at the hare in the game: bold rust-red fur, slate shorts, white hands and white feet. The values of the script are in `art/species/README.md`.
+- The body and animation study (tasks `0692` to `0699`) gives tables with one row for each style or species. If `src/shell/rig/shapes.ts` is in your `main`, the species `hare` needs a row there. Take the row of the rabbit, with longer ears.
+- The bodies and stances of the tasks `0692` to `0695` wait for Bruno, so `src/shell/anim/stances.ts` and `src/shell/rig/shapes.ts` can be absent in your `main`. Then do not make them: use the stand pose and the mesh of today, and say so in the report.
 
 ## Open questions

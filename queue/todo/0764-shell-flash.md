@@ -1,53 +1,52 @@
 ---
-id: 0761-core-forms
-title: Gunslinger - the forms of a style in the core
+id: 0764-shell-flash
+title: Gunslinger - the flash of a shot and its sounds
 owns:
-  - src/content/schema.ts
-  - src/content/check.ts
-  - src/core/contracts/types.ts
-  - src/core/contracts/events.ts
-  - src/core/game.ts
-  - src/core/context.ts
-  - docs/CONTRACT.md
-  - tests/helpers/bundle.ts
-  - src/core/moves.ts
-  - src/core/hits.ts
-  - src/core/training.ts
-  - tests/core-forms.test.ts
-  - tests/golden/hashes.json
-  - docs/GDD.md
-depends: [0760-core-shot]
+  - src/shell/effects.ts
+  - src/shell/anim/shot-looks.ts
+  - src/shell/sound-cues.ts
+  - src/shell/sound.ts
+  - src/shell/feel.ts
+  - tests/shell-feel.test.ts
+  - tests/shell-sound.test.ts
+  - src/shell/look/fx-shapes.ts
+  - tests/shell-effects.test.ts
+  - tests/*.test.ts
+  - src/shell/look/hyper-back.ts
+  - src/shell/look/beam.ts
+  - src/shell/view.ts
+depends: [0762-content-gunslinger, 0739-shell-hyper-flash]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/core-forms.test.ts
-  - pnpm exec vitest run tests/determinism.test.ts
-  - pnpm fb content-check
+  - pnpm exec vitest run tests/shell-feel.test.ts tests/shell-sound.test.ts tests/shell-effects.test.ts
+  - pnpm fb shots --shot stand 'p1=hare&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
+  - pnpm fb perf --seconds 10 --query 'p1=hare&p2=hare&seed=1&boxes=1'
 ---
 
 ## Goal
 
-A style can have forms, and a move can give a form or need one. The core runs the rule of section 5.2 with three state fields and two events.
+The page shows a flash for each `shot_fired` with the length of its box, and it plays a shot sound. The start of a form has a small effect and a click.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `2`, and the sections before it give each rule and each table.
-- For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/contracts/events.ts`, `src/core/game.ts`, `src/core/context.ts`, `docs/CONTRACT.md`, `tests/helpers/bundle.ts`.
-- The task `0760-core-shot` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0760-core-shot/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
+- The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/types.ts`, `src/core/contracts/events.ts`, `src/core/game.ts`, `src/core/context.ts`, `docs/CONTRACT.md`, `tests/helpers/bundle.ts`, `src/core/moves.ts`, `src/core/hits.ts`, `src/core/training.ts`, `tests/core-forms.test.ts` (new), `tests/golden/hashes.json`, `docs/GDD.md`.
+The files of this task: `src/shell/effects.ts`, `src/shell/anim/shot-looks.ts`, `src/shell/sound-cues.ts`, `src/shell/sound.ts`, `src/shell/feel.ts`, `tests/shell-feel.test.ts`, `tests/shell-sound.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`, `tests/*.test.ts`, `src/shell/look/hyper-back.ts`, `src/shell/look/beam.ts`, `src/shell/view.ts`.
 
 The acceptance items, from the design text:
 
-1. The tests 1 to 17 of section 5.2 pass in `tests/core-forms.test.ts`.
-2. Each golden run keeps each event of its log. Only its final hash changes.
-3. `pnpm fb hashes --write` writes the new hashes, and the commit message gives the reason.
-4. `pnpm fb content-check` is clean with the content of today.
-5. No rule of the code names a move, a style or a fighter.
+1. For a `shot_fired` event, the far tip of the flash is at the far edge of the box of the event. A test compares the two numbers for each of the four directions.
+2. A box of 1.4 m and a box of 3.4 m give flashes of two different lengths.
+3. Each of the four sound names has a recipe, and an event of its kind gives one cue. Two `shot_fired` events on one tick give one cue.
+4. A style with no shot gives no new effect and no new sound.
+5. `pnpm fb shots` gives a picture of `both-barrels` on its first active frame. The builder looks at it, and the report says what it shows.
+6. `pnpm fb perf --seconds 10` with two fighters of the style stays inside the frame budget.
 
 ## Notes
 
@@ -71,7 +70,9 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- The design text says "state version 11". Another task can take that number first. Read the number in `src/core/contracts/types.ts` and add one. Say the number in the report.
-- This task changes each golden hash, and it must change no event of a golden run. Prove it as the acceptance item 2 says, and put the result in the report.
+- Bruno asked for this style on 2026-12-28: "a gunslinger archetype, gunkatas? the pistols don't use projectiles, but a large muzzle flash indicates the range instead" and "flowy".
+- The flash is the range of the shot for the eye of the player. In your picture, the flash must end where the hit box ends (`boxes=1` shows the box). Look at the picture and say what it shows.
+- The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
+- The task `0739-shell-hyper-flash` puts each hyper of the content in one flash test with the real camera (rule L17, limit 2.8 percent of the picture). A muzzle flash is a bright shape that comes many times in one combo, so measure the longest combo of the hare with the same helper `tests/helpers/flash-limit.ts`. Large and few flashes are better than many fast ones. Write the numbers in the report.
 
 ## Open questions

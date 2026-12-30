@@ -1,43 +1,46 @@
 ---
-id: 0765-shell-poses-gunslinger
-title: Gunslinger - the poses of the 34 moves and of the three forms
+id: 0760-core-shot
+title: Gunslinger - a shot is a hit window with a range mark
 owns:
-  - src/shell/anim/gunslinger-moves.ts
-  - src/shell/anim/animate.ts
-  - tests/shell-anim.test.ts
-  - tests/shell-anim-gunslinger.test.ts
-  - src/shell/anim/stances.ts
-  - tests/shell-anim-stances.test.ts
-depends: [0762-content-gunslinger]
+  - src/content/schema.ts
+  - src/content/check.ts
+  - src/core/contracts/events.ts
+  - docs/CONTRACT.md
+  - tests/helpers/bundle.ts
+  - src/core/moves.ts
+  - tests/core-shot.test.ts
+  - docs/GDD.md
+  - tests/*.test.ts
+depends: [0700-tests-speed]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - pnpm exec vitest run tests/shell-anim.test.ts tests/shell-anim-gunslinger.test.ts
-  - pnpm fb shots --shot stand 'p1=hare&p2=dummy&seed=1&skip=30&pause=1&boxes=1'
+  - pnpm exec vitest run tests/core-shot.test.ts
+  - pnpm fb content-check
 ---
 
 ## Goal
 
-Each move of the style has key poses, and each form has a pose that stays. The player reads the three forms by their outline.
+The data can mark a hit window as a shot, and the core emits `shot_fired` for it. Then the shell and the tests know the range of each shot, with no object in the room.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `6`, and the sections before it give each rule and each table.
-- The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `1`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/events.ts`, `docs/CONTRACT.md`, `tests/helpers/bundle.ts`.
+- The task `0700-tests-speed` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0700-tests-speed/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/anim/gunslinger-moves.ts` (new), `src/shell/anim/animate.ts`, `tests/shell-anim.test.ts`, `tests/shell-anim-gunslinger.test.ts` (new), `src/shell/anim/stances.ts`, `tests/shell-anim-stances.test.ts`.
+The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `src/core/contracts/events.ts`, `docs/CONTRACT.md`, `tests/helpers/bundle.ts`, `src/core/moves.ts`, `tests/core-shot.test.ts` (new), `docs/GDD.md`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
-1. Each of the 34 move ids has a clip. The tests of `STYLES_WITH_CLIPS` pass for the style.
-2. On the first frame of each shot window, the firing hand is at most 0.25 m from its box. A test calculates the hand from the pose.
-3. The three form poses have the numbers of the table in section 7.1.
-4. With `form` 0 or more and a frame after the plain end, `animate` gives the form pose. With `form` -1 it gives the pose of before.
-5. `pnpm fb shots` gives one picture of each form. The builder looks at each one, and the report says what it shows.
+1. The tests 1 to 10 of section 5.1 pass in `tests/core-shot.test.ts`.
+2. `pnpm fb content-check` is clean with the content of today.
+3. `tests/golden/hashes.json` does not change.
+4. No file in `content/` changes.
 
 ## Notes
 
@@ -61,9 +64,9 @@ The acceptance items, from the design text:
 - Make one commit with your work, only with a CLEAN `pnpm verify`. Change no file outside your worktree.
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
-- The files `src/shell/anim/bruiser-moves.ts` and `tests/shell-anim-bruiser.test.ts` show the manner: one clip file and one test file for the style.
-- Keep each pose of a clip within 0.4 m of the place of the fighter in the core. If a move needs more, give the distance and the cause in the report.
-- Each pose is original. Copy no pose of a film or of another game.
-- If `src/shell/anim/stances.ts` is in your `main` (task `0694-shell-anim-stances`), the style `gunslinger` needs a row of its own in `STANCES`: a stance and an idle by the rules A9 to A11 of `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/anim/ANIM.md`. Its strikes then obey the rules A15 to A24. You own that file and its test.
+- Bruno asked for this style on 2026-12-28: "a gunslinger archetype, gunkatas? the pistols don't use projectiles, but a large muzzle flash indicates the range instead" and "flowy".
+- The tasks of the hands design also change `docs/GDD.md` and `docs/CONTRACT.md`. Add your part, and change no other part of those files.
+- Keep the depth numbers of the shot test in one place of the test file. Bruno asked for three fixed planes in place of the free depth, after the other tasks (the ledger, round 18).
+- The state has version 16 or later: three planes, `reach` on each box, `level` on each hit (`high`, `mid`, `low`, `over`), and guard rules for each level. Give each new hit its `level` and each new box its `reach`, and run `pnpm fb content-check`.
 
 ## Open questions
