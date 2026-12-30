@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { checkContent, levelHits } from '../src/content/check.ts';
 import {
   BoxSchema, GrabSchema, HIT_LEVELS, HitSchema, HYPER_KINDS, MoveSchema, PLANE_BUTTONS,
-  type Box, type ContentBundle, type FighterDef, type HitLevel, type Move,
+  type Box, type ContentBundle, type FighterDef, type FighterMass, type HitLevel, type Move,
 } from '../src/content/schema.ts';
 import { TICK_HZ } from '../src/core/index.ts';
 import { CONTENT_DIR, loadAndCheckContent, loadContext as loadChecked } from '../tools/content.ts';
 import { levelOf, runMode } from '../tools/planes-data.ts';
 import {
-  buffMoves, circleMoves, contactMoves, hyperMoves, hyperReach, leechMoves, lentMoves, mobileMoves, planMoves, rosterMoves, seriesMoves,
-  testBundle, testFighter, testHit, testMove, testMoves, testRules,
+  buffMoves, circleMoves, contactMoves, hyperMoves, hyperReach, leechMoves, lentMoves, massBundle, massMoves, mobileMoves, planMoves, rosterMoves,
+  seriesMoves, testBundle, testFighter, testHit, testMass, testMove, testMoves, testRules,
 } from './helpers/bundle.ts';
 import { loadContext } from './helpers/context.ts';
 
@@ -132,7 +132,7 @@ describe('content check', () => {
       ['the content', WIDE, () => loadAndCheckContent().bundle?.moves ?? []],
       ['the test helper', ['t-spin'], () => [
         ...testMoves(), ...planMoves(), ...rosterMoves(), ...mobileMoves(), ...buffMoves(), ...leechMoves(), ...lentMoves(), ...circleMoves(),
-        ...hyperMoves(), ...contactMoves(), ...seriesMoves(),
+        ...hyperMoves(), ...contactMoves(), ...seriesMoves(), ...massMoves(),
       ]],
     ])('has the values of the rule in %s: 2 for a hyper, 1 for each box of a wide move, and 0 for each other box', (_name, wide, movesOf) => {
       const moves = movesOf();
@@ -378,6 +378,86 @@ describe('content check', () => {
       const heights = { biped: 10500, quad: 7000, tentacle: 7100, slime: 7000 };
       for (const { id, bodyPlan, boxes: { stand, crouch } } of bundle?.fighters ?? []) expect(crouch, id).toEqual({ w: stand.w, h: heights[bodyPlan] });
       expect(runMode('crouch', false).at(-1)).toMatch(/^crouch: 0 of \d+ files to change$/);
+    });
+  });
+
+  describe('the mass', () => {
+    const problems = (bundle: ContentBundle): string[] => checkContent({ ...bundle }).problems.map((p) => `${p.file}: ${p.message}`);
+    /** The problems with a change in the mass data of the fox. The change can break the schema. */
+    const withMass = (change: Record<string, unknown>): string[] => {
+      const mass = { ...testMass(), ...change } as FighterMass;
+      return problems(massBundle(undefined, [testFighter('fox', { mass }), testFighter('dummy', { styleId: 'plain' })]));
+    };
+    const stepsFrom = (...points: number[]): FighterMass['steps'] => points.map((from) => ({ from, scalePermille: 1000, speedPermille: 1000 }));
+    /** The problems with this mass data in the move `g-gate`. */
+    const withGate = (mass: NonNullable<Move['mass']>): string[] => problems(massBundle((m) => (m.id === 'g-gate' ? { ...m, mass } : m)));
+
+    it('passes with the mass data of the test bundle, and no fighter needs it', () => {
+      expect(problems(massBundle())).toEqual([]);
+      expect(withMass({ start: 6, loss: undefined })).toEqual([]);
+      expect(problemsOf({})).toEqual([]);
+    });
+
+    it('refuses a value out of its range, no step and an unknown key', () => {
+      const [step] = testMass().steps;
+      const refused: [Record<string, unknown>, RegExp][] = [
+        [{ start: -1 }, /start/], [{ max: 0 }, /max/], [{ steps: [] }, /steps/], [{ loss: { knockdown: -1 } }, /knockdown/], [{ extra: 1 }, /extra/],
+        [{ steps: [{ ...step, scalePermille: 0 }] }, /scalePermille/], [{ steps: [{ ...step, speedPermille: 0 }] }, /speedPermille/],
+      ];
+      for (const [change, field] of refused) expect(withMass(change).join(' ')).toMatch(field);
+      expect(withGate({ minStep: 0 }).join(' ')).toMatch(/minStep/);
+      expect(withGate({ cost: 0 }).join(' ')).toMatch(/cost/);
+      const noFeed = massBundle((m) => (m.id === 'g-gulp' && m.grab ? { ...m, grab: { ...m.grab, feed: 0 } } : m));
+      expect(problems(noFeed).join(' ')).toMatch(/feed/);
+    });
+
+    it('refuses steps that are not in the order of "from"', () => {
+      expect(withMass({ steps: stepsFrom(0, 4, 2) })).toEqual(['fighters.json: fox: mass.steps: "from" must rise, and 2 comes after 4']);
+    });
+
+    it('refuses a first step that does not have "from" 0', () => {
+      expect(withMass({ steps: stepsFrom(1, 2, 4) })).toEqual(['fighters.json: fox: mass.steps: the first step must have "from" 0, and it has 1']);
+    });
+
+    it('refuses two steps with the same "from"', () => {
+      expect(withMass({ steps: stepsFrom(0, 2, 2) })).toEqual(['fighters.json: fox: mass.steps: two steps have the same "from" 2']);
+    });
+
+    it('refuses a last "from" above the maximum', () => {
+      expect(withMass({ steps: stepsFrom(0, 2, 6) })).toEqual([]);
+      expect(withMass({ steps: stepsFrom(0, 2, 7) })).toEqual(['fighters.json: fox: mass.steps: the last "from" 7 must not be more than mass.max 6']);
+    });
+
+    it('refuses start points above the maximum', () => {
+      expect(withMass({ start: 7 })).toEqual(['fighters.json: fox: mass.start 7 must not be more than mass.max 6']);
+    });
+
+    it('refuses the mass data of a move with no step and no cost', () => {
+      expect(withGate({})).toEqual(['moves.json: g-gate: mass: it needs minStep or cost']);
+    });
+
+    it('refuses a move with mass data in the style of a fighter with none, for each such fighter', () => {
+      const none = (moveId: string): string => `styles.json: brawler: "${moveId}" has mass data, but the fighter "dummy" has none`;
+      const fighters = [testFighter('fox', { mass: testMass() }), testFighter('dummy')];
+      expect(problems(massBundle(undefined, fighters))).toEqual([none('g-gate'), none('g-cost'), none('g-both')]);
+    });
+
+    it('refuses a minStep above the number of steps of a fighter of the style', () => {
+      expect(withGate({ minStep: 3 })).toEqual([]);
+      expect(withGate({ minStep: 4 })).toEqual(['styles.json: brawler: "g-gate" needs the step 4, but the fighter "fox" has 3']);
+    });
+
+    it('refuses a cost above the maximum of a fighter of the style', () => {
+      expect(withGate({ cost: 6 })).toEqual([]);
+      expect(withGate({ cost: 7 })).toEqual(['styles.json: brawler: "g-gate" costs 7 points of mass, but the fighter "fox" has at most 6']);
+    });
+
+    it('refuses a lent move with mass data', () => {
+      const bundle = massBundle();
+      const lending = (lent: string): string[] =>
+        problems({ ...bundle, styles: bundle.styles.map((s) => (s.id === 'brawler' ? { ...s, lends: ['t-shot', 't-shot', lent] } : s)) });
+      expect(lending('t-rush')).toEqual([]);
+      expect(lending('g-cost')).toEqual(['styles.json: brawler: lends: "g-cost" has mass data, and the fighter that borrows it can have none']);
     });
   });
 

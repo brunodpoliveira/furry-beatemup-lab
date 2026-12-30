@@ -34,6 +34,8 @@ export const EVENT_NAMES = [
   'combo_ended',
   'drained',
   'meter_changed',
+  // The mass. Only the command `set-mass` gives it now.
+  'mass_changed',
   // M2: move types
   'projectile_spawned',
   'projectile_ended',

@@ -209,6 +209,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | air recovery (optional) | PROPOSED: the move can end in the air (see "The air recovery" below) |
 | buff (optional) | PROPOSED: the move changes its own fighter for a set time (see "The timed buff", "Flight" and "The borrow" below) |
 | drain (optional) | PROPOSED: each hit takes health or meter for the attacker (see "The drain" below) |
+| mass (optional) | PROPOSED: the step of mass that the move needs, and the points that it costs (see "The mass" below) |
 | only from (optional) | `run`: the move starts only from a run (see "The run" below). PROPOSED: `link`, the move is a part of a series. |
 | link (optional) | PROPOSED: the next part of a series, which starts by itself (see "The series and the volley" below) |
 | type data | For a projectile: speed, life, size, and PROPOSED a volley. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
@@ -460,6 +461,7 @@ Each grab uses the same data, in `grab` of the move. The status of the target is
 | `pull` (optional) | The target gets to the hold point (`x`, `y`) in `ticks` ticks. Then it stays with the attacker. |
 | `holdHits` (optional) | `count` hits of `damage`. The first one is on hold tick `firstTick`. The next ones come every `gapTicks`. |
 | `hide` (optional) | The target has no body box in the hold, and the shell does not show it. This is the devour. |
+| `feed` (optional) | PROPOSED: the points of mass that the attacker gets at the end of the hold (see "The mass" below) |
 | `throw`, `slam`, `release` or `pin` | The end of the hold. A grab has exactly one of them. |
 
 The four ends:
@@ -737,6 +739,40 @@ A move can need one full turn of the stick before its button. Its motion is `ful
 - A hit gives meter to the attacker: light 30, medium 50, heavy 70, special 80 for each hit. A guarded hit gives half.
 - Hyper 1 and hyper 2 cost one bar. Hyper 3 costs two bars (PROPOSED, see "The input of a hyper").
 - The training room has a setting: normal meter, or a meter that fills again when a combo ends.
+
+### The mass
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0740). The idea is of Bruno: a slime eats to get mass. More mass gives a larger body and more moves, and it costs speed (section 14).
+
+**What works now:** the data, the state and the command `set-mass` of the training room. No rule of a fight uses the mass yet, and no fighter has mass data. Later tasks add the rules below.
+
+A fighter can have mass data. The mass is a number of points from 0 to a maximum. The data sorts the points into steps.
+
+| Field of the fighter | Meaning |
+|---|---|
+| `mass.start` | The points at the start of a room |
+| `mass.max` | The most points |
+| `mass.steps` | The steps. Each one has its least points (`from`), a box scale (`scalePermille`) and a speed part (`speedPermille`). |
+| `mass.loss.knockdown` (optional) | The points that each knockdown takes. Default: 0. |
+
+- **The step:** the step of a fighter is the last step whose `from` is not above its points. Steps count from 1.
+- **The scale:** the scale of a fighter is the scale of its body type times the scale of its step.
+- **The speed:** the speed part scales the walk, the dash, the run and the back dash.
+- **The feed:** a grab can have `feed`. When its hold comes to its end, the attacker gets these points. A hold that breaks gives nothing.
+- **The cost:** a move can have `mass.cost`. The start of the move takes these points. With fewer points, the move does not start.
+- **The gate:** a move can have `mass.minStep`. Under that step, the move does not start.
+- **The loss:** a knockdown takes the points of `mass.loss.knockdown` from the fighter that falls.
+
+The details:
+
+- A fighter with no mass data has 0 points, the scale 1000 and the speed part 1000.
+- A change of the step works on the tick of the change. The fighter stays at its place.
+- The scale of the step also scales the range, the near edge and the height of a grab. It does not change the planes that a box reaches.
+- The scale of the step does not change a shot, a self motion, a jump, an air dash or a flight.
+- The gate and the cost count only at the start of a move.
+- The points stop at 0 and at the maximum.
+- A reset of the training room and a change of the fighter give the start points.
+- A lent move has no mass data, so a fighter that borrows it needs none.
 
 ## 8. The brawler: move list
 

@@ -8,6 +8,7 @@ import {
   type Command, type DummyPlace, type DummyPlane, type FighterState, type GameState, type StepContext, type Vec3,
 } from './contracts/types.ts';
 import { emit, reject } from './emit.ts';
+import { changeMass, startMass } from './mass.ts';
 import { endFollow, startGroundJump } from './movement.ts';
 import { currentMove } from './moves.ts';
 import { planeOf, planeZ } from './planes.ts';
@@ -27,7 +28,7 @@ export function startPoint(fighter: number, place: DummyPlace, ctx: StepContext)
   return { x: fighter === PLAYER ? dummyX - training.startGapTmm : dummyX, y: 0, z };
 }
 
-/** The commands of the training room: the reset, the settings of the dummy, the meter mode, the input mode and the fighter selection. */
+/** The commands of the training room: the reset, the settings of the dummy, the meter mode, the input mode, the mass and the fighter selection. */
 export function trainingCommand(state: GameState, command: TrainingCommand, ctx: StepContext, events: GameEvent[]): void {
   switch (command.kind) {
     case 'training-reset':
@@ -59,6 +60,12 @@ export function trainingCommand(state: GameState, command: TrainingCommand, ctx:
       f.inputMode = command.mode;
       emit(state, events, 'training_setting_changed', { setting: 'input-mode', fighter: f.id, value: command.mode });
       return;
+    }
+    case 'set-mass': {
+      const f = state.fighters[command.fighter];
+      if (!f) return reject(state, events, command.kind, 'no_such_fighter');
+      if (!ctx.fighterById.get(f.fighterId)?.mass) return reject(state, events, command.kind, 'no_mass_data');
+      return changeMass(state, f, command.mass, 'command', null, ctx, events);
     }
     case 'select-fighter':
       return selectFighter(state, command.fighter, command.fighterId, ctx, events);
@@ -140,7 +147,7 @@ function resetRoom(state: GameState, place: DummyPlace, ctx: StepContext, events
   refillMeter(state, ctx, events);
 }
 
-/** The start point, speed 0 and full health. A dummy with a plane of its own starts there. */
+/** The start point, speed 0, full health and the start points of the mass. A dummy with a plane of its own starts there. */
 function toStart(state: GameState, f: FighterState, place: DummyPlace, ctx: StepContext): void {
   const def = ctx.fighterById.get(f.fighterId);
   if (!def) throw new Error(`unknown fighter "${f.fighterId}"`);
@@ -149,6 +156,7 @@ function toStart(state: GameState, f: FighterState, place: DummyPlace, ctx: Step
   if (f.control === 'dummy' && plane >= 0) f.pos.z = planeZ(plane, ctx);
   f.vel = { x: 0, y: 0, z: 0 };
   f.health = def.health;
+  f.mass = startMass(def);
 }
 
 /** In the "refill" mode, the meter of the player becomes full. */
