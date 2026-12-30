@@ -341,6 +341,21 @@ describe('the buff, the flight, the armor and the borrow displays', () => {
     expect([named(false), named(true), named(false, true), named(true, true)]).toEqual(['Dash', 'Back dash', 'Air dash', 'Air back dash']);
   });
 
+  it('names the two forms of the guard, for the player and for the dummy', () => {
+    const guards = (z: Sign): FighterState['status'] | string => shown((f) => {
+      f.status = 'guard';
+      f.input.held = { x: 0, z, buttons: 0 };
+    }).player.now.doing;
+    expect([guards(0), guards(-1), guards(1)]).toEqual(['guard', 'guard', 'low guard']);
+    const room = new Room();
+    room.tick([{ kind: 'set-dummy-mode', mode: 'guard-all' }]);
+    room.run(3);
+    expect(room.model.dummy.now.doing).toBe('guard');
+    room.tick([{ kind: 'set-dummy-height', height: 'crouch' }]);
+    room.run(3);
+    expect(room.model.dummy.now.doing).toBe('low guard');
+  });
+
   it('names a warp as the result of its move', () => {
     const start = event('move_started', { moveId: 'eventide-step-l', cancelOf: null });
     const warp = event('warped', { moveId: 'eventide-step-l' });

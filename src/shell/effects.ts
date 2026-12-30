@@ -1,6 +1,7 @@
 // The hit effects and the dust: flat shapes in the scene of the view (GDD, section 11).
 // The first part is pure: `effectsOf` turns the events of one tick into effect records, and `effectParts` gives the flat parts of a
 // record at an age (`look/fx-shapes.ts`). The painter shows such parts, and `view.ts` uses it for the shots and the flames.
+// The marks of a low hit and of an overhead have no record: they come from the state of each tick (`look/levels.ts`).
 // Each effect lives for a fixed count of ticks. Nothing here writes the core state.
 
 import * as THREE from 'three';
@@ -9,9 +10,10 @@ import type { Buff, Move } from '../content/schema.ts';
 import { beamLook, shotLook, STRIKE_LOOKS, tonesOf } from './anim/shot-looks.ts';
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
 import {
-  FX_TICKS, fxParts, fxSize, GUARD_SIZES, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
+  FX_TICKS, fxParts, fxSize, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
   type BuffKind, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
 } from './look/fx-shapes.ts';
+import { levelMarks, standTop, type LevelMark, type MarkLevel } from './look/levels.ts';
 
 export { trackProjectiles, type ProjectileTrack, type ProjectileTracks } from './feel.ts';
 
@@ -25,7 +27,7 @@ type Beam = NonNullable<Move['beam']>;
 /**
  * armor: the armor of a move takes a hit. warp_sink: a body starts to go into the floor. warp_out, warp_in: the two ends of a warp.
  * shot_spark: a shot starts. strike: a strike with a row in `STRIKE_LOOKS` fills its box.
- * plane_arc: a body travels to another plane.
+ * plane_arc: a body travels to another plane. guard_failed: the word over a body whose guard did not stop the level of a hit.
  */
 export type EffectKind = FxKind | StyleKind;
 
@@ -61,8 +63,10 @@ export interface Effect {
   readonly box?: { readonly w: number; readonly h: number };
   /** The fighter that starts a beam. */
   readonly owner?: number;
-  /** The fighter that changes its plane. */
+  /** The fighter that changes its plane, or whose guard failed. */
   readonly fighter?: number;
+  /** The level that beat the guard. */
+  readonly level?: MarkLevel;
 }
 
 /** The name of the group of the burst at the start of a beam. `view.ts` hides it for a body that is its own beam. */
@@ -88,6 +92,9 @@ function beforeBeam({ at, kind, strength }: FeelCue, size: number, nearX: number
   const least = nearX + (facing * radius * size) / M;
   return { ...at, x: facing === 1 ? Math.max(at.x, least) : Math.min(at.x, least) };
 }
+
+/** The middle of the word of a guard that failed is this far over the standing body, in core units. Proposal, not confirmed by Bruno. */
+const WORD_ABOVE = 5000;
 
 /** The cues that send dust up from the floor. */
 const DUST: ReadonlySet<CueKind> = new Set<CueKind>(['land', 'fall', 'bounce', 'jump', 'dash', 'plane-change']);
@@ -216,6 +223,11 @@ export function effectsOf(
         });
         break;
       }
+      case 'guard_failed': {
+        const target = state.fighters[Number(d.target)];
+        if (target) put(e.name, { ...target.pos, y: standTop(target, ctx) + WORD_ABOVE }, { fighter: target.id, level: d.level === 'over' ? 'over' : 'low' });
+        break;
+      }
       default:
     }
   }
@@ -235,6 +247,13 @@ export function followChange(arc: Effect, state: GameState, ctx: StepContext): E
   return bornTick === arc.bornTick ? arc : { ...arc, bornTick };
 }
 
+/** The word of a guard that failed after one more tick. It goes along with its body, and it keeps its height when the body falls. */
+export function followTarget(word: Effect, state: GameState): Effect {
+  const f = state.fighters[word.fighter ?? -1];
+  if (!f || (f.pos.x === word.at.x && f.pos.z === word.at.z)) return word;
+  return { ...word, at: { x: f.pos.x, y: word.at.y, z: f.pos.z } };
+}
+
 const lifeOf = (effect: Effect): number => effect.ticks ?? EFFECT_TICKS[effect.kind];
 
 /** The part of the life that is over, from 0 to below 1, or null when the effect is not alive at this tick. */
@@ -251,7 +270,7 @@ const FLOOR_NEAR = 500;
 
 /** What the drawings of an effect read, in metres. The spark, the guard mark and the dust read their cue. */
 function styleOf(kind: StyleKind, effect: Effect): StyleFx {
-  const { at, dir = 1, to = at, drain, buff = 'plain', moveId = '', box, cue } = effect;
+  const { at, dir = 1, to = at, drain, buff = 'plain', moveId = '', box, cue, level = 'low' } = effect;
   switch (kind) {
     case 'armor': return { kind, armorLeft: cue?.armorLeft ?? 0 };
     case 'warp_sink':
@@ -277,6 +296,7 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
       return { kind, dir, tones: beamLook(moveId).tones, h: box.h * M };
     }
     case 'plane_arc': return { kind, dir, way: (at.z - to.z) * M };
+    case 'guard_failed': return { kind, level };
     default: return { kind };
   }
 }
@@ -361,12 +381,33 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
   /** The live effects. The group is null before the first draw. */
   const live = new Map<Effect, THREE.Group | null>();
   let tracks: ProjectileTracks = new Map();
+  /** The marks of the last tick, and the group of each fighter that has one. */
+  let marks: readonly LevelMark[] = [];
+  const markGroups = new Map<number, THREE.Group>();
+
+  /** Puts the marks of now in the scene, at the places of their fighters. */
+  function drawMarks(): void {
+    for (const [fighter, group] of markGroups) {
+      if (marks.some((m) => m.fighter === fighter)) continue;
+      scene.remove(group);
+      markGroups.delete(fighter);
+    }
+    for (const { fighter, level, at, dir, age, life } of marks) {
+      const group = markGroups.get(fighter) ?? new THREE.Group();
+      if (!markGroups.has(fighter)) scene.add(group);
+      markGroups.set(fighter, group);
+      group.position.set(at.x * M, at.y * M, at.z * M);
+      paint(group, levelMarkParts(level, dir, age, life));
+    }
+  }
 
   return {
     note(events, state, cues = feelCues(events, state, tracks, ctx)) {
       for (const [effect, group] of [...live]) {
-        if (effect.kind !== 'plane_arc') continue;
-        const next = followChange(effect, state, ctx);
+        if (effect.kind !== 'plane_arc' && effect.kind !== 'guard_failed') continue;
+        // One body shows one word at a time: the word of its last guard.
+        const isOld = effect.kind === 'guard_failed' && events.some((e) => e.name === 'guard_failed' && e.detail.target === effect.fighter);
+        const next = isOld ? null : effect.kind === 'plane_arc' ? followChange(effect, state, ctx) : followTarget(effect, state);
         if (next === effect) continue;
         live.delete(effect);
         if (next) live.set(next, group);
@@ -374,8 +415,10 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
       }
       for (const effect of [...dustOf(cues), ...effectsOf(events, state, tracks, ctx, cues)]) live.set(effect, null);
       tracks = trackProjectiles(state, ctx);
+      marks = levelMarks(state, ctx);
     },
     draw(tick) {
+      drawMarks();
       for (const [effect, old] of live) {
         // The arc of a plane change waits for the travel.
         if (effect.kind === 'plane_arc' && tick < effect.bornTick) continue;
@@ -388,10 +431,10 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
         if (!old) {
           if (effect.owner !== undefined) group.name = beamBurstName(effect.owner);
           group.scale.setScalar(effect.size);
-          group.position.set(effect.at.x * M, effect.at.y * M, effect.at.z * M);
           scene.add(group);
           live.set(effect, group);
         }
+        group.position.set(effect.at.x * M, effect.at.y * M, effect.at.z * M);
         // The wall of the room is at z 0.
         paint(group, effectParts(effect, tick - effect.bornTick), -group.position.z / effect.size);
       }

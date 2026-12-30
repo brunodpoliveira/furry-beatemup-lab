@@ -186,6 +186,38 @@ describe('the sounds of the five new styles', () => {
   });
 });
 
+describe('the sounds of a low hit, of an overhead and of a guard that fails', () => {
+  const started = (fighter: number, moveId: string): GameEvent => event('move_started', { fighter, moveId, cancelOf: null });
+
+  it('gives one sound at the start of a low hit and of an overhead of a fighter that no person of this page controls', () => {
+    expect(names(started(DUMMY, 'tail-sweep'))).toEqual(['low-sign']);
+    expect(names(started(DUMMY, 'drop-kick'))).toEqual(['over-sign']);
+    for (const id of ['jab', 'side-kick', 'fox-fire-l']) expect(names(started(DUMMY, id)), id).toEqual([]);
+  });
+
+  it('gives no such sound for a move of a fighter that a person of this page controls', () => {
+    for (const id of ['tail-sweep', 'drop-kick']) {
+      expect(names(started(PLAYER, id)), id).toEqual([]);
+      expect(soundCues([started(DUMMY, id)], [], game(), ctx, false, [PLAYER, DUMMY]), id).toEqual([]);
+      expect(soundCues([started(PLAYER, id)], [], game(), ctx, false, []), id).toHaveLength(1);
+    }
+  });
+
+  it('gives one sound for a guard that fails, at the target, and the sound of the hit stays', () => {
+    const failed = event('guard_failed', { attacker: PLAYER, target: DUMMY, moveId: 'shin-kick', level: 'low' });
+    const state = game((s) => s.fighters.forEach((f, i) => (f.pos.x = i === DUMMY ? ROOM : 0)));
+    expect(cuesOf([failed], state)).toMatchObject([{ name: 'guard-failed', pan: 1 }]);
+    expect(names(failed, hit('shin-kick', 35))).toEqual(['hit-light', 'guard-failed']);
+  });
+
+  it('has a low tone for a low hit and a high tone for an overhead, and both are short', () => {
+    const pitches = (name: SoundName): number[] => RECIPES[name].flatMap((l) => [l.from, l.to]);
+    expect(Math.max(...pitches('low-sign'))).toBeLessThan(400);
+    expect(Math.min(...pitches('over-sign'))).toBeGreaterThan(1000);
+    for (const name of ['low-sign', 'over-sign'] as const) expect(soundLength(name), name).toBeLessThan(0.12);
+  });
+});
+
 describe('the sounds of a real game', () => {
   const small = testContext();
   type Hold = readonly [x: Sign, z: Sign, buttons: readonly Button[], ticks: number];
