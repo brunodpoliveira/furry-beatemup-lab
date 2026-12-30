@@ -9,7 +9,8 @@ owns:
   - tests/content-easy.test.ts
   - tests/content-easy-tables.test.ts
   - docs/styles/EASY.md
-depends: [0705-content-easy-schema, 0707-content-easy-tables, 0825-docs-look]
+  - tests/*.test.ts
+depends: [0705-content-easy-schema, 0707-content-easy-tables, 0825-docs-look, 0728-content-hypers-c]
 merge: authorized
 timeout_min: 120
 proof:
@@ -32,7 +33,7 @@ Start:
 - The task `0705-content-easy-schema` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0705-content-easy-schema/` (the newest folder, `builder-report.md`).
 - The task `0707-content-easy-tables` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0707-content-easy-tables/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `content/rules.json`, `tests/helpers/bundle.ts`, `tests/content-easy.test.ts`, `tests/content-easy-tables.test.ts`, `docs/styles/EASY.md`.
+The files of this task: `src/content/schema.ts`, `src/content/check.ts`, `content/rules.json`, `tests/helpers/bundle.ts`, `tests/content-easy.test.ts`, `tests/content-easy-tables.test.ts`, `docs/styles/EASY.md`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 

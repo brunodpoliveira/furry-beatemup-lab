@@ -11,6 +11,7 @@ owns:
   - tests/golden/hashes.json
   - docs/styles/EASY.md
   - docs/GDD.md
+  - tests/*.test.ts
 depends: [0736-content-easy-special2, 0708-core-easy-inputs, 0710-core-easy-auto, 0711-driver-easy-keys, 0720-core-hyper-input]
 merge: authorized
 timeout_min: 120
@@ -37,7 +38,7 @@ Start:
 - The task `0711-driver-easy-keys` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0711-driver-easy-keys/` (the newest folder, `builder-report.md`).
 - The task `0720-core-hyper-input` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0720-core-hyper-input/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/core/easy.ts`, `src/core/moves.ts`, `tests/core-easy-inputs.test.ts`, `src/drivers/easy.ts`, `tests/drivers-easy.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`, `docs/GDD.md`.
+The files of this task: `src/core/easy.ts`, `src/core/moves.ts`, `tests/core-easy-inputs.test.ts`, `src/drivers/easy.ts`, `tests/drivers-easy.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/styles/EASY.md`, `docs/GDD.md`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 

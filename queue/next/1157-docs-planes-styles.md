@@ -1,46 +1,46 @@
 ---
-id: 1156-docs-planes-gdd
-title: Lanes - the design text of the game with the planes
+id: 1157-docs-planes-styles
+title: Lanes - the style texts and the contract text with the planes
 owns:
-  - docs/GDD.md
+  - docs/styles/*.md
   - docs/CONTRACT.md
-  - docs/PROJECT.md
-depends: [1155-driver-level-proof]
+depends: [1156-docs-planes-gdd]
 merge: authorized
 timeout_min: 120
 proof:
   - pnpm verify
-  - python3 ~/.claude/skills/ste-writing/ste-lint.py --fail-over 2.5 docs/GDD.md
-  - pnpm fb content-check
+  - python3 ~/.claude/skills/ste-writing/ste-lint.py --fail-over 2.5 docs/CONTRACT.md
+  - for f in docs/styles/*.md; do python3 ~/.claude/skills/ste-writing/ste-lint.py --fail-over 2.5 "$f" || exit 1; done
 ---
 
 ## Goal
 
-The design text of the game has the rules of the change in its sections 4, 5, 6, 7, 10 and 16.
+The style texts and the contract text have the words of the change.
 
 ## Acceptance
 
 Start:
 
 - Start from `main`. Apply no patch.
-- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `57`, and the sections before it give each rule and each table.
-- The task `1155-driver-level-proof` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1155-driver-level-proof/` (the newest folder, `builder-report.md`).
+- Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/lanes/LANES.md`. Its part "Tasks" has this task as `58`, and the sections before it give each rule and each table.
+- For this task only, the lead gives you these lead-only paths: `docs/CONTRACT.md`.
+- The task `1156-docs-planes-gdd` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1156-docs-planes-gdd/` (the newest folder, `builder-report.md`).
 
-The files of this task: `docs/GDD.md`, `docs/CONTRACT.md`, `docs/PROJECT.md`.
+The files of this task: `docs/styles/*.md`, `docs/CONTRACT.md`.
 
 The acceptance items, from the design text:
 
-1. Section 4: the controls tables have Up as the jump, Down as the crouch, the two plane inputs, the gamepad table, the crouch guard, the crouch normals and the shove.
-2. Section 5: the movement table has the three planes, the plane change with its tick table, and the jump startup. It has no walk in depth.
-3. Section 6: no guard in a plane change. The two guards, the four levels and the table of section 8.3 of the design text of the lanes room.
-4. Section 7: a box has `reach`, and a hit has a level. A grab has a reach in planes. The table of section 3.5 of the design text of the lanes room is there.
-5. Section 7: the six jobs of the crouch normals, the rule of the hypers on each plane, and the rules of the shove with its cases.
-6. Section 7: the full turn has its three ways, and the motion `forward` has no Up and no Down.
-7. Sections 10 and 16: the Boxes display, the plane words of the HUD, the crouch box, the two settings of the dummy, and no depth of a body.
-8. A point that is canon by round 18 or by round 24 has that mark. Each other new text starts with "Proposal, not confirmed by Bruno".
-9. A search of the file finds no rule with a walk in depth, with the depth of a box or with the depth of a grab. It finds no text that says "no crouch" or "no high and low guard".
-10. Each number of the file is the number of the rules and of the data of your `main`.
-11. The lint score of the file is 2.5 or less.
+1. Each style text gives the reach of a move where it gave a depth number: "own plane", "next plane" or "each plane".
+2. Each style text names the level of each move that is not `mid`.
+3. Each style text has the table of its six crouch normals and the row of its shove, with the numbers of the data of your `main`.
+4. A style that has no text in the styles folder gets no new file. The report names each such style.
+5. The text of the core rules in the styles folder has the plane in place of the depth: the warp, the flight and the grab.
+6. The text of the easy inputs has a note for the slot `up`: it works on the tick of Up and in the 4 ticks of the jump startup.
+7. The contract text says in its units section: z is a plane value outside a plane change and outside the slide of a shove.
+8. The contract text says in the life of an input: a push of Up makes a jump press, and Down with a button can start a crouch normal.
+9. The contract text has one row for each new file of the shell of this list.
+10. A search of the two places finds no depth number of a move.
+11. The lint score of each changed file is 2.5 or less.
 
 ## Notes
 
@@ -68,13 +68,15 @@ The acceptance items, from the design text:
 - Read the notes at the start of the part "Tasks" of the design text: they are for each task. The table "The facts that can be stale" names each fact that you must take from your `main`.
 - The design text is from 2026-12-28, and about 200 tasks merge before the first task of its list. When a fact of the text is not true in your `main`, use the fact of your `main`, and say the difference in the report.
 - Use our own terms: plane, plane change, band, reach, wide move, level, high hit, overhead, stand guard, crouch guard, low body, crouch normal, shove. Known games have rules of this kind. Take no term, no name, no pose and no effect of another game.
-- This task changes a doc only. Take each number from the rules and the data of your `main`, not from the design text of the lanes room.
-- The ledger of the rulings stays as it is. The lead writes each answer of Bruno there. The two questions of the design text have their answers in round 26: write the two rules as canon.
+- This task changes docs only. Read the reports of the tasks 1122, 1126 to 1130, 1134 and 1152: each one names its new files of the shell under LEAD-REQUESTS.
+- Take each number of a table from the data of your `main`, not from the design text of the lanes room.
 - Write in ASD-STE100 Simplified Technical English: active voice, simple tenses, short sentences.
 - This task changes no golden hash. If a hash changes, do not write it: find the cause, and name it in the report.
 - **The lead changed the order of the pack on 2026-12-29**, because Bruno wants the controls first. The order now: `1100`, `1101`, `1105`, `1106` (with 1107 and 1109), `1126`, `1110`, `1111`, `1112`, `1117` (with 1118), `1158`, `1115`, `1116`, `1127`, `1128`, `1113`, `1114`, `1102`, `1103`, `1104`, `1108`, then `1119` and up. So a sentence of the design text or of this task such as "still works after this task", "comes later" or "is in your `main`" can be wrong. Look at `queue/done/` and at your `main`, and say each difference in the report.
 - The other packs (the second and the third hyper of each style, the slime growth, the gunslinger, the tech and tentacle moves, the build mode, the themes) come after the planes. Their moves and files are not in your `main`. An item about them has nothing to do then: say so in the report.
-- Read the event table of `docs/CONTRACT.md`. The column "Emitted by" can still have the words "core, not yet" for an event that the code sends now, for example `plane_miss` (task `1129-core-plane-miss`). Write the module there. Then compare each other row of the seven plane events with the code.
-- For this task only, the lead gives you `docs/PROJECT.md`. Its line 11 says "Jump is a button". Up on the stick is also the jump since the task `1112-core-up-jump`. `docs/GDD.md` lines 38 and 123 to 126 name only the jump button. `docs/CONTRACT.md` needs the press from Up and its life in the buffer.
+- The row "Walk in depth" is still in `docs/styles/beamtech.md`, `bruiser.md`, `grappler.md`, `leech.md` and `shadow.md`. The speed is gone since the task `1111-core-no-depth-walk`. Remove each row.
+- `docs/CONTRACT.md`, section 7, "The look": add the dust and the arc of a plane change, the sounds `plane-change` and `plane-refused`, and the camera distance of the front plane, with "Proposal, not confirmed by Bruno". The task `1128-shell-plane-fx` made them: read its newest `builder-report.md` in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1128-shell-plane-fx/`.
+- `docs/CONTRACT.md`, section 6: the row about a box of a move does not name `reach`. Add it: how many planes the box touches past its own plane, 0, 1 or 2, and `tools/planes-data.ts reach` writes it. Say if the core reads it in your `main`. Proposal, not confirmed by Bruno.
+- These lines still name the removed depth of a box: `docs/CONTRACT.md` near line 342 (`depth` and `depthTmm`), and "The value depth is the half width in the belt" in `docs/styles/leech.md`, `grappler.md`, `bruiser.md`, `shadow.md` and `beamtech.md`. Replace them with the `reach`.
 
 ## Open questions
