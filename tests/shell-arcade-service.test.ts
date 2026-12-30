@@ -435,7 +435,19 @@ describe('the how to play page', () => {
     for (const pad of [false, true]) expect(howto(pad).lines.map((l) => l.text)).toContain('CHANGE THE PLANE TO DODGE OR TO FLANK');
   });
 
-  it.each([['keys', false, KEYMAP], ['a controller', true, KEYMAP], ['the longest key names', false, LONG]] as const)('puts no word over a shape, and no text out of its place, with %s', (_, pad, layout) => {
+  it('has one line for the easy mode, and it is not near the coin line', () => {
+    for (const pad of [false, true]) {
+      const { lines } = howto(pad);
+      const easy = lines.filter((l) => l.text.includes('EASY'));
+      expect(easy.map((l) => l.text)).toEqual(['EASY MODE: TWO BUTTONS START A SPECIAL MOVE']);
+      const coin = lines.at(-1);
+      if (!coin) throw new Error('no coin line');
+      expect(coin.text).toBe(data.words.coinLine.free);
+      expect(coin.y - Math.max(...easy.map((l) => lineArea(l).y1))).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it.each([['keys', false, KEYMAP], ['the layout arrows', false, LAYOUTS.arrows], ['a controller', true, KEYMAP], ['the longest key names', false, LONG]] as const)('puts no word over a shape, and no text out of its place, with %s', (_, pad, layout) => {
     const model = howto(pad, layout);
     expect(problems(model)).toEqual([]);
     for (const text of model.lines.filter((l) => !l.id.startsWith('button-'))) {

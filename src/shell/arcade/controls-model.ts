@@ -80,7 +80,7 @@ const HOWTO = {
   stick: { x: 66, y: 82, unit: 16 },
   buttons: { left: 157, top: 70, column: 40, row: 34 },
   planes: { words: 122, y: 144 },
-  tips: { y: 163, gap: 5 },
+  tips: { y: 160, gap: 3 },
 } as const;
 
 /**

@@ -165,7 +165,7 @@ const buttonNames = (buttons: readonly Button[]): string => buttons.map((b) => B
 
 /** `easy` is the value of `move_started`: the chord that started the move, or undefined for a manual start. */
 function inputName(move: Move, easy: unknown, ctx: StepContext): string {
-  if (easy === 'special' || easy === 'hyper') return `easy ${buttonNames(ctx.content.rules.easy[easy])}`;
+  if (easy === 'special' || easy === 'special2' || easy === 'hyper') return `easy ${buttonNames(ctx.content.rules.easy[easy])}`;
   const buttons = buttonNames(move.input.buttons);
   const motion = MOTION_NAMES[move.input.motion];
   return motion ? `${motion} + ${buttons}` : buttons;

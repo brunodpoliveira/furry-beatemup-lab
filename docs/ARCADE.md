@@ -157,7 +157,7 @@ All words are data in `content/arcade.json`. All are capitals.
 | The title | `FUR & IRON`, and under it `REPRISAL`. Not a placeholder: Bruno chose it (`docs/RULINGS.md`, rounds 19 and 20). |
 | The notice | (C) 2026 RFAB GAMES. ALL RIGHTS RESERVED. / ALL CHARACTERS IN THIS GAME ARE ORIGINAL. |
 | The hit counter | HITS, in `words.playing.hits`. A word has 1 to 6 characters of the bold font. |
-| The how to play page | The stick, the ten buttons, and four lines: chain light to heavy, launch and follow, change the plane, a quarter circle for a special move. Section 17 has the page. |
+| The how to play page | The stick, the ten buttons, and five lines: chain light to heavy, launch and follow, change the plane, a quarter circle for a special move, two buttons for a special move in the easy mode. Section 17 has the page. |
 
 ### The bold texts of the title, the select screen and the end screen
 
@@ -424,7 +424,7 @@ The controller:
 
 The how to play page:
 
-- PROPOSED: the stick and the ten buttons are shapes, with the key name on or near each one. The words LIGHT, MEDIUM, HEAVY, PUNCH, KICK, JUMP and GUARD say what they do. The four lines of section 10 stand below.
+- PROPOSED: the stick and the ten buttons are shapes, with the key name on or near each one. The words LIGHT, MEDIUM, HEAVY, PUNCH, KICK, JUMP and GUARD say what they do. The five lines of section 10 stand below.
 - PROPOSED: while a controller with the standard mapping is connected, the page shows the controller names. The names come from the layout in `src/shell/input.ts`.
 
 ### The stick and the planes on the how to play page
@@ -438,6 +438,14 @@ The how to play page:
 - The words are data, in `words.howto` of `content/arcade.json`. The places are in `HOWTO` of `controls-model.ts`.
 - A key name that is too long for its place shows cut. A left key has 5 letters, and an attack key or a plane key has 6. A preset has no such name, but a custom layout can have one.
 - A test checks the page with the two presets, with a controller and with the longest key names. No word is out of the picture, over another word or over a shape.
+
+### The easy mode on the how to play page
+
+**Proposal, not confirmed by Bruno.** Task 0738 built it, 2026-12-30.
+
+- The last line of the page is for the easy mode: `EASY MODE: TWO BUTTONS START A SPECIAL MOVE`.
+- The line names no buttons, because the easy mode has more than one chord. The move list shows the buttons of each move (section 26).
+- The words are data, in `words.howto.lines` of `content/arcade.json`.
 
 ## 18. The headless run
 
@@ -842,6 +850,7 @@ The rows:
 - The order is the hypers, the specials, the throw, and the command moves with the moves from a run. The list has no row for a plain normal.
 - The columns are the name, the input, the bars of the meter and one kind.
 - In easy mode, a move of the easy table has its easy input. Each other move has the same input as in manual mode.
+- The third chord shows in the same way, for example `S+X` or `→ S+X` (task 0738). No style has a move for it yet.
 - A move from a run has the word RUN before its button. A move in the air has IN AIR after its kind.
 - The last row is CHAIN, with the attack keys in the order of the chain. In easy mode it is COMBO, with the key of the combo.
 - When the fighter looks to the left, each arrow is its mirror.

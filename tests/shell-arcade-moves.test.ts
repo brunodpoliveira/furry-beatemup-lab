@@ -63,6 +63,13 @@ const rowsOf = (styleId: string, inputMode: InputMode, info = ARROWS, facing: 1 
   listRows({ styleId, inputMode, facing }, info, on);
 const asText = (rows: readonly ListRow[]): string[] => rows.map((r) => [r.name, r.input, r.bars, r.kind].join('|'));
 
+/** A copy of the content. In each style, the family of the slot `down` goes to `special2.neutral`, and the one of `side` goes to `special2.side`. */
+const third: ArcadeContext = { ...ctx, core: makeContext({ ...core.content, styles: core.content.styles.map((style) => {
+  if (!style.easy) return style;
+  const { down, side, ...special } = style.easy.ground.special;
+  return { ...style, easy: { ...style.easy, ground: { ...style.easy.ground, special, special2: { neutral: down, side } } } };
+}) }) };
+
 const setup = play([START, START, START]);
 const inGame = play([START, START, START, START, START]);
 
@@ -79,6 +86,18 @@ describe('the rows', () => {
       ['NINE-TAIL FLARE', 'X+C'], ['FANG LADDER', '→ X+C'], ['WILDFIRE CHASE', '↓ X+C'], ['FOX FIRE', 'S+D'], ['RISING FANG', '↑ S+D'], ['DASH KICKS', '→ S+D'], ['CRESCENT TAIL', '↓ S+D'],
       ['SCRUFF TOSS', 'A+Z'], ['SKY UPPER', '→ D'], ['TAIL SWEEP', '→ C'], ['COMBO', 'PRESS A AGAIN AND AGAIN'],
     ]);
+  });
+
+  it('have the third chord with its arrow in easy mode, and the motion in manual mode', () => {
+    const inputs = (mode: InputMode, info = ARROWS, facing: 1 | -1 = 1): (string | undefined)[] => {
+      const rows = rowsOf('brawler', mode, info, facing, third);
+      return ['CRESCENT TAIL', 'DASH KICKS'].map((name) => rows.find((r) => r.name === name)?.input);
+    };
+    expect(inputs('easy')).toEqual(['S+X', '→ S+X']);
+    expect(inputs('easy', ARROWS, -1)).toEqual(['S+X', '← S+X']);
+    expect(inputs('easy', pageInfo(LAYOUTS.classic))).toEqual(['I+K', '→ I+K']);
+    expect(inputs('easy', pageInfo(LAYOUTS.arrows, true))).toEqual(['Y+B', '→ Y+B']);
+    expect(inputs('manual')).toEqual(['↓↙← Z/X/C', '↓↘→ Z/X/C']);
   });
 
   it('have the moves from a run with the word RUN, in the two modes', () => {
@@ -156,6 +175,24 @@ describe('the place of the texts', () => {
             const model = screenModel(shown(state, fighterId, mode, facing), ctx, info);
             expect(problems(model), `${model.name} ${fighterId} ${mode} ${facing}`).toEqual([]);
           }
+        }
+      }
+    }
+  });
+
+  it.each(DEVICES)('is right with two rows of the third chord for each fighter, with %s', (_, info) => {
+    for (const fighterId of rosterOf(third)) {
+      const styleId = core.fighterById.get(fighterId)?.styleId ?? '';
+      const chordRows = Object.values(third.core.styleById.get(styleId)?.easy?.ground.special2 ?? {}).map((id) => core.moveById.get(id ?? '')?.name.toUpperCase() ?? '');
+      expect(chordRows, fighterId).toHaveLength(2);
+      const rows = rowsOf(styleId, 'easy', info, 1, third);
+      for (const state of [setup, inGame]) {
+        const model = screenModel(shown(state, fighterId, 'easy'), third, info);
+        expect(problems(model), `${model.name} ${fighterId}`).toEqual([]);
+        for (const name of chordRows) {
+          const input = inputOn(model, name);
+          expect(input, `${model.name} ${name}`).toMatch(/\w\+\w/);
+          expect(input, `${model.name} ${name}`).toBe(rows.find((r) => r.name === name)?.input);
         }
       }
     }

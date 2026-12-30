@@ -329,7 +329,7 @@ describe('the combo, health, meter and motion displays', () => {
     const input = (easy: string): string | undefined => noteHud(EMPTY_MEMORY, [
       { time: 0, name: 'move_started', detail: { fighter: PLAYER, moveId: 'c-drop', cancelOf: null, easy } },
     ], state, context).accepted?.input;
-    expect([input('special'), input('hyper')]).toEqual(['easy MP+HP', 'easy MK+HK']);
+    expect([input('special'), input('special2'), input('hyper')]).toEqual(['easy MP+HP', 'easy MP+MK', 'easy MK+HK']);
   });
 
   it('names the full circle', () => {
