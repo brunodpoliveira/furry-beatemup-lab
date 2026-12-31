@@ -69,10 +69,10 @@ describe('the scripts with real inputs', () => {
   // tests/helpers/seed-one.ts proves that the check of each of these scenarios has the check of the hypers.
   const names = SCENARIOS.map((s) => s.name).filter((name) => name.startsWith('training-keys'));
 
-  it('covers the three hypers of nine styles, in the order of their buttons', () => {
+  it('covers the three hypers of ten styles, in the order of their buttons', () => {
     const heads = names.map((name) => hyperHeads(movesOf(findScenario(name).fighters?.playerFighter ?? 'fox')));
-    expect(heads.map((list) => list.map((m) => m.input.buttons.join('+')))).toEqual(Array(9).fill(['lp+mp', 'lk+mk', 'hp+hk']));
-    expect(new Set(heads.flat().map((m) => m.id)).size).toBe(27);
+    expect(heads.map((list) => list.map((m) => m.input.buttons.join('+')))).toEqual(Array(10).fill(['lp+mp', 'lk+mk', 'hp+hk']));
+    expect(new Set(heads.flat().map((m) => m.id)).size).toBe(30);
   });
 });
 

@@ -6,10 +6,15 @@ import {
 import {
   checkComboParts, checkSignatures, checkTrainingKeys, findScenario, MIN_HOLD_TICKS, runScenario, signatureData, withOpponent, type SimResult,
 } from '../src/drivers/index.ts';
-import { cancelTicks, CHAIN, chainEnds, comboHypers, comboTicks, fullFormFits, fullTicks, linkSpecials, shortForm } from '../src/drivers/combos.ts';
+import {
+  cancelTicks, CHAIN, chainEnds, comboHypers, comboTicks, freeStarts, fullFormFits, fullTicks, isFollow, linkSpecials, shortForm, waysInto,
+} from '../src/drivers/combos.ts';
+import type { Driver } from '../src/drivers/driver.ts';
 import { GROUND_COMBO } from '../src/drivers/holds.ts';
-import { checkStuck, checkTurns, STATUS_CAP } from '../src/drivers/keys.ts';
+import { checkStuck, checkTurns, measureMoves, STATUS_CAP } from '../src/drivers/keys.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
+import { checkForms } from '../src/drivers/signature.ts';
+import { flowPlans } from '../src/drivers/training.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
 import type { Move } from '../src/content/schema.ts';
 import { loadContext } from './helpers/context.ts';
@@ -19,7 +24,11 @@ const ctx = loadContext();
 const { rules } = ctx.content;
 /** The fighter of each new scenario. */
 const FIGHTERS = ['dragon', 'bear', 'sergal', 'protogen', 'wolf'] as const;
-type Fighter = (typeof FIGHTERS)[number];
+/** The fighter of the style with forms. drivers-planes.test.ts has its seed 1 and determinism.test.ts has 2 and 3, so this file plays seed 4. */
+const DANCER = 'hare';
+const ALL = [...FIGHTERS, DANCER] as const;
+type Fighter = (typeof ALL)[number];
+const seedOf = (fighter: Fighter): number => (fighter === DANCER ? 4 : 1);
 
 function movesOf(fighter: string): readonly Move[] {
   return ctx.movesByStyle.get(ctx.fighterById.get(fighter)!.styleId)!;
@@ -31,12 +40,33 @@ interface Played {
 }
 const memo = new Map<Fighter, Played>();
 
-/** One run of the scenario with seed 1, and the keys of the page player for the same game. The tests read it. */
+type Look = ReturnType<typeof besidePage>['look'];
+
+/** One run with another seed than 1. `look` sees the state of each tick before the step and the commands of that tick. */
+function otherSeed(name: string, seed: number, look: Look): SimResult {
+  const scenario = findScenario(name);
+  const makeDriver = (s: number): Driver => {
+    const driver = scenario.makeDriver!(s);
+    return {
+      name: driver.name,
+      structural: driver.structural,
+      commands(state, context, events) {
+        const commands = driver.commands(state, context, events);
+        look(state, commands);
+        return commands;
+      },
+    };
+  };
+  return runScenario({ ...scenario, makeDriver }, seed, { ctx });
+}
+
+/** One run of the scenario with the seed of the fighter, and the keys of the page player for the same game. The tests read it. */
 function play(fighter: Fighter): Played {
   const known = memo.get(fighter);
   if (known) return known;
-  const { look, page } = besidePage({ seed: 1, playerFighter: fighter }, ctx);
-  const played = { result: seedOne(`training-keys-${fighter}`, ctx, look).result, page };
+  const [seed, name] = [seedOf(fighter), `training-keys-${fighter}`];
+  const { look, page } = besidePage({ seed, playerFighter: fighter }, ctx);
+  const played = { result: seed === 1 ? seedOne(name, ctx, look).result : otherSeed(name, seed, look), page };
   memo.set(fighter, played);
   return played;
 }
@@ -52,7 +82,7 @@ function changed(e: GameEvent, detail: GameEvent['detail']): GameEvent {
 }
 
 // The keys of the page come from the same runs, so these come before the tests of each run.
-FIGHTERS.forEach(play);
+ALL.forEach(play);
 testSeedOne('drivers-styles.test.ts', ctx);
 
 describe('the key driver with a new style', () => {
@@ -63,16 +93,16 @@ describe('the key driver with a new style', () => {
     expect(ups.length).toBeGreaterThan(0);
   });
 
-  it.each(FIGHTERS)('gives the page the same game as the scenario of %s, and a replay gives the same hash', (fighter) => {
+  it.each(ALL)('gives the page the same game as the scenario of %s, and a replay gives the same hash', (fighter) => {
     const { result, page } = play(fighter);
     const scenario = findScenario(`training-keys-${fighter}`);
     expect(page.frames).toHaveLength(scenario.ticks);
     expect(page.fault).toBe('');
     expect(scenario.fighters).toEqual({ playerFighter: fighter });
-    expect(runScenario(scenario, 1, { ctx, replay: result.inputs }).hash).toBe(result.hash);
+    expect(runScenario(scenario, seedOf(fighter), { ctx, replay: result.inputs }).hash).toBe(result.hash);
   });
 
-  it.each(FIGHTERS)('has human limits with %s', (fighter) => {
+  it.each(ALL)('has human limits with %s', (fighter) => {
     const { frames } = play(fighter).page;
     const lengths = (values: readonly (string | boolean)[]): { value: string | boolean; ticks: number }[] => {
       const out: { value: string | boolean; ticks: number }[] = [];
@@ -124,6 +154,127 @@ describe('the key driver with a new style', () => {
     expect(checkTurns({ ...result, inputs: free }, moves)).toEqual(['no grab came from a full turn with the guard button']);
     // A style with no such grab owes nothing.
     expect(checkTurns({ events: [], inputs: [] }, movesOf('fox'))).toEqual([]);
+  });
+});
+
+describe('the key driver with a style that has forms', () => {
+  const moves = movesOf(DANCER);
+  const { result } = play(DANCER);
+  const follows = moves.filter(isFollow);
+  const forms = [...new Set(moves.flatMap((m) => m.form?.gives ?? []))];
+  const mine = result.events.filter((e) => e.detail.fighter === PLAYER);
+  const ids = (list: readonly Move[]): string[] => list.map((m) => m.id);
+  const edited = (change: (e: GameEvent) => GameEvent | null): GameEvent[] => result.events.map(change).filter((e) => e !== null);
+  const isEnd = (e: GameEvent, form: string | undefined, reason: string): boolean =>
+    e.name === 'form_ended' && e.detail.fighter === PLAYER && e.detail.form === form && e.detail.reason === reason;
+
+  it('passes the check of the scenario, and starts each move', () => {
+    const scenario = findScenario(`training-keys-${DANCER}`);
+    expect(scenario.check!(result)).toEqual([]);
+    expect(scenario.cannot).toEqual([]);
+    const started = new Set(mine.filter((e) => e.name === 'move_started').map((e) => e.detail.moveId));
+    expect(moves).toHaveLength(34);
+    expect(ids(moves).filter((id) => !started.has(id))).toEqual([]);
+  });
+
+  it('starts each follow move on the tick that ends its form', () => {
+    expect(follows.length).toBeGreaterThan(0);
+    for (const m of follows) {
+      const starts = mine.filter((e) => e.name === 'move_started' && e.detail.moveId === m.id);
+      expect(starts.length, m.id).toBeGreaterThan(0);
+      for (const { time } of starts) expect(mine.some((e) => e.time === time && isEnd(e, m.form!.needs, 'move')), `${m.id} at tick ${time}`).toBe(true);
+    }
+  });
+
+  it('gets into each form, and ends it with a move, with its time and with the guard button', () => {
+    expect(forms).toHaveLength(3);
+    for (const form of forms) {
+      expect(mine.some((e) => e.name === 'form_started' && e.detail.form === form), form).toBe(true);
+      for (const reason of ['move', 'time', 'guard']) expect(mine.some((e) => isEnd(e, form, reason)), `${form} ${reason}`).toBe(true);
+    }
+  });
+
+  it('has a check that finds a form with no start, with no follow move and with an end that is missing', () => {
+    const [form] = forms;
+    expect(checkForms(result.events, moves)).toEqual([]);
+    expect(checkForms(edited((e) => (e.name === 'form_started' && e.detail.form === form ? null : e)), moves)).toEqual([`the form ${form} did not start`]);
+    expect(checkForms(edited((e) => (isEnd(e, form, 'move') ? null : e)), moves)).toEqual([`no follow move started in the form ${form}`]);
+    for (const reason of ['time', 'guard']) {
+      const events = edited((e) => (isEnd(e, form, reason) ? null : e));
+      expect(checkForms(events, moves)).toEqual([`the form ${form} did not end with the reason ${reason}`]);
+      // The check of the scenario has this check.
+      expect(checkTrainingKeys({ ...result, events }, moves, [])).toContain(`the form ${form} did not end with the reason ${reason}`);
+    }
+    // A style with no forms owes nothing.
+    expect(checkForms([], movesOf('fox'))).toEqual([]);
+  });
+
+  it('measures the wait in a form, and it measures the recovery of a move only when its form did not end by time', () => {
+    const plays = measureMoves(result.events, moves);
+    const waited = plays.filter((p) => p.endAfterForm !== null);
+    expect(waited.length).toBeGreaterThanOrEqual(forms.length);
+    for (const p of waited) {
+      expect(p.endAfterForm, p.moveId).toBe(true);
+      expect(p.phases.recovery, p.moveId).toBeUndefined();
+    }
+    // The guard button ends the form at the plain end of the move, so each free giver has a full recovery too.
+    for (const m of freeStarts(moves).filter((x) => x.form?.gives !== undefined)) {
+      expect(plays.some((p) => p.moveId === m.id && p.phases.recovery === m.recovery), m.id).toBe(true);
+    }
+    const late = edited((e) => (e.name === 'form_started' ? changed(e, { ticks: Number(e.detail.ticks) + 1 }) : e));
+    expect(checkTrainingKeys({ ...result, events: late }, moves, []).join('\n')).toMatch(/ at tick \d+: the move did not end with the time of its form/);
+  });
+
+  it('has a short form with all the parts of the full ground combo, and no follow move is in a combo', () => {
+    expect(fullFormFits(moves, rules, STATUS_CAP)).toBe(false);
+    const form = shortForm(moves, rules, STATUS_CAP)!;
+    expect(form.normals).toHaveLength(CHAIN);
+    expect(form.special).not.toBeNull();
+    const parts = [...form.normals, form.special!, ...form.hypers, ...comboHypers(moves), ...linkSpecials(moves), ...chainEnds(moves).flatMap((e) => [e.normal, e.special])];
+    expect(ids(parts.filter(isFollow))).toEqual([]);
+  });
+
+  it('knows the moves of a free player and the ways into each form', () => {
+    expect(ids(freeStarts(moves).filter(isFollow))).toEqual([]);
+    expect(freeStarts(moves).length + follows.length).toBe(moves.length);
+    for (const m of follows) {
+      const ways = waysInto(m, moves);
+      expect(ways.length, m.id).toBeGreaterThan(0);
+      for (const way of ways) {
+        expect(way, m.id).toHaveLength(1);
+        expect(way[0]!.form, m.id).toMatchObject({ gives: m.form!.needs });
+      }
+    }
+  });
+
+  it('finds a longer way when only a follow move gives the form, and none when no move or only a paid move gives it', () => {
+    const m = follows[0]!;
+    const target = m.form!.needs;
+    const isFreeGiver = (x: Move): boolean => !isFollow(x) && x.form?.gives === target;
+    const noFree = moves.filter((x) => !isFreeGiver(x));
+    const ways = waysInto(m, noFree);
+    expect(ways.length).toBeGreaterThan(0);
+    for (const way of ways) {
+      expect(way).toHaveLength(2);
+      expect(isFollow(way[0]!)).toBe(false);
+      expect(way[1]!.form).toMatchObject({ needs: way[0]!.form!.gives, gives: target });
+    }
+    expect(waysInto(m, moves.filter((x) => x.form?.gives !== target))).toEqual([]);
+    expect(waysInto(m, moves.map((x) => (x.form?.gives === target ? { ...x, meterCost: 1000 } : x)))).toEqual([]);
+  });
+
+  it('plans a flow only from the distances where each of its moves reaches the dummy', () => {
+    const state = createGame({ seed: 1, playerFighter: DANCER }, ctx);
+    const noWalk = (): number[] => [0];
+    for (const m of follows) {
+      const plans = flowPlans(m, moves, state, ctx, noWalk);
+      expect(plans.length, m.id).toBeGreaterThan(0);
+      for (const { distances } of plans) expect(distances.length, m.id).toBeGreaterThan(0);
+    }
+    // A follow move with a box that no body touches has no plan.
+    const strike = follows.find((m) => m.hits.length > 0)!;
+    const high = { ...strike, hits: strike.hits.map((h) => ({ ...h, box: { ...h.box, y: 90000 }, reachDown: undefined })) };
+    expect(flowPlans(high, moves, state, ctx, noWalk)).toEqual([]);
   });
 });
 
@@ -285,7 +436,7 @@ describe('the reach of a move', () => {
 // The structural driver waited about 400 ticks for the hit of an air shot that its input cannot start on the ground,
 // and it played a combo that is longer than the cap of a status.
 describe('the structural driver with a new style', () => {
-  it.each(FIGHTERS.flatMap((fighter) => [1, 3, 4].map((seed) => [fighter, seed] as const)))(
+  it.each(ALL.flatMap((fighter) => [1, 3, 4].map((seed) => [fighter, seed] as const)))(
     'plays the whole script of %s with no stuck state, seed %i', (fighter, seed) => {
       const result = runScenario({ ...findScenario('training'), ticks: 7000 }, seed, { ctx, playerFighter: fighter });
       expect(checkStuck(result)).toEqual([]);

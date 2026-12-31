@@ -4,16 +4,16 @@
 
 import type { Button, FighterMass, Motion, Move } from '../content/schema.ts';
 import {
-  bodyScale, BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, planeOf, PLAYER, pushBox,
+  bodyScale, BUTTON_ORDER, createRng, DUMMY, isFree, massScale, movementOf, mulPermille, nextInt, planeOf, PLAYER, pushBox,
   type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import {
-  CHAIN, chainEnds, comboHypers, fullForm, hypersThatFit, isPart, seriesOf, shortForm, withoutParts,
+  CHAIN, chainEnds, comboHypers, freeStarts, fullForm, hypersThatFit, isFollow, isPart, seriesOf, shortForm, waysInto, withoutParts,
 } from './combos.ts';
 import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, LONG_CHAIN, need, SHORT_HYPER, type CannotDo } from './holds.ts';
 import { STATUS_CAP } from './keys.ts';
-import { grabRange } from './reach.ts';
+import { grabRange, hitSpans, isInSpans, type Span } from './reach.ts';
 import type { SimResult } from './sim.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
@@ -24,6 +24,10 @@ const WAIT_CAP = 400;
 const REACH_MARGIN = 1500;
 /** The farthest start of a projectile or a beam. The walk to it is longer than the time of a double tap. */
 const FAR_START = 14000;
+/** The plan of a flow looks at one start distance for each step of this size. */
+const FLOW_STEP = 500;
+/** The real distance in a flow can differ this much from the plan. */
+const FLOW_MARGIN = 500;
 
 type Range = readonly [min: number, max: number];
 /** One script step gives the commands of one tick. The bot sees the next state after each `yield`. */
@@ -88,8 +92,61 @@ export function hasMassFor({ mass: needs }: Move, mass: FighterMass | undefined,
   return step >= (needs.minStep ?? 1) && points >= (needs.cost ?? 0);
 }
 
+/** A flow that ends with a follow move: the moves before it, and the distances to the dummy from which the player can start the flow. */
+export interface FlowPlan {
+  readonly way: readonly Move[];
+  readonly distances: readonly number[];
+}
+
+/**
+ * The flows of the player into the follow move `m`, in front of a standing dummy. From each distance of a plan, each move of the flow
+ * reaches the dummy, also after the steps and the pushes of the moves before it. `moves` are the moves that the player can start now.
+ * `walksOf` gives the shortest and the longest way that the player walks in the input of a move, before the move starts.
+ */
+export function flowPlans(
+  m: Move, moves: readonly Move[], state: GameState, ctx: StepContext, walksOf: (m: Move) => readonly number[],
+): FlowPlan[] {
+  const [player, dummy] = [must(state.fighters[PLAYER], 'a player'), must(state.fighters[DUMMY], 'a dummy')];
+  const { stand } = must(ctx.fighterById.get(dummy.fighterId), 'the data of the dummy').boxes;
+  const [scalePermille, grabScalePermille, dummyScale] = [bodyScale(player, ctx), massScale(player, ctx), bodyScale(dummy, ctx)];
+  const body = { halfW: mulPermille(stand.w, dummyScale) >> 1, h: mulPermille(stand.h, dummyScale) };
+  const start = { scalePermille, grabScalePermille, gravity: movementOf(player, ctx).gravity, y: 0, speedY: 0 };
+  const { friction } = movementOf(dummy, ctx);
+  const contact = contactOf(state, ctx).x;
+  const known = new Map<Move, Span[]>();
+  const reaches = (x: Move, at: number): boolean => {
+    const spans = known.get(x) ?? hitSpans(x, start, body);
+    known.set(x, spans);
+    return [at - FLOW_MARGIN, at + FLOW_MARGIN].every((d) => isInSpans(spans, Math.max(contact, d)));
+  };
+  /** The distance after a move that hit: its steps bring the player nearer, and then its hits push the dummy away. */
+  const after = (x: Move, at: number): number => {
+    const steps = x.selfMotion.reduce((sum, s) => sum + s.vx * (s.toFrame - s.fromFrame + 1), 0);
+    const pushes = x.hits.filter((h) => h.box.x + h.box.w > 0).reduce((sum, h) => sum + Math.floor((h.push * h.push) / (2 * friction)), 0);
+    return Math.max(contact, at - steps) + pushes;
+  };
+  const works = (way: readonly Move[], distance: number): boolean => walksOf(way[0] ?? m).every((walk) => {
+    let at = Math.max(contact, distance - walk);
+    return [...way, m].every((x) => {
+      const isIn = reaches(x, at);
+      at = after(x, at);
+      return isIn;
+    });
+  });
+  const near = contact + 300;
+  const all = Array.from({ length: Math.max(0, Math.floor((FAR_START - near) / FLOW_STEP) + 1) }, (_, i) => near + i * FLOW_STEP);
+  return waysInto(m, moves).map((way) => ({ way, distances: all.filter((d) => works(way, d)) })).filter((plan) => plan.distances.length > 0);
+}
+
+/** True: the fighter is in the form that this follow move needs. */
+export function isInFormFor(f: FighterState, m: Move, ctx: StepContext): boolean {
+  const form = ctx.styleById.get(f.styleId)?.forms?.[f.form];
+  return form !== undefined && form.id === m.form?.needs;
+}
+
 /** The parts of the training script that the moves of a style can do. A style with no moves has none of them. */
-export function partsFor(moves: readonly Move[]): { projectile: boolean; back: boolean; throw: boolean; groundCombo: boolean; airCombo: boolean } {
+export function partsFor(all: readonly Move[]): { projectile: boolean; back: boolean; throw: boolean; groundCombo: boolean; airCombo: boolean } {
+  const moves = freeStarts(all);
   const has = (test: (m: Move) => boolean): boolean => moves.some(test);
   const normals = (stance: Move['stance']): number => moves.filter((m) => m.group === 'normal' && m.stance === stance).length;
   const projectile = has((m) => m.type === 'projectile');
@@ -148,9 +205,34 @@ export class TrainingBot implements Driver {
     yield* this.reset();
     if (!this.canStart(m)) return;
     if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'refill' }];
-    yield* this.walkTo(this.startDistance(m));
-    yield* this.solo(m);
+    if (isFollow(m)) {
+      yield* this.flow(m);
+    } else {
+      yield* this.walkTo(this.startDistance(m));
+      yield* this.solo(m);
+    }
     if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'normal' }];
+  }
+
+  /** A follow move: first the moves that give its form, and then its own input in the form. */
+  private *flow(m: Move): Script {
+    const { walkSpeedX } = movementOf(this.player, this.ctx);
+    const walksOf = (x: Move): number[] => {
+      const { steps, gap, lock } = MOTION_PLANS[x.input.motion];
+      const ahead = lock ? 0 : steps.filter(([forward]) => forward > 0).length;
+      return [0, ahead * gap[1] * walkSpeedX];
+    };
+    const plans = flowPlans(m, this.allMoves(), this.state, this.ctx, walksOf);
+    if (plans.length === 0) return;
+    const { way, distances } = this.pick(plans);
+    yield* this.walkTo(this.pick(distances));
+    for (const x of [...way, m]) {
+      if (isFollow(x)) yield* this.until(() => isInFormFor(this.player, x, this.ctx));
+      // A grab does not take a target in a stun.
+      if (x.type === 'grab') yield* this.until(() => isFree(this.dummy) || !isInFormFor(this.player, x, this.ctx));
+      yield* this.input(x);
+    }
+    yield* this.settle();
   }
 
   /** `leftPart` with one of the moves of this kind that the player has the mass for now. */
@@ -394,9 +476,9 @@ export class TrainingBot implements Driver {
     return must(this.state.fighters[DUMMY], 'a dummy');
   }
 
-  /** The moves that the inputs of the player can start with its mass of now. */
+  /** The moves that the inputs of a free player can start with its mass of now. */
   protected moves(): readonly Move[] {
-    return withoutParts(this.allMoves());
+    return freeStarts(this.allMoves());
   }
 
   /** The moves that the player can start with its mass of now, with the parts of each series. */

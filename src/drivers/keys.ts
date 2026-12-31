@@ -15,18 +15,19 @@ import {
 } from '../core/index.ts';
 import { inputCommand, inputFromKeys, KEYMAP, type StickKey } from '../shell/input.ts';
 import {
-  cancelTicks, CHAIN, chainEnds, fullForm, hypersThatFit, linkSpecials, MAX_LATE_TICKS, seriesOf, shortForm, withoutParts,
+  cancelTicks, CHAIN, chainEnds, followTicks, freeStarts, fullForm, hypersThatFit, isFollow, linkSpecials, MAX_LATE_TICKS, seriesOf, shortForm,
+  withoutParts,
   type FullForm, type ShortForm,
 } from './combos.ts';
 import type { Driver } from './driver.ts';
 import { AIR_COMBO, checkHolds, need, reachesFromStart, type CannotDo } from './holds.ts';
 import { grabRange, hitSpans, isInSpans, type ReachBody, type Span } from './reach.ts';
 import {
-  airShots, armoredMoves, borrowMoves, checkHypers, flightMoves, healingMoves, hitsForArmor, hyperHeads, lentMove, needsMiss, runsToGrab,
+  airShots, armoredMoves, borrowMoves, checkForms, checkHypers, flightMoves, healingMoves, hitsForArmor, hyperHeads, lentMove, needsMiss, runsToGrab,
   warpsThrough,
 } from './signature.ts';
 import type { SimResult } from './sim.ts';
-import { bothFree, checkTraining, contactOf, hasMassFor, partsFor, planesBeside } from './training.ts';
+import { bothFree, checkTraining, contactOf, flowPlans, hasMassFor, isInFormFor, partsFor, planesBeside } from './training.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
 const SEED_SALT = 0x4b45_0205;
@@ -261,9 +262,10 @@ class TrainingFingers implements KeyPlayer {
       ...this.turnParts(),
       ...(this.combosFirst ? [] : combos),
       ...each.filter((m) => seriesOf(m, this.styleMoves(this.player)).some(needsGuard)).map((m) => this.ifStarts(m, () => this.guardedPart(m))),
-      ...each.filter(needsMiss).map((m) => this.ifStarts(m, () => this.missPart(m))),
+      ...freeStarts(each).filter(needsMiss).map((m) => this.ifStarts(m, () => this.missPart(m))),
       ...hyperHeads(this.moves()).slice(0, 1).map((m) => this.ifStarts(m, () => this.meterShortPart(m))),
       ...this.signatureParts(),
+      ...this.waitParts(),
     ];
     // The growth is always the last part, so it does not change the parts before it.
     const growth = this.when(() => this.closedMoves().length > 0 && this.meals().length > 0, () => this.growthPart());
@@ -386,13 +388,33 @@ class TrainingFingers implements KeyPlayer {
   /** One move on the standing dummy, from the start points. */
   private *soloPart(m: Move): Script {
     if (!(yield* this.payFor(m))) return;
-    const far = runsToGrab(m) ? this.runDistance(m) : 0;
-    if (far === 0) return yield* this.approach(m);
+    const far = runsToGrab(m) && !isFollow(m) ? this.runDistance(m) : 0;
+    if (far === 0) {
+      yield* this.approach(m);
+      if (m.form?.gives !== undefined) yield* this.leaveForm();
+      return;
+    }
     // At a large step of the mass, this place is farther away than the start point.
     yield* this.goTo(far);
     // A short walk and the forward step of the motion are two taps, and two quick taps are a dash.
     yield* this.rest(movementOf(this.player, this.ctx).dashTapTicks);
     yield* this.solo(m);
+  }
+
+  /** The guard button ends a form at the plain end of its move. So the move ends there, and the check can measure its recovery. */
+  private *leaveForm(): Script {
+    yield* this.holdUntil(0, 0, () => isFree(this.player), ['guard']);
+  }
+
+  /** One part for each form that a free player gets into with one move. The player presses nothing in the form, so its time ends it. */
+  private waitParts(): (() => Script)[] {
+    const givers = this.moves().filter((m) => m.form?.gives !== undefined);
+    return [...new Set(givers.map((m) => m.form?.gives))]
+      .flatMap((form) => this.withOne(givers.filter((m) => m.form?.gives === form), (m) => this.waitPart(m)));
+  }
+
+  private *waitPart(m: Move): Script {
+    if (yield* this.payFor(m)) yield* this.approach(m);
   }
 
   /** A distance to the dummy from which only the run of a grab reaches it, also after the steps of the motion. */
@@ -470,6 +492,7 @@ class TrainingFingers implements KeyPlayer {
   /** Goes to a place where the move reaches the dummy, and does it. */
   private *approach(m: Move): Script {
     if (m.onlyFrom === 'run') return yield* this.fromRun(m);
+    if (isFollow(m)) return yield* this.fromForm(m);
     // The grab at range shows its range: the player does not walk.
     if (!reachesFromStart(m, this.ctx.content.rules.training.startGapTmm, massScale(this.player, this.ctx))) {
       const distance = this.startDistance(m);
@@ -477,6 +500,26 @@ class TrainingFingers implements KeyPlayer {
       yield* this.goTo(this.distance < distance && this.reachesFrom(m, this.distance) ? this.distance : distance);
     }
     yield* this.solo(m);
+  }
+
+  /** A follow move: the moves that give its form, then its button in the rhythm of the frame data. With no way into the form, nothing happens. */
+  private *fromForm(m: Move): Script {
+    const walksOf = (x: Move): number[] => [this.stepWay(x, MIN_HOLD_TICKS), this.stepWay(x, MAX_STEP_TICKS + QUICK_TAP[1])];
+    const plans = flowPlans(m, this.allMoves(), this.state, this.ctx, walksOf);
+    if (plans.length === 0) return;
+    const { way, distances } = this.pick(plans);
+    yield* this.goTo(this.pick(distances));
+    let ready: number | undefined;
+    for (const x of way) ready = (yield* this.input(x, ready)) + followTicks(x, this.ctx.content.rules);
+    if (m.type !== 'grab') {
+      yield* this.input(m, ready);
+      return;
+    }
+    // A grab does not take a target in a stun. The player sees the end of the stun, and it does not press after the end of the form.
+    yield* this.restUntil(ready ?? this.state.tick);
+    const isOn = (): boolean => isInFormFor(this.player, m, this.ctx);
+    for (let i = 0; i < WAIT_CAP && !isFree(this.dummy) && isOn(); i++) yield RELEASED;
+    if (isOn()) yield* this.input(m, this.state.tick, EXACT);
   }
 
   /** Walks to this distance from the dummy. The walk back holds guard, so the fighter does not turn. */
@@ -1065,7 +1108,7 @@ class TrainingFingers implements KeyPlayer {
     return mulPermille(speed, massSpeed(f, this.ctx));
   }
 
-  /** The moves that the inputs of the player can start with its mass of now. */
+  /** The moves that the inputs of a free player can start with its mass of now. */
   private moves(): readonly Move[] {
     return this.stylesMoves(this.player);
   }
@@ -1075,9 +1118,9 @@ class TrainingFingers implements KeyPlayer {
     return this.startsOf(this.player);
   }
 
-  /** The moves that the inputs of a fighter can start with its mass of now. */
+  /** The moves that the inputs of a free fighter can start with its mass of now. */
   private stylesMoves(f: FighterState): readonly Move[] {
-    return withoutParts(this.startsOf(f));
+    return freeStarts(this.startsOf(f));
   }
 
   private startsOf(f: FighterState): readonly Move[] {
@@ -1311,6 +1354,7 @@ export function checkTrainingKeys(result: SimResult, moves: readonly Move[], can
     ...checkTurns(result, moves),
     ...checkFrameData(result.events, moves),
     ...checkHypers(result.events, moves),
+    ...checkForms(result.events, moves),
     ...checkStuck(result),
   ];
 }
@@ -1432,6 +1476,11 @@ export interface MeasuredMove {
    * The guard cuts the active frames, so then `phases` has no active count.
    */
   recoveryAfterGuard: boolean | null;
+  /**
+   * For a move that waited in its form up to the end of the form time: true when it ended after exactly these ticks. Null with no such wait.
+   * The move ends with the form and not at its last recovery frame, so then `phases` has no recovery count.
+   */
+  endAfterForm: boolean | null;
 }
 
 /** The frame data of each move of the player, from the events. The ticks of a freeze, of the hit stop of the player and of its wait in a hold do not count. */
@@ -1461,6 +1510,8 @@ export function measureMoves(events: readonly GameEvent[], moves: readonly Move[
   let held: number | null = null;
   /** The tick of the guard that stopped the move of the player. */
   let guarded: number | null = null;
+  /** The form that the move of the player gave: its first tick, its ticks, and the tick on which its time ended. */
+  let form = null as { readonly from: number; readonly ticks: number; timeEnd: number | null } | null;
   for (const { name, time, detail } of events) {
     const isPlayer = detail.fighter === PLAYER;
     switch (name) {
@@ -1503,11 +1554,12 @@ export function measureMoves(events: readonly GameEvent[], moves: readonly Move[
         break;
       case 'move_started':
         if (!isPlayer) break;
-        now = { moveId: String(detail.moveId), start: time, phases: {}, hitFrames: [], recoveryAtLanding: null, recoveryAfterHold: null, recoveryAfterGuard: null };
+        now = { moveId: String(detail.moveId), start: time, phases: {}, hitFrames: [], recoveryAtLanding: null, recoveryAfterHold: null, recoveryAfterGuard: null, endAfterForm: null };
         firstFrame = detail.linkOf === undefined ? 1 : 0;
         out.push(now);
         held = null;
         guarded = null;
+        form = null;
         active = null;
         recovery = null;
         break;
@@ -1538,8 +1590,19 @@ export function measureMoves(events: readonly GameEvent[], moves: readonly Move[
         else if (active !== null && !isCut) now.phases.active = played(active, time);
         break;
       }
+      case 'form_started':
+        if (isPlayer) form = { from: time, ticks: Number(detail.ticks), timeEnd: null };
+        break;
+      case 'form_ended':
+        if (isPlayer && form && detail.reason === 'time') form.timeEnd = time;
+        break;
       case 'move_ended':
         if (!isPlayer || !now) break;
+        if (form?.timeEnd === time) {
+          now.endAfterForm = played(form.from, time) === form.ticks;
+          now = null;
+          break;
+        }
         // The move ends on the tick of its last recovery frame.
         if (recovery !== null && detail.reason !== 'cancel' && detail.reason !== 'hit') now.phases[recoveryKind] = played(recovery, time) + 1;
         now = null;
@@ -1580,6 +1643,7 @@ function checkFrameData(events: readonly GameEvent[], moves: readonly Move[]): s
       if (p.recoveryAtLanding === false) failures.push(`${at}: the recovery did not start at the landing`);
       if (p.recoveryAfterHold === false) failures.push(`${at}: the recovery did not start after the hold`);
       if (p.recoveryAfterGuard === false) failures.push(`${at}: the recovery did not start after the guard`);
+      if (p.endAfterForm === false) failures.push(`${at}: the move did not end with the time of its form`);
     }
   }
   return failures;

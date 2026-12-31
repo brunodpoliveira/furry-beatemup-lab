@@ -1,6 +1,7 @@
 // What makes a style special, read from its data, and the check that a run of the key driver shows it.
 // Three of these things need an opponent that attacks: the armor of a move, a warp through a shot, and a drain that heals.
-// No input starts a part of a series, so no list here has one.
+// No list here has a part of a series or a follow move, because the input of a free fighter starts neither.
+// The proof of the forms of a style is here too: each form with its three ends.
 // The proof of the hypers is here too: each one by its input, and by what its data says about a guard, a miss and a run.
 // No function knows a move, a style or a fighter.
 
@@ -8,7 +9,7 @@ import type { FighterMovement, Move, Rules, Strength } from '../content/schema.t
 import {
   ATTACK_BUTTONS, DUMMY, movementOf, PLAYER, type GameConfig, type GameEvent, type GameState, type StepContext, type TimedCommand,
 } from '../core/index.ts';
-import { withoutParts } from './combos.ts';
+import { freeStarts } from './combos.ts';
 
 /** The armor frames of a move are of use when they last this long or longer. Shorter ones take a hit on 1 to 3 ticks only. */
 const ARMOR_FRAMES = 10;
@@ -17,32 +18,32 @@ export type Lender = Pick<StepContext, 'styleById' | 'moveById'>;
 
 /** Moves with armor that a player can time against a normal of the opponent: a strike from the ground, with no charge and no meter. */
 export function armoredMoves(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter((m) => m.armor && m.armor.toFrame - m.armor.fromFrame >= ARMOR_FRAMES
+  return freeStarts(moves).filter((m) => m.armor && m.armor.toFrame - m.armor.fromFrame >= ARMOR_FRAMES
     && m.stance === 'ground' && m.hits.length > 0 && m.meterCost === 0 && m.input.motion !== 'charge');
 }
 
 /** Moves that go through a shot: a warp forward on a safe frame. */
 export function warpsThrough(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter(({ warp, safe, stance }) => warp && stance === 'ground' && warp.x > 0
+  return freeStarts(moves).filter(({ warp, safe, stance }) => warp && stance === 'ground' && warp.x > 0
     && safe.some((s) => s.against !== 'throw' && s.fromFrame <= warp.frame && s.toFrame >= warp.frame));
 }
 
 /** Moves with a hit that gives health. */
 export function healingMoves(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter((m) => m.drain?.healPermille && m.stance === 'ground' && m.meterCost === 0);
+  return freeStarts(moves).filter((m) => m.drain?.healPermille && m.stance === 'ground' && m.meterCost === 0);
 }
 
 export function flightMoves(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter((m) => m.buff?.flight);
+  return freeStarts(moves).filter((m) => m.buff?.flight);
 }
 
 export function borrowMoves(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter((m) => m.buff?.borrow);
+  return freeStarts(moves).filter((m) => m.buff?.borrow);
 }
 
 /** The shots that a fighter fires in the air. */
 export function airShots(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter((m) => m.projectile && m.stance === 'air');
+  return freeStarts(moves).filter((m) => m.projectile && m.stance === 'air');
 }
 
 /** The move that a borrow gives to the input of `m` from this style, or undefined. */
@@ -59,7 +60,7 @@ export function needsOpponent(moves: readonly Move[]): boolean {
 /** The hypers that an input starts, in the order of their buttons: LP+MP is hyper 1. The order of the lists of a style says nothing. */
 export function hyperHeads(moves: readonly Move[]): Move[] {
   const order = (m: Move): number => Math.min(...m.input.buttons.map((b) => ATTACK_BUTTONS.indexOf(b)));
-  return withoutParts(moves).filter((m) => m.group === 'hyper').sort((a, b) => order(a) - order(b));
+  return freeStarts(moves).filter((m) => m.group === 'hyper').sort((a, b) => order(a) - order(b));
 }
 
 /** True: a grab that looks for its target on more than one active frame, so it can run to it. */
@@ -189,6 +190,26 @@ export function checkHypers(events: readonly GameEvent[], moves: readonly Move[]
     failures.push(`the input of ${first.id} with an empty meter must give the only meter_short, and the run has [${short.join(', ')}]`);
   }
   return failures;
+}
+
+/**
+ * The proof of the forms of a style. The player gets into each form that a move gives. A follow move, the time and the guard button each
+ * end it one time or more. A style with no forms owes nothing.
+ */
+export function checkForms(events: readonly GameEvent[], moves: readonly Move[]): string[] {
+  const mine = events.filter((e) => e.detail.fighter === PLAYER);
+  const needOf = new Map(moves.map((m) => [m.id, m.form?.needs]));
+  return [...new Set(moves.flatMap((m) => m.form?.gives ?? []))].flatMap((form) => {
+    if (!mine.some((e) => e.name === 'form_started' && e.detail.form === form)) return [`the form ${form} did not start`];
+    const ends = (reason: string): GameEvent[] =>
+      mine.filter((e) => e.name === 'form_ended' && e.detail.form === form && e.detail.reason === reason);
+    const isFollowed = ends('move').some((end) =>
+      mine.some((e) => e.name === 'move_started' && e.time === end.time && needOf.get(String(e.detail.moveId)) === form));
+    return [
+      ...(isFollowed ? [] : [`no follow move started in the form ${form}`]),
+      ...['time', 'guard'].filter((reason) => ends(reason).length === 0).map((reason) => `the form ${form} did not end with the reason ${reason}`),
+    ];
+  });
 }
 
 /** True: the player did this to the dummy in the play. */

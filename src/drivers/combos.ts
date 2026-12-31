@@ -1,4 +1,6 @@
 // The forms of the ground combo that the data of a style permits, and the time of a whole move with all its parts.
+// The word "form" has two meanings here. `FullForm` and `ShortForm` are versions of the ground combo. A form of a style is a pose that
+// a move leaves its fighter in (`form.gives`). The names for the second meaning are follow, flow and way.
 // A chain, a special and the hyper are one status `move` with no break, and the judge gives a status a cap. A style with no hyper
 // that is short enough then shows its combo in two parts.
 // No function knows a move, a style or a fighter.
@@ -41,6 +43,41 @@ export function seriesOf(head: Move, moves: readonly Move[]): Move[] {
     series.push(part);
   }
   return series;
+}
+
+// --- the follow moves -------------------------------------------------------------------------------------------
+
+/** True: the move starts only in a form of its style. A free fighter cannot start it, and no cancel can. */
+export function isFollow(m: Move): boolean {
+  return m.form?.needs !== undefined;
+}
+
+/** The moves that the input of a free fighter can start: no part of a series, and no follow move. */
+export function freeStarts(moves: readonly Move[]): Move[] {
+  return withoutParts(moves).filter((m) => !isFollow(m));
+}
+
+/**
+ * The shortest ways of a free fighter into the form that a follow move needs. Each way is a list of moves that give a form, in order,
+ * and none of them costs meter. A flow uses each form one time, so no way has a form two times. Empty: `moves` has no such way.
+ */
+export function waysInto(m: Move, moves: readonly Move[]): Move[][] {
+  const givers = withoutParts(moves).filter((x) => x.form?.gives !== undefined && x.meterCost === 0);
+  const endOf = (way: readonly Move[]): string | undefined => way.at(-1)?.form?.gives;
+  let ways = givers.filter((x) => !isFollow(x)).map((x) => [x]);
+  while (ways.length > 0) {
+    const found = ways.filter((way) => endOf(way) === m.form?.needs);
+    if (found.length > 0) return found;
+    ways = ways.flatMap((way) => givers
+      .filter((x) => x.form?.needs === endOf(way) && !way.some((used) => used.form?.gives === x.form?.gives))
+      .map((x) => [...way, x]));
+  }
+  return [];
+}
+
+/** The ticks from the start of a move to the first tick that can take a follow move of its form, when each of its hits touches. */
+export function followTicks(m: Move, rules: Rules): number {
+  return (m.form?.fromFrame ?? 0) + m.hits.length * rules.hit.hitStop[m.strength];
 }
 
 // --- the time of a move -----------------------------------------------------------------------------------------
@@ -121,12 +158,12 @@ function cancelsInto(m: Move, into: Move['cancels'][number]['into']): boolean {
 }
 
 const groundNormals = (moves: readonly Move[]): Move[] => moves
-  .filter((m) => m.group === 'normal' && m.stance === 'ground' && m.onlyFrom === undefined)
+  .filter((m) => m.group === 'normal' && m.stance === 'ground' && m.onlyFrom === undefined && !isFollow(m))
   .sort((a, b) => (a.chainStep ?? 0) - (b.chainStep ?? 0));
 
 /** The hypers that a cancel can start. A grab never comes from a cancel, and only a link starts a part. */
 export function comboHypers(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter((m) => m.group === 'hyper' && m.type !== 'grab');
+  return freeStarts(moves).filter((m) => m.group === 'hyper' && m.type !== 'grab');
 }
 
 /** The hypers for a combo, in the order of the style. The strengths of one hyper have one name, and they are one entry. */
@@ -142,7 +179,7 @@ export function hypersThatFit(links: readonly Move[], moves: readonly Move[], ru
 
 /** The specials of the full form: the chain goes into them, and they go into the hyper. */
 export function linkSpecials(moves: readonly Move[]): Move[] {
-  return withoutParts(moves).filter((m) => m.group === 'special' && (m.type === 'projectile' || m.input.motion === 'qcb')
+  return freeStarts(moves).filter((m) => m.group === 'special' && (m.type === 'projectile' || m.input.motion === 'qcb')
     && m.stance === 'ground' && keepsStanding(m) && cancelsInto(m, 'hyper'));
 }
 
@@ -194,7 +231,7 @@ export function fullFormFits(moves: readonly Move[], rules: Rules, cap: number):
 /** The two moves that end the long chain: a heavy normal, and a special that starts before the hit stun of that normal ends. */
 export function chainEnds(moves: readonly Move[]): { readonly normal: Move; readonly special: Move }[] {
   const heavy = groundNormals(moves).filter((m) => m.strength === 'heavy' && cancelsInto(m, 'special'));
-  const specials = withoutParts(moves).filter((m) => m.group === 'special' && m.stance === 'ground' && m.input.motion !== 'charge'
+  const specials = freeStarts(moves).filter((m) => m.group === 'special' && m.stance === 'ground' && m.input.motion !== 'charge'
     && firstHit(m) !== undefined);
   return heavy.flatMap((normal) => specials
     .filter((special) => special.startup + 1 + 2 * LATE <= (firstHit(normal)?.hitStun ?? 0))
@@ -212,7 +249,7 @@ export interface ShortForm {
 
 /** The short form with the first hyper of the style that fits under the cap after a normal, or null when none does. */
 export function shortForm(moves: readonly Move[], rules: Rules, cap: number): ShortForm | null {
-  const links = withoutParts(moves).filter((m) => m.group === 'special' && m.stance === 'ground' && m.type !== 'beam' && keepsStanding(m) && cancelsInto(m, 'hyper'))
+  const links = freeStarts(moves).filter((m) => m.group === 'special' && m.stance === 'ground' && m.type !== 'beam' && keepsStanding(m) && cancelsInto(m, 'hyper'))
     .sort((a, b) => cancelTicks(a, rules) - cancelTicks(b, rules));
   for (const hypers of hyperChoices(moves)) {
     const fits = (list: readonly Move[]): boolean => hypers.every((hyper) => comboTicks(list, hyper, rules, moves) + ROOM <= cap);
