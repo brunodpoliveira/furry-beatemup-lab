@@ -786,6 +786,51 @@ export function massBundle(change: (m: Move) => Move = (m) => m, fighters?: Cont
   });
 }
 
+/**
+ * The moves with a shot mark (GDD, section 7: "The shot with no object"): one shot, a shot back and then one forward, two shots on the
+ * same frames, a shot up, a shot down from the air, and a special. The inputs do not collide with `testMoves`.
+ */
+export function shotMoves(): Move[] {
+  const normal = { cancels: [], startup: 6, active: 2, recovery: 14 } satisfies Partial<Move>;
+  const special = { group: 'special', strength: 'special', chainStep: null, cancels: [] } satisfies Partial<Move>;
+  // The low edge is under 10000, so the rule of tools/planes-data.ts gives the level "mid".
+  const ahead: Box = { x: 1500, y: 9000, w: 14500, h: 3000, reach: 0 };
+  const behind: Box = { ...ahead, x: -16000 };
+  const shot = { fromFrame: 7, toFrame: 8, level: 'mid', reachDown: 4000 } satisfies Partial<Hit>;
+  return [
+    testMove({
+      ...normal, id: 'f-snap', name: 'Fire snap', strength: 'medium', input: { motion: 'none', buttons: ['mp'] }, chainStep: 3,
+      hits: [testHit({ ...shot, box: ahead, shot: 'forward' })],
+    }),
+    testMove({
+      ...normal, id: 'f-twice', name: 'Fire twice', strength: 'medium', input: { motion: 'none', buttons: ['mk'] }, chainStep: 4, active: 8,
+      hits: [testHit({ ...shot, box: behind, shot: 'back' }), testHit({ ...shot, fromFrame: 13, toFrame: 14, box: ahead, shot: 'forward' })],
+    }),
+    testMove({
+      ...normal, id: 'f-doors', name: 'Fire doors', strength: 'heavy', input: { motion: 'none', buttons: ['hk'] }, chainStep: 6,
+      hits: [testHit({ ...shot, box: ahead, shot: 'forward' }), testHit({ ...shot, box: behind, shot: 'back' })],
+    }),
+    testMove({
+      ...special, id: 'f-rafter', name: 'Fire rafter', input: { motion: 'qcf', buttons: ['mk'] }, startup: 6, active: 2, recovery: 20,
+      hits: [testHit({ ...shot, box: { x: 1000, y: 3000, w: 7000, h: 19000, reach: 0 }, shot: 'up' })],
+    }),
+    testMove({
+      id: 'f-plumb', name: 'Fire plumb', stance: 'air', strength: 'medium', input: { motion: 'none', buttons: ['mp'] }, chainStep: 3, cancels: [],
+      startup: 6, active: 4, recovery: 6, endsOnLanding: true,
+      hits: [testHit({ fromFrame: 7, toFrame: 9, box: { x: 1500, y: -9000, w: 6000, h: 19000, reach: 0 }, level: 'over', shot: 'down' })],
+    }),
+    testMove({
+      ...special, id: 'f-long', name: 'Fire long', input: { motion: 'qcf', buttons: ['mp'] }, startup: 6, active: 2, recovery: 20,
+      hits: [testHit({ ...shot, damage: 60, box: { ...ahead, w: 22500 }, shot: 'forward' })],
+    }),
+  ];
+}
+
+/** The test bundle with `shotMoves`. `change` can change a move. */
+export function shotBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  return testBundle({ moves: [...testMoves(), ...shotMoves()].map(change), ...(fighters ? { fighters } : {}) });
+}
+
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {
   return makeContext(testBundle(overrides));
 }

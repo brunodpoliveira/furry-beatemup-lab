@@ -207,6 +207,9 @@ export const BoxSchema = z.strictObject({ x: int, y: int, w: pos, h: pos, reach:
  */
 export const HIT_LEVELS = ['high', 'mid', 'low', 'over'] as const;
 
+/** The way that the weapon of a shot points. forward and back are relative to the facing. Proposal, not confirmed by Bruno. */
+export const SHOT_DIRECTIONS = ['forward', 'back', 'up', 'down'] as const;
+
 /** Frames count from 1. Frame 1 is the first tick of the move. */
 export const HitSchema = z.strictObject({
   fromFrame: pos,
@@ -233,6 +236,11 @@ export const HitSchema = z.strictObject({
   spike: z.strictObject({ vx: int, speedDown: pos, bounceSpeed: nat }).optional(),
   /** True: a hit with no guard starts the `grab` of the move on the target ("on hit, grab"). Only for a strike or a rush. */
   grabs: z.boolean().optional(),
+  /**
+   * The window is a shot with no object, and the weapon points this way. `moveTick` emits `shot_fired` with the box on `fromFrame`.
+   * It changes no result. Only for a strike or a rush. Absent: no shot. Proposal, not confirmed by Bruno.
+   */
+  shot: z.enum(SHOT_DIRECTIONS).optional(),
 });
 
 /** Which targets a grab takes. */
@@ -428,13 +436,13 @@ export const MoveSchema = z.strictObject({
      * An object does not leave while the fighter has `max` objects of this move in the room.
      */
     volley: z.strictObject({ count: pos, gapTicks: pos }).optional(),
-    hit: HitSchema.omit({ fromFrame: true, toFrame: true, grabs: true }),
+    hit: HitSchema.omit({ fromFrame: true, toFrame: true, grabs: true, shot: true }),
   }).nullable(),
   /** Type "beam": the beam starts at the first active frame and lasts for the active frames. It hits every `hitEveryTicks`. */
   beam: z.strictObject({
     box: BoxSchema,
     hitEveryTicks: pos,
-    hit: HitSchema.omit({ fromFrame: true, toFrame: true, box: true, grabs: true }),
+    hit: HitSchema.omit({ fromFrame: true, toFrame: true, box: true, grabs: true, shot: true }),
   }).nullable(),
   /** The type "grab" needs it. A strike or a rush can have it, for its hit windows with `grabs`. */
   grab: GrabSchema.nullable(),
@@ -561,6 +569,7 @@ export type FighterMovement = Movement & Pick<z.infer<typeof FighterMovementSche
 export type Box = z.infer<typeof BoxSchema>;
 export type Hit = z.infer<typeof HitSchema>;
 export type HitLevel = (typeof HIT_LEVELS)[number];
+export type ShotDirection = (typeof SHOT_DIRECTIONS)[number];
 export type Cancel = z.infer<typeof CancelSchema>;
 export type Grab = z.infer<typeof GrabSchema>;
 export type Flight = z.infer<typeof FlightSchema>;

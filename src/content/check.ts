@@ -6,7 +6,7 @@ import {
   AUTO_JUMP, CONTENT_FILES, EASY_SLOTS, PLANE_BUTTONS,
   type Box, type Buff, type Button, type CancelTarget, type ContentBundle, type ContentKind, type EasyPart, type FighterDef, type FighterMass, type Grab,
   type Hit,
-  type HitLevel, type Move, type Movement, type Rules, type Style,
+  type HitLevel, type Move, type Movement, type Rules, type ShotDirection, type Style,
 } from './schema.ts';
 
 export interface ContentProblem {
@@ -69,6 +69,21 @@ function checkLevels(m: Move, at: (message: string) => void): void {
   if (has('low') && has('over')) at('a move does not have a "low" hit and an "over" hit together: the target would need two guards');
 }
 
+/**
+ * The box of a shot goes the way of its mark, so the flash of the shell can show it. The schema has no mark on the hit of a
+ * projectile and of a beam. Proposal, not confirmed by Bruno.
+ */
+function checkShot({ type }: Move, shot: ShotDirection, { x, w, h }: Box, at: (message: string) => void): void {
+  if (type !== 'strike' && type !== 'rush') at(`"shot" is only for the types "strike" and "rush", and not for "${type}"`);
+  if (shot === 'up' || shot === 'down') {
+    if (h <= w) at(`the shot "${shot}" needs a box that is higher than long, and the box is ${w} long and ${h} high`);
+    return;
+  }
+  if (w <= h) at(`the shot "${shot}" needs a box that is longer than high, and the box is ${w} long and ${h} high`);
+  if (shot === 'forward' && x < 0) at(`the shot "forward" needs a near edge of 0 or more, and the box has ${x}`);
+  if (shot === 'back' && x + w > 0) at(`the shot "back" needs the whole box behind the fighter, and the box ends at ${x + w}`);
+}
+
 function checkMove(m: Move, gravity: number, at:(message: string) => void): void {
   const total = m.startup + m.active + m.recovery;
   const firstActive = m.startup + 1;
@@ -98,6 +113,7 @@ function checkMove(m: Move, gravity: number, at:(message: string) => void): void
       at(`hits[${i}]: frames ${h.fromFrame}-${h.toFrame} are outside the active frames ${firstActive}-${lastActive}`);
     }
     if (h.fromFrame > h.toFrame) at(`hits[${i}]: fromFrame is after toFrame`);
+    if (h.shot) checkShot(m, h.shot, h.box, (message) => at(`hits[${i}]: ${message}`));
     if (!h.grabs) continue;
     if (!m.grab) at(`hits[${i}]: "grabs" needs the "grab" data of the move`);
     if (h.launch || h.knockdown || h.spike) at(`hits[${i}]: a hit that grabs has no launch, no knockdown and no spike`);
