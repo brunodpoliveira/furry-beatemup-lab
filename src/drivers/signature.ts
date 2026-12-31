@@ -46,6 +46,15 @@ export function airShots(moves: readonly Move[]): Move[] {
   return freeStarts(moves).filter((m) => m.projectile && m.stance === 'air');
 }
 
+/**
+ * The shots that cover the floor under a flight: the data lets more than one of each be in the room. One such shot alone is no cover.
+ * Proposal, not confirmed by Bruno.
+ */
+export function coverShots(moves: readonly Move[]): Move[] {
+  const shots = airShots(moves).filter((m) => (m.projectile?.max ?? 0) > 1);
+  return shots.length > 1 ? shots : [];
+}
+
 /** The move that a borrow gives to the input of `m` from this style, or undefined. */
 export function lentMove(m: Move, styleId: string, ctx: Lender): Move | undefined {
   const slot = m.buff?.borrow?.slot;
@@ -157,7 +166,11 @@ export function checkSignatures(run: SignatureRun, data: SignatureData): string[
     const own = new Set(moves.map((m) => m.id));
     return events.some((e) => isHitBy(e, PLAYER) && !own.has(String(e.detail.moveId)));
   }, 'no borrowed move hit');
-  ask(flightMoves(moves).length > 0 && airShots(moves).length > 0, () => shotsInFlight(events, moves), 'no shot from a flight hit');
+  const flights = flightsOf(events, moves);
+  ask(flightMoves(moves).length > 0 && airShots(moves).length > 0, () => flights.some((shots) => shots.some((s) => s.hit)), 'no shot from a flight hit');
+  const cover = coverShots(moves);
+  ask(flightMoves(moves).length > 0 && cover.length > 0, () => flights.some((shots) => cover.every((m) => shots.some((s) => s.moveId === m.id))
+    && shots.some((s) => s.hit && cover.some((m) => m.id === s.moveId))), `no flight had each of the shots ${cover.map((m) => m.id).join(', ')} and a hit of one of them`);
   ask(movement.airDash !== undefined, () => events.some((e, i) => e.name === 'air_dash_ended' && e.detail.fighter === PLAYER && e.detail.reason === 'move'
     && plays.some((p) => p.start === e.time && events.indexOf(p.events[0]!) > i && isAirNormal(data.moveById.get(p.id)) && p.events.some((x) => isHitBy(x, PLAYER, p.id)))),
   'no dash in the air went into an air normal that hit');
@@ -248,19 +261,29 @@ function isAirNormal(m: Move | undefined): boolean {
   return m?.group === 'normal' && m.stance === 'air';
 }
 
-/** True: a shot of the player started between the start and the end of a flight, and it hit. */
-function shotsInFlight(events: readonly GameEvent[], moves: readonly Move[]): boolean {
-  const flights = new Set(flightMoves(moves).map((m) => m.id));
+/** A shot of the player from a flight. */
+interface FlightShot {
+  readonly moveId: string;
+  /** True: the shot ended with a hit. */
+  readonly hit: boolean;
+}
+
+/** The shots of the player that started between the start and the end of each flight, one list for each flight. */
+export function flightsOf(events: readonly GameEvent[], moves: readonly Move[]): FlightShot[][] {
+  const lifts = new Set(flightMoves(moves).map((m) => m.id));
+  const flights: FlightShot[][] = [];
   let flies = false;
   for (const [i, e] of events.entries()) {
-    if (e.detail.fighter === PLAYER && e.name === 'buff_started') flies = flights.has(String(e.detail.moveId));
-    else if (e.detail.fighter === PLAYER && e.name === 'buff_ended') flies = false;
+    if (e.detail.fighter === PLAYER && e.name === 'buff_started') {
+      flies = lifts.has(String(e.detail.moveId));
+      if (flies) flights.push([]);
+    } else if (e.detail.fighter === PLAYER && e.name === 'buff_ended') flies = false;
     else if (flies && e.name === 'projectile_spawned' && e.detail.owner === PLAYER) {
       const end = events.slice(i).find((x) => x.name === 'projectile_ended' && x.detail.id === e.detail.id);
-      if (end?.detail.reason === 'hit') return true;
+      flights.at(-1)?.push({ moveId: String(e.detail.moveId), hit: end?.detail.reason === 'hit' });
     }
   }
-  return false;
+  return flights;
 }
 
 /**

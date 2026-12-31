@@ -5,7 +5,7 @@ import movesJson from '../../content/moves.json';
 import rulesJson from '../../content/rules.json';
 import stylesJson from '../../content/styles.json';
 import { CONTENT_FILES, type ContentBundle, type Move } from '../content/schema.ts';
-import { makeContext, PLAYER, TICK_HZ, type GameEvent, type StepContext } from '../core/index.ts';
+import { makeContext, PLAYER, TICK_HZ, type StepContext } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import { checkEasy, makeEasyDriver } from './easy.ts';
 import { checkRange, GROUND_COMBO, type CannotDo, type StartData } from './holds.ts';
@@ -53,38 +53,6 @@ function startData(result: SimResult): StartData {
   return { startGapTmm: training.startGapTmm, walkSpeedX: own?.walkSpeedX ?? movement.walkSpeedX };
 }
 
-/** The name in `cannot` of a shot that does not reach the dummy in the flight part of the key bot. */
-const FLIGHT_SHOT = 'flight-shot:';
-/** The failure of `checkSignatures` that such an entry can answer. */
-const NO_FLIGHT_HIT = 'no shot from a flight hit';
-
-/** The projectiles of this move that the player fired while `test` was true for the events before them. Each one gives the reason of its end. */
-function shotEnds(events: readonly GameEvent[], moveId: string, test: (before: readonly GameEvent[]) => boolean): unknown[] {
-  return events.flatMap((e, i) => (e.name === 'projectile_spawned' && e.detail.owner === PLAYER && e.detail.moveId === moveId && test(events.slice(0, i))
-    ? [events.slice(i).find((x) => x.name === 'projectile_ended' && x.detail.id === e.detail.id)?.detail.reason] : []));
-}
-
-/** The last event of the player with one of these names. */
-const lastOf = (events: readonly GameEvent[], names: readonly GameEvent['name'][]): GameEvent | undefined =>
-  events.findLast((e) => e.detail.fighter === PLAYER && names.includes(e.name));
-
-/**
- * The failures of `checkSignatures` after the entries `FLIGHT_SHOT` of `cannot`. The seed picks the one shot of the flight part. For a shot
- * with an entry, the bot finds no height that reaches the dummy, so it fires in the fall after the time of the flight, and the floor
- * ends the shot. Only such a run needs no hit from a flight. When a shot with an entry hits from a flight, the entry is wrong.
- */
-export function withFlightEntries(failures: readonly string[], events: readonly GameEvent[], cannot: readonly CannotDo[]): string[] {
-  const entries = cannot.filter((c) => c.what.startsWith(FLIGHT_SHOT)).map((c) => ({ ...c, moveId: c.what.slice(FLIGHT_SHOT.length) }));
-  const inFlight = (before: readonly GameEvent[]): boolean => lastOf(before, ['buff_started', 'buff_ended'])?.name === 'buff_started';
-  const afterFlight = (before: readonly GameEvent[]): boolean => lastOf(before, ['buff_ended', 'landed'])?.detail.reason === 'time';
-  const isTooShort = entries.some(({ moveId }) => shotEnds(events, moveId, afterFlight).includes('floor'));
-  return [
-    ...failures.filter((f) => f !== NO_FLIGHT_HIT || !isTooShort),
-    ...entries.filter(({ moveId }) => shotEnds(events, moveId, inFlight).includes('hit'))
-      .map(({ what, cause }) => `${what} came, and the list of the scenario says that it cannot. Remove the entry: ${cause}`),
-  ];
-}
-
 /** The training script with real inputs for one more fighter. The driver reads the style of the player, so it needs no change. */
 function trainingKeysOf(fighter: string, ticks: number, cannot: readonly CannotDo[] = []): Scenario {
   return {
@@ -98,12 +66,10 @@ function trainingKeysOf(fighter: string, ticks: number, cannot: readonly CannotD
     cannot,
     check: (result) => {
       const moves = playerMoves(result);
-      // `checkTrainingKeys` refuses a name that it does not know, so it does not get the entries of the flight part.
-      const known = cannot.filter((c) => !c.what.startsWith(FLIGHT_SHOT));
       return [
-        ...checkTrainingKeys(result, moves, known), ...checkRange(result, moves, startData(result), known),
-        ...checkComboParts(result, moves, known),
-        ...withFlightEntries(checkSignatures(result, signatureData(result, ownContext())), result.events, cannot),
+        ...checkTrainingKeys(result, moves, cannot), ...checkRange(result, moves, startData(result), cannot),
+        ...checkComboParts(result, moves, cannot),
+        ...checkSignatures(result, signatureData(result, ownContext())),
         ...checkGrowth(result.events, moves, ownContext().fighterById.get(fighter)?.mass),
       ];
     },
@@ -169,11 +135,7 @@ export const SCENARIOS: readonly Scenario[] = [
     cause: 'the shortest full form is one status of 245 ticks, and the cap is 240: the chain 43, long-haul-l 22 and its hold 34, sawmill-spin 146',
   }]),
   trainingKeysOf('sergal', 160 * TICK_HZ),
-  // The seed picks one of six air shots for the flight part. The light drop hits in its own part of the script, from a jump beside the dummy.
-  trainingKeysOf('protogen', 160 * TICK_HZ, [{
-    what: `${FLIGHT_SHOT}volt-drop-l`,
-    cause: 'the flight part starts 2.0 m from the dummy and walks 0.3 m at most, and the light drop reaches 1.6 m from the ceiling of the flight',
-  }]),
+  trainingKeysOf('protogen', 160 * TICK_HZ),
   trainingKeysOf('wolf', 160 * TICK_HZ),
   // Proposal, not confirmed by Bruno: the style with forms. Its short form of the combo is a full ground combo too.
   // The script ends at tick 7038 or before it, for the seeds 1 to 30.

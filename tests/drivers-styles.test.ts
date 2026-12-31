@@ -13,8 +13,7 @@ import type { Driver } from '../src/drivers/driver.ts';
 import { GROUND_COMBO } from '../src/drivers/holds.ts';
 import { checkStuck, checkTurns, measureMoves, STATUS_CAP } from '../src/drivers/keys.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
-import { withFlightEntries } from '../src/drivers/scenarios.ts';
-import { checkForms } from '../src/drivers/signature.ts';
+import { checkForms, coverShots, flightsOf } from '../src/drivers/signature.ts';
 import { flowPlans } from '../src/drivers/training.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
 import type { Move } from '../src/content/schema.ts';
@@ -302,6 +301,9 @@ describe('the opponent of the key driver', () => {
 });
 
 describe('the check of the signatures', () => {
+  const DROPS = ['volt-drop-l', 'volt-drop-m', 'volt-drop-h'];
+  const NO_COVER = `no flight had each of the shots ${DROPS.join(', ')} and a hit of one of them`;
+
   it.each(FIGHTERS)('passes the real run of %s', (fighter) => {
     expect(signatures(fighter)).toEqual([]);
   });
@@ -324,31 +326,31 @@ describe('the check of the signatures', () => {
   });
 
   it('finds a flight with no shot that hit', () => {
-    expect(signatures('protogen', (e) => (e.name === 'buff_started' ? null : e))).toEqual(['no shot from a flight hit']);
+    expect(signatures('protogen', (e) => (e.name === 'buff_started' ? null : e))).toEqual(['no shot from a flight hit', NO_COVER]);
+    // The drops from a jump hit too, but they are not in a flight.
+    expect(signatures('protogen', (e) => (e.name === 'projectile_ended' ? changed(e, { reason: 'floor' }) : e))).toEqual(['no shot from a flight hit', NO_COVER]);
   });
 
-  it('excuses a flight with no hit only for the light drop that leaves after the time of the flight and ends on the floor', () => {
-    const { cannot = [] } = findScenario('training-keys-protogen');
-    expect(cannot.map((c) => c.what)).toEqual(['flight-shot:volt-drop-l']);
-    const none = 'no shot from a flight hit';
-    const e = (name: GameEvent['name'], detail: GameEvent['detail']): GameEvent => ({ time: 0, name, detail });
-    const shot = (moveId: string, reason: string): GameEvent[] =>
-      [e('projectile_spawned', { id: 7, owner: PLAYER, moveId }), e('projectile_ended', { id: 7, reason })];
-    const start = e('buff_started', { fighter: PLAYER });
-    const end = (reason: string): GameEvent => e('buff_ended', { fighter: PLAYER, reason });
-    const landed = e('landed', { fighter: PLAYER });
-    const left = (events: readonly GameEvent[]): string[] => withFlightEntries([none, 'other'], events, cannot);
-    expect(left([start, end('time'), ...shot('volt-drop-l', 'floor'), landed])).toEqual(['other']);
-    // Another shot, another end of the flight, another end of the shot, or a shot after the landing gives no excuse.
-    expect(left([start, end('time'), ...shot('volt-drop-m', 'floor'), landed])).toEqual([none, 'other']);
-    expect(left([start, end('hit'), ...shot('volt-drop-l', 'floor'), landed])).toEqual([none, 'other']);
-    expect(left([start, end('time'), ...shot('volt-drop-l', 'time'), landed])).toEqual([none, 'other']);
-    expect(left([start, end('time'), landed, ...shot('volt-drop-l', 'floor')])).toEqual([none, 'other']);
-    expect(withFlightEntries([none], [start, end('time'), ...shot('volt-drop-l', 'floor')], [])).toEqual([none]);
-    // The entry is wrong when the drop hits from a flight.
-    const wrong = withFlightEntries([], [start, ...shot('volt-drop-l', 'hit'), end('time'), landed], cannot);
-    expect(wrong).toHaveLength(1);
-    expect(wrong[0]).toContain('flight-shot:volt-drop-l came');
+  // Proposal, not confirmed by Bruno: the two parts of the flight, and the hit of each new special.
+  it('sees each new special of the tech style hit, and the three drops in one flight', () => {
+    const { result } = play('protogen');
+    const moves = movesOf('protogen');
+    expect(findScenario('training-keys-protogen').cannot).toEqual([]);
+    expect(coverShots(moves).map((m) => m.id)).toEqual(DROPS);
+    const hit = new Set(result.events.filter((e) => e.name === 'hit' && e.detail.attacker === PLAYER).map((e) => e.detail.moveId));
+    expect([...DROPS, 'dynamo-crown-l', 'dynamo-crown-m', 'dynamo-crown-h'].filter((id) => !hit.has(id))).toEqual([]);
+    const full = flightsOf(result.events, moves).filter((shots) => shots.length === DROPS.length);
+    expect(full.map((shots) => shots.map((s) => s.moveId).sort())).toEqual([[...DROPS].sort()]);
+  });
+
+  it.each(DROPS)('finds a flight with no %s', (id) => {
+    expect(signatures('protogen', (e) => (e.name === 'projectile_spawned' && e.detail.moveId === id ? null : e))).toContain(NO_COVER);
+  });
+
+  it('asks for no cover from a style with fewer than two shots that can be in the room two times', () => {
+    const moves = movesOf('protogen');
+    expect(coverShots(moves.filter((m) => !DROPS.slice(1).includes(m.id)))).toEqual([]);
+    for (const fighter of ALL.filter((f) => f !== 'protogen')) expect(coverShots(movesOf(fighter)), fighter).toEqual([]);
   });
 
   it('finds a drain that gives no health, and a borrow that does not hit', () => {
