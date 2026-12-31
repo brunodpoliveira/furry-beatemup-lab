@@ -103,6 +103,12 @@ export const glintName = (fighter: number, hand: number): string => `form glint 
  */
 export const FREEZE_RING_NAME = 'freeze ring';
 
+/**
+ * The key in `userData` of the scene for the setting of the large flashes (`look/settings.ts`). `view.ts` writes it, because a page gives
+ * the setting to its view. False: the flash of a shot is small and calm. Each other value: the flash has its full look.
+ */
+export const LARGE_FLASHES = 'largeFlashes';
+
 /** The body box of a fighter that stands, also when it crouches, lies or is in the air now. The figure has this size. */
 export const standBox = (f: FighterState, ctx: StepContext): WorldBox => hurtBox({ ...f, grounded: true, status: 'neutral' }, ctx);
 
@@ -455,7 +461,7 @@ const PLAIN_CUE: FxCue = { kind: 'hit', tick: 0, fighter: 0, dir: 1, strength: '
 const FLOOR_NEAR = 500;
 
 /** What the drawings of an effect read, in metres. The spark, the guard mark and the dust read their cue. */
-function styleOf(kind: StyleKind, effect: Effect): StyleFx {
+function styleOf(kind: StyleKind, effect: Effect, flashes: boolean): StyleFx {
   const { at, dir = 1, to = at, drain, buff = 'plain', moveId = '', box, cue, level = 'low', big = false } = effect;
   switch (kind) {
     case 'armor': return { kind, armorLeft: cue?.armorLeft ?? 0 };
@@ -502,7 +508,7 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
     case 'shot_fired': {
       const { way = 'along', twin = false, calm = false } = effect;
       if (!box) throw new Error(`the shot of "${moveId}" has no box`);
-      return { kind, dir, way, length: box.w * M, wide: box.h * M, twin, calm, tones: tonesOf(moveId, FLASH_TONES) };
+      return { kind, dir, way, length: box.w * M, wide: box.h * M, twin, calm, quiet: !flashes, tones: tonesOf(moveId, FLASH_TONES) };
     }
     case 'plane_arc': return { kind, dir, way: (at.z - to.z) * M };
     case 'guard_failed': return { kind, level };
@@ -510,11 +516,14 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
   }
 }
 
-/** The flat parts of an effect at an age in ticks, for a size of 1. After its life, there are none. */
-export function effectParts(effect: Effect, age: number): readonly FxPart[] {
+/**
+ * The flat parts of an effect at an age in ticks, for a size of 1. After its life, there are none. `flashes` is the setting of the large
+ * flashes. Only the flash of a shot reads it here: the cue of a hit, of a guard and of the dust has it already (`feel.ts`).
+ */
+export function effectParts(effect: Effect, age: number, flashes = true): readonly FxPart[] {
   const { kind, cue = PLAIN_CUE } = effect;
   if (kind === 'hit' || kind === 'guarded' || kind === 'dust') return fxParts(kind, cue, age);
-  return styleParts(styleOf(kind, effect), age, lifeOf(effect));
+  return styleParts(styleOf(kind, effect, flashes), age, lifeOf(effect));
 }
 
 // --- the painter ------------------------------------------------------------------------------------------------
@@ -669,7 +678,7 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
         // In a hyper, `view.ts` moves the effect along with the shake of the camera, from this place.
         group.userData.effectAt = { x: group.position.x, y: group.position.y };
         // The wall of the room is at z 0.
-        paint(group, effectParts(effect, tick - effect.bornTick), -group.position.z / effect.size);
+        paint(group, effectParts(effect, tick - effect.bornTick, scene.userData[LARGE_FLASHES] !== false), -group.position.z / effect.size);
       }
     },
   };

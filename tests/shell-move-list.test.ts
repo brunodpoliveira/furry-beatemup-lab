@@ -5,7 +5,7 @@ import { createGame, makeContext, PLAYER, type GameState, type InputMode, type S
 import type { EasySlot, MoveGroup } from '../src/content/schema.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { inputText, layoutNames, moveList, PAD_NAMES, type MoveKind, type MoveRow } from '../src/shell/move-list.ts';
-import { COLUMN_LETTERS, nextView, panelModel, type PanelModel, type PanelView } from '../src/shell/move-panel.ts';
+import { COLUMN_LETTERS, FRAME_TOP, nextView, panelBottom, panelModel, type PanelModel, type PanelView } from '../src/shell/move-panel.ts';
 import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
@@ -200,6 +200,26 @@ describe('the panel', () => {
         }
       }
     }
+  });
+
+  it('ends over the panel of the frame data in a picture of 1280 x 720, for each fighter, each mode, each view and each set of names', () => {
+    for (const { id } of ctx.content.fighters) {
+      for (const mode of ['easy', 'manual'] as const) {
+        for (const view of ['moves', 'all'] as const) {
+          for (const names of [ARROWS, CLASSIC, PAD_NAMES]) {
+            expect(panelBottom(panel(view, room(id, 1, mode), names)), `${id} ${mode} ${view}`).toBeLessThanOrEqual(FRAME_TOP);
+          }
+        }
+      }
+    }
+  });
+
+  it('is tight only for the hare, with each of its 18 moves, and the same list with a line for each title is too long', () => {
+    const tight = ctx.content.fighters.filter(({ id }) => panel('moves', room(id, 1, 'easy')).tight).map((f) => f.id);
+    expect(tight).toEqual(['hare']);
+    const model = panel('moves', room('hare', 1, 'easy'));
+    expect(model.moves.map((s) => [s.title, s.rows.length])).toEqual([['HYPER', 3], ['SPECIAL', 2], ['THROW', 1], ['COMMAND', 12]]);
+    expect(panelBottom({ ...model, tight: false })).toBeGreaterThan(FRAME_TOP);
   });
 
   it('has the easy inputs only in the easy mode, and keeps the manual inputs', () => {

@@ -617,8 +617,8 @@ describe('the flash of a shot with no object, and the start of a form', () => {
     return { box, flash: all[0], all };
   }
   /** The flat box round the drawing in core units. */
-  function fireBox(flash: Effect, age: number): { x0: number; x1: number; y0: number; y1: number } {
-    const points = effectParts(flash, age).flatMap(corners);
+  function fireBox(flash: Effect, age: number, flashes = true): { x0: number; x1: number; y0: number; y1: number } {
+    const points = effectParts(flash, age, flashes).flatMap(corners);
     const [xs, ys] = [points.map(([x]) => flash.at.x + x * 10000), points.map(([, y]) => flash.at.y + y * 10000)];
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   }
@@ -703,6 +703,62 @@ describe('the flash of a shot with no object, and the start of a form', () => {
       }
     }
     expect(kinds('longest-night', 1)).toEqual([]);
+  });
+
+  it('is small and calm with the large flashes off, and its tip still shows the far edge of the box, for each shot of the content', () => {
+    /** The area of the drawing at an age in square metres. The parts of one tongue lie on each other, so only the strong parts count. */
+    const areaOf = (flash: Effect, age: number, flashes: boolean): number => effectParts(flash, age, flashes).filter((p) => p.color === FLASH_TONES.strong)
+      .reduce((sum, p) => {
+        const points = corners(p);
+        const twice = points.reduce((s, [x, y], i) => {
+          const [nx, ny] = points[(i + 1) % points.length] ?? [0, 0];
+          return s + x * ny - nx * y;
+        }, 0);
+        return sum + Math.abs(twice) / 2;
+      }, 0);
+    for (const { move, i } of marked) {
+      for (const facing of [1, -1] as const) {
+        const { flash } = fire(move.id, i, facing);
+        const name = `${move.id} ${i} ${facing}`;
+        const [off, on] = [fireBox(flash, 0, false), fireBox(flash, 0)];
+        // The same reach along the way of the shot, and a thin line across it.
+        const along = flash.way === 'along' ? (['x0', 'x1'] as const) : (['y0', 'y1'] as const);
+        for (const edge of along) expect(off[edge], name).toBeCloseTo(on[edge], 3);
+        expect(areaOf(flash, 0, false), name).toBeLessThan(0.75 * areaOf(flash, 0, true));
+        // Calm: no white, no burst, and one drawing for the whole life.
+        const first = effectParts(flash, 0, false);
+        expect(first.some((p) => p.color === 0xffffff), name).toBe(false);
+        expect(effectParts(flash, 0).some((p) => p.color === 0xffffff), name).toBe(true);
+        for (let age = 1; age < STYLE_TICKS.shot_fired; age++) expect(effectParts(flash, age, false), name).toEqual(first);
+      }
+    }
+  });
+
+  it('follows the setting of the view at once, and each other effect stays the same', () => {
+    vi.stubGlobal('window', { location: { search: '?flashes=0' }, devicePixelRatio: 1, __fb: { errors: [] } });
+    try {
+      const view = createView({} as HTMLCanvasElement, ctx, { boxes: false, renderer: { render: () => undefined, setSize: () => undefined } });
+      const effects = createEffects(view.scene, ctx);
+      const old = new Set(view.scene.children);
+      const { box } = fire('sight-line', 0, 1);
+      const state = createGame({ seed: 1, playerFighter: 'hare' }, ctx);
+      effects.note([event('shot_fired', { fighter: PLAYER, moveId: 'sight-line', hit: 0, direction: 'forward', box })], state, []);
+      const whites = (): number => {
+        effects.draw(state.tick);
+        const meshes = view.scene.children.filter((o) => !old.has(o)).flatMap((o) => o.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]);
+        return meshes.filter((m) => m.visible && m.material.color.getHex() === 0xffffff).length;
+      };
+      expect(whites()).toBe(0);
+      view.setLook({ dot: 2, flashes: true });
+      expect(whites()).toBeGreaterThan(0);
+      view.setLook({ dot: 2, flashes: false });
+      expect(whites()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const [glint] = effectsOf([event('form_started', { fighter: PLAYER, moveId: 'both-barrels', form: 'fold', ticks: 30 })], game(), new Map(), ctx);
+    if (!glint) throw new Error('no glint');
+    expect(effectParts(glint, 0, false)).toEqual(effectParts(glint, 0));
   });
 
   it('shows one small glint for each hand at the start of a form', () => {
