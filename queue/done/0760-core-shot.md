@@ -70,3 +70,10 @@ The acceptance items, from the design text:
 - The state has version 16 or later: three planes, `reach` on each box, `level` on each hit (`high`, `mid`, `low`, `over`), and guard rules for each level. Give each new hit its `level` and each new box its `reach`, and run `pnpm fb content-check`.
 
 ## Open questions
+
+## Runner report (2026-12-31T12:52:54.816Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-095029-verify-359637 (144.7 s, 372.1 CPU s))
+- Run folder: runs/task-0760-core-shot/20261231-094051
+- Time: 12.0 min. Tokens: 3.35 M.
