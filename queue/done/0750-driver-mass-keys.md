@@ -67,5 +67,13 @@ The acceptance items, from the design text:
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 - Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- `docs/GDD.md`, section 10, has no row for the mass on the screen yet. Add it from the report of `0748-shell-mass-hud`: the row of the training page, the boxes of the arcade game and the words `SIZE UP` and `SIZE DOWN`. Write "Proposal, not confirmed by Bruno".
 
 ## Open questions
+
+## Runner report (2026-12-31T06:07:41.201Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-025801-verify-266264 (576.6 s, 465.6 CPU s))
+- Run folder: runs/task-0750-driver-mass-keys/20261231-021913
+- Time: 48.4 min. Tokens: 4.90 M.
