@@ -86,8 +86,7 @@ const NEW_FIGHTERS = [
   ['slime-cat', 'Gumdrop', 'cat', 'slime', 'normal', 'ooze', 'slime'],
   ['slime-dragon', 'Tarn', 'dragon', 'slime', 'normal', 'ooze', 'slime'],
   ['tent-kraken', 'Brine', 'kraken', 'tentacle', 'normal', 'tendril', 'tentacle'],
-  // The hare has the model of the rabbit until its own one is in the shell.
-  ['hare', 'Mesquite', 'rabbit', 'biped', 'normal', 'gunslinger', 'fox'],
+  ['hare', 'Mesquite', 'hare', 'biped', 'normal', 'gunslinger', 'fox'],
 ] as const;
 
 describe('the roster', () => {

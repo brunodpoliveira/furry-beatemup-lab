@@ -145,7 +145,7 @@ describe('gunslinger: the tables of the design', () => {
   });
 
   it('Mesquite has the body of the fox, and the health and the movement of the design', () => {
-    expect(mesquite).toMatchObject({ name: 'Mesquite', species: 'rabbit', bodyType: 'normal', bodyPlan: 'biped', styleId: 'gunslinger', health: 950 });
+    expect(mesquite).toMatchObject({ name: 'Mesquite', species: 'hare', bodyType: 'normal', bodyPlan: 'biped', styleId: 'gunslinger', health: 950 });
     expect(mesquite.boxes).toEqual(fox.boxes);
     expect(ctx.movementByFighter.get('hare')).toEqual({
       ...rules.movement, walkSpeedX: 420, dashSpeed: 950, dashTicks: 16, backdashSpeed: 850, backdashTicks: 13, jumpSpeedX: 420,

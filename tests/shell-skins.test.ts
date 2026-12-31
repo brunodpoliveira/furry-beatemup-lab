@@ -91,9 +91,9 @@ function testLoader() {
 }
 
 describe('the skins table', () => {
-  it('has 16 rows, and no two rows have the same body plan and species', () => {
-    expect(SKINS).toHaveLength(16);
-    expect(new Set(SKINS.map(label)).size).toBe(16);
+  it('has 17 rows, and no two rows have the same body plan and species', () => {
+    expect(SKINS).toHaveLength(17);
+    expect(new Set(SKINS.map(label)).size).toBe(17);
   });
 
   it('gives each body plan a rig, and each body plan has a model', () => {
@@ -129,7 +129,7 @@ describe('the skins table', () => {
       expect(url).toMatch(/\/art\/species\/[a-z-]+\/[a-z_-]+\.glb$/);
       expect(existsSync(fileURLToPath(url)), url).toBe(true);
     }
-    expect(new Set(files).size).toBe(18);
+    expect(new Set(files).size).toBe(19);
   });
 
   it('gives a tentacle creature two files, the core first, and each other model one file', () => {
@@ -141,7 +141,7 @@ describe('the skins table', () => {
   });
 
   it('names each model in the text of its rig', () => {
-    expect(new Set(SKINS.map((s) => rigOf(s).name)).size).toBe(16);
+    expect(new Set(SKINS.map((s) => rigOf(s).name)).size).toBe(17);
   });
 });
 
@@ -170,6 +170,29 @@ describe('the model files', () => {
       const material = gltf.materials?.[gltf.meshes[0]?.primitives[0]?.material ?? -1];
       expect(material?.pbrMetallicRoughness?.baseColorTexture, url).toBeDefined();
     }
+  });
+
+  it('of the hare and the rabbit have the same mesh and the same 23 bones, and only the picture differs', () => {
+    const [rabbit, hare] = ['rabbit', 'hare'].map((species) => {
+      const url = rowOf('biped', species).files[0];
+      const file = readFileSync(fileURLToPath(url));
+      const { bufferViews, images, ...gltf } = readGltf(url) as Gltf & {
+        readonly bufferViews: readonly { readonly byteOffset?: number; readonly byteLength: number }[];
+        readonly images: readonly { readonly bufferView: number }[];
+      };
+      const start = 28 + file.readUInt32LE(12);
+      const views = bufferViews.map(({ byteOffset = 0, byteLength }) => file.subarray(start + byteOffset, start + byteOffset + byteLength));
+      const [picture] = views.splice(images[0]?.bufferView ?? -1, 1);
+      if (!picture) throw new Error(`no picture in ${url}`);
+      return { size: file.length, joints: gltf.skins?.[0]?.joints, nodes: gltf.nodes, meshes: gltf.meshes, views, picture };
+    });
+    if (!rabbit || !hare) throw new Error('a file is missing');
+    expect(hare.joints).toHaveLength(23);
+    expect([hare.joints, hare.nodes, hare.meshes]).toEqual([rabbit.joints, rabbit.nodes, rabbit.meshes]);
+    expect(hare.views).toHaveLength(rabbit.views.length);
+    expect(hare.views.every((v, i) => v.equals(rabbit.views[i] ?? Buffer.alloc(0)))).toBe(true);
+    expect(hare.picture.equals(rabbit.picture)).toBe(false);
+    expect(hare.size).toBeLessThanOrEqual(rabbit.size * 1.1);
   });
 });
 
@@ -317,7 +340,7 @@ describe('the view', () => {
     const last = room(ids.at(-1) ?? '');
     expect(await loader.finishAll()).toBeLessThanOrEqual(4);
     draw(view, last);
-    expect(shows(view, PLAYER)).toBe('biped rabbit');
+    expect(shows(view, PLAYER)).toBe('biped hare');
     expect(shows(view, DUMMY)).toBe('biped fox');
     expect(loader.started.length - loader.freed.length).toBeLessThanOrEqual(4);
     expect(errors).toEqual([]);
@@ -333,6 +356,7 @@ describe('the view', () => {
       expect(shows(view, PLAYER), id).not.toBe('plain');
       expect(loader.started.length - loader.freed.length).toBeLessThanOrEqual(4);
     }
+    // Each of the 17 models loads one time, and 4 stay.
     expect(loader.freed).toHaveLength(13);
     expect(loader.freed).not.toContain(rowOf('biped', 'fox'));
   });
