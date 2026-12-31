@@ -64,6 +64,8 @@ export const MAIN_HUES: Readonly<Partial<Record<string, MainHue>>> = {
   'slime-cat': { hue: 343 },
   'slime-dragon': { hue: 190 },
   'tent-kraken': { hue: 270 },
+  // The hare has the model of the rabbit until it gets its own one.
+  hare: { hue: 31 },
 };
 /** The main hue of a fighter with no row. */
 export const DEFAULT_HUE: MainHue = { hue: 30 };

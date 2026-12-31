@@ -803,7 +803,7 @@ describe('leech in play: the borrow and the grab on hit (sections 5.3 and 5.4 of
 
   it('has a fighter for each style that lends, and only tendril lends nothing', () => {
     expect(styles.filter((s) => !s.lends).map((s) => s.id)).toEqual(['tendril']);
-    expect(lenders).toHaveLength(8);
+    expect(lenders).toHaveLength(9);
   });
 
   it.each(lenders)('against %s (%s), the same motion gives the lent move of each slot', (style, dummy, lends) => {

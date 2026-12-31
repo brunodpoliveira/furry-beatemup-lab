@@ -369,7 +369,13 @@ describe('the auto combo of each style in the easy mode', () => {
   const real = loadContext();
   const { styles } = real.content;
   const PRESS_GAPS = [8, 10, 12, 14, 15, 16, 18];
-  const fullCombo = (styleId: string): number => (styleId === 'feral' ? 13 : 11);
+  /**
+   * The gunslinger plays its list of 5 hits and three shots of its forms at most. A shot must start at most 5 ticks after its form does. At a
+   * press each 16 or 18 ticks, one press comes later than that, so the combo ends before the second or the third shot.
+   */
+  const fullCombo = (styleId: string, every: number): number => (styleId === 'feral' ? 13 : styleId !== 'gunslinger' ? 11 : every === 16 ? 7 : every === 18 ? 8 : 9);
+  /** True: the auto list of the ground ends with the follow jump. The list of a style with forms can end on the ground. */
+  const hasJump = (styleId: string): boolean => real.styleById.get(styleId)!.easy!.ground.auto.includes('jump');
 
   /** One press of `lp` each `every` ticks, from the contact of the two bodies. It gives the hits of the first combo and the faults. */
   function mash(fighterId: string, every: number, side: Facing): { hits: unknown; faults: string[] } {
@@ -400,7 +406,9 @@ describe('the auto combo of each style in the easy mode', () => {
         if (now !== f.facing) faults.push('it looks away');
       }
     }
-    if (landings === 0) faults.push('no landing');
+    if (landings === 0 && hasJump(real.fighterById.get(fighterId)!.styleId)) faults.push('no landing');
+    const [f, d] = [state.fighters[PLAYER]!, state.fighters[DUMMY]!];
+    if (Math.sign(d.pos.x - f.pos.x) !== f.facing) faults.push('it looks away at the end');
     return { hits, faults };
   }
 
@@ -408,7 +416,7 @@ describe('the auto combo of each style in the easy mode', () => {
     const fighterId = real.content.fighters.find((f) => f.styleId === styleId)!.id;
     const bad = PRESS_GAPS.flatMap((every) => SIDES.flatMap((side) => {
       const { hits, faults } = mash(fighterId, every, side);
-      return hits === fullCombo(styleId) && faults.length === 0 ? [] : [`${every} ticks, side ${side}: ${hits} hits ${faults.join(', ')}`];
+      return hits === fullCombo(styleId, every) && faults.length === 0 ? [] : [`${every} ticks, side ${side}: ${hits} hits ${faults.join(', ')}`];
     }));
     expect(bad).toEqual([]);
   });

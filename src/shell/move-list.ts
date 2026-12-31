@@ -29,6 +29,8 @@ export interface MoveRow {
   readonly buttons: 'punch' | 'kick' | readonly Button[];
   /** True: the move starts only from a run. */
   readonly fromRun: boolean;
+  /** The name of the form that a follow move needs, in capitals. Null: the move needs no form. */
+  readonly form: string | null;
   /** The meter cost in bars. */
   readonly bars: number;
   /** Each kind that fits. The most important one is first. */
@@ -100,11 +102,12 @@ function easyInputs(styleId: string, ctx: StepContext): ReadonlyMap<string, Easy
 
 /** The rows of one style, in the order of the input priority. */
 export function moveList(styleId: string, ctx: StepContext): MoveRow[] {
+  const forms = new Map((ctx.styleById.get(styleId)?.forms ?? []).map(({ id, name }) => [id, name.toUpperCase()]));
   const families = new Map<string, Move[]>();
   for (const move of ctx.movesByStyle.get(styleId) ?? []) {
     // A part of a series gets no row: only a link starts it.
     if (move.onlyFrom === 'link') continue;
-    const key = [move.name, move.group, move.stance, move.input.motion, move.onlyFrom ?? ''].join('|');
+    const key = [move.name, move.group, move.stance, move.input.motion, move.onlyFrom ?? '', move.form?.needs ?? ''].join('|');
     const family = families.get(key);
     if (family) family.push(move);
     else families.set(key, [move]);
@@ -114,7 +117,8 @@ export function moveList(styleId: string, ctx: StepContext): MoveRow[] {
     const [first] = family;
     return first ? [{
       name: first.name, group: groupOf(first), stance: first.stance, motion: first.input.motion, buttons: buttonsOf(family),
-      fromRun: first.onlyFrom === 'run', bars: first.meterCost / ctx.content.rules.meter.barPoints, kinds: kindsOf(family),
+      fromRun: first.onlyFrom === 'run', form: forms.get(first.form?.needs ?? '') ?? null,
+      bars: first.meterCost / ctx.content.rules.meter.barPoints, kinds: kindsOf(family),
       easy: family.map((m) => easy.get(m.id)).find((input) => input !== undefined) ?? null,
     }] : [];
   });
@@ -142,14 +146,14 @@ const SLOT_TEXT: Readonly<Record<EasySlot, string>> = { neutral: '', side: '→'
 
 const MIRROR: Readonly<Record<string, string>> = { '→': '←', '←': '→', '↘': '↙', '↙': '↘' };
 
-/** The parts of the input: the motion or the direction or the word RUN, then the buttons. `/` means one of them, `+` means all of them. */
+/** The parts of the input: the motion or the direction, the word RUN or the name of the form, then the buttons. `/` means one of them, `+` means all of them. */
 export function inputText(
-  row: Pick<MoveRow, 'motion' | 'buttons' | 'fromRun'> | Pick<EasyInput, 'slot' | 'buttons'>, facing: 1 | -1, names: ButtonNames,
+  row: (Pick<MoveRow, 'motion' | 'buttons' | 'fromRun'> & Partial<Pick<MoveRow, 'form'>>) | Pick<EasyInput, 'slot' | 'buttons'>, facing: 1 | -1, names: ButtonNames,
 ): string[] {
   const right = 'slot' in row ? SLOT_TEXT[row.slot] : MOTION_TEXT[row.motion];
   const motion = facing === 1 ? right : [...right].map((c) => MIRROR[c] ?? c).join('');
   const buttons = row.buttons === 'punch' ? PUNCHES.map((b) => names[b]).join('/')
     : row.buttons === 'kick' ? KICKS.map((b) => names[b]).join('/')
       : row.buttons.map((b) => names[b]).join('+');
-  return [motion, 'fromRun' in row && row.fromRun ? 'RUN' : '', buttons].filter((part) => part !== '');
+  return [motion, 'fromRun' in row && row.fromRun ? 'RUN' : '', ('form' in row && row.form) || '', buttons].filter((part) => part !== '');
 }

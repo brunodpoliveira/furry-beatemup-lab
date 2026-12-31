@@ -599,7 +599,7 @@ Each step in a chain can be used one time for each combo on the ground and one t
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0720).
 
-A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. The brawler, the feral and the ooze also have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech have them since task 0728.
+A hyper can need one quarter circle forward and two buttons together. Hyper 1 of each style has this input. The brawler, the feral and the ooze also have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech have them since task 0728. The gunslinger has its three hypers since task 0762.
 
 | Slot | Input | Cost | Freeze |
 |---|---|---|---|
@@ -708,6 +708,21 @@ The columns have the same meaning as in the two sections before this one.
 - Midwinter marrow takes a target from 1.1 m. Each hit gives Tithe 40 percent of its damage as health, and it takes 20 meter points.
 - Each hit of Hollowbelly howl gives Tithe 20 percent of its damage as health, and it takes 25 meter points. A guarded hit drains nothing.
 - The move lists show 16 letters of a name. So the name is Hollowbelly howl, with no hyphen.
+
+### The three hypers of the gunslinger
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0762).
+
+The columns have the same meaning as in the sections before this one. The ticks come from a run with the dummy at 0.5 m.
+
+| Style | Slot | Hyper | Kind | Frames | Hits | Damage | Ticks |
+|---|---|---|---|---|---|---|---|
+| gunslinger | 1 | Powder reel | martial | 8 / 40 / 34 | 6 | 300 | 207 |
+| gunslinger | 2 | Brass hail | beatdown | 8 / 24 / 32 | 7 | 300 | 126 |
+| gunslinger | 3 | Full broadside | beam | 10 / 48 / 34 | 16 | 448 | 136 |
+
+- Powder reel also fires two shots to the back. A target behind takes 80 damage.
+- A guard stops Brass hail at once. The run goes 3.08 m at most.
 
 ### The beatdowns
 
@@ -1011,7 +1026,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 
 ## 16. The roster
 
-This section has the first fighter of each body plan, the two fighters with the large body type, and Gloam, Diode and Tithe, which have their own health and movement. Section 20 has all 17 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
+This section has the first fighter of each body plan, the two fighters with the large body type, and Gloam, Diode and Tithe, which have their own health and movement. Mesquite has its values in section 26. Section 20 has all 18 fighters. A fighter that is not in the tables here has the values of the first fighter of its body plan. The names and the numbers are first proposals.
 
 ### The bodies
 
@@ -1056,7 +1071,7 @@ Two fighters have an air dash (section 7), 2 for each time in the air:
 
 ### The rules
 
-- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, Burl has the move list of section 22, Gloam has the move list of section 23, Diode has the move list of section 24, and Tithe has the move list of section 25.
+- Bracken has the move list of section 17, Dollop has the move list of section 18, Sargasso has the move list of section 19, Scoria has the move list of section 21, Burl has the move list of section 22, Gloam has the move list of section 23, Diode has the move list of section 24, Tithe has the move list of section 25, and Mesquite has the move list of section 26.
 - The game has no high guard and no low guard. So each ground strike, projectile and beam of the brawler touches each standing body. A high move has a reach down for this, and its spark stays at the fist or the foot.
 - The scale of the large body lifts the low edge of its strikes. With the brawler style on a large body, five normals and the dash kicks go over the slimes. No fighter has this pair now. The strikes of Scoria and Burl reach down farther, so each of their ground strikes touches each body.
 - An air normal has no reach down. The player must be low enough to hit a low body with it.
@@ -1438,7 +1453,7 @@ A playtest must tune every number in this section.
 
 **Proposal, not confirmed by Bruno.** Bruno asked for the most popular furry species (2026-12-28). The names and the choice of the species are proposals.
 
-The content has 17 fighters, in this order:
+The content has 18 fighters, in this order:
 
 | Name | Id | Species | Body plan | Body type | Style now | State |
 |---|---|---|---|---|---|---|
@@ -1459,12 +1474,13 @@ The content has 17 fighters, in this order:
 | Gumdrop | `slime-cat` | cat | slime | normal | `ooze` | PROPOSED |
 | Tarn | `slime-dragon` | dragon | slime | normal | `ooze` | PROPOSED |
 | Brine | `tent-kraken` | kraken | tentacle | normal | `tendril` | PROPOSED |
+| Mesquite | `hare` | rabbit now, hare later | biped | normal | `gunslinger` | PROPOSED (task 0762) |
 
-- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Diode, Tithe, Scoria, Burl and Gloam have only the boxes: their health and their movement are their own.
+- Each new fighter has the health, the boxes and the movement of the first fighter of its body plan (section 16). Diode, Tithe, Scoria, Burl, Gloam and Mesquite have only the boxes: their health and their movement are their own.
 - Scoria and Burl have the large body type, so they have its scale and its armor (section 7).
-- Scoria has the bruiser style (section 21), Burl has the grappler style (section 22), Gloam has the shadow style (section 23), Diode has the beamtech style (section 24), and Tithe has the leech style (section 25).
+- Scoria has the bruiser style (section 21), Burl has the grappler style (section 22), Gloam has the shadow style (section 23), Diode has the beamtech style (section 24), Tithe has the leech style (section 25), and Mesquite has the gunslinger style (section 26).
 - A fighter of a new species shows the model of its body plan until it has its own model.
-- The keys 5 and 6 of the training room go through all 17 fighters.
+- The keys 5 and 6 of the training room go through all 18 fighters.
 - The scenario `roster` plays each kind of player against each kind of dummy one time. Two fighters with the same style, body and movement are one kind of player.
 - The scenario `species` plays each fighter two times. As the player, it hits the training dummy. As the dummy, it takes a hit of the fox.
 
@@ -1945,6 +1961,105 @@ The tests play each combo on the training dummy with real inputs, from 0.6 m.
 | MP, MK, HP, light sheepskin. The borrow starts. | 6 | 227 |
 | The full ground chain, light hunger lunge, hyper (PROPOSED). It gives back 33 health. | 16 | 422 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 306 |
+
+Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
+
+A playtest must tune every number in this section.
+
+## 26. The gunslinger style: move list
+
+**Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal (task 0762).
+
+Style idea: a pistol dancer for close and middle range. Mesquite (`hare`) shoots with two pistols, and no object flies: a shot is a strike with a long, thin box. A heavy normal and the Promenade leave the fighter in a form. In a form, one button starts a follow move, also after a guard or a miss.
+
+The style uses the rules of section 7, with the shot and the forms. `docs/styles/gunslinger.md` has the full data: the boxes, the stun, the cancels and the combos.
+
+Mesquite has the boxes of the fox and 950 health. Its walk is 420. Its dash is 950 for 16 ticks, and its back dash is 850 for 13 ticks. Its jump goes 1,188 up and 420 along the stage. It shows with the model of the rabbit until it has its own one.
+
+### Strong points and weak points
+
+| Strong points | Weak points |
+|---|---|
+| Normals with a long reach: 0.90, 1.25 and 1.60 m for the three punches. | A shot has 2 active frames on the ground and a thin box. The chain does 306 damage, 15 percent less than the brawler. |
+| Ten follow moves on single buttons. A string goes on after a guard or a miss. | No guard, no walk and no jump in a form. Each form comes one time in a flow. |
+| Shots to the front, to the back, up and down. | Two specials only. Powder reel is the only move with safe frames. |
+
+### Normals
+
+The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the brawler (section 7).
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| Snap shot | LP | 5 | 2 | 9 | 25 | The lead pistol fires one short shot. |
+| Dust scuff | LK | 6 | 3 | 9 | 30 | The lead foot goes low along the floor. |
+| Hip shot | MP | 7 | 2 | 14 | 42 | The rear pistol fires from the hip. |
+| Jig kick | MK | 8 | 4 | 14 | 52 | A quick hop, then a kick at the height of the waist. |
+| Both barrels | HP | 10 | 2 | 18 | 72 | The two pistols fire together. To Fold. |
+| Deep curtsy | HK | 12 | 4 | 18 | 85 | The body turns low, and the rear leg sweeps round. To Bow. |
+| Air snap | LP in the air | 4 | 6 | until landing | 25 | One pistol fires forward. |
+| Hop knee | LK in the air | 5 | 6 | until landing | 30 | One knee pushes forward. |
+| Skeet shot | MP in the air | 6 | 6 | until landing | 42 | One pistol fires a longer shot. |
+| High step | MK in the air | 7 | 6 | until landing | 50 | One leg pushes out and down. |
+| Plumb shot | HP in the air | 8 | 6 | until landing | 65 | One pistol fires straight down. An air finisher with a spike. |
+| Hoedown | HK in the air | 9 | 6 | until landing | 75 | The two heels stamp down. An air finisher with a spike. |
+
+### Command normals
+
+| Move | Input | Startup | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|
+| High salute | forward + HP | 9 | 3 | 25 | 70 | The pistol rises and fires up. The launcher. On hit, JMP follows the target. |
+| Sawdust sweep | forward + HK | 11 | 5 | 25 | 70 | One low spin with a leg out. Knockdown. It also hits the next plane. |
+
+### The forms and the follow moves
+
+A form lasts 30 ticks. LP is the shot of the form, LK is the kick, and HP is the finisher. Each finisher gives no form.
+
+| Form | Move | Input | Startup | Damage | What the body does |
+|---|---|---|---|---|---|
+| Bow | Skim shot | LP | 9 | 40 | A shot along the floor, 2.4 m long. To Fold. |
+| Bow | Upbeat | LK | 6 | 38 | A rising kick with a step. To Span. |
+| Bow | Rafter shot | HP | 10 | 75 | A slide, then two pistols fire up. A launcher. |
+| Fold | Unfold | LP | 8 | 22, then 26 | Two shots, one from each arm. To Span. |
+| Fold | Wind-down | LK | 7 | 40 | A spin kick that ends low. To Bow. |
+| Fold | Closed hold | MK | 8 | 30, then 2 hits of 35 | A grab. It beats the guard. |
+| Fold | Swing doors | HP | 11 | 85 | One shot to the front and one to the back. Knockdown. |
+| Span | Sight line | LP | 10 | 45 | A shot 3 m long. To Bow. |
+| Span | Sashay | LK | 8 | 40 | A side kick with a step. To Fold. |
+| Span | Closing time | HP | 12 | 28, 28, then 50 | Three shots. The last one is a knockdown. |
+
+### Specials
+
+| Move | Input | Type | Startup (L / M / H) | Damage | What the body does |
+|---|---|---|---|---|---|
+| Long report | QCF + punch | strike | 11 / 13 / 15 | 55 / 60 / 65 | One shot, 2.4, 2.9 or 3.4 m long. The style lends it. |
+| Promenade | QCF + kick | rush | 9 / 10 / 12 | 40 / 45 / 50 | A step with a strike. LK gives Bow, MK gives Fold and HK gives Span. |
+
+### Throw
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Twirl out | LP + LK, near the target | grab | 5 | The target spins one time, and one shot sends it away. It does 30, then 60. It beats the guard. |
+
+### Hyper
+
+| Move | Input | Type | Startup | What the body does |
+|---|---|---|---|---|
+| Powder reel | QCF + LP and MP | strike | 8 after a freeze of 30 ticks | One bar. The body goes through the three forms and fires to the front and to the back. |
+| Brass hail | QCF + LK and MK | rush, grab on hit | 8 after a freeze of 30 ticks | One bar. A run at the target, then shots and kicks at no distance. |
+| Full broadside | QCF + HP and HK | beam | 10 after a freeze of 45 ticks | Two bars. The two pistols fire one giant flash, 7 m long. |
+
+### The combos
+
+The tests play each combo on the training dummy with real inputs, from 0.6 m.
+
+| Combo | Hits | Damage |
+|---|---|---|
+| LP, LK, MP, MK, HP, then LP in Fold, LP in Span, HP in Bow | 9 | 249 |
+| MP, MK, HK, then LK in Bow, LK in Span, HP in Fold | 6 | 279 |
+| MP, MK, HP, LP in Fold, Powder reel | 11 | 373 |
+| MP, MK, HP, heavy Long report, Full broadside. It needs two bars. | 20 | 514 |
+| MP, MK, HP, Brass hail | 10 | 398 |
+| Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HK with the spike, LP in the bounce | 9 | 270 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
 

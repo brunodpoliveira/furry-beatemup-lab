@@ -122,11 +122,17 @@ function startsOf(auto: readonly string[]): unknown[] {
   ));
 }
 
-/** Presses `lp` one time for each entry of the two lists, on the tick after the hit of the entry before it. */
+/** True: the ground list ends with the follow jump, so the air list comes after it. The list of a style with forms can end on the ground. */
+const hasJump = (fighterId: string): boolean => easyOf(ctx.fighterById.get(fighterId)!.styleId).ground.auto.includes(JUMP);
+
+/**
+ * Presses `lp` one time for each entry of the two lists, on the tick after the hit of the entry before it.
+ * With no follow jump in the ground list, it plays the ground list only.
+ */
 function playLists(fighterId: string, options: Options = {}): Sim {
   const { ground, air } = easyOf(ctx.fighterById.get(fighterId)!.styleId);
   const sim = new Sim(fighterId, { near: true, ...options });
-  for (const entry of [...ground.auto, ...air.auto]) {
+  for (const entry of [...ground.auto, ...(hasJump(fighterId) ? air.auto : [])]) {
     sim.tap('lp');
     if (!sim.until(() => (entry === JUMP ? sim.all('jumped').length > 0 : sim.hasHit(entry)))) break;
   }
@@ -134,15 +140,35 @@ function playLists(fighterId: string, options: Options = {}): Sim {
 }
 
 describe('repeated presses of lp', () => {
-  it.each(fighters.map((f) => f.id))('%s: go through the ground list, the follow jump and the air list', (fighterId) => {
+  it.each(fighters.map((f) => f.id))('%s: go through the ground list, the follow jump of the list and the air list', (fighterId) => {
     const { ground, air } = easyOf(ctx.fighterById.get(fighterId)!.styleId);
     const sim = playLists(fighterId);
-    expect(sim.all('move_started')).toEqual([...startsOf(ground.auto), ...startsOf(air.auto)]);
-    expect(sim.all('jumped').map((d) => d.kind)).toEqual(['follow']);
+    const jumps = hasJump(fighterId);
+    expect(sim.all('move_started')).toEqual([...startsOf(ground.auto), ...(jumps ? startsOf(air.auto) : [])]);
+    expect(sim.all('jumped').map((d) => d.kind)).toEqual(jumps ? ['follow'] : []);
     // No step is a hyper, and no step costs meter. No step reads a motion.
     expect(sim.started().map((id) => move(String(id)).group)).not.toContain('hyper');
     expect(sim.all('meter_changed').map((d) => d.cause)).not.toContain('cost');
     expect(sim.all('motion_read')).toEqual([]);
+  });
+
+  it.each(fighters.map((f) => f.id).filter((id) => !hasJump(id)))('%s: go through the air list after the launcher and its jump', (fighterId) => {
+    const { styleId } = ctx.fighterById.get(fighterId)!;
+    const { auto } = easyOf(styleId).air;
+    const launcher = ctx.movesByStyle.get(styleId)!.find((m) => m.stance === 'ground' && !m.form?.needs && m.cancels.some((c) => c.into === 'jump'))!;
+    expect(launcher.input.motion).toBe('forward');
+    const sim = new Sim(fighterId, { near: true });
+    const stick = { kind: 'input', fighter: PLAYER, x: sim.f.facing, z: 0 } as const;
+    sim.run({ ...stick, buttons: launcher.input.buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.indexOf(b)), 0) });
+    sim.press();
+    expect(sim.until(() => sim.hasHit(launcher.id))).toBe(true);
+    sim.until(() => sim.f.hitStop === 0 && sim.f.move!.frame >= launcher.cancels[0]!.fromFrame);
+    sim.tap(JUMP);
+    for (const entry of auto) {
+      sim.tap('lp');
+      expect(sim.until(() => sim.hasHit(entry)), entry).toBe(true);
+    }
+    expect(sim.all('move_started')).toEqual([{ fighter: PLAYER, moveId: launcher.id, cancelOf: null }, ...startsOf(auto)]);
   });
 
   it.each(fighters.map((f) => f.id))('%s: give a manual fighter the result of a style with no easy table', (fighterId) => {

@@ -84,9 +84,9 @@ describe('the look of each hyper', () => {
     expect(beams.filter((m) => !BEAM_LOOKS[m.id])).toEqual([]);
     const own = beams.filter((m) => m.onlyFrom !== 'link').map((m) => JSON.stringify(beamLook(m.id)));
     expect(new Set(own).size).toBe(own.length);
-    // Only the two rays of the design share a shape, and the prism has one more band.
+    // Only the rays share a shape, and the prism has one more band. The third ray, full-broadside, has the simple look of its task.
     const shapes = beams.filter((m) => m.onlyFrom !== 'link').map((m) => beamLook(m.id).shape);
-    expect([...shapes].sort()).toEqual(['breath', 'howl', 'none', 'ray', 'ray', 'ring', 'scan', 'storm', 'wave']);
+    expect([...shapes].sort()).toEqual(['breath', 'howl', 'none', 'ray', 'ray', 'ray', 'ring', 'scan', 'storm', 'wave']);
     for (const id of ['raster-sweep-2', 'raster-sweep-3']) expect(beamLook(id)).toBe(beamLook('raster-sweep'));
   });
 

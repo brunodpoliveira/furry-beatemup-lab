@@ -127,6 +127,9 @@ const FLASHOVER_RING: BeamLook = { shape: 'ring', tones: { core: 0xfff2b0, light
 /** A cold breath from an empty belly. */
 const HOLLOW_BELLY_HOWL: BeamLook = { shape: 'howl', tones: { core: 0xc8e4ff, light: 0xb8d8ff, strong: 0x4a5ab8 } };
 
+/** The fire of the two pistols: hot brass with a dark brass edge. Task 0764 makes the final look. */
+const FULL_BROADSIDE: BeamLook = { shape: 'ray', tones: { core: 0xfff2c8, light: 0xffc84a, strong: 0xc87820 } };
+
 /** The looks by move id. A new beam hyper gets one row here. */
 export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
   'nine-tail-flare': NINE_TAIL_FLARE,
@@ -143,6 +146,7 @@ export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
   'raster-sweep-3': RASTER_SWEEP,
   'flashover-ring': FLASHOVER_RING,
   'hollow-belly-howl': HOLLOW_BELLY_HOWL,
+  'full-broadside': FULL_BROADSIDE,
 };
 
 export function beamLook(moveId: string): BeamLook {

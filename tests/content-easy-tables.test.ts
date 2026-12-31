@@ -126,10 +126,13 @@ function playAuto(fighterId: string, distance: number, facing: Facing, auto: rea
 const START_PLACES = [0, 200, 400];
 
 describe('the auto list of the ground, with the manual inputs of its moves', () => {
-  it.each(fighters.map((f) => f.id))('%s: each move hits the standing dummy, and the jump starts', (fighterId) => {
+  it.each(fighters.map((f) => f.id))('%s: each move hits the standing dummy, and the jump of the list starts', (fighterId) => {
     const { auto } = easyOf(ctx.fighterById.get(fighterId)!.styleId).ground;
-    expect(auto.at(-1)).toBe(JUMP);
-    const moves = auto.slice(0, -1);
+    // The list of a style with forms can end on the ground: then its last move gives a form, and the next press starts a follow move.
+    const jumps = auto.at(-1) === JUMP;
+    if (!jumps) expect(move(auto.at(-1)!).form?.gives).toBeDefined();
+    const moves = jumps ? auto.slice(0, -1) : auto;
+    expect(moves).not.toContain(JUMP);
     const { contact, far } = places(fighterId);
     for (const facing of [1, -1] as const) {
       for (const part of START_PLACES) {
@@ -138,7 +141,7 @@ describe('the auto list of the ground, with the manual inputs of its moves', () 
         expect(played.done, at).toEqual(auto);
         // One chain: each move is a cancel of the move before it, and no other move starts.
         expect(played.starts, at).toEqual(moves.map((id, i) => [id, moves[i - 1] ?? null]));
-        expect(played.jumps, at).toEqual(['follow']);
+        expect(played.jumps, at).toEqual(jumps ? ['follow'] : []);
       }
     }
   });

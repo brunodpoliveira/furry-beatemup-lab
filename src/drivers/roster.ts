@@ -65,6 +65,11 @@ function chainOf(moves: readonly Move[], attacker: FighterDef, target: FighterDe
   return groundNormals(moves).filter((m) => !goesOver(m, attacker, target, rules));
 }
 
+/** The first launcher that a free fighter can start. A follow move needs a form, so it is none. */
+export function launcherOf(moves: readonly Move[]): Move | undefined {
+  return moves.find((m) => hasLaunch(m) && m.form?.needs === undefined);
+}
+
 class RosterBot extends TrainingBot {
   override readonly name = 'roster';
 
@@ -162,7 +167,7 @@ class RosterBot extends TrainingBot {
       return found;
     };
     const chain = chainOf(moves, def(this.player.fighterId), def(this.dummy.fighterId), this.ctx.content.rules);
-    const launcher = moves.find(hasLaunch);
+    const launcher = launcherOf(moves);
     return [
       ...(chain.length > 0 ? [this.chainPart(chain, 'stand'), this.chainPart(chain, 'guard-all')] : []),
       ...(launcher ? [this.launchPart(launcher)] : []),
@@ -244,7 +249,7 @@ export function checkRoster(result: SimResult, content: RosterContent): string[]
       const mine = plays.filter((p) => p.player === player.id && p.dummy === dummy.id);
       if (mine.length !== 1) failures.push(`${player.id} against ${dummy.id}: ${mine.length} plays, and not 1`);
       for (const p of mine) failures.push(...[
-        ...checkPair(p, chain, moves.find(hasLaunch), armored), ...checkPlanes(p, content.rules), ...(player.movement?.run ? checkRun(p) : []),
+        ...checkPair(p, chain, launcherOf(moves), armored), ...checkPlanes(p, content.rules), ...(player.movement?.run ? checkRun(p) : []),
       ].map((f) => `${player.id} against ${dummy.id}: ${f}`));
     }
   }

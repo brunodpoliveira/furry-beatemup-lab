@@ -97,11 +97,11 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 
 The tests are in `tests/content-easy.test.ts`.
 
-## 4. The tables of the nine styles
+## 4. The tables of the ten styles
 
 **Proposal, not confirmed by Bruno.**
 
-`content/styles.json` holds these tables. Each special is the medium move of its family. For the hypers, the slot `neutral` has hyper 1, `side` has hyper 2 and `down` has hyper 3. The brawler, the feral and the ooze have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech have them since task 0728.
+`content/styles.json` holds these tables. Each special is the medium move of its family. For the hypers, the slot `neutral` has hyper 1, `side` has hyper 2 and `down` has hyper 3. The brawler, the feral and the ooze have hyper 2 and hyper 3 (task 0726). The tendril, the bruiser and the grappler have them too (task 0727). The shadow, the beamtech and the leech have them since task 0728. Task 0762 added the gunslinger with its three hypers.
 
 ### The specials
 
@@ -116,8 +116,10 @@ The tests are in `tests/content-easy.test.ts`.
 | shadow | `night-needle-m` | `murmuration-m` | `skyward-gyre-m` | `eventide-step-m` | `falling-needle-m` |
 | beamtech | `glint-bolt-m` | `lumen-lance-m` | `burner-lift-m` | `beacon-pillar-m` | `slant-bolt-m` |
 | leech | `hunger-lunge-m` | `sheepskin-m` | `whetted-fang-m` | `bone-picker-m` | |
+| gunslinger | `long-report-m` | `promenade-m` | | | |
 
 - `neutral` is the main move, `side` goes forward and `up` goes up.
+- The gunslinger has two special families. So its slots `up` and `down` give the move of `neutral`.
 
 ### The specials of the third chord
 
@@ -144,9 +146,21 @@ The tests are in `tests/content-easy.test.ts`.
 | shadow | `longest-night` | `owl-light-volley` | `moonless-hour` | `dusk-flick`, `shade-stamp`, `sliver-claw`, `veil-kick`, `moonrise-claw`, `jump` |
 | beamtech | `prism-flood` | `raster-sweep` | `flashover-ring` | `spark-jab`, `heel-tap`, `arc-palm`, `coil-kick`, `uplink-palm`, `jump` |
 | leech | `lean-season` | `midwinter-marrow` | `hollow-belly-howl` | `lean-jab`, `heel-nick`, `hungry-paw`, `gaunt-kick`, `hackle-raise`, `jump` |
+| gunslinger | `powder-reel` | `brass-hail` | `full-broadside` | `snap-shot`, `dust-scuff`, `hip-shot`, `jig-kick`, `both-barrels` |
 
 - The auto list of the air has the six air normals of the style in the chain order.
 - Each slot has its own line in `content/styles.json`. Put the line of a new hyper above the line `neutral`. Then the new hyper needs one new line and no other change.
+
+### The list of a style with forms
+
+**Proposal, not confirmed by Bruno.** Task 0762 made this list.
+
+- A follow move starts by the form rule and not by a cancel. So rule 7 permits no follow move in a list.
+- The ground list of the gunslinger ends with `both-barrels`. This move gives the form Fold.
+- After that, each press of `lp` starts the shot of the form that is on: `unfold`, `sight-line` and `skim-shot`. These starts have no key `easy`.
+- The skim shot gives Fold again. The flow used that form, so the flow ends there. The combo has 9 hits and 239 damage.
+- The list has no jump. So the air list plays only after the player starts the launcher and jumps.
+- The list with `deep-curtsy` as its sixth normal starts from 0% to 72% of the range. The list of now starts from 0% to 98%. The table of the next section explains the percent.
 
 ### Why eight lists have no heavy normal
 
@@ -285,8 +299,10 @@ Task 0690 measured this on 2026-12-28, with one press of `lp` each N ticks from 
 | shadow | 18 ticks | 3.3 | 11 |
 | beamtech | 19 ticks | 3.2 | 11 |
 | leech | 18 ticks | 3.3 | 11 |
+| gunslinger | 15 ticks, also 17 ticks | 4.0 | 9 |
 
 - Each N from 2 ticks to the number of the table plays the full ground list and the full air list.
+- The gunslinger plays its ground list and the three shots of its forms. Task 0762 measured it from 6 to 20 ticks. At 16 ticks the combo has 7 hits, and at 18 ticks it has 8.
 - With a slower press, the combo has fewer hits. For most speeds, only the first normal hits.
 - In the follow jump, the fighter stays beside its target (`docs/GDD.md`, section 5). So it looks at the dummy after its landing.
 

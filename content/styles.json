@@ -346,5 +346,46 @@
         "auto": ["sky-nick", "lean-knee", "hungry-swipe", "gaunt-spin", "famine-drop", "winter-stamp"]
       }
     }
+  },
+  {
+    "id": "gunslinger",
+    "name": "Gunslinger",
+    "moves": [
+      "snap-shot", "dust-scuff", "hip-shot", "jig-kick", "both-barrels", "deep-curtsy",
+      "air-snap", "hop-knee", "skeet-shot", "high-step", "plumb-shot", "hoedown",
+      "high-salute", "sawdust-sweep",
+      "skim-shot", "upbeat", "rafter-shot",
+      "unfold", "wind-down", "closed-hold", "swing-doors",
+      "sight-line", "sashay", "closing-time",
+      "long-report-l", "long-report-m", "long-report-h",
+      "promenade-l", "promenade-m", "promenade-h",
+      "twirl-out",
+      "powder-reel", "brass-hail", "full-broadside"
+    ],
+    "lends": ["long-report-l", "long-report-m", "long-report-h"],
+    "forms": [
+      { "id": "bow", "name": "Bow", "ticks": 30 },
+      { "id": "fold", "name": "Fold", "ticks": 30 },
+      { "id": "span", "name": "Span", "ticks": 30 }
+    ],
+    "easy": {
+      "ground": {
+        "special": {
+          "neutral": "long-report-m",
+          "side": "promenade-m"
+        },
+        "hyper": {
+          "neutral": "powder-reel",
+          "side": "brass-hail",
+          "down": "full-broadside"
+        },
+        "auto": ["snap-shot", "dust-scuff", "hip-shot", "jig-kick", "both-barrels"]
+      },
+      "air": {
+        "special": {},
+        "hyper": {},
+        "auto": ["air-snap", "hop-knee", "skeet-shot", "high-step", "plumb-shot", "hoedown"]
+      }
+    }
   }
 ]

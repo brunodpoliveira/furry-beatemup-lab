@@ -70,9 +70,9 @@ describe('the schema of a fighter', () => {
 });
 
 /** The fighters with a style, a health and a movement of their own. The test of that style proves the values. */
-const OWN_VALUES: ReadonlySet<string> = new Set(['protogen', 'wolf', 'dragon', 'sergal', 'bear']);
+const OWN_VALUES: ReadonlySet<string> = new Set(['protogen', 'wolf', 'dragon', 'sergal', 'bear', 'hare']);
 
-/** The fighters of task 0601, in the order of the content: id, name, species, body plan, body type, style, base fighter. */
+/** The fighters of the tasks 0601 and 0762, in the order of the content: id, name, species, body plan, body type, style, base fighter. */
 const NEW_FIGHTERS = [
   ['protogen', 'Diode', 'protogen', 'biped', 'normal', 'beamtech', 'fox'],
   ['wolf', 'Tithe', 'wolf', 'biped', 'normal', 'leech', 'fox'],
@@ -86,6 +86,8 @@ const NEW_FIGHTERS = [
   ['slime-cat', 'Gumdrop', 'cat', 'slime', 'normal', 'ooze', 'slime'],
   ['slime-dragon', 'Tarn', 'dragon', 'slime', 'normal', 'ooze', 'slime'],
   ['tent-kraken', 'Brine', 'kraken', 'tentacle', 'normal', 'tendril', 'tentacle'],
+  // The hare has the model of the rabbit until its own one is in the shell.
+  ['hare', 'Mesquite', 'rabbit', 'biped', 'normal', 'gunslinger', 'fox'],
 ] as const;
 
 describe('the roster', () => {

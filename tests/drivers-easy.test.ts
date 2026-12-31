@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { EasyPart, Style } from '../src/content/schema.ts';
 import { BUTTON_ORDER, makeContext, PLAYER, type GameEvent } from '../src/core/index.ts';
 import { autoPlays, checkEasy, findScenario, MIN_AUTO_HITS, runScenario, type RosterContent, type SimResult } from '../src/drivers/index.ts';
+import { launcherOf } from '../src/drivers/roster.ts';
 import { loadContext } from './helpers/context.ts';
 import { seedOne, testSeedOne } from './helpers/seed-one.ts';
 
@@ -21,6 +22,9 @@ const tables = content.styles.flatMap((s) => (s.easy ? [{ id: s.id, easy: s.easy
 /** The chords that start a move with the slot `up` in this stance: its own entry, or the one of `neutral`. */
 const upChords = (easy: Easy, stance: (typeof STANCES)[number]): (typeof CHORDS)[number][] =>
   CHORDS.filter((chord) => easy[stance][chord]?.up ?? easy[stance][chord]?.neutral);
+
+/** The styles whose ground list ends with the follow jump. In the others, the bot starts the launcher and jumps to play the air list. */
+const hasJump = ({ easy }: { easy: Easy }): boolean => easy.ground.auto.includes('jump');
 
 /** The content with a changed easy table of one style. */
 function withTable(styleId: string, change: (easy: Easy) => Easy | undefined): typeof content {
@@ -45,12 +49,14 @@ describe('the easy driver', () => {
     expect(first.inputs.at(-1)?.tick ?? 0).toBeLessThan(scenario.ticks - 300);
   });
 
-  it('presses only the three chords together, and only `lp` and the jump alone. With Up it presses a chord with and with no guard, and Up alone', () => {
+  it('presses only the three chords together, and only `lp`, the jump and the launcher of a list with no jump alone. With Up it presses a chord with and with no guard, and Up alone', () => {
     const bits = (buttons: readonly string[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.findIndex((o) => o === b)), 0);
     const { special, hyper, special2 } = content.rules.easy;
     const held = (up: boolean): Set<number> => new Set(first.inputs.flatMap(({ command: c }) =>
       (c.kind === 'input' && c.fighter === PLAYER && (c.buttons !== 0 || up) && (c.z === -1) === up ? [c.buttons] : [])));
-    expect(held(false)).toEqual(new Set([bits(special), bits(hyper), bits(special2), bits(['lp']), bits(['jump'])]));
+    const launchers = tables.filter((t) => !hasJump(t)).map(({ id }) => bits(launcherOf(ctx.movesByStyle.get(id)!)!.input.buttons));
+    expect(launchers).toEqual([bits(['hp'])]);
+    expect(held(false)).toEqual(new Set([bits(special), bits(hyper), bits(special2), bits(['lp']), bits(['jump']), ...launchers]));
     const withUp = (stance: (typeof STANCES)[number]): (typeof CHORDS)[number][] => tables.flatMap(({ easy }) => upChords(easy, stance));
     // On the ground, Up comes 3 ticks before the chord in one case. In the air, the guard stops the air jump.
     expect(held(true)).toEqual(new Set([
@@ -205,7 +211,7 @@ describe('the check of the easy scenario', () => {
 
   it('finds a follow jump that did not come', () => {
     const failures = checkEasy(edited((e) => (e.name === 'jumped' && e.detail.kind === 'follow' ? null : e)), content);
-    expect(failures).toEqual(tables.map(({ id }) => `${id}: ground.auto: jump did not start`));
+    expect(failures).toEqual(tables.filter(hasJump).map(({ id }) => `${id}: ground.auto: jump did not start`));
   });
 
   it('finds a combo that is too short', () => {
