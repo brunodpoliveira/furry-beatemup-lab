@@ -4,6 +4,9 @@ title: Tech - the key bot shows each new special
 owns:
   - src/drivers/keys.ts
   - src/drivers/signature.ts
+  - src/drivers/training.ts
+  - tests/helpers/seed-one.ts
+  - docs/styles/beamtech.md
   - src/drivers/scenarios.ts
   - tests/drivers-styles.test.ts
   - tests/golden/hashes.json
@@ -30,7 +33,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/beamtech-2.md`. Its part "Tasks" has this task as `3`, and the sections before it give each rule and each table.
 - The task `0770-content-tech-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0770-content-tech-moves/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/drivers/keys.ts`, `src/drivers/signature.ts`, `src/drivers/scenarios.ts`, `tests/drivers-styles.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `tests/*.test.ts`.
+The files of this task: `src/drivers/keys.ts`, `src/drivers/signature.ts`, `src/drivers/training.ts`, `tests/helpers/seed-one.ts` (only the lists of seeds and files), `docs/styles/beamtech.md`, `src/drivers/scenarios.ts`, `tests/drivers-styles.test.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -62,5 +65,15 @@ The acceptance items, from the design text:
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 - Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
+- Lead note after `0770-content-tech-moves` (2026-12-31): the style has 41 records now, and not 39. The scenario `training-keys-protogen` has one `cannot` entry, `flight-shot:volt-drop-l`: the flight part of the bot starts 2.0 m from the dummy, and the light drop reaches 1.6 m. Walk nearer or pick a shot that reaches the dummy, and remove the entry. `withFlightEntries` in `src/drivers/scenarios.ts` has no use after that: remove it with its test when no other scenario needs it.
+- `docs/styles/beamtech.md` still says 35 records. Write the 41 records and the two new specials with their inputs. Use the mark "Proposal, not confirmed by Bruno".
+- The verify budget is 519 CPU s. At a load of 4 the suite uses about 400, and at a load of 11 about 500 (measured on 2026-12-31). So keep your new tests cheap. Never run one script two times in two test files.
 
 ## Open questions
+
+## Runner report (2026-12-31T18:33:11.252Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-152254-verify-499634 (603.9 s, 472.6 CPU s))
+- Run folder: runs/task-0772-driver-tech-keys/20261231-150133
+- Time: 31.5 min. Tokens: 6.07 M.
