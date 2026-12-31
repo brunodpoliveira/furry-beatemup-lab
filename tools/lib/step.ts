@@ -116,10 +116,11 @@ export function budgetFailure(cpuS: number | null, budgetCpuS: number): string |
 
 /**
  * Runs one step and waits for it. The step gets its own process group, so a kill reaches each process under it.
- * The log holds stdout and stderr in the order in which they came.
+ * The log holds stdout and stderr in the order in which they came. Only a test gives `cpuOf`: with it, the load of the PC does not decide the test.
  */
-export function runStep(cmd: string, args: readonly string[], options: { env?: NodeJS.ProcessEnv; rule?: HangRule } = {}): Promise<StepResult> {
+export function runStep(cmd: string, args: readonly string[], options: { env?: NodeJS.ProcessEnv; rule?: HangRule; cpuOf?: (pid: number) => number | null } = {}): Promise<StepResult> {
   const rule = options.rule ?? HANG_RULE;
+  const cpuOf = options.cpuOf ?? treeCpuS;
   return new Promise((resolve) => {
     const start = performance.now();
     const waitedBefore = waitedCpuS();
@@ -158,7 +159,7 @@ export function runStep(cmd: string, args: readonly string[], options: { env?: N
         kill('cap', `killed at the hard cap of ${Math.round(rule.capMs / 1000)} s`);
         return;
       }
-      const now = child.pid === undefined ? null : treeCpuS(child.pid);
+      const now = child.pid === undefined ? null : cpuOf(child.pid);
       if (now === null) return;
       // A process that leaves the tree takes its time with it, so the sum can fall. The peak does not.
       peak = Math.max(peak, now);

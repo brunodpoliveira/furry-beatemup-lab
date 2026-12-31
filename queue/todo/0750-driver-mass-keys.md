@@ -29,6 +29,7 @@ The key bot eats to each step and plays each move of that step, with real inputs
 Start:
 
 - Start from `main`. Apply no patch.
+- From the first run of `0746`: at 4 points, `armorPart` in `src/drivers/keys.ts` holds the stick for 402 ticks, because its plan ignores the contact of the scaled bodies. Do not let the bot walk nearer than that contact.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `11`, and the sections before it give each rule and each table.
 - The task `0746-content-ooze-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/` (the newest folder, `builder-report.md`).
 

@@ -43,8 +43,9 @@ Step 2 gives Curd spit, and step 3 gives Rolling boil. The style then has 36 rec
 
 Start:
 
-- This is the second run of the task. The first run made the two moves, and 7,487 of 7,490 tests passed. It stopped because the 3 red tests needed files that were not in its list. The list has them now: `src/drivers/keys.ts`, `src/drivers/training.ts` and `tests/helpers/seed-one.ts`.
-- Start from `main`. Bring the work of the first run back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 0385a3661448ea4effab58f976fc439dbd10d250`. It writes 19 files, and it names each file that has a newer change in `main`. Do not design that work again. Read the report of the first run: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/20261230-225813/builder-report.md`.
+- This is the third run of the task. The code of the second run is complete, and its own verify was CLEAN. The verify of the runner then failed only for `tests/tools-step.test.ts`, which measured the load of the PC. The lead repaired that test in `main`. Your task did not cause that fault.
+- Start from `main`. Bring the work of the second run back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 93d5139`. It names each file that has a newer change in `main`. Do not design that work again. The two repairs below are done in it: check them and change nothing without a red test.
+- Then run each proof command, make the commit and write the report. Copy the points that are still true from the report of the second run: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/20261230-232202/builder-report.md`.
 - Repair 1, the bots: a bot never picks a move whose `mass.minStep` or `mass.cost` is above the mass of its fighter. Use the points of the moment when the bot picks the move, not the points of the start. The rule reads the data and names no move. The tests `drivers-hyper-proof` and `drivers-cabinet` must then pass with no change in them. Look at the same choice in `src/drivers/training.ts` and in the page with `bot=1`.
 - Repair 2, the count of the pushes to Up: `plannedUps` in `tests/helpers/seed-one.ts` has a fixed product for `easy-keys`. Compute the number from the easy tables of the content, with each ground chord that has an entry in `up` or `neutral`, also `special2`. Change nothing else in that file. Each of these pushes must still start a move and no jump, as the test says now. Do not write the number 38 in the code.
 - Do not change `armorPart` in `src/drivers/keys.ts`, unless a red test needs it. The task `0750-driver-mass-keys` does that work.
@@ -100,11 +101,3 @@ The acceptance items, from the design text:
 - The first entry of a style in `special2` changes exact counts in old tests (report of the task `0737-core-easy-special2`): in `tests/drivers-easy.test.ts` the two tests of the pressed buttons and of the slot `up`, and the test "does not press the chord for a style with no entry". The list `PLANNED_UPS` in `tests/drivers-planes.test.ts` changes too. Update the numbers and keep each rule. The hashes of `easy-keys` change with it.
 
 ## Open questions
-
-## Runner report (2026-12-31T03:02:09.886Z)
-
-- Result: FAILED
-- Reason: proof failed: "pnpm verify" (exit 1), see proof-1.log
-- Run folder: runs/task-0746-content-ooze-moves/20261230-232202
-- Time: 40.1 min. Tokens: 5.57 M.
-- The branch task/0746-content-ooze-moves stays for review.

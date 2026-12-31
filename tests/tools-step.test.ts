@@ -6,11 +6,8 @@ import { budgetFailure, HANG_RULE, isHung, procTimes, runStep, selfCpuS, treeCpu
 /** The rule of the game with short times, so a test is fast. The window is 1 s, and a step must use 0.1 s of CPU in it. */
 const FAST: HangRule = { windowMs: 1000, minCpuS: 0.1, capMs: 20_000, pollMs: 200 };
 
-/** A program that works for `ms` milliseconds. It uses 0.03 s of CPU and then sleeps for 0.04 s: that is 4 times the CPU that the rule wants. */
-const busy = (ms: number): string => [
-  'const cell = new Int32Array(new SharedArrayBuffer(4))', 'const cpu = () => { const { user, system } = process.cpuUsage(); return user + system; }',
-  `const end = Date.now() + ${ms}`, 'while (Date.now() < end) { const from = cpu(); while (cpu() - from < 30000) {} Atomics.wait(cell, 0, 0, 40); }',
-].join('; ');
+// At a high load, a program with the lowest priority can get no CPU for more than one second (measured on 2026-12-31). So no test here
+// wants an amount of CPU in an amount of time: a test gives the CPU numbers to the rule, or it waits until the work is done.
 
 describe('the hang rule of Bruno', () => {
   it('is less than 2 s of CPU in 60 s, with a hard cap of 15 minutes', () => {
@@ -65,8 +62,9 @@ describe('the CPU time of a process', () => {
 
   it('grows when this process works', () => {
     const before = selfCpuS() ?? 0;
-    const end = Date.now() + 300;
-    while (Date.now() < end) { /* Use the CPU. */ }
+    const from = process.cpuUsage();
+    const usedMs = (): number => { const { user, system } = process.cpuUsage(from); return (user + system) / 1000; };
+    while (usedMs() < 100) { /* Use the CPU. */ }
     expect((selfCpuS() ?? 0) - before).toBeGreaterThan(0.05);
     expect(treeCpuS(process.pid)).toBeGreaterThan(0);
   });
@@ -99,16 +97,38 @@ describe('a step', () => {
     expect(spawnSync('pgrep', ['-f', 'sleep 31\\.4159'], { encoding: 'utf8' }).stdout.trim()).toBe('');
   });
 
-  it('does not kill a step that works for longer than the window, and counts the CPU of a process under it', async () => {
-    const r = await runStep('sh', ['-c', `node -e "${busy(2200)}"`], { rule: FAST });
+  it('does not kill a step that works for longer than the window', async () => {
+    // Each read gives 0.05 s more, so the step has 0.2 s or more in each window.
+    let cpuS = 0;
+    const r = await runStep('sleep', ['2.2'], { rule: FAST, cpuOf: () => (cpuS += 0.05) });
     expect(r).toMatchObject({ status: 0, killed: null });
     expect(r.ms).toBeGreaterThan(2000);
-    // The shell waits for node, so the time of node is in the step.
-    expect(r.cpuS).toBeGreaterThan(0.3);
+    expect(cpuS).toBeGreaterThan(0.2);
+  });
+
+  it('kills a step that works too little, and a step that stops its work', async () => {
+    let little = 0;
+    const slow = await runStep('sleep', ['31'], { rule: FAST, cpuOf: () => (little += 0.001) });
+    expect(slow.killed).toBe('hung');
+    let reads = 0;
+    const stopped = await runStep('sleep', ['31'], { rule: FAST, cpuOf: () => Math.min(3, (reads += 1)) });
+    expect(stopped.killed).toBe('hung');
+    expect(stopped.ms).toBeGreaterThan(1000);
+  });
+
+  it('counts the CPU of a process under the step, while it runs and after it', async () => {
+    // The outer shell only waits. The inner shell counts, and it ends when the work is done.
+    const count = 'i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done';
+    let seen = 0;
+    const cpuOf = (pid: number): number | null => { const now = treeCpuS(pid); seen = Math.max(seen, now ?? 0); return now; };
+    const r = await runStep('sh', ['-c', `sh -c '${count}'; true`], { rule: { ...FAST, windowMs: 25_000, capMs: 25_000, pollMs: 25 }, cpuOf });
+    expect(r).toMatchObject({ status: 0, killed: null });
+    expect(seen).toBeGreaterThan(0.02);
+    expect(r.cpuS).toBeGreaterThan(0.03);
   });
 
   it('kills a step that works at the hard cap', async () => {
-    const r = await runStep('node', ['-e', busy(30_000)], { rule: { ...FAST, capMs: 1000 } });
+    const r = await runStep('sh', ['-c', 'while :; do :; done'], { rule: { ...FAST, capMs: 1000 } });
     expect(r.killed).toBe('cap');
     expect(r.status).toBeNull();
     expect(r.why).toBe('killed at the hard cap of 1 s');
