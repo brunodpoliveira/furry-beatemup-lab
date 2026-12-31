@@ -11,6 +11,7 @@ import { BEAMTECH_MOVE_CLIPS } from '../src/shell/anim/beamtech-moves.ts';
 import { BRUISER_MOVE_CLIPS } from '../src/shell/anim/bruiser-moves.ts';
 import { lastFrame, moveMotions, type MoveClip, type MoveClips } from '../src/shell/anim/clip.ts';
 import { GRAPPLER_MOVE_CLIPS } from '../src/shell/anim/grappler-moves.ts';
+import { GUNSLINGER_MOVE_CLIPS } from '../src/shell/anim/gunslinger-moves.ts';
 import { LEECH_MOVE_CLIPS } from '../src/shell/anim/leech-moves.ts';
 import { MOVE_CLIPS } from '../src/shell/anim/moves.ts';
 import { createPoseClock, type PoseClock } from '../src/shell/anim/pose-clock.ts';
@@ -41,7 +42,7 @@ import { loadContext } from './helpers/context.ts';
 import { expectOk } from './helpers/same.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
-const STYLES_WITH_CLIPS = ['brawler', 'bruiser', 'grappler', 'feral', 'ooze', 'tendril', 'shadow', 'beamtech', 'leech'] as const;
+const STYLES_WITH_CLIPS = ['brawler', 'bruiser', 'grappler', 'feral', 'ooze', 'tendril', 'shadow', 'beamtech', 'leech', 'gunslinger'] as const;
 
 const ctx = loadContext();
 const BODY = BODIES.normal;
@@ -140,6 +141,7 @@ const RIGS: Readonly<Record<(typeof STYLES_WITH_CLIPS)[number], StyleRig>> = {
   shadow: styleRig(SHADOW_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
   beamtech: styleRig(BEAMTECH_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
   leech: styleRig(LEECH_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
+  gunslinger: styleRig(GUNSLINGER_MOVE_CLIPS, moveFrame, { ...STAND.keys[0], root: { x: 0, y: 0, yaw: 55 } }, (motion, frame) => sample(motion, frame, BODY)),
   feral: styleRig(QUAD_MOVE_CLIPS, quadMoveFrame, QUAD_STAND.keys[0], (motion, frame) => {
     const s = sampleQuad(motion, frame, BODY);
     // The turn of a leg between two key poses can change the last digit of a rotation. So the rotations have 9 decimals here.
