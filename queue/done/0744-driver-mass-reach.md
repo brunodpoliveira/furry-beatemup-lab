@@ -15,6 +15,9 @@ owns:
   - src/drivers/roster.ts
   - docs/CONTRACT.md
   - docs/GDD.md
+  - src/drivers/holds.ts
+  - src/content/schema.ts
+  - src/core/contracts/events.ts
 depends: [0741-core-mass-body]
 merge: authorized
 timeout_min: 120
@@ -37,7 +40,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `5`, and the sections before it give each rule and each table.
 - The task `0741-core-mass-body` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0741-core-mass-body/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/reach.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`, `tests/*.test.ts`, `tests/golden/hashes.json`, `src/shell/hud.ts`, `src/shell/main.ts`, `src/shell/training-settings.ts`, `src/drivers/roster.ts`, `docs/CONTRACT.md`, `docs/GDD.md`.
+The files of this task: `src/drivers/keys.ts`, `src/drivers/training.ts`, `src/drivers/reach.ts`, `tests/drivers-keys.test.ts`, `tests/drivers-training.test.ts`, `tests/*.test.ts`, `tests/golden/hashes.json`, `src/shell/hud.ts`, `src/shell/main.ts`, `src/shell/training-settings.ts`, `src/drivers/roster.ts`, `docs/CONTRACT.md`, `docs/GDD.md`, `src/drivers/holds.ts`, `src/content/schema.ts`, `src/core/contracts/events.ts`.
 
 The acceptance items, from the design text:
 
@@ -73,5 +76,14 @@ The acceptance items, from the design text:
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 - The training keys `[` and `]` belong to the lane and the height of the dummy. `Minus` and `Equal` are free, and `RESERVED_KEYS` has them.
 - For this task only, the lead gives you the lead-only path `docs/CONTRACT.md`. From the report of `0741-core-mass-body`: `src/drivers/keys.ts` and `src/drivers/roster.ts` still read `bodyScalePermille`, so their plans do not see the step. Repair both. Then correct section 3 ("The mass") of `docs/CONTRACT.md` and section 7 ("The mass") of `docs/GDD.md`: they say that no rule of a fight reads the mass, and that is not true now.
+- From the report of `0742-core-mass-grab`: `src/drivers/reach.ts`, `keys.ts`, `training.ts` and `holds.ts` read `rangeTmm` with no scale of the step. Repair each one. The text is old in these places too: `docs/CONTRACT.md` lines 85, 349 and 359, `docs/GDD.md` section 7, the comments at `feed` and `loss` in `src/content/schema.ts`, and `src/core/contracts/events.ts` line 37. The core now reads the feed, the loss, the boxes, the grab box and the speeds. For this task only, the lead gives you `src/content/schema.ts` and `src/core/contracts/events.ts`, for comments only.
+- From the report of `0743-core-mass-moves`: the core now reads `minStep` and `cost` too, and the start of a move gives `mass_changed` with the cause `cost`. Correct the same old text for this. Add to `docs/CONTRACT.md` that a later part of a series has no mass data, and that a replaced move gives no points back.
 
 ## Open questions
+
+## Runner report (2026-12-31T00:58:29.075Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-215534-verify-117892 (174.4 s, 388.6 CPU s))
+- Run folder: runs/task-0744-driver-mass-reach/20261230-213918
+- Time: 19.2 min. Tokens: 6.47 M.
