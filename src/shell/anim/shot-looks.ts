@@ -60,6 +60,8 @@ const GLINT_BOLT: ShotLook = { shape: 'bolt', tones: { light: 0x4ae3ff, strong: 
 const SLANT_BOLT: ShotLook = { ...GLINT_BOLT, tones: { light: 0x6affb0, strong: 0x0aa88a }, length: 0.8, height: 0.28 };
 /** A crack that runs along the floor, with stones over it. */
 const CREEPING_FAULT: ShotLook = { shape: 'wave', tones: { light: 0xdc9c68, strong: 0x7a3e3a }, length: 0.7, height: 0.49, spark: true };
+/** A thick lump of slime. It is near to the size of its hit box, and its tones are those of the other slime effects. */
+const CURD_SPIT: ShotLook = { shape: 'ball', tones: { light: 0xa8ff6a, strong: 0x1a9a4a }, length: 0.62, height: 0.46, spark: true };
 
 /** The looks by move id. */
 export const SHOT_LOOKS: Readonly<Partial<Record<string, ShotLook>>> = {
@@ -79,6 +81,9 @@ export const SHOT_LOOKS: Readonly<Partial<Record<string, ShotLook>>> = {
   'creeping-fault-l': CREEPING_FAULT,
   'creeping-fault-m': CREEPING_FAULT,
   'creeping-fault-h': CREEPING_FAULT,
+  'curd-spit-l': CURD_SPIT,
+  'curd-spit-m': CURD_SPIT,
+  'curd-spit-h': CURD_SPIT,
 };
 
 export function shotLook(moveId: string): ShotLook {

@@ -75,6 +75,15 @@ const SPECIALS: readonly SpecialRow[] = [
   { id: 'puddle-ring', name: 'Puddle ring', type: 'strike', motion: 'qcb', buttons: KICKS, startup: [11, 13, 15], damage: [75, 90, 105] },
 ];
 const SUFFIXES = ['l', 'm', 'h'];
+// Proposal, not confirmed by Bruno: the two specials that need mass, and each of their numbers.
+const SPIT = {
+  id: 'curd-spit', buttons: PUNCHES, startup: [14, 16, 18], recovery: [26, 28, 30], speed: [450, 600, 750],
+} as const;
+const BOIL = {
+  id: 'rolling-boil', buttons: KICKS, startup: [14, 16, 18], active: [16, 24, 32], recovery: [26, 28, 30], speed: [420, 480, 540], damage: [45, 42, 40],
+} as const;
+const spitIds = SUFFIXES.map((x) => `${SPIT.id}-${x}`);
+const boilIds = SUFFIXES.map((x) => `${BOIL.id}-${x}`);
 /** The hits inside the body of each devour, after the hit or the grab that starts it. */
 const DEVOURS: readonly (readonly [string, number])[] = [
   ['gulp-lunge-l', 3], ['gulp-lunge-m', 4], ['gulp-lunge-h', 5], ['swallow-whole', 3],
@@ -87,9 +96,9 @@ const hyperIds = ['high-tide', 'five-wells', 'sinkhole-feast'];
 const airTicks = (vy: number): number => Math.round((2 * vy) / rules.movement.gravity);
 
 describe('ooze: the GDD tables', () => {
-  it('has 30 moves with ids and names of its own', () => {
-    const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'swallow-whole', hyperIds);
-    expect(ids).toHaveLength(30);
+  it('has 36 moves with ids and names of its own', () => {
+    const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, spitIds, boilIds, 'swallow-whole', hyperIds);
+    expect(ids).toHaveLength(36);
     expect([...listed].sort()).toEqual([...ids].sort());
     const others = styles.filter((s) => s.id !== 'ooze').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -144,6 +153,42 @@ describe('ooze: the GDD tables', () => {
       expect(onlyHit(m).damage).toBe(row.damage[i]);
     });
   }
+
+  it.each(SUFFIXES)('curd-spit-%s: one slow shot, from step 2, for one point', (x) => {
+    const i = SUFFIXES.indexOf(x);
+    const m = move(`${SPIT.id}-${x}`);
+    expect(m).toMatchObject({
+      name: 'Curd spit', type: 'projectile', group: 'special', strength: 'special', stance: 'ground', chainStep: null,
+      startup: SPIT.startup[i], active: 1, recovery: SPIT.recovery[i], input: { motion: 'qcb', buttons: [SPIT.buttons[i]] },
+      mass: { minStep: 2, cost: 1 }, hits: [], selfMotion: [],
+    });
+    expect(m.projectile).toMatchObject({
+      offset: { x: 5000, y: 4500 }, speed: SPIT.speed[i], lifeTicks: 80, max: 1,
+      hit: { box: { x: -2500, y: -2500, w: 5000, h: 5000, reach: 0 }, damage: 80, hitStun: 24, blockStun: 16, push: 400, launch: null, knockdown: false },
+    });
+  });
+
+  it.each(SUFFIXES)('rolling-boil-%s: a roll with armor and one hit each 8 frames, from step 3', (x) => {
+    const i = SUFFIXES.indexOf(x);
+    const m = move(`${BOIL.id}-${x}`);
+    const [startup, active] = [BOIL.startup[i]!, BOIL.active[i]!];
+    const end = startup + active;
+    expect(m).toMatchObject({
+      name: 'Rolling boil', type: 'rush', group: 'special', strength: 'special', stance: 'ground', chainStep: null,
+      startup, active, recovery: BOIL.recovery[i], input: { motion: 'rise', buttons: [BOIL.buttons[i]] },
+      selfMotion: [{ fromFrame: startup + 1, toFrame: end, vx: BOIL.speed[i], vy: 0 }],
+      armor: { fromFrame: 10, toFrame: end, hits: 1, strengths: ['light', 'medium'] },
+    });
+    expect(m.mass).toEqual({ minStep: 3 });
+    expect(m.hits).toHaveLength(active / 8);
+    m.hits.forEach((h, k) => {
+      const isLast = k === m.hits.length - 1;
+      expect(h).toMatchObject({
+        fromFrame: startup + 1 + 8 * k, toFrame: startup + 8 * (k + 1), box: { x: -2000, y: 0, w: 9500, h: 8500, reach: 0 }, damage: BOIL.damage[i],
+        ...(isLast ? { blockStun: 18, push: 400, launch: { vx: 300, vy: 1000 }, knockdown: true } : { hitStun: 18, blockStun: 14, push: 60, launch: null, knockdown: false }),
+      });
+    });
+  });
 
   it('high tide: one record with the pair LP and MP', () => {
     const m = move('high-tide');
@@ -246,8 +291,10 @@ describe('ooze: the mass data', () => {
     expect(feeds).toEqual(DEVOURS.map(([id]) => [id, 1]));
   });
 
-  it('no move needs a step or costs points', () => {
-    expect(listed.filter((id) => move(id).mass)).toEqual([]);
+  it('only the two specials need a step, and only the spit costs a point', () => {
+    expect(listed.filter((id) => move(id).mass).map((id) => [id, move(id).mass])).toEqual([
+      ...spitIds.map((id) => [id, { minStep: 2, cost: 1 }]), ...boilIds.map((id) => [id, { minStep: 3 }]),
+    ]);
   });
 });
 
@@ -270,7 +317,12 @@ describe('ooze: cancels (GDD, section 7)', () => {
     expect(move('geyser-hoist').cancels).toEqual([{ into: 'jump', on: ['hit'], fromFrame: 16, toFrame: 39 }]);
   });
 
-  it.each(specialIds)('%s cancels into the hyper until recovery frame 8', (id) => {
+  it.each(boilIds)('%s cancels into the hyper from its last hit until recovery frame 8, on hit only', (id) => {
+    const m = move(id);
+    expect(m.cancels).toEqual([{ into: 'hyper', on: ['hit'], fromFrame: m.hits.at(-1)!.fromFrame, toFrame: m.startup + m.active + 8 }]);
+  });
+
+  it.each([...specialIds, ...spitIds])('%s cancels into the hyper until recovery frame 8', (id) => {
     const m = move(id);
     // The recovery of a move that leaves the floor starts at its landing.
     const rise = m.selfMotion.find((s) => s.vy > 0);
@@ -323,12 +375,15 @@ describe('ooze: balance and bodies', () => {
     }
   });
 
-  it('has the weak points of the design: each normal is slower than the one of the brawler, and there is no projectile', () => {
+  it('has the weak points of the design: each normal is slower than the one of the brawler, and a projectile needs mass', () => {
     for (const [i, m] of ground.entries()) {
       expect(m.startup, m.id).toBeGreaterThan(foxGround[i]!.startup);
       expect(m.active + m.recovery, m.id).toBeGreaterThan(foxGround[i]!.active + foxGround[i]!.recovery - 1);
     }
-    expect(listed.filter((id) => move(id).type === 'projectile')).toEqual([]);
+    // At the start points, the slime has no projectile. Each one needs step 2 and costs a point.
+    const shots = listed.map(move).filter((m) => m.type === 'projectile');
+    expect(shots.map((m) => m.id)).toEqual(spitIds);
+    expect(shots.filter((m) => (m.mass?.minStep ?? 1) < 2 || !m.mass?.cost)).toEqual([]);
   });
 
   it('only the heavy puddle ring has safe frames, and a throw still takes it', () => {
@@ -445,6 +500,13 @@ class Sim {
     this.f.meter = bars * rules.meter.barPoints;
     return this;
   }
+
+  /** Gives the slime the least points that start this move. */
+  feedFor(m: Move): this {
+    const points = Math.max(slime.mass!.steps[(m.mass?.minStep ?? 1) - 1]!.from, m.mass?.cost ?? 0);
+    if (points > 0) this.tick(1, [{ kind: 'set-mass', fighter: PLAYER, mass: points }]);
+    return this;
+  }
 }
 
 const groundIds = listed.filter((id) => move(id).stance === 'ground');
@@ -458,7 +520,7 @@ describe.each([1, -1] as const)('ooze in play, facing %i', (facing) => {
   it.each(groundIds)('%s starts from its input and touches each body of the roster', (id) => {
     for (const dummy of dummies) {
       // Two bars pay for each hyper.
-      const sim = new Sim({ dummy, facing }).fill(2);
+      const sim = new Sim({ dummy, facing }).fill(2).feedFor(move(id));
       sim.input(move(id));
       sim.settle();
       expect(sim.started(), dummy).toEqual([id]);
@@ -559,6 +621,71 @@ describe('ooze in play: the mass', () => {
     expect(seen.map((e) => [e.name, e.time])).toEqual([['knocked_down', seen[0]!.time], ['mass_changed', seen[0]!.time]]);
     expect(seen[0]!.detail.target).toBe(PLAYER);
     expect(seen[1]!.detail).toEqual({ fighter: PLAYER, from: 4, to: 3, cause: 'knockdown', stepFrom: 3, stepTo: 2, moveId: null });
+  });
+
+  /** The slime with these points, and the dummy at this distance in metres. */
+  function at(mass: number, metres: number, options: ConstructorParameters<typeof Sim>[0] = {}): Sim {
+    const sim = new Sim(options);
+    sim.dummy.pos.x = sim.f.pos.x + metres * 10000;
+    if (mass > 0) setMass(sim, mass);
+    return sim;
+  }
+  const spent = (sim: Sim): unknown[] => sim.all('mass_changed').filter((e) => e.detail.cause !== 'command').map((e) => e.detail);
+  const damages = (sim: Sim): unknown[] => sim.all('hit').map((e) => e.detail.damage);
+
+  it('curd spit at 3 m with 2 points: one point, one shot and one hit of 80. The same input again starts no spit', () => {
+    const sim = at(2, 3);
+    sim.input(move('curd-spit-l'));
+    // The shot flies longer than the move plays.
+    sim.until(() => sim.all('projectile_ended').length > 0, 'the end of the shot');
+    sim.settle();
+    expect(sim.started()).toEqual(['curd-spit-l']);
+    expect(spent(sim)).toEqual([{ fighter: PLAYER, from: 2, to: 1, cause: 'cost', stepFrom: 2, stepTo: 1, moveId: 'curd-spit-l' }]);
+    expect(sim.all('projectile_spawned')).toHaveLength(1);
+    expect(damages(sim)).toEqual([80]);
+    sim.input(move('curd-spit-l'));
+    sim.settle();
+    expect(sim.started().filter((id) => id === 'curd-spit-l')).toHaveLength(1);
+    expect(sim.all('projectile_spawned')).toHaveLength(1);
+    expect(sim.f.mass).toBe(1);
+  });
+
+  it.each([['l', 2], ['m', 3], ['h', 4]] as const)('rolling boil %s at 1.5 m with 4 points: %i hits, and the last one knocks down', (x, count) => {
+    const sim = at(4, 1.5);
+    sim.input(move(`rolling-boil-${x}`));
+    sim.settle();
+    expect(sim.started()).toEqual([`rolling-boil-${x}`]);
+    expect(sim.combos()).toEqual([count]);
+    expect(damages(sim)).toEqual({ l: [45, 45], m: [42, 42, 37], h: [40, 40, 36, 32] }[x]);
+    expect(sim.all('knocked_down')).toHaveLength(1);
+    // The roll costs nothing.
+    expect(spent(sim)).toEqual([]);
+  });
+
+  it('a light normal in the armor frames does not stop the roll', () => {
+    const sim = at(4, 1.5, { dummyControl: 'player' });
+    sim.input(move('rolling-boil-h'));
+    sim.until(() => sim.f.move?.frame === 12, 'the armor');
+    // The fox stands near enough for its jab.
+    sim.dummy.pos.x = sim.f.pos.x + 11000;
+    sim.tick(1, [{ kind: 'input', fighter: DUMMY, x: 0, z: 0, buttons: mask(['lp']) }]);
+    sim.tick(1, [{ kind: 'input', fighter: DUMMY, x: 0, z: 0, buttons: 0 }]);
+    sim.settle();
+    const taken = sim.all('hit').filter((e) => e.detail.target === PLAYER);
+    expect(taken.map((e) => e.detail.armor)).toEqual(['move']);
+    const after = sim.all('hit').filter((e) => e.detail.target === DUMMY && e.detail.moveId === 'rolling-boil-h' && e.time >= taken[0]!.time);
+    expect(after.length).toBeGreaterThan(0);
+    expect(sim.all('move_ended').filter((e) => e.detail.fighter === PLAYER).map((e) => e.detail.reason)).toEqual(['done']);
+  });
+
+  it.each([...spitIds.map((id) => [id, 1] as const), ...boilIds.map((id) => [id, 3] as const)])('%s does not start with %i points', (id, points) => {
+    for (const mass of [0, points]) {
+      const sim = at(mass, 1);
+      sim.input(move(id));
+      sim.settle();
+      expect(sim.started(), `${mass} points`).not.toContain(id);
+      expect(sim.f.mass, `${mass} points`).toBe(mass);
+    }
   });
 });
 

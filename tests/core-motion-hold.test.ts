@@ -29,10 +29,12 @@ class Sim {
   readonly started: string[] = [];
   readonly hashes: string[] = [];
 
-  constructor(styleId: string) {
+  /** For a move that needs mass, the fighter gets the most points that it can have. */
+  constructor(styleId: string, move?: Move) {
     const fighter = ctx.content.fighters.find((f) => f.styleId === styleId);
     if (!fighter) throw new Error(`no fighter has the style ${styleId}`);
     this.state = createGame({ seed: 1, playerFighter: fighter.id }, ctx);
+    if (move?.mass) this.f.mass = fighter.mass!.max;
     expect(this.f.styleId).toBe(styleId);
     this.f.pos.x = 30000;
     this.f.facing = 1;
@@ -91,7 +93,7 @@ describe('a walk, then a motion', () => {
   });
 
   it.each(RISES)('test 7, %s: a walk, down, down-forward with the button starts %s', (styleId, moveId, move) => {
-    const sim = new Sim(styleId);
+    const sim = new Sim(styleId, move);
     sim.start(FORWARD);
     sim.hold(DOWN);
     sim.hold(DOWN_FORWARD, move.input.buttons);

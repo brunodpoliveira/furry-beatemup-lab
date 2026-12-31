@@ -33,10 +33,12 @@ class Sim {
   readonly events: GameEvent[] = [];
   readonly hashes: string[] = [];
 
-  constructor(styleId: string, look: Facing = 1) {
+  /** For a move that needs mass, the fighter gets the most points that it can have. */
+  constructor(styleId: string, look: Facing = 1, move?: Move) {
     const fighter = ctx.content.fighters.find((f) => f.styleId === styleId);
     if (!fighter) throw new Error(`no fighter has the style ${styleId}`);
     this.state = createGame({ seed: 1, playerFighter: fighter.id }, ctx);
+    if (move?.mass) this.f.mass = fighter.mass!.max;
     this.look = look;
     this.f.pos.x = rules.room.lengthTmm / 2;
     this.f.facing = look;
@@ -127,7 +129,7 @@ describe('a motion that starts with the turn', () => {
   it.each(RISES)('tests 1 and 2, %s: a walk to the other side, down, down-forward with the button starts %s', (styleId, moveId, move) => {
     for (const look of [1, -1] as const) {
       for (const ticks of [HOLD, 2]) {
-        const sim = new Sim(styleId, look).hold(BEHIND, [], ticks).hold(DOWN).hold(DOWN_BEHIND, move.input.buttons);
+        const sim = new Sim(styleId, look, move).hold(BEHIND, [], ticks).hold(DOWN).hold(DOWN_BEHIND, move.input.buttons);
         expect(sim.started, `looks to ${look}, a hold of ${ticks} ticks`).toEqual([moveId]);
         expect(sim.turns).toEqual([-1]);
         expect(sim.f.facing).toBe(-look);
@@ -152,7 +154,7 @@ describe('a motion that starts with the turn', () => {
 
   it.each(RISES)('test 8, %s: a turn after the recovery of a move, then down, down-forward with the button starts %s', (styleId, moveId, move) => {
     const normal = only(ctx.movesByStyle.get(styleId)!.find((m) => m.group === 'normal' && m.stance === 'ground'), 'ground normal');
-    const sim = new Sim(styleId).hold(REST, normal.input.buttons, 1).hold(REST, [], 1);
+    const sim = new Sim(styleId, 1, move).hold(REST, normal.input.buttons, 1).hold(REST, [], 1);
     sim.until(() => (sim.f.move?.frame ?? 0) > normal.startup + normal.active);
     sim.hold(BEHIND, [], 1);
     expect([sim.f.status, sim.f.facing, sim.newest.fwd]).toEqual(['move', 1, -1]);
@@ -243,7 +245,7 @@ describe('with GRD held', () => {
   const LOCK: readonly Button[] = ['guard'];
 
   it.each(RISES)('test 7, %s: the inputs of test 1 turn nobody and do not start %s', (styleId, moveId, move) => {
-    const sim = new Sim(styleId).hold(BEHIND, LOCK, HOLD).hold(DOWN, LOCK).hold(DOWN_BEHIND, [...LOCK, ...move.input.buttons]);
+    const sim = new Sim(styleId, 1, move).hold(BEHIND, LOCK, HOLD).hold(DOWN, LOCK).hold(DOWN_BEHIND, [...LOCK, ...move.input.buttons]);
     expect(sim.turns).toEqual([]);
     expect(sim.fwds).toEqual([-1, 0, -1]);
     expect(sim.started).not.toContain(moveId);

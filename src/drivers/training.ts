@@ -2,14 +2,14 @@
 // The bot reads the whole state to time its inputs, but it sends only `input` and training commands.
 // It finds its moves in the content data, so a new move of the style gets its turn with no change here.
 
-import type { Button, Motion, Move } from '../content/schema.ts';
+import type { Button, FighterMass, Motion, Move } from '../content/schema.ts';
 import {
   bodyScale, BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, planeOf, PLAYER, pushBox,
   type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import {
-  CHAIN, chainEnds, comboHypers, fullForm, hypersThatFit, isPart, seriesOf, shortForm, withoutParts, type FullForm,
+  CHAIN, chainEnds, comboHypers, fullForm, hypersThatFit, isPart, seriesOf, shortForm, withoutParts,
 } from './combos.ts';
 import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, LONG_CHAIN, need, SHORT_HYPER, type CannotDo } from './holds.ts';
 import { STATUS_CAP } from './keys.ts';
@@ -78,6 +78,16 @@ function must<T>(value: T | undefined, what: string): T {
   return value;
 }
 
+/**
+ * True: a fighter with this mass data and these points can start the move. It is at the step that the move needs, and it has the points
+ * that the move costs. The core has the same rule. A bot asks this when it picks a move, with the points of that moment.
+ */
+export function hasMassFor({ mass: needs }: Move, mass: FighterMass | undefined, points: number): boolean {
+  if (!needs) return true;
+  const step = Math.max(1, (mass?.steps ?? []).filter((s) => s.from <= points).length);
+  return step >= (needs.minStep ?? 1) && points >= (needs.cost ?? 0);
+}
+
 /** The parts of the training script that the moves of a style can do. A style with no moves has none of them. */
 export function partsFor(moves: readonly Move[]): { projectile: boolean; back: boolean; throw: boolean; groundCombo: boolean; airCombo: boolean } {
   const has = (test: (m: Move) => boolean): boolean => moves.some(test);
@@ -116,15 +126,15 @@ export class TrainingBot implements Driver {
   // --- the script ---------------------------------------------------------------------------------------------
 
   protected *run(): Script {
-    const moves = this.moves();
-    const can = partsFor(moves);
+    const can = partsFor(this.moves());
     const full = can.groundCombo ? fullForm(this.allMoves(), this.ctx.content.rules, STATUS_CAP) : null;
+    // The mass can change after this. So each part looks at the mass again when it picks its moves.
     const parts: (() => Script)[] = [
-      ...moves.map((m) => () => this.soloPart(m)),
-      ...(can.projectile ? [() => this.leftPart(this.pick(moves.filter((m) => m.type === 'projectile')))] : []),
-      ...(can.back ? [() => this.leftPart(this.pick(moves.filter((m) => m.input.motion === 'qcb')))] : []),
+      ...withoutParts(this.styleMoves()).map((m) => () => this.soloPart(m)),
+      ...(can.projectile ? [() => this.leftOneOf((m) => m.type === 'projectile')] : []),
+      ...(can.back ? [() => this.leftOneOf((m) => m.input.motion === 'qcb')] : []),
       ...(can.throw ? [() => this.guardThrowPart()] : []),
-      ...(full ? [() => this.groundComboPart(full)] : can.groundCombo ? [() => this.splitComboPart()] : []),
+      ...(full ? [() => this.groundComboPart()] : can.groundCombo ? [() => this.splitComboPart()] : []),
       ...(can.airCombo ? [() => this.airComboPart()] : []),
     ];
     for (const part of this.shuffle(parts)) {
@@ -133,18 +143,26 @@ export class TrainingBot implements Driver {
     }
   }
 
-  /** One move on the standing dummy, from the start points. */
+  /** One move on the standing dummy, from the start points. With too little mass for the move, the part ends after its reset. */
   protected *soloPart(m: Move): Script {
     yield* this.reset();
+    if (!this.canStart(m)) return;
     if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'refill' }];
     yield* this.walkTo(this.startDistance(m));
     yield* this.solo(m);
     if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'normal' }];
   }
 
-  /** One move from the other side of the dummy, so the fighter faces left. */
+  /** `leftPart` with one of the moves of this kind that the player has the mass for now. */
+  private *leftOneOf(isKind: (m: Move) => boolean): Script {
+    const moves = this.moves().filter(isKind);
+    if (moves.length > 0) yield* this.leftPart(this.pick(moves));
+  }
+
+  /** One move from the other side of the dummy, so the fighter faces left. The reset can take the mass that the move needs. */
   protected *leftPart(m: Move): Script {
     yield* this.reset();
+    if (!this.canStart(m)) return;
     if (m.meterCost > 0) yield [{ kind: 'set-meter-mode', mode: 'refill' }];
     const distance = this.startDistance(m);
     // The push boxes stop a walk through the dummy, so the bot passes it on another plane.
@@ -165,17 +183,21 @@ export class TrainingBot implements Driver {
     // The first grab, when it needs no meter and takes a target on the ground. If not, the throw of the two buttons.
     const grabs = this.moves().filter((x) => x.type === 'grab');
     const fits = (x: Move): boolean => x.meterCost === 0 && x.grab?.targets !== 'air';
-    const m = must(grabs.slice(0, 1).find(fits) ?? grabs.find((x) => x.group === 'throw' && fits(x)) ?? grabs.find(fits) ?? grabs[0], 'a throw');
+    const m = grabs.slice(0, 1).find(fits) ?? grabs.find((x) => x.group === 'throw' && fits(x)) ?? grabs.find(fits) ?? grabs[0];
     yield* this.reset();
+    if (!m || !this.canStart(m)) return;
     yield [{ kind: 'set-dummy-mode', mode: 'guard-all' }, { kind: 'set-dummy-height', height: 'match' }];
     yield* this.walkTo(this.startDistance(m));
     yield* this.solo(m);
     yield [{ kind: 'set-dummy-mode', mode: 'stand' }, { kind: 'set-dummy-height', height: 'stand' }];
   }
 
-  /** A chain of 3 or 4 normals, a special, then the first hyper that fits under the cap. `quickest` is a form that fits. */
-  protected *groundComboPart(quickest: FullForm): Script {
+  /** A chain of 3 or 4 normals, a special, then the first hyper that fits under the cap. */
+  protected *groundComboPart(): Script {
     const { rules } = this.ctx.content;
+    // A form that fits. With less mass than at the start of the script, there can be none.
+    const quickest = fullForm(this.allMoves(), rules, STATUS_CAP);
+    if (!quickest) return;
     const moves = this.moves();
     const normals = this.normals('ground');
     const early = normals.filter((m) => m.strength !== 'heavy');
@@ -221,6 +243,8 @@ export class TrainingBot implements Driver {
   /** A chain, then a special, then one of the hypers. A part with no special or no hyper is shorter. */
   private *groundCombo(chain: readonly Move[], special: Move | null, hypers: readonly Move[]): Script {
     yield* this.reset();
+    // The reset can take the mass that a move of the combo needs.
+    if (![...chain, ...(special ? [special] : []), ...hypers].every((m) => this.canStart(m))) return;
     yield [{ kind: 'set-meter-mode', mode: 'refill' }];
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
     for (const [i, m] of chain.entries()) {
@@ -241,12 +265,14 @@ export class TrainingBot implements Driver {
 
   /** The launcher, a jump cancel, then 2 or 3 air normals. */
   protected *airComboPart(): Script {
+    if (!partsFor(this.moves()).airCombo) return;
     const launcher = must(this.moves().find(hasLaunch), 'a launcher');
     const jumpFrom = must(launcher.cancels.find((c) => c.into === 'jump'), 'a jump cancel').fromFrame;
     const air = this.normals('air').filter((m) => m.strength !== 'heavy');
     const chain = this.pickInOrder(air, this.int(2, 3));
 
     yield* this.reset();
+    if (![launcher, ...chain].every((m) => this.canStart(m))) return;
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(500, 2000));
     yield* this.input(launcher);
     yield* this.untilHit(launcher);
@@ -368,14 +394,24 @@ export class TrainingBot implements Driver {
     return must(this.state.fighters[DUMMY], 'a dummy');
   }
 
-  /** The moves that the inputs of the player can start. */
+  /** The moves that the inputs of the player can start with its mass of now. */
   protected moves(): readonly Move[] {
     return withoutParts(this.allMoves());
   }
 
-  /** The moves of the player with the parts of each series. */
+  /** The moves that the player can start with its mass of now, with the parts of each series. */
   private allMoves(): readonly Move[] {
+    return this.styleMoves().filter((m) => this.canStart(m));
+  }
+
+  /** Each move of the style of the player, also the moves that need more mass. */
+  private styleMoves(): readonly Move[] {
     return must(this.ctx.movesByStyle.get(this.player.styleId), 'a style');
+  }
+
+  /** True: the player has the mass for this move now. */
+  private canStart(m: Move): boolean {
+    return hasMassFor(m, this.ctx.fighterById.get(this.player.fighterId)?.mass, this.player.mass);
   }
 
   /** The normals of a stance, in the order of the chain. */

@@ -9,11 +9,15 @@ import {
 import { reachesFromStart } from '../src/drivers/holds.ts';
 import { hitSpans } from '../src/drivers/reach.ts';
 import { goesOver } from '../src/drivers/roster.ts';
+import { startMoves } from '../src/drivers/scenarios.ts';
+import { hasMassFor } from '../src/drivers/training.ts';
 import { testFighter, testHit, testMass, testMove } from './helpers/bundle.ts';
 import { loadContext } from './helpers/context.ts';
 
 const { content, movesByStyle } = loadContext();
 const POINTS = 2;
+/** The ticks of the whole script of the slime with the moves that need mass. */
+const SLIME_TICKS = 170 * 60;
 /** Step 2 has a smaller body here, so a plan with the boxes of step 1 is too far away. */
 const SMALL = testMass({ steps: [{ from: 0, scalePermille: 1000, speedPermille: 1000 }, { from: 2, scalePermille: 700, speedPermille: 1200 }] });
 
@@ -95,10 +99,49 @@ describe('the plan of a driver at step 2', () => {
 
   // The slime has a grab with a run. At a large step, only a place behind the start point shows the run.
   it.each([2, 4])('does the whole script with real inputs for a slime with %i points', (points) => {
-    const ctx = makeContext({ ...content, fighters: content.fighters.map((f) => (f.id === 'slime' ? { ...f, mass: testMass() } : f)) });
-    const scenario = findScenario('training-keys-slime');
-    const result = runScenario({ ...scenario, makeDriver: (seed) => withPoints(makeTrainingKeysDriver(seed), points) }, 1, { ctx });
-    expect(checkTrainingKeys(result, movesByStyle.get(defOf('slime').styleId)!)).toEqual([]);
+    const { styleId } = defOf('slime');
+    // The bot plays only the moves that start with these points. With 4 points, it plays each move of the style.
+    const mass = testMass({ start: points });
+    const all = movesByStyle.get(styleId)!;
+    const moves = startMoves(all, mass);
+    const closed = all.filter((m) => !moves.includes(m));
+    expect(closed.map((m) => m.mass?.minStep)).toEqual(points === 4 ? [] : [3, 3, 3]);
+    const ctx = makeContext({ ...content, fighters: content.fighters.map((f) => (f.id === 'slime' ? { ...f, mass } : f)) });
+    // The dummy takes no inputs here. At step 3, the armor part of the key driver walks to a place that the large body does not reach.
+    const scenario = { ...findScenario('training-keys-slime'), opponent: false };
+    const result = runScenario({ ...scenario, ticks: SLIME_TICKS }, 1, { ctx });
+    expect(checkTrainingKeys(result, moves)).toEqual([]);
+  });
+});
+
+describe('the mass at the moment of the pick', () => {
+  const needs = (minStep?: number, cost?: number): Move =>
+    testMove({ mass: { ...(minStep === undefined ? {} : { minStep }), ...(cost === undefined ? {} : { cost }) } });
+
+  it('opens a move at its step and with its points, and a move with no mass data always', () => {
+    const at = (m: Move): boolean[] => [0, 1, 2, 3, 4].map((points) => hasMassFor(m, testMass(), points));
+    expect(at(needs(2))).toEqual([false, false, true, true, true]);
+    expect(at(needs(3))).toEqual([false, false, false, false, true]);
+    expect(at(needs(undefined, 3))).toEqual([false, false, false, true, true]);
+    expect(at(testMove({}))).toEqual(Array(5).fill(true));
+    expect(hasMassFor(testMove({}), undefined, 0)).toBe(true);
+    expect(hasMassFor(needs(2), undefined, 9)).toBe(false);
+  });
+
+  /** The ids that need mass and that the player starts, when each reset is followed by the next number of points of this list. */
+  function closedStarts(make: (seed: number) => Driver, start: number, after: number): Set<unknown> {
+    const ctx = makeContext({ ...content, fighters: content.fighters.map((f) => (f.id === 'slime' ? { ...f, mass: { ...f.mass!, start } } : f)) });
+    const { styleId } = defOf('slime');
+    const closed = new Set(movesByStyle.get(styleId)!.filter((m) => m.mass).map((m) => m.id));
+    const result = runScenario({ ...findScenario('training-keys-slime'), opponent: false, ticks: SLIME_TICKS, makeDriver: (seed) => withPoints(make(seed), after) }, 1, { ctx });
+    return new Set(result.events.filter((e) => e.name === 'move_started' && e.detail.fighter === PLAYER && closed.has(String(e.detail.moveId))).map((e) => e.detail.moveId));
+  }
+
+  it.each(DRIVERS)('counts for %s, and not the points of the start', (_, make) => {
+    // The script starts with no point, and each reset gives 4. So each move that needs mass gets its turn.
+    expect(closedStarts(make, 0, 4).size).toBe(6);
+    // The script starts with 4 points, and each reset gives 0. So none of them gets a turn.
+    expect(closedStarts(make, 4, 0).size).toBe(0);
   });
 });
 

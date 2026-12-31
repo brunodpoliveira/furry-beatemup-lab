@@ -23,7 +23,8 @@ import { expectOk } from './helpers/same.ts';
 const ctx = loadContext();
 const M = 1 / 10000;
 const { moves, styles } = ctx.content;
-const NEW_STYLES = ['beamtech', 'bruiser', 'grappler', 'shadow', 'leech'];
+/** The styles whose shots have a look of their own. */
+const NEW_STYLES = ['beamtech', 'bruiser', 'grappler', 'shadow', 'leech', 'ooze'];
 
 function moveOf(id: string): Move {
   const move = ctx.moveById.get(id);
@@ -71,7 +72,7 @@ const layerOf = (parts: readonly FxPart[], color: number): number => Math.max(..
 const lifeOf = (e: Effect): number => Array.from({ length: 200 }, (_, i) => effectAge(e, e.bornTick + i)).filter((a) => a !== null).length;
 
 describe('the looks of the shots', () => {
-  it('has a row for each move of the five new styles with a shot, and no other row', () => {
+  it('has a row for each move with a shot of the five new styles and of the slime, and no other row', () => {
     const shots = shotsOf(true);
     expect(shots.length).toBeGreaterThan(0);
     expect(shots.filter((id) => !SHOT_LOOKS[id])).toEqual([]);

@@ -85,6 +85,8 @@
       "slab-drop-l", "slab-drop-m", "slab-drop-h",
       "cellar-spout-l", "cellar-spout-m", "cellar-spout-h",
       "puddle-ring-l", "puddle-ring-m", "puddle-ring-h",
+      "curd-spit-l", "curd-spit-m", "curd-spit-h",
+      "rolling-boil-l", "rolling-boil-m", "rolling-boil-h",
       "swallow-whole",
       "high-tide", "five-wells", "sinkhole-feast"
     ],
@@ -96,6 +98,10 @@
           "side": "slab-drop-m",
           "up": "cellar-spout-m",
           "down": "puddle-ring-m"
+        },
+        "special2": {
+          "neutral": "curd-spit-m",
+          "side": "rolling-boil-m"
         },
         "hyper": {
           "neutral": "high-tide",

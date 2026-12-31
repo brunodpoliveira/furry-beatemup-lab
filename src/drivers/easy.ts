@@ -2,6 +2,7 @@
 // The first fighter of each style with an easy table plays in the input mode `easy`. It presses each chord with each slot, one at a
 // time and with a full meter. It does not press a chord whose map has no entry. Then it presses `lp` again and again next to the
 // dummy, and the auto lists play.
+// When the move of a chord needs mass, the bot first sets the least points for it, because each reset gives the start points.
 // The bot and the check read the tables from the content, so a new entry gets its turn with no change here.
 // Proposal, not confirmed by Bruno: the easy mode, and the 4 hits of the auto combo.
 
@@ -67,7 +68,7 @@ class EasyBot extends TrainingBot {
       ];
       const chords = STANCES.flatMap((stance) => CHORDS.flatMap((chord) => EASY_SLOTS
         .filter((slot) => entryOf(easy[stance], chord, slot) !== undefined)
-        .flatMap((slot) => latesOf(stance, slot).map((late) => () => this.chordPart(stance, chord, slot, late ?? 0)))));
+        .flatMap((slot) => latesOf(stance, slot).map((late) => () => this.chordPart(easy[stance], stance, chord, slot, late ?? 0)))));
       for (const part of this.shuffle([...chords, () => this.autoPart()])) {
         yield* this.reset();
         yield* part();
@@ -81,7 +82,8 @@ class EasyBot extends TrainingBot {
    * chord comes in the startup of the jump.
    * In the air, the guard button goes down with the slot `up`, so the push gives no air jump. The slot does not read that button.
    */
-  private *chordPart(stance: Stance, chord: Chord, slot: EasySlot, late: number): Script {
+  private *chordPart(part: EasyPart, stance: Stance, chord: Chord, slot: EasySlot, late: number): Script {
+    yield* this.massFor(entryOf(part, chord, slot));
     if (stance === 'air') {
       yield* this.press(['jump']);
       yield* this.untilAir();
@@ -93,6 +95,15 @@ class EasyBot extends TrainingBot {
     if (late > 0) yield* this.hold(x, z, [], late);
     yield* this.hold(x, z, slot === 'up' && stance === 'air' ? [...buttons, 'guard'] : buttons, this.int(1, 2));
     yield* this.hold(0, 0, []);
+  }
+
+  /** Sets the least points that start this move, when the player has fewer. The data of the move gives them. */
+  private *massFor(moveId: string | undefined): Script {
+    const { mass, fighterId } = this.player;
+    const { minStep = 1, cost = 0 } = this.ctx.moveById.get(moveId ?? '')?.mass ?? {};
+    const from = this.ctx.fighterById.get(fighterId)?.mass?.steps[minStep - 1]?.from ?? 0;
+    const points = Math.max(from, cost);
+    if (points > mass) yield [{ kind: 'set-mass', fighter: PLAYER, mass: points }];
   }
 
   /** Presses one button until the combo ends. The rhythm comes from the seed. The bot does not look at the hits. */
