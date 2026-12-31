@@ -6,6 +6,9 @@ owns:
   - content/styles.json
   - tests/content-ooze.test.ts
   - src/drivers/scenarios.ts
+  - src/drivers/keys.ts
+  - src/drivers/training.ts
+  - tests/helpers/seed-one.ts
   - tests/golden/hashes.json
   - docs/GDD.md
   - src/shell/anim/slime-moves.ts
@@ -40,7 +43,12 @@ Step 2 gives Curd spit, and step 3 gives Rolling boil. The style then has 36 rec
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The first run made the two moves, and 7,487 of 7,490 tests passed. It stopped because the 3 red tests needed files that were not in its list. The list has them now: `src/drivers/keys.ts`, `src/drivers/training.ts` and `tests/helpers/seed-one.ts`.
+- Start from `main`. Bring the work of the first run back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts 0385a3661448ea4effab58f976fc439dbd10d250`. It writes 19 files, and it names each file that has a newer change in `main`. Do not design that work again. Read the report of the first run: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0746-content-ooze-moves/20261230-225813/builder-report.md`.
+- Repair 1, the bots: a bot never picks a move whose `mass.minStep` or `mass.cost` is above the mass of its fighter. Use the points of the moment when the bot picks the move, not the points of the start. The rule reads the data and names no move. The tests `drivers-hyper-proof` and `drivers-cabinet` must then pass with no change in them. Look at the same choice in `src/drivers/training.ts` and in the page with `bot=1`.
+- Repair 2, the count of the pushes to Up: `plannedUps` in `tests/helpers/seed-one.ts` has a fixed product for `easy-keys`. Compute the number from the easy tables of the content, with each ground chord that has an entry in `up` or `neutral`, also `special2`. Change nothing else in that file. Each of these pushes must still start a move and no jump, as the test says now. Do not write the number 38 in the code.
+- Do not change `armorPart` in `src/drivers/keys.ts`, unless a red test needs it. The task `0750-driver-mass-keys` does that work.
+- The file `docs/CONTRACT.md` is not in your list. The lead corrects its old sentence about the mass.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/slime-mass.md`. Its part "Tasks" has this task as `7`, and the sections before it give each rule and each table.
 - The task `0743-core-mass-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0743-core-mass-moves/` (the newest folder, `builder-report.md`).
 - The task `0745-content-ooze-mass` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0745-content-ooze-mass/` (the newest folder, `builder-report.md`).
@@ -93,10 +101,10 @@ The acceptance items, from the design text:
 
 ## Open questions
 
-## Runner report (2026-12-31T02:20:00.743Z)
+## Runner report (2026-12-31T03:02:09.886Z)
 
 - Result: FAILED
-- Reason: the builder reported STATUS: blocked
-- Run folder: runs/task-0746-content-ooze-moves/20261230-225813
-- Time: 21.8 min. Tokens: 8.14 M.
+- Reason: proof failed: "pnpm verify" (exit 1), see proof-1.log
+- Run folder: runs/task-0746-content-ooze-moves/20261230-232202
+- Time: 40.1 min. Tokens: 5.57 M.
 - The branch task/0746-content-ooze-moves stays for review.
