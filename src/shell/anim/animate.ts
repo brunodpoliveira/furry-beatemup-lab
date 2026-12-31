@@ -16,6 +16,7 @@ import {
 } from './clip.ts';
 import { GRAPPLER_MOVE_CLIPS } from './grappler-moves.ts';
 import { inAir, onGround, sunk } from './ground.ts';
+import { GUNSLINGER_FORMS, GUNSLINGER_MOVE_CLIPS } from './gunslinger-moves.ts';
 import { LEECH_MOVE_CLIPS } from './leech-moves.ts';
 import { MOVE_CLIPS } from './moves.ts';
 import { PLAIN_MOVE } from './plain-move.ts';
@@ -64,6 +65,7 @@ export function moveFrames<P>(clips: MoveClips<P>, plain?: MoveClip<P>): MoveFra
 /** The frame map of the moves of all biped styles. The clips of each style are in a file of their own. */
 export const moveFrame = moveFrames({
   ...MOVE_CLIPS, ...BRUISER_MOVE_CLIPS, ...GRAPPLER_MOVE_CLIPS, ...SHADOW_MOVE_CLIPS, ...BEAMTECH_MOVE_CLIPS, ...LEECH_MOVE_CLIPS,
+  ...GUNSLINGER_MOVE_CLIPS,
 });
 
 /** The frame map of a move that no biped style has a clip for: a borrow can lend a move of another body plan. */
@@ -244,9 +246,45 @@ export function sampleLow<P, S>(
   return down ? mixSamples(from, now, eased) : mixSamples(now, from, eased);
 }
 
+// --- the forms of a style ---------------------------------------------------------------------------------------
+// Proposal, not confirmed by Bruno. The state field `form` gives the pose, and the frame of the move gives its sway.
+
+/** The motion of each form, by style id and then by form id. A form with no row here shows the clip of its move. */
+const FORM_MOTIONS: Readonly<Partial<Record<string, Readonly<Partial<Record<string, Motion>>>>>> = { gunslinger: GUNSLINGER_FORMS };
+
+const waysIntoForm = new WeakMap<Motion, WeakMap<Move, Motion>>();
+/** The clip of a move until its form frame, and then the way to the first pose of the form. It arrives at the plain end of the move. */
+function wayIntoForm(clip: Motion, form: Motion, move: Move, fromFrame: number, plainEnd: number): Motion {
+  let ways = waysIntoForm.get(form);
+  if (!ways) waysIntoForm.set(form, ways = new WeakMap());
+  let way = ways.get(move);
+  if (!way) {
+    const [first, ...rest] = clip.keys;
+    const { root, pose } = form.keys[0];
+    way = { name: `${move.id} into ${form.name}`, keys: [first, ...rest.filter((k) => k.f <= fromFrame), { f: plainEnd, e: 'out', root, pose }] };
+    ways.set(move, way);
+  }
+  return way;
+}
+
+/** The motion and the frame of a biped whose form is on, or null. Before the form frame and with no form, the clip of the move plays. */
+function formFrame(f: FighterState, ctx: StepContext): MotionFrame | null {
+  const form = ctx.styleById.get(f.styleId)?.forms?.[f.form];
+  const motion = form && FORM_MOTIONS[f.styleId]?.[form.id];
+  const move = currentMove(f, ctx);
+  if (!motion || !move || !f.move) return null;
+  const { frame } = f.move;
+  const plainEnd = move.startup + move.active + move.recovery;
+  if (frame >= plainEnd) return { motion, frame: loopFrame(motion, frame - plainEnd) };
+  const fromFrame = move.form?.gives === form.id ? move.form.fromFrame : undefined;
+  const clip = moveFrame(f, move);
+  if (fromFrame === undefined || frame < fromFrame || !clip) return null;
+  return { motion: wayIntoForm(clip.motion, motion, move, fromFrame, plainEnd), frame };
+}
+
 /** The motion and the frame that a biped shows now. */
 export const motionFrame = (f: FighterState, ctx: StepContext): MotionFrame =>
-  planFrame(f, ctx, BIPED_CLIPS, (g, move) => moveFrame(g, move) ?? plainFrame(g, move));
+  formFrame(f, ctx) ?? planFrame(f, ctx, BIPED_CLIPS, (g, move) => moveFrame(g, move) ?? plainFrame(g, move));
 
 const JOINTS: readonly Joint[] = [...TORSO, ...LIMBS.map((limb) => limb.joint), ...ENDS];
 /** Puts each joint at the end of its bone again. A mix of two samples makes the bones shorter. */
