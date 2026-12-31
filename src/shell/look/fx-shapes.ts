@@ -386,6 +386,24 @@ interface ShotFlashFx {
   readonly tones: Tones;
 }
 export type FlashWay = 'along' | 'up' | 'down';
+/** A ring of lamps round a body. Its place is the middle of the ring. */
+interface LampsFx {
+  readonly kind: 'lamps';
+  /** The side to which the body looks. The ring turns the other way for the other side. */
+  readonly dir: -1 | 1;
+  readonly tones: Tones;
+  /** The radius of the ring in metres. */
+  readonly r: number;
+  /** The ages at which a hit makes the ring faster. */
+  readonly hits: readonly number[];
+}
+/** The lamps burst. Its place is the middle of the hit box, and `w` and `h` are the size of that box. */
+interface LampsOutFx {
+  readonly kind: 'lamps_out';
+  readonly tones: Tones;
+  readonly w: number;
+  readonly h: number;
+}
 /** What the drawings of each other effect read. Lengths are in metres. */
 export type StyleFx =
   | { readonly kind: 'armor'; readonly armorLeft: number }
@@ -403,6 +421,10 @@ export type StyleFx =
   | FlockFx
   | MassFx
   | ShotFlashFx
+  | LampsFx
+  | LampsOutFx
+  /** Two doors at the start place of a shot. */
+  | { readonly kind: 'shutters'; readonly dir: -1 | 1; readonly tones: Tones }
   /** The glint on one weapon when a form starts. */
   | { readonly kind: 'form_started' }
   /** `big`: the longer freeze of a hyper for two bars. */
@@ -418,12 +440,14 @@ export const STYLE_TICKS: Readonly<Record<StyleKind, number>> = {
   armor: 18, warp_sink: 8, warp_out: 10, warp_in: 12, air_dash: 14, air_dash_ended: 10, buff_started: 30, buff_ended: 18, drained: 26,
   shot_spark: 10, projectile_ended: 14, strike: 16, launched: 18, knocked_down: 20, beam_started: 16, freeze_started: 30,
   plane_arc: 8, guard_failed: 30, crash: 50, shock: 22, flock: 76, grown: 18, shed: 22,
-  shot_fired: 6, form_started: 10,
+  shot_fired: 6, form_started: 10, lamps: 28, lamps_out: 10, shutters: 16,
 };
 /** The light of a strike gets thin in these ticks after the last active frame. */
 export const STRIKE_END_TICKS = 8;
 /** A pillar of slime stands for these ticks after its last active frame. A pillar that goes away at once gives a flicker (rule L17). */
 export const GOO_END_TICKS = 20;
+/** The doors of a shot are there from this many ticks before the first active frame to this many ticks after the last one. */
+export const SHUTTER_TICKS = { before: 6, after: 9 } as const;
 /** A flock opens in these ticks after the end of the hold. */
 export const FLOCK_END_TICKS = 10;
 
@@ -488,6 +512,14 @@ const FLARES: readonly Outline[] = [
 ];
 /** A thin body with two sharp ends. It is 1 long and 1 high. */
 const NEEDLE: Outline = [[0.5, 0], [0.12, 0.5], [-0.5, 0], [0.12, -0.5]];
+/** A bent spark from (0, 0) to (1, 0) that gets thin. The other side is its other drawing. */
+function zap(side: 1 | -1): Outline {
+  const line = [[0, 0, 0.34], [0.24, 0.26, 0.24], [0.42, -0.2, 0.2], [0.64, 0.18, 0.15], [0.8, -0.1, 0.1]] as const;
+  return [...line.map(([x, y, half]) => [x, side * y + half] as const), [1, 0], ...line.map(([x, y, half]) => [x, side * y - half] as const).reverse()];
+}
+const ZAPS: readonly Outline[] = [zap(1), zap(-1)];
+/** One door from its hinge at (0, 0) to (1, 0). */
+const DOOR: Outline = [[0, 0.5], [0.72, 0.5], [1, 0.16], [1, -0.16], [0.72, -0.5], [0, -0.5]];
 /** A pointed stone, 1 wide and 1 high from the floor. */
 const STONE: Outline = [[-0.5, 0], [-0.34, 0.62], [0.02, 1], [0.3, 0.66], [0.5, 0]];
 
@@ -678,8 +710,8 @@ function drainDrawing({ to, health, meter }: DrainFx, { t }: Moment): FxPart[] {
   return [...drops, ...(t >= 0.4 ? hoop(first, { ...to, rx: r, ry: r, thick: 0.13 * shrink(t, 0.6), count: 10, fill: 1 }) : [])];
 }
 
-/** The spark at the paw when a shot to the right starts. A shot of stone throws chips up from the floor. */
-function shotSparkDrawing({ shape, tones }: ShotLook, { d, t }: Moment): FxPart[] {
+/** The spark at the paw when a shot to the right starts. A shot of stone throws chips up from the floor. The rays of a drop go down. */
+function shotSparkDrawing({ shape, sinks, tones }: ShotLook, { d, t }: Moment): FxPart[] {
   if (shape === 'wave') {
     return Array.from({ length: 7 }, (_, i) => {
       const x = i / 6 - 0.5;
@@ -687,8 +719,9 @@ function shotSparkDrawing({ shape, tones }: ShotLook, { d, t }: Moment): FxPart[
     }).flat();
   }
   const s = shrink(t, 0.2);
+  const way = sinks ? -Math.PI / 2 : 0;
   const rays = [-0.6, -0.2, 0.2, 0.6].flatMap((turn, i) =>
-    bands(STREAK, tones, { turn, scaleX: (0.5 + 0.12 * (i % 2) + 0.35 * ease(t)) * s, scaleY: 0.18 * s }));
+    bands(STREAK, tones, { turn: way + turn, scaleX: (0.5 + 0.12 * (i % 2) + 0.35 * ease(t)) * s, scaleY: 0.18 * s }));
   return [...rays, ...bands(pick(BURSTS.light, 0), tones, { turn: d * 0.3, ...square(0.27 * s) })];
 }
 
@@ -1065,6 +1098,70 @@ function shotFlashDrawing({ way, length, wide, twin, calm, quiet = false, tones 
   return [...tongues, ...star].map(turnedBy(WAY_TURN[way]));
 }
 
+// Proposal, not confirmed by Bruno: the ring of lamps, its burst, and the doors of a shot from the feet.
+
+/**
+ * Lengths are in metres and angles in radians. `flat` is the height of the ring as a part of its width, because the camera is low.
+ * The ring turns by `turn` in one tick, and by `faster` more after each hit. Each lamp pulls a line of light, as long as its way in `trail`
+ * ticks. `opens` has the size of the ring in its first drawings. In its last drawing, the ring closes to `closes`.
+ * The lamps are small and the ring is slow because of rule L17: each hit shakes the picture, and then each edge of a lamp is a change.
+ */
+const LAMPS = { count: 6, size: 0.066, flat: 0.26, turn: 0.02, faster: 0.01, trail: 5, thick: 0.026, opens: [0.35, 0.7, 0.9], closes: 0.3 } as const;
+
+/** Six lamps go round the body. The far half of the ring is behind the body. */
+function lampsDrawing({ tones, r, hits }: LampsFx, { d, count }: Moment): FxPart[] {
+  const { count: all, size, flat, turn, faster, trail, thick, opens, closes } = LAMPS;
+  const open = d === count - 1 ? closes : opens[d] ?? 1;
+  const tick = d * DRAWING_TICKS;
+  const over = hits.filter((at) => tick >= at);
+  const now = turn * tick + over.reduce((sum, at) => sum + faster * (tick - at), 0);
+  const long = trail * (turn + faster * over.length);
+  const at = (a: number): Spot => [Math.cos(a) * r * open, Math.sin(a) * r * flat * open];
+  return Array.from({ length: all }, (_, i) => {
+    const a = now + (i / all) * 2 * Math.PI;
+    const isFar = Math.sin(a) > 0;
+    const plane = isFar ? 'behind' : 'near';
+    const [x, y] = at(a);
+    const line = [1, 0.7].flatMap((wide, k) => piece(tones, at(a - (long * (k + 1)) / 2), at(a - (long * k) / 2), { thick: thick * open * wide, plane }));
+    const lamp = bands(HEX, tones, { x, y, plane, ...square(size * open * (isFar ? 0.85 : 1.1)) }, [0.74, 0.44]);
+    return [...line, ...lamp.map((p) => ({ ...p, layer: p.layer + LAYER.top }))];
+  }).flat();
+}
+
+/** For each drawing: the size of the burst, and how far the lamps are on their way to the edge of the box. `radius` is a part of its width. */
+const LAMPS_OUT = { sizes: [1, 0.8, 0.55, 0.35, 0.2], way: [0.45, 0.7, 0.85, 0.94, 1], radius: 0.12 } as const;
+
+/** The lamps fly to the edge of the hit box and go out, and a burst is behind the body. */
+function lampsOutDrawing({ tones, w, h }: LampsOutFx, { d }: Moment): FxPart[] {
+  const s = LAMPS_OUT.sizes[d] ?? 0;
+  const way = (LAMPS_OUT.way[d] ?? 1) / 2;
+  const lamps = Array.from({ length: LAMPS.count }, (_, i) => {
+    const [x, y] = polar(((i + 0.5) / LAMPS.count) * 2 * Math.PI, way);
+    // The thick end is outside, and the thin end points back to the body.
+    const turn = Math.atan2(y * h, x * w) + Math.PI;
+    return bands(STREAK, tones, { x: x * w, y: y * h, plane: 'behind', turn, scaleX: 0.3 * s, scaleY: 0.11 * s });
+  }).flat();
+  return [
+    ...bands(pick(BURSTS.special, 3), tones, { plane: 'behind', ...square(LAMPS_OUT.radius * w * s) }),
+    ...lamps.map((p) => ({ ...p, layer: p.layer + LAYER.top })),
+  ];
+}
+
+/**
+ * The two doors. `x` and `y` are the way from the start place of the shot to each hinge, and `long` and `wide` are the size of a door, in
+ * metres. `angles` has how far a door is open in each of the first drawings. With 0, the two doors meet in the middle. The last angle stays.
+ */
+const DOORS = { x: 0.2, y: 0.1, long: 0.2, wide: 0.12, angles: [0.3, 1.1, 2, 2.3] } as const;
+
+/** Two doors swing down and out, one on each side of the shot. */
+function shuttersDrawing(tones: Tones, now: Moment): FxPart[] {
+  const { x, y, long, wide, angles } = DOORS;
+  const size = signSize(now);
+  const turn = Math.PI + (angles[now.d] ?? angles[3]);
+  const door = bands(DOOR, tones, { x, y, turn, plane: 'near', scaleX: long * size, scaleY: wide * size }, pick(MARK_BANDS, now.d), [0.86, 0.62]);
+  return [...door, ...door.map(mirror)];
+}
+
 /** A short glint with four points, on one weapon. */
 const glintDrawing = ({ d, t }: Moment): FxPart[] => bands(GLINT, STYLE_TONES.power, { turn: 0.2 * d, ...square(0.13 * shrink(t, 0.3)) });
 
@@ -1098,6 +1195,9 @@ function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
     case 'guard_failed': return guardFailedDrawing(fx.level, now);
     case 'shot_fired': return shotFlashDrawing(fx, now);
     case 'form_started': return glintDrawing(now);
+    case 'lamps': return lampsDrawing(fx, now);
+    case 'lamps_out': return lampsOutDrawing(fx, now);
+    case 'shutters': return shuttersDrawing(fx.tones, now);
   }
 }
 
@@ -1113,9 +1213,23 @@ export function styleParts(fx: StyleFx, age: number, life = STYLE_TICKS[fx.kind]
 /** The stones of a wave: [along the path, height, width, lean]. The highest one is near the front. */
 const STONES = [[-0.62, 0.4, 0.2, 0.1], [-0.34, 0.66, 0.25, -0.08], [-0.05, 0.84, 0.28, -0.16], [0.24, 1, 0.32, -0.28], [0.52, 0.55, 0.22, -0.5]] as const;
 
+/** A round spark that sinks along +x: three small arcs jump round it, and a bent trail is behind it. Proposal, not confirmed by Bruno. */
+function sinkingParts({ tones, length, height }: ShotLook, d: number): FxPart[] {
+  const arcs = [0, 1, 2].flatMap((i) => {
+    const turn = i * 2.1 + d * 1.3;
+    const [x, y] = polar(turn, 0.36 * height);
+    return bands(pick(ZAPS, d + i), tones, { plane: 'near', x, y, turn, scaleX: 0.42 * length, scaleY: 0.3 * height });
+  });
+  const trail = bands(pick(ZAPS, d), tones, { plane: 'near', x: -0.3 * length, turn: Math.PI, scaleX: 1.3 * length, scaleY: 0.62 * height });
+  const body = bands(SPLAT, tones, { plane: 'near', turn: d * 0.7, scaleX: length / 2, scaleY: height / 2 }, [0.76, 0.46]);
+  return [...trail, ...arcs, ...body.map((p) => ({ ...p, layer: p.layer + LAYER.top }))];
+}
+
 /** The parts of a shot that goes to +x. `tick` is a count of ticks from 0, for example the life that is left. So a pause holds the picture. */
-export function shotParts({ shape, tones, length, height }: ShotLook, tick: number): readonly FxPart[] {
+export function shotParts(look: ShotLook, tick: number): readonly FxPart[] {
+  const { shape, sinks, tones, length, height } = look;
   const d = Math.floor(tick / DRAWING_TICKS);
+  if (sinks) return sinkingParts(look, d);
   const flip = d % 2 === 0 ? 1 : -1;
   const body = { plane: 'near', scaleX: length, scaleY: height } as const;
   /** Two short lines of speed behind the shot. */

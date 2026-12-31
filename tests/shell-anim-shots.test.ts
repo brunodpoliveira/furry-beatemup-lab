@@ -112,6 +112,39 @@ describe('the looks of the shots', () => {
     for (const { tones } of others) expect([tones.light, tones.strong]).not.toEqual([lump.tones.light, lump.tones.strong]);
   });
 
+  it('gives the drop a look of its own: a round spark, near to the size of its hit box, with its trail over it', () => {
+    const ids = ['volt-drop-l', 'volt-drop-m', 'volt-drop-h'];
+    const drop = shotLook('volt-drop-l');
+    for (const id of ids) {
+      expect(shotLook(id)).toBe(drop);
+      const box = moveOf(id).projectile?.hit.box;
+      if (!box) throw new Error('no shot');
+      expect(Math.abs(drop.height - box.h * M), id).toBeLessThan(0.1);
+      expect(Math.abs(drop.length - box.w * M), id).toBeLessThan(0.1);
+      // The path goes down, so the trail behind the spark is over it.
+      expect(shotAngle(moveOf(id)), id).toBeLessThan(-0.5);
+    }
+    const others = Object.keys(SHOT_LOOKS).filter((id) => !ids.includes(id));
+    for (const id of others) {
+      expect(shotLook(id).sinks, id).toBeUndefined();
+      expect(shotLook(id).tones, id).not.toEqual(drop.tones);
+      expect(shotParts(shotLook(id), 0).map((p) => p.outline), id).not.toEqual(shotParts(drop, 0).map((p) => p.outline));
+    }
+    for (let tick = 0; tick < 12; tick += 2) {
+      const { x0, x1 } = extent(shotParts(drop, tick));
+      // The trail is behind, and nothing goes far before the spark.
+      expect(-x0).toBeGreaterThan(1.3 * x1);
+      expect(x1).toBeLessThan(0.36);
+    }
+    // The start of the drop sends its rays down, and the start of a bolt sends them ahead.
+    const middle = (id: string): number[] => {
+      const { x0, x1, y0, y1 } = extent(effectParts(one([event('projectile_spawned', { id: 4, owner: PLAYER, moveId: id })]), 2));
+      return [x0 + x1, y0 + y1];
+    };
+    expect(middle('volt-drop-l')[1]).toBeLessThan(-0.2);
+    expect(middle('glint-bolt-l')[0]).toBeGreaterThan(0.2);
+  });
+
   it('draws each shot in flat bands with the lightest tone at the core, and it changes on each second tick', () => {
     for (const id of ['fox-fire-l', ...Object.keys(SHOT_LOOKS)]) {
       const look = shotLook(id);
@@ -454,7 +487,7 @@ describe('the view of a shot and of a flight', () => {
   };
 
   it.each([1, -1] as const)('turns a shot along its path and mirrors it, for the facing %i', (facing) => {
-    for (const id of ['falling-needle-l', 'night-needle-l', 'slant-bolt-l', 'creeping-fault-l']) {
+    for (const id of ['falling-needle-l', 'night-needle-l', 'slant-bolt-l', 'creeping-fault-l', 'volt-drop-l']) {
       const state = game();
       const { objects: [shot] } = added(state, () => shoot(state, id, facing));
       if (!shot) throw new Error(`no shot for ${id}`);

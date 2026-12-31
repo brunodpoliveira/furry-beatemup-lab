@@ -6,7 +6,9 @@ import { flightOf } from '../src/core/buff.ts';
 import {
   bodyScale, createGame, DUMMY, PLAYER, step, type Command, type FighterState, type GameState,
 } from '../src/core/index.ts';
-import { motionFrame, poseOf } from '../src/shell/anim/animate.ts';
+import { motionFrame, moveFrame, poseOf } from '../src/shell/anim/animate.ts';
+import { BEAMTECH_MOVE_CLIPS } from '../src/shell/anim/beamtech-moves.ts';
+import { PLAIN_MOVE } from '../src/shell/anim/plain-move.ts';
 import { AIR_DASH, FLIGHT, STATUS_CLIPS } from '../src/shell/anim/statuses.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import type { Sample } from '../src/shell/rig/sampler.ts';
@@ -66,6 +68,21 @@ type Stick = -1 | 0 | 1;
 const input = (x: Stick, z: Stick, buttons = 0): Command => ({ kind: 'input', fighter: PLAYER, x, z, buttons });
 
 describe('the poses of the beamtech style', () => {
+  it('have a clip for each record of the style: no record uses the plain move pose', () => {
+    const news = ['dynamo-crown', 'volt-drop'].flatMap((id) => ['l', 'm', 'h'].map((x) => `${id}-${x}`));
+    expect(MOVES.map((m) => m.id)).toEqual(expect.arrayContaining(news));
+    for (const m of MOVES) {
+      const clip = BEAMTECH_MOVE_CLIPS[m.id];
+      expect(clip, m.id).toBeDefined();
+      expect(clip, m.id).not.toBe(PLAIN_MOVE);
+      for (const frame of [1, m.startup + 1]) {
+        const own = moveFrame(inMove(m, frame), m);
+        expect(own, m.id).not.toBeNull();
+        expect(motionFrame(inMove(m, frame), ctx).motion, m.id).toBe(own?.motion);
+      }
+    }
+  });
+
   it('put a limb in the hit box of each strike on each active frame', () => {
     const scale = (bodyScale(base, ctx) / 1000) * M;
     const misses: string[] = [];

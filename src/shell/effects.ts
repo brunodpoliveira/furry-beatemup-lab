@@ -6,17 +6,17 @@
 
 import * as THREE from 'three';
 import {
-  bodyScale, hurtBox, placeBox, planeZ, PLAYER, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3, type WorldBox,
+  bodyScale, currentMove, hurtBox, placeBox, planeZ, PLAYER, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3, type WorldBox,
 } from '../core/index.ts';
 import type { Buff, Move } from '../content/schema.ts';
 import {
-  beamLook, CRASH_LOOKS, FLASH_TONES, HOLD_LOOKS, HOLD_SHOTS, isTwinShot, shotLook, STRIKE_LOOKS, tonesOf, type Tones,
+  beamLook, CRASH_LOOKS, DEVICE_LOOKS, FLASH_TONES, HOLD_LOOKS, HOLD_SHOTS, isTwinShot, shotLook, STRIKE_LOOKS, tonesOf, type Tones,
 } from './anim/shot-looks.ts';
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
 import { hasBurst } from './look/beam.ts';
 import {
-  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, fxTicks, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS,
-  STYLE_TONES, styleParts, type BuffKind, type FlashWay, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
+  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, fxTicks, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SHUTTER_TICKS, SPARK_SIZES, STRIKE_END_TICKS,
+  STYLE_TICKS, STYLE_TONES, styleParts, type BuffKind, type FlashWay, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
 } from './look/fx-shapes.ts';
 import { shownHue } from './look/hyper-back.ts';
 import { levelMarks, standTop, type LevelMark, type MarkLevel } from './look/levels.ts';
@@ -38,6 +38,7 @@ type Beam = NonNullable<Move['beam']>;
  * grown, shed: a body gets to a larger or to a smaller step of its mass.
  * shot_fired: the flash of a shot with no object, from the near edge of its hit box to the far one.
  * form_started: the glint on one weapon at the start of a form.
+ * lamps, shutters: the device of a move with a row in `DEVICE_LOOKS` (`devicesOf`). lamps_out: the lamps burst at the last hit window.
  */
 export type EffectKind = FxKind | StyleKind;
 
@@ -89,6 +90,8 @@ export interface Effect {
   readonly calm?: boolean;
   /** The hand of a glint: 0 or 1. */
   readonly hand?: number;
+  /** The ages at which a hit window makes the ring of lamps faster. */
+  readonly hits?: readonly number[];
 }
 
 /** The name of the group of the burst at the start of a beam. `view.ts` hides it for a body that is its own beam. */
@@ -196,16 +199,19 @@ const HOLD_FLASH = { w: 4000, h: 2000 } as const;
 /** The places of the two glints on a body with no hands: this far from its middle in core units, and at this part of its height. */
 const GLINT_AT = { away: 3000, up: 0.65 } as const;
 
-/** The effect of one hit window of a strike with a row in `STRIKE_LOOKS` or in `CRASH_LOOKS`. */
+/** The effect of one hit window of a strike with a row in `STRIKE_LOOKS` or in `CRASH_LOOKS`, and the burst of a ring of lamps. */
 function windowEffect(f: FighterState, move: Move, i: number, tick: number, ctx: StepContext): Effect | null {
   const hit = move.hits[i];
   const crash = CRASH_LOOKS[move.id]?.windows[i];
   const strike = STRIKE_LOOKS[move.id];
-  if (!hit || (!crash && !strike)) return null;
+  const lampsOut = DEVICE_LOOKS[move.id]?.shape === 'lamps' && i === move.hits.length - 1;
+  if (!hit || (!crash && !strike && !lampsOut)) return null;
   const box = placeBox(hit.box, f.pos, f.facing, bodyScale(f, ctx), ctx);
+  const place = { size: 1, bornTick: tick, moveId: move.id, box: { w: box.x1 - box.x0, h: box.y1 - box.y0 } };
+  const x = (box.x0 + box.x1) / 2;
+  if (lampsOut) return { ...place, kind: 'lamps_out', at: { x, y: (box.y0 + box.y1) / 2, z: f.pos.z } };
   return {
-    kind: crash ?? 'strike', at: { x: (box.x0 + box.x1) / 2, y: box.y0, z: f.pos.z }, size: 1, bornTick: tick, moveId: move.id,
-    box: { w: box.x1 - box.x0, h: box.y1 - box.y0 }, ...(crash ? {} : { ticks: hit.toFrame - hit.fromFrame + 1 + (strike?.goo ? GOO_END_TICKS : STRIKE_END_TICKS) }),
+    ...place, kind: crash ?? 'strike', at: { x, y: box.y0, z: f.pos.z }, ...(crash ? {} : { ticks: hit.toFrame - hit.fromFrame + 1 + (strike?.goo ? GOO_END_TICKS : STRIKE_END_TICKS) }),
   };
 }
 
@@ -225,6 +231,45 @@ export function laterWindows(state: GameState, before: Frames, ctx: StepContext)
     if (!move || now.get(f.id) === before.get(f.id)) return [];
     return move.hits.flatMap((hit, i) => (i > 0 && hit.fromFrame === f.move?.frame ? windowEffect(f, move, i, state.tick, ctx) ?? [] : []));
   });
+}
+
+// Proposal, not confirmed by Bruno: the devices.
+/** The ring of lamps is at this part of the height of the standing body. Its width is this part of the width of its first hit box. */
+const RING_AT = { up: 0.6, wide: 0.92 } as const;
+
+/**
+ * The devices of now: one for each fighter that plays a move with a row in `DEVICE_LOOKS`. A device is a picture of the state, as the
+ * marks of `look/levels.ts` are. It reads the frame of the move, so a hit stop holds it, and it goes away when a hit ends the move.
+ */
+export function devicesOf(state: GameState, ctx: StepContext): Effect[] {
+  return state.fighters.flatMap((f) => {
+    const move = currentMove(f, ctx);
+    const device = move && f.move ? deviceOf(f, move, f.move.frame, state.tick, ctx) : null;
+    return device && effectAge(device, state.tick) !== null ? [device] : [];
+  });
+}
+
+function deviceOf(f: FighterState, move: Move, frame: number, tick: number, ctx: StepContext): Effect | null {
+  const look = DEVICE_LOOKS[move.id];
+  /** An effect that is new on the frame `from`. */
+  const since = (from: number): Pick<Effect, 'size' | 'moveId' | 'dir' | 'fighter' | 'bornTick'> =>
+    ({ size: 1, moveId: move.id, dir: f.facing, fighter: f.id, bornTick: tick - (frame - from) });
+  if (look?.shape === 'lamps') {
+    const [first, last] = [move.hits[0], move.hits.at(-1)];
+    if (!first || !last) return null;
+    const { x0, x1 } = placeBox(first.box, f.pos, f.facing, bodyScale(f, ctx), ctx);
+    const { y0, y1 } = standBox(f, ctx);
+    // The ring is there from frame 1 to the frame before the last hit window.
+    return {
+      ...since(1), kind: 'lamps', at: { ...f.pos, y: y0 + (y1 - y0) * RING_AT.up }, ticks: last.fromFrame - 1,
+      box: { w: (x1 - x0) * RING_AT.wide, h: y1 - y0 }, hits: move.hits.slice(0, -1).map((h) => h.fromFrame - 1),
+    };
+  }
+  const at = look ? shotStart(f, move) : null;
+  // After a landing, the feet are not at the start place of the shot.
+  if (!at || (move.stance === 'air' && f.grounded)) return null;
+  const { before, after } = SHUTTER_TICKS;
+  return { ...since(move.startup + 1 - before), kind: 'shutters', at, ticks: before + move.active + after };
 }
 
 /** The middle of the word of a guard that failed is this far over the standing body, in core units. Proposal, not confirmed by Bruno. */
@@ -510,6 +555,16 @@ function styleOf(kind: StyleKind, effect: Effect, flashes: boolean): StyleFx {
       if (!box) throw new Error(`the shot of "${moveId}" has no box`);
       return { kind, dir, way, length: box.w * M, wide: box.h * M, twin, calm, quiet: !flashes, tones: tonesOf(moveId, FLASH_TONES) };
     }
+    case 'lamps':
+    case 'lamps_out':
+    case 'shutters': {
+      const look = DEVICE_LOOKS[moveId];
+      if (!look || (kind !== 'shutters' && !box)) throw new Error(`the device of "${moveId}" has no look or no box`);
+      const tones = tonesOf(moveId, look.tones);
+      const { w, h } = { w: (box?.w ?? 0) * M, h: (box?.h ?? 0) * M };
+      if (kind === 'lamps_out') return { kind, tones, w, h };
+      return kind === 'lamps' ? { kind, dir, tones, r: w / 2, hits: effect.hits ?? [] } : { kind, dir, tones };
+    }
     case 'plane_arc': return { kind, dir, way: (at.z - to.z) * M };
     case 'guard_failed': return { kind, level };
     default: return { kind };
@@ -604,6 +659,28 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
   let marks: readonly LevelMark[] = [];
   const markGroups = new Map<number, THREE.Group>();
 
+  /** The devices of the last tick, and the group of each fighter that has one. */
+  let devices: readonly Effect[] = [];
+  const deviceGroups = new Map<number, THREE.Group>();
+
+  /** Puts the devices of now in the scene. */
+  function drawDevices(tick: number): void {
+    const shown = devices.filter((e) => effectAge(e, tick) !== null);
+    for (const [fighter, group] of deviceGroups) {
+      if (shown.some((e) => e.fighter === fighter)) continue;
+      scene.remove(group);
+      deviceGroups.delete(fighter);
+    }
+    for (const effect of shown) {
+      const { at, bornTick, fighter = -1 } = effect;
+      const group = deviceGroups.get(fighter) ?? new THREE.Group();
+      if (!deviceGroups.has(fighter)) scene.add(group);
+      deviceGroups.set(fighter, group);
+      group.position.set(at.x * M, at.y * M, at.z * M);
+      paint(group, effectParts(effect, tick - bornTick), -group.position.z);
+    }
+  }
+
   /** Puts the marks of now in the scene, at the places of their fighters. */
   function drawMarks(): void {
     for (const [fighter, group] of markGroups) {
@@ -654,9 +731,11 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
       frames = framesOf(state);
       tracks = trackProjectiles(state, ctx);
       marks = levelMarks(state, ctx);
+      devices = devicesOf(state, ctx);
     },
     draw(tick) {
       drawMarks();
+      drawDevices(tick);
       for (const [effect, old] of live) {
         // The arc of a plane change waits for the travel.
         if (effect.kind === 'plane_arc' && tick < effect.bornTick) continue;

@@ -34,6 +34,8 @@ export type ShotShape = 'ball' | 'dart' | 'bolt' | 'wave';
 
 export interface ShotLook {
   readonly shape: ShotShape;
+  /** True: the bolt is a round spark that sinks, with small arcs round it and a short trail over it. Its start goes down. Default: a star. */
+  readonly sinks?: true;
   /** The tones of the shot, of its spark and of its end. */
   readonly tones: Tones;
   /** The length along the path and the height, in metres. */
@@ -58,8 +60,9 @@ const OWL_LIGHT_VOLLEY: ShotLook = { ...NIGHT_NEEDLE, tones: { light: 0xe0a0ff, 
 const GLINT_BOLT: ShotLook = { shape: 'bolt', tones: { light: 0x4ae3ff, strong: 0x1a7cff }, length: 0.66, height: 0.36, spark: true };
 /** One bolt to the floor. It is longer and thinner than the bolt from the ground. */
 const SLANT_BOLT: ShotLook = { ...GLINT_BOLT, tones: { light: 0x6affb0, strong: 0x0aa88a }, length: 0.8, height: 0.28 };
-/** The slow spark from the feet, as large as its hit box. A first look: a later task makes the real one. */
-const VOLT_DROP: ShotLook = { ...GLINT_BOLT, tones: { light: 0x8ac8ff, strong: 0x3a4cff }, length: 0.44 };
+// Proposal, not confirmed by Bruno: the look of the drop.
+/** The slow spark from the feet. Its round body is a little larger than its hit box. */
+const VOLT_DROP: ShotLook = { ...GLINT_BOLT, sinks: true, tones: { light: 0x8ac8ff, strong: 0x3a4cff }, length: 0.42, height: 0.42 };
 /** A crack that runs along the floor, with stones over it. */
 const CREEPING_FAULT: ShotLook = { shape: 'wave', tones: { light: 0xdc9c68, strong: 0x7a3e3a }, length: 0.7, height: 0.49, spark: true };
 /** A thick lump of slime. It is near to the size of its hit box, and its tones are those of the other slime effects. */
@@ -184,6 +187,30 @@ export const STRIKE_LOOKS: Readonly<Partial<Record<string, StrikeLook>>> = {
   'beacon-pillar-m': BEACON_PILLAR,
   'beacon-pillar-h': BEACON_PILLAR,
   'five-wells': FIVE_WELLS,
+};
+
+// Proposal, not confirmed by Bruno: the devices of the two newest specials of the tech style.
+/** The look of a device: a thing of light on the body that makes the effect of its move. It shows only while the move plays. */
+export interface DeviceLook {
+  /**
+   * lamps: a ring of six small lamps at the height of the chest. It turns faster with each hit window, and it goes out at the last one.
+   * shutters: two doors at the start place of the shot. They open for the shot and then go away.
+   */
+  readonly shape: 'lamps' | 'shutters';
+  readonly tones: Tones;
+}
+
+const LAMP_RING: DeviceLook = { shape: 'lamps', tones: { light: 0x4ae3ff, strong: 0x1a7cff } };
+const DROP_SHUTTERS: DeviceLook = { shape: 'shutters', tones: VOLT_DROP.tones };
+
+/** The devices by move id. */
+export const DEVICE_LOOKS: Readonly<Partial<Record<string, DeviceLook>>> = {
+  'dynamo-crown-l': LAMP_RING,
+  'dynamo-crown-m': LAMP_RING,
+  'dynamo-crown-h': LAMP_RING,
+  'volt-drop-l': DROP_SHUTTERS,
+  'volt-drop-m': DROP_SHUTTERS,
+  'volt-drop-h': DROP_SHUTTERS,
 };
 
 // Proposal, not confirmed by Bruno: the looks of the hypers below.

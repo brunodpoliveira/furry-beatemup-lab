@@ -7,10 +7,10 @@ import {
   bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, planeZ, step, type GameEvent, type GameState, type WorldBox,
 } from '../src/core/index.ts';
 import {
-  beamLook, CHURCH_MOVES, CRASH_LOOKS, FLASH_TONES, HOLD_LOOKS, HOLD_SHOTS, shotLook, STRIKE_LOOKS, TWIN_SHOTS, type Tones,
+  beamLook, CHURCH_MOVES, CRASH_LOOKS, DEVICE_LOOKS, FLASH_TONES, HOLD_LOOKS, HOLD_SHOTS, shotLook, STRIKE_LOOKS, TWIN_SHOTS, type Tones,
 } from '../src/shell/anim/shot-looks.ts';
 import {
-  createEffects, createPainter, drawOrder, dustOf, EFFECT_TICKS, effectAge, effectParts, effectsOf, followChange, type Effect,
+  createEffects, createPainter, devicesOf, drawOrder, dustOf, EFFECT_TICKS, effectAge, effectParts, effectsOf, followChange, type Effect,
 } from '../src/shell/effects.ts';
 import { CAMERA_FOV, createFeel, feelCues, type FeelCue } from '../src/shell/feel.ts';
 import { beamParts, hasBurst } from '../src/shell/look/beam.ts';
@@ -155,6 +155,11 @@ const STYLES: readonly StyleFx[] = [
   { kind: 'shot_fired', dir: 1, way: 'along', length: 3.1, wide: 1, twin: true, calm: true, tones: FLASH_TONES },
   { kind: 'shot_fired', dir: 1, way: 'up', length: 2.1, wide: 0.8, twin: true, calm: false, tones: FLASH_TONES },
   { kind: 'form_started' },
+  // The devices of the tech style: the longest ring of lamps, its burst in the largest hit box, and the doors of the drop.
+  { kind: 'lamps', dir: 1, tones: tonesIn(DEVICE_LOOKS['dynamo-crown-h']), r: 0.83, hits: [13, 18, 23] },
+  { kind: 'lamps_out', tones: tonesIn(DEVICE_LOOKS['dynamo-crown-h']), w: 2.2, h: 2.4 },
+  { kind: 'shutters', dir: 1, tones: tonesIn(DEVICE_LOOKS['volt-drop-h']) },
+  { kind: 'shot_spark', dir: 1, look: shotLook('volt-drop-h') },
 ];
 function tonesIn(look: { readonly tones: Tones } | undefined): Tones {
   if (!look) throw new Error('no look');
@@ -1065,6 +1070,204 @@ describe('the room in a hyper', () => {
   });
 });
 
+describe('the devices of the tech style', () => {
+  const CROWNS = ['dynamo-crown-l', 'dynamo-crown-m', 'dynamo-crown-h'] as const;
+  const DROPS = ['volt-drop-l', 'volt-drop-m', 'volt-drop-h'] as const;
+  const moveOf = (id: string): Move => ctx.moveById.get(id) ?? ((): never => { throw new Error(`no move ${id}`); })();
+  const lengthOf = (m: Move): number => m.startup + m.active + m.recovery;
+
+  /** A room where the player is on a frame of a move. The dummy is 0.8 m in front, on the same plane. */
+  function room(id: string, frame: number, facing: 1 | -1 = 1): GameState {
+    const state = createGame({ seed: 1, playerFighter: 'protogen' }, ctx);
+    state.tick = 100;
+    const [player, dummy] = state.fighters;
+    if (!player || !dummy) throw new Error('no fighters');
+    const inAir = moveOf(id).stance === 'air';
+    Object.assign(player, { facing, status: 'move', grounded: !inAir, pos: { x: 60000, y: inAir ? 12000 : 0, z: 15000 } });
+    player.move = { moveId: id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] };
+    dummy.pos = { x: 60000 + facing * 8000, y: 0, z: 15000 };
+    return state;
+  }
+  /** The device of the player and its parts of now. */
+  function device(state: GameState): { effect: Effect; parts: readonly FxPart[] } | null {
+    const [effect, ...others] = devicesOf(state, ctx);
+    expect(others).toEqual([]);
+    return effect ? { effect, parts: effectParts(effect, state.tick - effect.bornTick) } : null;
+  }
+  /** The white cores of the lamps. A lamp is as wide as it is high, and a line of light is not. A mirror gives a width below 0. */
+  const lampsIn = (parts: readonly FxPart[]): FxPart[] => parts.filter((p) => p.color === FX_WHITE && p.outline.length === 6 && Math.abs(p.scaleX) === p.scaleY);
+
+  /** Plays a move from its first frame. It draws each tick, and it gives the parts that are in the scene. */
+  function play(id: string): { state: GameState; hitStop: number; lamps: boolean; burst: boolean; meshes: THREE.Mesh[]; frame: number; picture: string }[] {
+    let state = room(id, 1);
+    const scene = new THREE.Scene();
+    const effects = createEffects(scene, ctx);
+    let blast = Infinity;
+    // The longest crown is 58 frames with four hit stops. After it, the dust of the fall ends too.
+    return Array.from({ length: 200 }, () => {
+      const result = step(state, [], ctx);
+      state = result.state;
+      effects.note(result.events, state);
+      effects.draw(state.tick);
+      const meshes: THREE.Mesh[] = [];
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.visible) meshes.push(o);
+      });
+      const f = state.fighters[PLAYER];
+      const frame = f?.move?.frame ?? 0;
+      if (frame === moveOf(id).hits.at(-1)?.fromFrame) blast = Math.min(blast, state.tick);
+      const now = device(state);
+      return {
+        state, hitStop: f?.hitStop ?? 0, lamps: now?.effect.kind === 'lamps', burst: state.tick >= blast && state.tick < blast + EFFECT_TICKS.lamps_out, meshes, frame,
+        picture: JSON.stringify(now?.parts ?? []),
+      };
+    });
+  }
+
+  it('shows six lamps in each ring frame of the crown, and no ring from the blast on, for both facings', () => {
+    for (const id of CROWNS) {
+      const m = moveOf(id);
+      const blast = m.hits.at(-1)?.fromFrame ?? 0;
+      const ring = m.hits.slice(0, -1);
+      expect(ring.length, id).toBeGreaterThan(0);
+      for (const facing of [1, -1] as const) {
+        for (let frame = 1; frame <= lengthOf(m); frame++) {
+          const now = device(room(id, frame, facing));
+          const name = `${id} frame ${frame} facing ${facing}`;
+          if (frame >= blast) expect(now, name).toBeNull();
+          else expect(now?.effect.kind, name).toBe('lamps');
+          if (!ring.some((h) => frame >= h.fromFrame && frame <= h.toFrame)) continue;
+          const lamps = lampsIn(now?.parts ?? []);
+          expect(lamps, name).toHaveLength(6);
+          // The ring goes round the body: lamps on both sides, before the body and behind it.
+          expect(Math.min(...lamps.map((p) => p.x)), name).toBeLessThan(-0.5);
+          expect(Math.max(...lamps.map((p) => p.x)), name).toBeGreaterThan(0.5);
+          expect(new Set(lamps.map((p) => p.plane)), name).toEqual(new Set(['near', 'behind']));
+        }
+      }
+    }
+  });
+
+  it('keeps the ring in the hit box of the crown, at the height of the chest', () => {
+    for (const id of CROWNS) {
+      const state = room(id, moveOf(id).hits[0]?.fromFrame ?? 0);
+      const player = state.fighters[PLAYER];
+      const now = device(state);
+      if (!player || !now) throw new Error('no ring');
+      const box = placeBox(moveOf(id).hits[0]!.box, player.pos, player.facing, bodyScale(player, ctx), ctx);
+      const { left, right } = bounds(now.parts);
+      expect(now.effect.at.x + left * 10000).toBeGreaterThan(box.x0 - 1000);
+      expect(now.effect.at.x + right * 10000).toBeLessThan(box.x1 + 1000);
+      expect(now.effect.at.y / 10000).toBeGreaterThan(0.8);
+      expect(now.effect.at.y / 10000).toBeLessThan(1.3);
+    }
+  });
+
+  it('turns the ring faster after each hit window, and the other way for the other facing', () => {
+    const fx = (dir: 1 | -1): StyleFx => ({ kind: 'lamps', dir, tones: tonesIn(DEVICE_LOOKS['dynamo-crown-h']), r: 0.83, hits: [13, 18, 23] });
+    /** The angle of the first lamp in the flat ring, for the facing to the right. */
+    const angle = (age: number): number => {
+      const [lamp] = lampsIn(styleParts(fx(1), age));
+      return Math.atan2((lamp?.y ?? 0) / 0.26, lamp?.x ?? 0);
+    };
+    const turn = (from: number): number => (angle(from + 2) - angle(from) + 2 * Math.PI) % (2 * Math.PI);
+    const turns = [8, 14, 20, 24].map(turn);
+    turns.slice(1).forEach((now, i) => expect(now).toBeGreaterThan(1.2 * (turns[i] ?? Infinity)));
+    const xs = (dir: 1 | -1): number[] => lampsIn(styleParts(fx(dir), 14)).map((p) => p.x);
+    xs(-1).forEach((x, i) => expect(x).toBeCloseTo(-(xs(1)[i] ?? NaN)));
+  });
+
+  it('draws the ring flat in a played crown, a hit stop holds it, and the lamps burst one time on the first frame of the blast', () => {
+    for (const id of CROWNS) {
+      const ticks = play(id);
+      const blast = moveOf(id).hits.at(-1)?.fromFrame ?? 0;
+      let held = 0;
+      ticks.forEach(({ state, hitStop, lamps, burst, meshes, frame, picture }, i) => {
+        expect(lamps, `${id} frame ${frame}`).toBe(frame > 0 && frame < blast);
+        if (lamps || burst) {
+          expect(meshes.length).toBeGreaterThan(0);
+          for (const { material } of meshes) expectOk((material as THREE.Material).opacity === 1 && (material as THREE.Material).blending === THREE.NoBlending, () => `${id} ${state.tick}: a part is transparent`);
+        }
+        const before = ticks[i - 1];
+        if (!lamps || !before || before.frame !== frame) return;
+        held++;
+        expect(hitStop + before.hitStop, `${id} frame ${frame}`).toBeGreaterThan(0);
+        expect(picture).toBe(before.picture);
+      });
+      expect(held, id).toBeGreaterThan(0);
+      // The effects end: the scene is empty at the end.
+      expect(ticks.at(-1)?.meshes.length, id).toBe(0);
+    }
+    // With no target, only the burst of the lamps is in the scene after the ring.
+    const state = room('dynamo-crown-l', 14);
+    const [, dummy] = state.fighters;
+    if (!dummy) throw new Error('no dummy');
+    dummy.pos.x += 40000;
+    const scene = new THREE.Scene();
+    const effects = createEffects(scene, ctx);
+    let now = state;
+    const counts = Array.from({ length: 14 }, () => {
+      effects.note([], now);
+      effects.draw(now.tick);
+      const seen = [now.fighters[PLAYER]?.move?.frame, scene.children.length];
+      now = step(now, [], ctx).state;
+      return seen;
+    });
+    // The burst lives for 10 ticks from frame 15.
+    expect(counts.map(([, n]) => n)).toEqual([1, ...Array.from({ length: 10 }, () => 1), 0, 0, 0]);
+    expect(counts.slice(0, 2).map(([frame]) => frame)).toEqual([14, 15]);
+  });
+
+  it('opens two doors at the start place of the drop, before its first active frame, and they go away', () => {
+    for (const id of DROPS) {
+      const m = moveOf(id);
+      const shot = m.projectile;
+      if (!shot) throw new Error('no shot');
+      for (const facing of [1, -1] as const) {
+        const seen = Array.from({ length: m.startup + m.active + (m.airRecovery ?? 0) }, (_, i) => {
+          const state = room(id, i + 1, facing);
+          const now = device(state);
+          if (now) {
+            const { x0, x1 } = { x0: bounds(now.parts).left, x1: bounds(now.parts).right };
+            expect(now.effect).toMatchObject({ kind: 'shutters', at: { x: 60000 + facing * shot.offset.x, y: 12000 + shot.offset.y } });
+            expect(x0 + x1, `${id} ${i + 1}: one door on each side`).toBeCloseTo(0);
+          }
+          return now !== null;
+        });
+        expect(seen[0]).toBe(false);
+        expect(seen[m.startup - 1], 'the doors open before the shot').toBe(true);
+        expect(seen[m.startup], 'the first active frame').toBe(true);
+        expect(seen.at(-1)).toBe(false);
+      }
+      // After a landing, there is no shot from the feet.
+      const landed = room(id, m.startup);
+      Object.assign(landed.fighters[PLAYER] ?? {}, { grounded: true });
+      expect(device(landed)).toBeNull();
+    }
+  });
+
+  it('takes a device away at once when a hit ends the move', () => {
+    for (const [id, frame] of [['dynamo-crown-h', 15], ['volt-drop-m', 10]] as const) {
+      const state = room(id, frame);
+      const scene = new THREE.Scene();
+      const effects = createEffects(scene, ctx);
+      effects.note([], state);
+      effects.draw(state.tick);
+      expect(scene.children, id).toHaveLength(1);
+      Object.assign(state.fighters[PLAYER] ?? {}, { move: null, status: 'hitstun', ticksLeft: 20 });
+      state.tick++;
+      effects.note([], state);
+      effects.draw(state.tick);
+      expect(scene.children, id).toEqual([]);
+    }
+  });
+
+  it('gives no device to a move with no row', () => {
+    for (const id of ['glint-bolt-l', 'beacon-pillar-m', 'jab']) expect(devicesOf(room(id, 5), ctx), id).toEqual([]);
+    for (const id of Object.keys(DEVICE_LOOKS)) expect(ctx.moveById.has(id), id).toBe(true);
+  });
+});
+
 describe('the drawn effects', () => {
   const visible = (scene: THREE.Scene): THREE.Mesh[] => {
     const meshes: THREE.Mesh[] = [];
@@ -1131,7 +1334,8 @@ describe('the drawn effects', () => {
       expect(scene.children).toEqual([]);
     }
     // The shock comes from a later hit window and not from an event. `shell-hyper-looks.test.ts` draws it in a played hyper.
-    expect([...seen, 'shock'].sort()).toEqual(Object.keys(EFFECT_TICKS).sort());
+    // The devices come from the state of a move, and the burst of the lamps from a later hit window. Their own tests above draw them.
+    expect([...seen, 'shock', 'lamps', 'lamps_out', 'shutters'].sort()).toEqual(Object.keys(EFFECT_TICKS).sort());
   });
 
   it('lays the parts on the floor flat, and keeps the parts behind a body before the wall', () => {

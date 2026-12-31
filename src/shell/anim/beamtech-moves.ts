@@ -540,7 +540,7 @@ const PRISM_FLOOD: MoveClip = {
   ],
 };
 
-// The next six clips are first clips. A later task makes the real ones.
+// The clips of Raster sweep and Flashover ring are first clips. A later task makes the real ones.
 
 /** The body is side-on, and the rear arm is the balance behind it. The front arm alone is the beam. */
 const RASTER_BODY: Partial<Pose> = { chest: [['x', 2], ['y', -8]], head: [['y', 70]], upperArmR: w(-0.92, -0.3, 0.25), forearmR: w(-0.95, -0.25, 0.15) };
