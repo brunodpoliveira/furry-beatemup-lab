@@ -2,7 +2,7 @@
 // Core tests use it so they do not break when the content agent changes the real data.
 // Lead-owned. A task that needs a different move makes it in its own test with `testMove`.
 
-import type { Box, ContentBundle, FighterDef, FighterMass, Hit, HitLevel, Move, Rules } from '../../src/content/schema.ts';
+import type { Box, ContentBundle, FighterDef, FighterMass, Hit, HitLevel, Move, Rules, Style } from '../../src/content/schema.ts';
 import { makeContext, type StepContext } from '../../src/core/index.ts';
 
 export function testRules(): Rules {
@@ -829,6 +829,55 @@ export function shotMoves(): Move[] {
 /** The test bundle with `shotMoves`. `change` can change a move. */
 export function shotBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
   return testBundle({ moves: [...testMoves(), ...shotMoves()].map(change), ...(fighters ? { fighters } : {}) });
+}
+
+/** The two forms of the test style (GDD, section 7: "The forms"). */
+export const TEST_FORMS: NonNullable<Style['forms']> = [{ id: 'low', name: 'Low', ticks: 30 }, { id: 'wide', name: 'Wide', ticks: 24 }];
+
+/**
+ * The moves of a style with the two forms. `o-enter` and `o-step` give a form to a free fighter: `low` and `wide`. The follow moves of
+ * `low` are on LP, HP and MK (a grab), and those of `wide` are on LP and LK. LP and HP are also the buttons of `t-jab` and `t-hook`.
+ * The inputs do not collide with `testMoves`.
+ */
+export function formMoves(): Move[] {
+  const follow = { group: 'command', strength: 'medium', chainStep: null, cancels: [], startup: 6, active: 2, recovery: 18 } satisfies Partial<Move>;
+  const hit = { fromFrame: 7, toFrame: 8, hitStun: 23, blockStun: 11, push: 100 } satisfies Partial<Hit>;
+  return [
+    // The plain end is frame 26, and the form frame is 14. A miss can cancel too.
+    testMove({
+      id: 'o-enter', name: 'Form enter', strength: 'medium', input: { motion: 'none', buttons: ['mp'] }, chainStep: 3, startup: 6, active: 2, recovery: 18,
+      hits: [testHit(hit)], form: { gives: 'low', fromFrame: 14 },
+      cancels: [{ into: 'special', on: ['whiff', 'hit', 'guard'], fromFrame: 7, toFrame: 26 }],
+    }),
+    testMove({
+      id: 'o-step', name: 'Form step', type: 'rush', group: 'special', strength: 'special', input: { motion: 'qcf', buttons: ['hk'] }, chainStep: null, cancels: [],
+      startup: 6, active: 2, recovery: 18, hits: [testHit(hit)], selfMotion: [{ fromFrame: 1, toFrame: 6, vx: 300, vy: 0 }], form: { gives: 'wide', fromFrame: 14 },
+    }),
+    testMove({ ...follow, id: 'o-open', name: 'Form open', input: { motion: 'none', buttons: ['lp'] }, hits: [testHit(hit)], form: { needs: 'low', gives: 'wide', fromFrame: 14 } }),
+    testMove({ ...follow, id: 'o-end', name: 'Form end', input: { motion: 'none', buttons: ['hp'] }, hits: [testHit(hit)], form: { needs: 'low' } }),
+    testMove({
+      ...follow, id: 'o-hold', name: 'Form hold', type: 'grab', active: 1, input: { motion: 'none', buttons: ['mk'] }, hits: [], form: { needs: 'low' },
+      grab: { rangeTmm: 9500, damage: 30, holdTicks: 10, throw: { vx: 600, vy: 900 } },
+    }),
+    testMove({ ...follow, id: 'o-sink', name: 'Form sink', input: { motion: 'none', buttons: ['lp'] }, hits: [testHit(hit)], form: { needs: 'wide', gives: 'low', fromFrame: 14 } }),
+    testMove({ ...follow, id: 'o-kick', name: 'Form kick', input: { motion: 'none', buttons: ['lk'] }, hits: [testHit(hit)], form: { needs: 'wide' } }),
+  ];
+}
+
+/**
+ * The test bundle with the style `brawler` (`testMoves` and `formMoves`), which has `TEST_FORMS`, and the style `plain` with
+ * `testMoves` only. The fox has the forms, and the dummy has the style `plain`. `change` can change a move.
+ */
+export function formBundle(change: (m: Move) => Move = (m) => m, fighters?: ContentBundle['fighters']): ContentBundle {
+  const own = [...testMoves(), ...formMoves()];
+  return testBundle({
+    moves: own.map(change),
+    styles: [
+      { id: 'brawler', name: 'Brawler', moves: own.map((m) => m.id), forms: TEST_FORMS },
+      { id: 'plain', name: 'Plain', moves: testMoves().map((m) => m.id) },
+    ],
+    fighters: fighters ?? [testFighter('fox'), testFighter('dummy', { styleId: 'plain' })],
+  });
 }
 
 export function testContext(overrides: Partial<ContentBundle> = {}): StepContext {

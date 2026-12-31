@@ -72,6 +72,8 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `freeze_started` | fighter, moveId, ticks | core: moves |
 | `meter_short` | fighter, moveId, meter, cost. The input of this hyper is complete, and only the meter is too low. One input gives one event. A `move_started` of another move can follow on the same tick. | core: moves |
 | `warped` | fighter, moveId, from (x, y, z), to (x, y, z). `to` is the place after the walls and before the push of two bodies. With a turn, `facing_changed` follows on the same tick. | core: moves |
+| `form_started` | fighter, moveId (the move that gives the form), form (the id of the form in its style), ticks (the form time). It comes on the form frame of the move, on a hit, on a guard and on a miss. A form that this flow used before gives no event. See "The forms of a style" below. | core: moves |
+| `form_ended` | fighter, form, reason (`time`, `move`: a follow move, a cancel or a jump cancel starts, `hit`: also for a grab, `guard`: the guard button at the plain end or after it). It comes before the `move_ended` of the move that gave the form. A `training_reset` with the cause `command` takes a form away with no event. | core: moves, hits |
 | `buff_started` | fighter, moveId (the move that gives the buff), ticks, style (the id of the style that the borrow stores, or null for each other buff). A borrow from a style that lends nothing does not start, so no event comes. | core: moves, hits, objects |
 | `buff_ended` | fighter, moveId, reason (`time`, `replaced`: a new buff takes its place, and `buff_started` follows. Only a buff with flight has the other three: `hit`, also for a grab, `landing`: `landed` follows, `input`: a new press of the jump button). A `training_reset` with the cause `command` takes a buff away with no event. | core: buff, movement, hits |
 | `hit` | attacker, target, moveId, damage, scalePermille, comboHits, hitStun, hitStop, advantage (ticks, or null: see "The frame advantage" below), hold (true, only for a hit in the hold of a grab: hitStun and hitStop are 0), armor (only for a hit that armor took: `true` for the armor of the body type, `'move'` for the armor of the move of the target. hitStun is 0, and no `status_changed`, `launched`, `knocked_down` or `move_ended` of the target comes from it), armorLeft (only with `armor: 'move'`: the hits that the armor of this move can still take) | core: hits |
@@ -384,6 +386,32 @@ Proposal, not confirmed by Bruno (task 0760). `docs/GDD.md`, section 7, has the 
 - The content check takes a mark for a strike or a rush only. The schema has no mark on the hit of a projectile or of a beam.
 - With `forward` and `back`, the box must be longer than high. A `forward` box has a near edge of 0 or more. A `back` box is fully behind the fighter.
 - With `up` and `down`, the box must be higher than long.
+
+### The forms of a style
+
+Proposal, not confirmed by Bruno (task 0761). `docs/GDD.md`, section 7, has the rule ("The forms"). The code is in `src/core/moves.ts`.
+
+- `forms` of a style is a list of at most 8 forms. Each one has an id, a name and its ticks.
+- `form` of a move has `gives` with `fromFrame`, or `needs`, or the two. The plain end of a move is its last frame: startup, active and recovery.
+- `FighterState.form` is the place of the form in the list of the style, or -1. `formTicks` is the ticks left. Bit i of `formsUsed` is 1 when the flow used form i.
+- `moveTick` starts the form on `fromFrame`. That tick does not use the form time, so a form of 30 ticks gives 30 ticks for a follow move.
+- While the form is on, the move does not end. Its frame counts past the plain end, so `frames` of `move_ended` can be more than the data.
+- When the time ends at the plain end or after it, `form_ended` and `move_ended` come on the same tick. A time that ends before the plain end does not change the move.
+- The time ends before the guard counts. When the two come on one tick, the reason is `time`.
+- `isInForm` is the only start rule for a move with `needs`. It takes the place of the rules for a free fighter, a cancel and a replace. The input, the meter, the mass and the objects count as before.
+- The frames of the cancel windows end at the plain end. So only a follow move starts after it.
+- `priorityOf` in `src/core/context.ts` puts the moves with `needs` first in their group.
+- `startMove` sets `formsUsed` to 0 when the status before it is not `move`. A cancel, a follow move, a replace and a part of a series keep it.
+- A form starts only on the ground. A hit stop and a freeze stop the move frame, so they stop the form time too.
+- A link of a series waits for the end of the form. Then the next part starts.
+- For the frame advantage, a fighter that waits in a form after the plain end needs 0 ticks.
+- A `training-reset` and a `select-fighter` set the three fields to -1, 0 and 0.
+- The content check compares the ids with each style that lists the move. Each form needs a move that gives it and a move that needs it.
+- The content check takes `gives` for a strike or a rush only, on a recovery frame. It refuses `gives` with `endsOnLanding`, because that move has no fixed plain end.
+- The content check refuses `needs` with a `chainStep` or with `onlyFrom`. It refuses form data in the air and in `lends`.
+- Two moves of one style can have the same input when their `needs` differ, or when only one of them has `needs`.
+- No cancel goes into a move with `needs`. So the content check does not count it as a target of `cancels` or of an `auto` list.
+- The state version is 18 since this change.
 
 ## 4. Budgets
 

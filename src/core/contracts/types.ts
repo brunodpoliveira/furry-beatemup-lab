@@ -209,6 +209,15 @@ export interface FighterState {
   moveFromRun: 0 | 1;
   /** Above 0: the move waits for the hold of its grab (`grab.attackerWaits`). It plays on when this goes down to 0. */
   waitTicks: number;
+  /**
+   * The form that the fighter is in: the place in `forms` of its style, or -1. A fighter in a form is in the move that gave it.
+   * The three form fields are a proposal, not confirmed by Bruno.
+   */
+  form: number;
+  /** The ticks left of the form time. 0 with no form. */
+  formTicks: number;
+  /** Bit i is 1 when the flow of now used form i. A flow starts when a free fighter starts a move, and then no bit is 1. */
+  formsUsed: number;
   /** Ticks left of the hang after an air hit: the fall uses `rules.hit.hang.gravityPermille`. 0: no hang. */
   hangTicks: number;
   /**
@@ -297,7 +306,7 @@ export interface TrainingState {
 
 /** The whole state of one game. Integers, strings, booleans, arrays and plain objects only: the hash refuses floats. */
 export interface GameState {
-  version: 17;
+  version: 18;
   seed: number;
   tick: number;
   rng: RngState;

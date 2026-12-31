@@ -23,6 +23,9 @@ export const EVENT_NAMES = [
   'freeze_started',
   'meter_short',
   'warped',
+  // The forms of a style. Proposal, not confirmed by Bruno.
+  'form_started',
+  'form_ended',
   'buff_started',
   'buff_ended',
   // M2: hits
