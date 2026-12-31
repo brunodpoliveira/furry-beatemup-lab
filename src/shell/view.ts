@@ -12,7 +12,7 @@ import {
 import type { BodyPlan } from '../content/schema.ts';
 import type { PoseClock } from './anim/pose-clock.ts';
 import { beamLook, shotAngle, shotLook } from './anim/shot-looks.ts';
-import { beamBurstName, createPainter, FREEZE_RING_NAME, type FxPainter } from './effects.ts';
+import { beamBurstName, createPainter, FREEZE_RING_NAME, standBox, TWIN_SET, type FxPainter } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
@@ -68,6 +68,8 @@ interface FighterView {
   readonly holder: THREE.Group | null;
   /** The model. Null for a plain body. */
   readonly figure: Figure | null;
+  /** The standing body box and the points of mass of the fighter at the build of the figure. */
+  readonly built: { readonly box: WorldBox; readonly mass: number };
   /** The tone step that the body shows (`dullStep`). A new body has the full tones. */
   dull: number;
 }
@@ -228,8 +230,6 @@ function createHyperBack(): HyperBack {
   };
 }
 
-/** The color set of a twin of the player: an index of `COLOR_SETS` in `rig/palette.ts`. */
-const TWIN_SET = 1;
 /** The hue of the flat color of the dummy, in degrees. */
 const DUMMY_HUE = new THREE.Color(COLORS.dummy).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
 
@@ -238,13 +238,31 @@ const DUMMY_HUE = new THREE.Color(COLORS.dummy).getHSL({ h: 0, s: 0, l: 0 }, THR
  * A twin of the player shows its texture in the second color set (the look rule L13). With no texture, it keeps the flat color.
  */
 function buildFigure(make: FigureMaker, f: FighterState, twin: boolean, ctx: StepContext): Figure {
-  const box = hurtBox({ ...f, grounded: true, status: 'neutral' }, ctx);
+  const box = standBox(f, ctx);
   const figure = make({
     body: BODIES[f.bodyType], width: (box.x1 - box.x0) * M, height: (box.y1 - box.y0) * M,
     ...(f.id === PLAYER ? {} : { color: COLORS.dummy }),
   });
   if (twin) wearColorSet(figure.object, TWIN_SET);
   return figure;
+}
+
+// Proposal, not confirmed by Bruno: the figure has the size of its body box at each step of the mass.
+/** The scale of a figure: the standing body box of now, divided by the box that gave the figure its size (`buildFigure`). */
+export const figureScale = (built: WorldBox, now: WorldBox): number => (now.x1 - now.x0) / (built.x1 - built.x0);
+
+/**
+ * The state in the space of the figure of `id`, which the view shows `scale` times as large. The places are divided by the scale, and the
+ * fighter has its points of mass of the build. So a pose that reads the height over the floor or its own body box stays right.
+ */
+function inFigure(state: GameState, id: number, scale: number, builtMass: number): GameState {
+  if (scale === 1) return state;
+  return {
+    ...state,
+    fighters: state.fighters.map((f) => ({
+      ...f, pos: { x: f.pos.x / scale, y: f.pos.y / scale, z: f.pos.z / scale }, ...(f.id === id ? { mass: builtMass } : {}),
+    })),
+  };
 }
 
 /** The shadow circle fits a body box of this width, in metres. A wider body gets a larger shadow. */
@@ -343,7 +361,8 @@ function buildFighter(scene: THREE.Scene, f: FighterState, model: LoadedModel | 
   scene.add(group, shadow);
   const shownColor = ({ material }: FighterView['nose']): Rgb => material.color.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
   const plain = { body: shownColor(body), nose: shownColor(nose) };
-  return { fighterId: f.fighterId, model, twin, group, label, body, nose, plain, shadow, holder, figure, dull: 0 };
+  const built = { box: standBox(f, ctx), mass: f.mass };
+  return { fighterId: f.fighterId, model, twin, group, label, body, nose, plain, shadow, holder, figure, built, dull: 0 };
 }
 
 const FOOT_BONE = /Foot$/;
@@ -525,15 +544,18 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       const lying = f.status === 'knockdown';
       showDull(view, player ? dullStep(f.pos.z, player.pos.z, ctx) : 0);
       // The shake moves the picture of the body only. The boxes and the shadow stay at the core position.
-      const { flash, shakeX } = feel.body(f.id);
+      const { flash, shakeX, size = 1 } = feel.body(f.id);
       const tint = flash ? FLASHES[flash] : null;
       view.figure?.setTint(tint);
       view.body.material.emissive.set(tint?.color ?? 0x000000).multiplyScalar(tint?.amount ?? 0);
       view.group.position.set(f.pos.x * M + shakeX, f.pos.y * M, f.pos.z * M);
+      // A new step of the mass shows as a growth or as a loss. The boxes and the shadow have the new size at once.
+      view.group.scale.setScalar(size);
+      const scale = figureScale(view.built.box, standBox(f, ctx));
       // The model faces +x. The left facing is its mirror picture, as the boxes of the core are.
-      view.holder?.scale.set(f.facing, 1, 1);
+      view.holder?.scale.set(f.facing * scale, scale, scale);
       // The place above is of this tick. The pose can be of the tick before (the look rule L21).
-      const posed = options.poses?.shown(state, f.id) ?? state;
+      const posed = inFigure(options.poses?.shown(state, f.id) ?? state, f.id, scale * size, view.built.mass);
       view.figure?.show(posed.fighters[f.id] ?? f, ctx, posed);
       // A plain body on the floor shows as a low, long box: its long side lies, and its short side is lower.
       const bodyW = lying ? Math.max(w, h) : w;

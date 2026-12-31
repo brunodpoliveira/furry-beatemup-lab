@@ -5,15 +5,18 @@
 // Each effect lives for a fixed count of ticks. Nothing here writes the core state.
 
 import * as THREE from 'three';
-import { bodyScale, hurtBox, placeBox, planeZ, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3 } from '../core/index.ts';
+import {
+  bodyScale, hurtBox, placeBox, planeZ, PLAYER, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3, type WorldBox,
+} from '../core/index.ts';
 import type { Buff, Move } from '../content/schema.ts';
-import { beamLook, CRASH_LOOKS, HOLD_LOOKS, shotLook, STRIKE_LOOKS, tonesOf } from './anim/shot-looks.ts';
+import { beamLook, CRASH_LOOKS, HOLD_LOOKS, shotLook, STRIKE_LOOKS, tonesOf, type Tones } from './anim/shot-looks.ts';
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
 import { hasBurst } from './look/beam.ts';
 import {
-  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, fxTicks, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
+  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, fxTicks, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, STYLE_TONES, styleParts,
   type BuffKind, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
 } from './look/fx-shapes.ts';
+import { shownHue } from './look/hyper-back.ts';
 import { levelMarks, standTop, type LevelMark, type MarkLevel } from './look/levels.ts';
 
 export { trackProjectiles, type ProjectileTrack, type ProjectileTracks } from './feel.ts';
@@ -30,6 +33,7 @@ type Beam = NonNullable<Move['beam']>;
  * shot_spark: a shot starts. strike: a strike with a row in `STRIKE_LOOKS` fills its box.
  * crash, shock: a strike with a row in `CRASH_LOOKS` breaks the floor. flock: a hold with a row in `HOLD_LOOKS`.
  * plane_arc: a body travels to another plane. guard_failed: the word over a body whose guard did not stop the level of a hit.
+ * grown, shed: a body gets to a larger or to a smaller step of its mass.
  */
 export type EffectKind = FxKind | StyleKind;
 
@@ -61,7 +65,7 @@ export interface Effect {
   readonly buff?: BuffKind;
   /** The move of a shot, of a strike or of a beam. Its look is in `anim/shot-looks.ts`. */
   readonly moveId?: string;
-  /** The size of the box of a strike or of a beam, in core units. */
+  /** The size of the box of a strike or of a beam, or of a body with a new step of its mass, in core units. */
   readonly box?: { readonly w: number; readonly h: number };
   /** The fighter that starts a beam. */
   readonly owner?: number;
@@ -69,6 +73,8 @@ export interface Effect {
   readonly big?: boolean;
   /** The fighter that changes its plane, whose guard failed, or that a hold has. */
   readonly fighter?: number;
+  /** The tones of the body that grows or loses a lump. */
+  readonly tones?: Tones;
   /** The level that beat the guard. */
   readonly level?: MarkLevel;
 }
@@ -81,6 +87,24 @@ export const beamBurstName = (owner: number): string => `beam burst ${owner}`;
  * The camera comes nearer in the freeze, and a ring that closes at the same time then changes each point at its edge many times (rule L17).
  */
 export const FREEZE_RING_NAME = 'freeze ring';
+
+/** The body box of a fighter that stands, also when it crouches, lies or is in the air now. The figure has this size. */
+export const standBox = (f: FighterState, ctx: StepContext): WorldBox => hurtBox({ ...f, grounded: true, status: 'neutral' }, ctx);
+
+/** The color set of a twin of the player: an index of `COLOR_SETS` in `rig/palette.ts`. */
+export const TWIN_SET = 1;
+/** The saturation and the lightness (HSL) of the two tones of a part that comes off a body. Proposal, not confirmed by Bruno. */
+const BODY_TONES = { light: [1, 0.72], strong: [0.72, 0.35] } as const;
+
+/** The tones of a part that comes off a body. They have the hue that the body shows. A dummy that is no twin of the player is grey. */
+function bodyTones(f: FighterState, state: GameState): Tones {
+  const isPlayer = f.id === PLAYER;
+  if (!isPlayer && f.fighterId !== state.fighters[PLAYER]?.fighterId) return STYLE_TONES.smoke;
+  const hue = shownHue(f.fighterId, isPlayer ? 0 : TWIN_SET) / 360;
+  const tone = ([sat, lightness]: readonly [number, number]): number =>
+    new THREE.Color().setHSL(hue, sat, lightness, THREE.SRGBColorSpace).getHex(THREE.SRGBColorSpace);
+  return { light: tone(BODY_TONES.light), strong: tone(BODY_TONES.strong) };
+}
 
 /** The size of the stone plate of an armored hit. It grows with the power of the blow. */
 function plateSize(cue: FeelCue): number {
@@ -310,6 +334,13 @@ export function effectsOf(
         });
         break;
       }
+      case 'mass_changed': {
+        const steps = Number(d.stepTo) - Number(d.stepFrom);
+        if (!fighter || steps === 0) break;
+        const { x0, x1, y0, y1 } = standBox(fighter, ctx);
+        put(steps > 0 ? 'grown' : 'shed', fighter.pos, { dir: fighter.facing, box: { w: x1 - x0, h: y1 - y0 }, tones: bodyTones(fighter, state) });
+        break;
+      }
       case 'guard_failed': {
         const target = state.fighters[Number(d.target)];
         if (target) put(e.name, { ...target.pos, y: standTop(target, ctx) + WORD_ABOVE }, { fighter: target.id, level: d.level === 'over' ? 'over' : 'low' });
@@ -405,6 +436,12 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
       const look = HOLD_LOOKS[moveId];
       if (!look) throw new Error(`the hold "${moveId}" has no look`);
       return { kind, tones: tonesOf(moveId, look.tones) };
+    }
+    case 'grown':
+    case 'shed': {
+      const { tones } = effect;
+      if (!box || !tones) throw new Error(`the effect "${kind}" has no box or no tones`);
+      return { kind, dir, tones, w: box.w * M, h: box.h * M };
     }
     case 'freeze_started': return { kind, big };
     case 'plane_arc': return { kind, dir, way: (at.z - to.z) * M };
