@@ -368,6 +368,22 @@ interface MassFx {
   readonly w: number;
   readonly h: number;
 }
+/** The flash of a shot with no object. Its place is the middle of the near edge of the hit box. */
+interface ShotFlashFx {
+  readonly kind: 'shot_fired';
+  /** The side to which a flash along the stage goes. */
+  readonly dir: -1 | 1;
+  readonly way: FlashWay;
+  /** The length of the hit box along the way of the shot, and its size across that way. */
+  readonly length: number;
+  readonly wide: number;
+  /** Two pistols fire together: two tongues. */
+  readonly twin: boolean;
+  /** The shot is one of a hyper or of a hold: a thinner flash. */
+  readonly calm: boolean;
+  readonly tones: Tones;
+}
+export type FlashWay = 'along' | 'up' | 'down';
 /** What the drawings of each other effect read. Lengths are in metres. */
 export type StyleFx =
   | { readonly kind: 'armor'; readonly armorLeft: number }
@@ -384,6 +400,9 @@ export type StyleFx =
   | CrashFx
   | FlockFx
   | MassFx
+  | ShotFlashFx
+  /** The glint on one weapon when a form starts. */
+  | { readonly kind: 'form_started' }
   /** `big`: the longer freeze of a hyper for two bars. */
   | { readonly kind: 'freeze_started'; readonly big?: boolean }
   | { readonly kind: 'launched' | 'knocked_down' };
@@ -397,6 +416,7 @@ export const STYLE_TICKS: Readonly<Record<StyleKind, number>> = {
   armor: 18, warp_sink: 8, warp_out: 10, warp_in: 12, air_dash: 14, air_dash_ended: 10, buff_started: 30, buff_ended: 18, drained: 26,
   shot_spark: 10, projectile_ended: 14, strike: 16, launched: 18, knocked_down: 20, beam_started: 16, freeze_started: 30,
   plane_arc: 8, guard_failed: 30, crash: 50, shock: 22, flock: 76, grown: 18, shed: 22,
+  shot_fired: 6, form_started: 10,
 };
 /** The light of a strike gets thin in these ticks after the last active frame. */
 export const STRIKE_END_TICKS = 8;
@@ -986,6 +1006,49 @@ function shedDrawing({ tones, w, h }: MassFx, { t }: Moment): FxPart[] {
   });
 }
 
+// Proposal, not confirmed by Bruno: the flash of a shot with no object, and the start of a form.
+
+/**
+ * A tongue of fire from x 0 to 1: a wide root with spurs that lean to the front, and one long tip. The tip is at x 1 exactly, because the
+ * flash shows the range of the shot. It stays wide until its end: a needle gets thinner than one dot of the picture before the far edge.
+ */
+const TONGUE: Outline = [
+  [0, 0.1], [0.03, 0.34], [0.12, 0.5], [0.1, 0.36], [0.24, 0.42], [0.21, 0.3], [0.42, 0.29], [0.38, 0.24], [0.72, 0.2], [0.98, 0.07], [1, 0],
+  [0.98, -0.07], [0.68, -0.21], [0.34, -0.23], [0.37, -0.31], [0.18, -0.31], [0.2, -0.44], [0.08, -0.38], [0.09, -0.5], [0.02, -0.3], [0, -0.1],
+];
+/**
+ * `widths` has the width of the tongue in each drawing, and `stars` has the size of the burst at the root. The tongue gets thin, but it
+ * never gets short: each drawing shows the full range. `most` is the largest width of one tongue in metres, and `twin` is that of each
+ * tongue of two pistols. `star` is the radius of the burst as a part of that width. `calm` is the largest width in a hyper: its shots cross
+ * the same points many times in one second. Only thin tongues, with no smoke after them, stay below the limit of rule L17 in a long combo.
+ */
+const FLASH = { widths: [1, 0.45, 0.1], stars: [1, 0.5, 0.2], most: 0.17, twin: 0.24, calm: 0.08, star: 0.62 } as const;
+
+/** Turns a part round the place of its effect. */
+const turnedBy = (a: number) => (p: FxPart): FxPart => ({
+  ...p, x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a), turn: p.turn + a,
+});
+const WAY_TURN: Readonly<Record<FlashWay, number>> = { along: 0, up: Math.PI / 2, down: -Math.PI / 2 };
+
+/** The flash of a shot to the right, up or down. */
+function shotFlashDrawing({ way, length, wide, twin, calm, tones }: ShotFlashFx, { d }: Moment): FxPart[] {
+  const thick = Math.min(twin ? wide / 2 : wide, calm ? FLASH.calm : twin ? FLASH.twin : FLASH.most);
+  const [size, starSize] = [FLASH.widths[d] ?? 0, FLASH.stars[d] ?? 0];
+  // The rim is the longest band of a shape that has one.
+  const rim = tones.rim === undefined ? 1 : RIM;
+  const tongues = size === 0 ? [] : (twin ? [wide / 4, -wide / 4] : [0]).flatMap((y) =>
+    bands(TONGUE, tones, { y, scaleX: length / rim, scaleY: thick * size }, [0.62, 0.3], [0.9, 0.78]));
+  const outline = pick(BURSTS.light, 2);
+  const radius = Math.min(FLASH.star * thick * (twin ? 1.5 : 1), length / 3) * starSize;
+  // The rearmost ray of the burst touches the near edge, so the body of the attacker stays free.
+  const back = Math.max(...outline.map(([x]) => -x)) * rim;
+  const star = radius === 0 ? [] : bands(outline, tones, { x: back * radius, ...square(radius) }).map((p) => ({ ...p, layer: p.layer + LAYER.top }));
+  return [...tongues, ...star].map(turnedBy(WAY_TURN[way]));
+}
+
+/** A short glint with four points, on one weapon. */
+const glintDrawing = ({ d, t }: Moment): FxPart[] => bands(GLINT, STYLE_TONES.power, { turn: 0.2 * d, ...square(0.13 * shrink(t, 0.3)) });
+
 function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
   const { t } = now;
   switch (fx.kind) {
@@ -1014,6 +1077,8 @@ function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
     case 'shed': return shedDrawing(fx, now);
     case 'plane_arc': return planeArcDrawing(fx.way, now);
     case 'guard_failed': return guardFailedDrawing(fx.level, now);
+    case 'shot_fired': return shotFlashDrawing(fx, now);
+    case 'form_started': return glintDrawing(now);
   }
 }
 

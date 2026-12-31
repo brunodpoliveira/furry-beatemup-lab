@@ -12,7 +12,7 @@ import {
 import type { BodyPlan } from '../content/schema.ts';
 import type { PoseClock } from './anim/pose-clock.ts';
 import { beamLook, shotAngle, shotLook } from './anim/shot-looks.ts';
-import { beamBurstName, createPainter, FREEZE_RING_NAME, standBox, TWIN_SET, type FxPainter } from './effects.ts';
+import { beamBurstName, createPainter, FREEZE_RING_NAME, glintName, standBox, TWIN_SET, type FxPainter } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
@@ -380,6 +380,26 @@ function placeFire(fire: THREE.Object3D, view: FighterView, tick: number, paint:
   });
 }
 
+const HAND_BONES = [/LeftHand$/, /RightHand$/] as const;
+
+/** Puts each glint of the start of a form on its hand of the drawn body. On a body with no hands, it keeps its place. */
+function placeGlints(scene: THREE.Scene, id: number, { figure }: FighterView): void {
+  for (const [hand, name] of HAND_BONES.entries()) {
+    const glints = scene.children.filter((o) => o.name === glintName(id, hand));
+    if (glints.length === 0) continue;
+    const bones: THREE.Object3D[] = [];
+    figure?.object.traverse((o) => {
+      if (o instanceof THREE.Bone && name.test(o.name)) bones.push(o);
+    });
+    const at = bones[0]?.getWorldPosition(new THREE.Vector3());
+    if (!at) continue;
+    for (const glint of glints) {
+      glint.position.z = at.z;
+      glint.userData.effectAt = { x: at.x, y: at.y };
+    }
+  }
+}
+
 /** The 12 edges of a box, as line segment points. */
 function boxEdges(b: WorldBox, out: number[]): void {
   const [x0, x1, y0, y1, z0, z1] = [b.x0 * M, b.x1 * M, b.y0 * M, b.y1 * M, b.z0 * M, b.z1 * M];
@@ -629,6 +649,8 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     for (const f of state.fighters) {
       const drawsBeam = fighters[f.id]?.figure?.drawsBeam === true;
       for (const o of scene.children) if (o.name === beamBurstName(f.id)) o.visible = !drawsBeam;
+      const view = fighters[f.id];
+      if (view) placeGlints(scene, f.id, view);
     }
 
     for (const layer of Object.values(layers)) layer.object.visible = boxesOn;

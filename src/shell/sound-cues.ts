@@ -19,6 +19,7 @@ export const SOUND_NAMES = [
   'low-sign', 'over-sign', 'guard-failed',
   'meter-short', 'freeze-big', 'flurry', 'spin', 'crash', 'howl',
   'grow', 'shrink',
+  'shot', 'shot-heavy', 'form', 'form-end',
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
 
@@ -77,6 +78,20 @@ const HYPER_POWER = 700;
 /** A freeze of this many ticks, or a longer one, has the larger sound. */
 const BIG_FREEZE_TICKS = 45;
 
+// Proposal, not confirmed by Bruno: the sounds of a shot with no object and of a form.
+const FIRED: Readonly<Record<Strength, { readonly name: SoundName; readonly power: number }>> = {
+  light: { name: 'shot', power: 450 }, medium: { name: 'shot', power: 550 },
+  heavy: { name: 'shot-heavy', power: 700 }, special: { name: 'shot-heavy', power: 750 }, hyper: { name: 'shot-heavy', power: 800 },
+};
+const FORM_POWER = 350;
+const FORM_END_POWER = 200;
+
+/** The one shot of a tick that sounds: the strongest one. Two shots on one tick give one sound. */
+function loudestShot(events: readonly GameEvent[], ctx: StepContext): GameEvent | undefined {
+  const powerOf = ({ detail }: GameEvent): number => FIRED[ctx.moveById.get(String(detail.moveId))?.strength ?? 'light'].power;
+  return events.filter((e) => e.name === 'shot_fired').sort((a, b) => powerOf(b) - powerOf(a))[0];
+}
+
 /** The sounds of one hyper, or of one part of a series, that are not those of each other move of its type. */
 export interface HyperSounds {
   /** At the start of a hit window, by its place in the data. The first one takes the place of the whiff. */
@@ -122,6 +137,11 @@ export const HYPER_SOUNDS: Readonly<Partial<Record<string, HyperSounds>>> = {
   'lean-season': { windows: { 0: 'dash' }, hold: 'drain' },
   'midwinter-marrow': { hold: 'drain' },
   'hollow-belly-howl': { beam: 'howl', hum: 'howl', hit: 'drain' },
+  // Each shot has its own sound, so its hit is a short one.
+  'powder-reel': { hit: 'flurry' },
+  // The hits in the hold are shots at no distance, and the last shot sends the target away.
+  'brass-hail': { windows: { 0: 'dash' }, hold: 'shot', end: 'shot-heavy' },
+  'full-broadside': { beam: 'shot-heavy', pitch: 0.7 },
 };
 
 /** The part of the strength that one more hit of the same move keeps. A beam gives many. */
@@ -184,7 +204,9 @@ export function soundCues(
           : c.kind === 'hyper' && move && move.freezeTicks >= BIG_FREEZE_TICKS ? 'freeze-big' : FEEL_SOUNDS[c.kind];
     if (name) cues.push({ name, strength: Math.round(c.power * (c.repeat ? REPEAT_PART : 1)), pan: panAt(c.at.x, ctx) });
   }
-  for (const { name, detail } of events) {
+  const loudest = loudestShot(events, ctx);
+  for (const event of events) {
+    const { name, detail } = event;
     const id = Number(detail.fighter ?? detail.attacker ?? detail.owner);
     const f = state.fighters[id];
     if (!f) continue;
@@ -219,9 +241,21 @@ export function soundCues(
         }
         const strikes = move?.type === 'strike' || move?.type === 'rush';
         const touches = events.some((e) => (e.name === 'hit' || e.name === 'guarded') && e.detail.attacker === id && e.detail.moveId === move?.id);
-        if (move && strikes && !touches) add('whiff', WHIFF_POWER[move.strength]);
+        // A shot has a sound of its own, also when it touches nobody.
+        const fires = events.some((e) => e.name === 'shot_fired' && e.detail.fighter === id);
+        if (move && strikes && !touches && !fires) add('whiff', WHIFF_POWER[move.strength]);
         break;
       }
+      case 'shot_fired':
+        if (move && event === loudest) add(FIRED[move.strength].name, FIRED[move.strength].power);
+        break;
+      case 'form_started':
+        add('form', FORM_POWER);
+        break;
+      case 'form_ended':
+        // After each other reason, a move, a hit or a guard follows.
+        if (detail.reason === 'time') add('form-end', FORM_END_POWER);
+        break;
       case 'grab_missed':
         if (move) add('whiff', WHIFF_POWER[move.strength]);
         break;
@@ -535,6 +569,23 @@ export const RECIPES: Readonly<Record<SoundName, readonly Layer[]>> = {
     { source: 'sine', from: 165, to: 65, peak: 0.75, attack: 0.004, decay: 0.12 },
     { source: 'noise', filter: 'lowpass', from: 480, to: 170, peak: 0.5, delay: 0.04, attack: 0.004, decay: 0.08 },
   ],
+  // Proposal, not confirmed by Bruno: the four sounds below. A small pistol: a dry crack, and a short knock under it.
+  shot: [
+    { source: 'noise', from: 1800, to: 1500, q: 0.8, peak: 0.8, attack: 0.001, decay: 0.05 },
+    { source: 'sine', from: 220, to: 70, peak: 0.7, attack: 0.001, decay: 0.07 },
+  ],
+  // The full load: a long, wide crack that gets dark, and a deep push.
+  'shot-heavy': [
+    { source: 'noise', filter: 'lowpass', from: 4200, to: 380, peak: 0.85, attack: 0.001, decay: 0.16 },
+    { source: 'sine', from: 160, to: 45, peak: 1, attack: 0.001, decay: 0.12 },
+  ],
+  // Two clicks of a lock, 35 ms apart. The second one is higher.
+  form: [
+    { source: 'square', from: 900, to: 840, peak: 0.16, attack: 0.001, decay: 0.014 },
+    { source: 'square', from: 1350, to: 1260, peak: 0.18, delay: 0.035, attack: 0.001, decay: 0.018 },
+  ],
+  // The lock goes back: one soft, low click.
+  'form-end': [{ source: 'triangle', from: 300, to: 210, peak: 0.35, attack: 0.002, decay: 0.03 }],
 };
 
 /** The parts of the long sounds. Each part keeps its pitch. */
