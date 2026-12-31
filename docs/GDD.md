@@ -847,6 +847,16 @@ A playtest must tune every number in this section.
 | Clock | The tick, and the game speed with its ticks in one second |
 | Motion | The name of the motion or the move that the parser accepted. For an easy input, the two buttons of its chord: `easy MP+HP`, `easy MP+MK` or `easy MK+HK` |
 | Move list | Each move of the fighter of the player, with its input, its meter cost and its kind |
+| Mass | Proposal, not confirmed by Bruno: the points and the size of a fighter that can grow (see "The mass on the screen" below) |
+
+### The mass on the screen
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each item of this section (task 0748). Only a fighter with mass data shows it.
+
+- **Training page:** the panel of the player has the row `mass 3 / 6   size 2 of 3`. Under it is one pip for each point of the maximum. A line stands before the first pip of step 2 and of step 3.
+- **Dummy:** its panel shows only the points and the maximum, for example `mass 0 / 6`.
+- **Arcade game:** the same places are small boxes under the name of the player, with one full box for each point. The word beside them is `SIZE 1`, `SIZE 2` or `SIZE 3`. The mass of the enemy does not show.
+- **A new step:** the two pages show `SIZE UP` or `SIZE DOWN` for 60 ticks, in the place of the size.
 
 ### The move list
 
@@ -925,7 +935,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 - Styles: brawler, taekwondo, sword, shield, gunkata.
 - A protogen science hero with beam attacks and a beam hyper.
 - Body plans with their own movesets: slimes devour opponents, quadrupeds use a feral moveset, tentacle creatures grab opponents.
-- Slimes start at cub size. They eat to get mass. More mass gives a larger body and more moves, and it costs speed. The game has this idea now (task 0745): sections 7 and 18 have the rule and the data. PROPOSED: the start is the size of before, and not the cub size. The moves that a larger body gives come in a later task.
+- Slimes start at cub size. They eat to get mass. More mass gives a larger body and more moves, and it costs speed. The game has this idea now (task 0745): sections 7 and 18 have the rule and the data. PROPOSED: the start is the size of before, and not the cub size. A larger body gives Curd spit and Rolling boil (section 18).
 - A manual mode and an easy mode for combos.
 - Game speeds: normal, turbo and turbo 2. The training room has them now (section 4). The cabinet does not have them yet.
 
@@ -996,10 +1006,27 @@ A bot plays each new fighter with real keys and human limits. It holds each key 
 - The bot reads the style data. It does each move, a ground chain into a special into the hyper, and the air combo of section 7 with the spike and the bounce.
 - It also does each hold: the pin with its bites, the devour with the spit, and the three ends of the undertow line from far away.
 - The style data permits all of this on 20 seeds. A scenario can list a thing that its style cannot do, with the cause. The lists of the quadruped and of the tentacle fighter are empty.
-- The list of the slime has the six records that need mass. Each reset gives 0 points, and the bot does not eat before a part. So the bot leaves them out, and the check fails when one of them starts.
+- The list of the slime is empty too. "The proof of the growth" below has the six records that need mass.
 - A bot picks a move only when its fighter has the step and the points for the move at that moment. This is also true in the page with `bot=1` and in the cabinet.
 - After a spike, the bot uses a light or a medium ground normal with a box top of 0.6 m or more. The body passes a lower box in less than 4 ticks, so a late press misses it. The lower ones are the paw swat (0.45 m), the toe lash (0.35 m) and the keel prod (0.5 m).
 - It proves the three hypers of each fighter with the list of "The proof of the hypers" below. Bramble frenzy shows the stop at a guard and the miss. Undergrowth maul and Sinkhole feast show the run and the miss. Mooring knot has no run, so it takes the guarding dummy only from its reach.
+
+### The proof of the growth
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each item of this section (task 0750).
+
+The last part of the script of `training-keys-slime` shows the growth of section 18. The bot uses only the keys of the fight, and no key sets the mass.
+
+1. The bot goes to the other side of the dummy, so each move of this part faces left.
+2. It eats four times, with a gulp lunge or with Swallow whole. The slime comes to step 2 and then to step 3.
+3. It hits with each of the three Rolling boils. The opponent hits one more roll in its armor frames, and that roll goes on and hits.
+4. It hits with each of the three Curd spits. The mass goes from 4 points to 1.
+
+- The moves that need the most mass come first. So no spit takes the slime under step 3 before the three rolls hit.
+- The check asks for a meal to each step, and for the hit of each roll before the first spit. It reads the data of the fighter and of the moves, and it names no move.
+- The seeds 1 to 20 show all of this. The part takes about 1,800 ticks, and the whole script takes about 9,700.
+- In the armor part, the bot does not walk nearer than the push boxes permit. An opponent that faces away turns to the player first.
+- A fighter that starts with the mass for each of its moves does not have this part.
 
 ### The proof of the hypers
 
@@ -1156,7 +1183,7 @@ Dollop, Gumdrop and Tarn have the same mass data. The mass goes from 0 to 6 poin
 - A larger body has a longer reach. The tidal slump reaches 1.7 m at step 1, 2.21 m at step 2 and 2.72 m at step 3.
 - The damage, the frames, the jump and the self motion of a move do not change with the size.
 - Step 2 opens Curd spit, which costs 1 point. Step 3 opens Rolling boil, which costs nothing (see "The specials that need mass" below).
-- The picture is not ready: the boxes and the shadow grow, but the drawn slime keeps its size. A later task of the shell scales it.
+- The drawn slime has the size of its body box at each step. Section 10 has what the screen shows.
 
 ### Strong points and weak points
 

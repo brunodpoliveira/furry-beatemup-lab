@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createGame, makeContext, step, type GameEvent } from '../src/core/index.ts';
 import type { FighterDef } from '../src/content/schema.ts';
 import { checkRoster, checkSpecies, fighterKeyCommand, findScenario, kindsOf, runScenario, speciesPairs, type SimResult } from '../src/drivers/index.ts';
-import { checkStuck } from '../src/drivers/keys.ts';
+import { checkGrowth, checkStuck } from '../src/drivers/keys.ts';
 import { loadContext } from './helpers/context.ts';
 import { storedHashes } from './helpers/golden.ts';
 import { seedOne, testSeedOne } from './helpers/seed-one.ts';
@@ -320,5 +320,50 @@ describe('a run with other fighters', () => {
     expect(own.fighters).toEqual({ playerFighter: id });
     expect(own.makeDriver).toBe(findScenario('training-keys').makeDriver);
     expect(own.check).toBeDefined();
+  });
+});
+
+// Proposal, not confirmed by Bruno: the moves that need mass.
+describe('the growth of the slime with real inputs', () => {
+  const slime = findScenario('training-keys-slime');
+  const { mass, styleId } = ctx.fighterById.get('slime')!;
+  const moves = ctx.movesByStyle.get(styleId)!;
+  const spits = moves.filter((m) => m.mass?.cost).map((m) => m.id);
+  const rolls = moves.filter((m) => m.mass?.minStep === 3).map((m) => m.id);
+  /** Seed 1 is in drivers-planes.test.ts, and the seeds 2 and 3 are in determinism.test.ts. */
+  const result = runScenario(slime, 4, { ctx });
+  const { events } = result;
+  const hitsOf = (id: string): GameEvent[] => events.filter((e) => e.name === 'hit' && e.detail.attacker === 0 && e.detail.moveId === id);
+  const changes = events.filter((e) => e.name === 'mass_changed' && e.detail.fighter === 0);
+
+  it('passes its check, and its list names nothing that the style cannot do', () => {
+    expect(slime.cannot).toEqual([]);
+    expect(slime.check!(result)).toEqual([]);
+  });
+
+  it('eats to step 2 and to step 3, and no key sets the mass', () => {
+    const fed = changes.filter((e) => e.detail.cause === 'feed').map((e) => e.detail.stepTo);
+    expect(fed).toContain(2);
+    expect(fed).toContain(3);
+    expect(changes.filter((e) => e.detail.cause === 'command')).toEqual([]);
+    expect(result.inputs.filter((i) => i.command.kind === 'set-mass')).toEqual([]);
+  });
+
+  it('hits with each spit and each roll, and each roll hits before the first spit', () => {
+    expect([spits.length, rolls.length]).toEqual([3, 3]);
+    const firstCost = changes.find((e) => e.detail.cause === 'cost')!.time;
+    for (const id of spits) expect(hitsOf(id).length, id).toBeGreaterThan(0);
+    for (const id of rolls) expect(hitsOf(id)[0]?.time, id).toBeLessThan(firstCost);
+  });
+
+  it('has a check that finds a meal that did not come, and a roll that came too late', () => {
+    const growth = (change: (e: GameEvent) => boolean): string[] => checkGrowth(events.filter(change), moves, mass);
+    expect(growth(() => true)).toEqual([]);
+    expect(growth((e) => e.detail.cause !== 'feed')).toEqual(['no meal took the player to step 2', 'no meal took the player to step 3']);
+    expect(growth((e) => !(e.name === 'hit' && e.detail.moveId === rolls[0]))).toEqual([`${rolls[0]} did not hit before a cost took the player under step 3`]);
+    // The hits of the roll come after the spits.
+    const hits = hitsOf(rolls[0]!);
+    expect(checkGrowth([...events.filter((e) => !hits.includes(e)), ...hits], moves, mass)).toEqual([`${rolls[0]} did not hit before a cost took the player under step 3`]);
+    expect(checkGrowth([], ctx.movesByStyle.get('brawler')!, undefined)).toEqual([]);
   });
 });
