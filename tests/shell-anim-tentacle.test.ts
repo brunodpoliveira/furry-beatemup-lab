@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Move } from '../src/content/schema.ts';
 import { movementOf } from '../src/core/context.ts';
 import { createGame, DUMMY, PLAYER, reachHalf, step, type FighterState, type FighterStatus, type GameEvent, type GameState } from '../src/core/index.ts';
-import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
+import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/keys.ts';
 import { LOW_TICKS } from '../src/shell/anim/animate.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
 import { tentacleMotionFrame, tentaclePoseOf } from '../src/shell/anim/tentacle-animate.ts';
@@ -13,7 +13,7 @@ import { TENTACLE_MOVE_CLIPS } from '../src/shell/anim/tentacle-moves.ts';
 import { length, normalize, rotate, sub, type Vec } from '../src/shell/rig/math.ts';
 import { TENTACLE_SWAY_FRAMES } from '../src/shell/rig/tentacle-sampler.ts';
 import { CHAIN_NAMES, LEG_NAMES, TENTACLE_SEGMENTS, tentacleRadius, type ChainName } from '../src/shell/rig/tentacle-skeleton.ts';import { loadContext } from './helpers/context.ts';
-import { expectSame } from './helpers/same.ts';
+import { expectOk, expectSame } from './helpers/same.ts';
 
 const ctx = loadContext();
 /** The compiler wants every status here, so a new status needs a clip. */
@@ -313,7 +313,7 @@ describe('the grabs of the tentacle creature', () => {
   const grabs = tendril.filter((m) => m.grab);
   const player = (s: GameState): FighterState => s.fighters[PLAYER] as FighterState;
   const target = (s: GameState): FighterState => s.fighters[DUMMY] as FighterState;
-  const shownAt = (s: GameState): Shown => tentaclePoseOf(player(s), ctx, heldTarget(player(s), s, ctx));
+  const shownAt = (s: GameState, held = heldTarget(player(s), s, ctx)): Shown => tentaclePoseOf(player(s), ctx, held);
 
   /** Plays a grab from the tick before its first active frame to the end of the move. The target is near the end of the reach. */
   function playHold(m: Move, dummyFighter: string, facing: 1 | -1): { states: GameState[]; events: GameEvent[] } {
@@ -354,16 +354,16 @@ describe('the grabs of the tentacle creature', () => {
       expect(states.filter((s) => target(s).status === 'thrown').length).toBeGreaterThanOrEqual(m.grab?.holdTicks ?? Infinity);
       for (const s of states) {
         const held = heldTarget(player(s), s, ctx);
-        expect(held !== null, `tick ${s.tick}`).toBe(target(s).status === 'thrown');
+        expectOk((held !== null) === (target(s).status === 'thrown'), () => `tick ${s.tick}: ${target(s).status}, but the held target is ${JSON.stringify(held)}`);
         if (!held) continue;
-        expect(heldTarget(target(s), s, ctx)).toBeNull();
-        const shown = shownAt(s);
+        expectOk(heldTarget(target(s), s, ctx) === null, () => `tick ${s.tick}: the target holds a fighter`);
+        const shown = shownAt(s, held);
         for (const arm of grippers(m)) {
           const tip = tipOf(shown, arm);
           // The tip is on the body, and the chain bends in a smooth way to it and around it.
-          expect(Math.hypot(tip.x - held.x, tip.z - held.z), `${arm} tick ${s.tick}`).toBeLessThan(held.radius);
-          expect(Math.abs(tip.y - held.y), `${arm} tick ${s.tick}`).toBeLessThan(0.2);
-          expect(sharpest(shown.chains[arm].points), `${arm} tick ${s.tick}`).toBeLessThan(100);
+          const [away, high, corner] = [Math.hypot(tip.x - held.x, tip.z - held.z), Math.abs(tip.y - held.y), sharpest(shown.chains[arm].points)];
+          expectOk(away < held.radius && high < 0.2 && corner < 100,
+            () => `${arm} tick ${s.tick}: ${away} m of ${held.radius} away, ${high} m too high or too low, a corner of ${corner} degrees`);
         }
       }
     }

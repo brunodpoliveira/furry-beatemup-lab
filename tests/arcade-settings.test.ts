@@ -6,7 +6,7 @@ import {
 } from '../src/arcade/index.ts';
 import { createRng, nextInt } from '../src/core/index.ts';
 import { LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const { data, core } = loadArcadeContext();
 const rules: SettingsRules = { data, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS };

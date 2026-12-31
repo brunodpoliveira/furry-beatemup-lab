@@ -21,14 +21,28 @@ const names = Object.keys(CITY_COLORS) as StageColor[];
 const BANDS = planeBands(ctx, M);
 const parts = cityParts(LENGTH, DEPTH, BANDS);
 
+/** The parts that lie flat on the floor, for each list of parts. */
+const flatOnes = new Map<readonly StagePart[], readonly StagePart[]>();
+function flatOf(of: readonly StagePart[]): readonly StagePart[] {
+  const flat = flatOnes.get(of) ?? of.filter(({ points }) => points.every(([, y]) => y === 0) && points.some((p) => p[2] !== points[0]?.[2]));
+  flatOnes.set(of, flat);
+  return flat;
+}
+
 /** The color of the floor at a place: the last part that covers it. */
 function floorAt(x: number, z: number, of: readonly StagePart[] = parts): StageColor | undefined {
-  return of.filter(({ points }) => points.every(([, y]) => y === 0) && points.some((p) => p[2] !== points[0]?.[2])).findLast(({ points }) => {
-    const sides = points.map(([ax, , az], i) => {
-      const [bx, , bz] = points[(i + 1) % points.length] ?? [0, 0, 0];
-      return (bx - ax) * (z - az) - (bz - az) * (x - ax);
-    });
-    return sides.every((s) => s >= 0) || sides.every((s) => s <= 0);
+  return flatOf(of).findLast(({ points }) => {
+    // The place is on one side of all the edges of the part.
+    let [left, right] = [false, false];
+    let from = points[points.length - 1]!;
+    for (const to of points) {
+      const side = (to[0] - from[0]) * (z - from[2]) - (to[2] - from[2]) * (x - from[0]);
+      if (side > 0) left = true;
+      if (side < 0) right = true;
+      if (left && right) return false;
+      from = to;
+    }
+    return true;
   })?.color;
 }
 

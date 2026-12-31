@@ -1,17 +1,18 @@
 // The real-input driver of the training room and the check of its scenario (milestone M4).
 import { describe, expect, it } from 'vitest';
 import {
-  createGame, hashState, isActiveFrame, PLAYER, step,
-  type Command, type GameEvent, type GameState, type InputState,
+  createGame, isActiveFrame, PLAYER, pushBox, step,
+  type Command, type GameEvent, type GameState,
 } from '../src/core/index.ts';
 import { AIR_RHYTHM } from '../src/drivers/keys.ts';
 import {
-  checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS, runScenario,
-  trainingKeyCommand, type Driver, type KeyFrame, type SimResult,
+  checkTrainingKeys, findScenario, makeTrainingKeysDriver, measureMoves, MIN_HOLD_TICKS, runScenario, trainingKeyCommand,
+  type Driver, type SimResult,
 } from '../src/drivers/index.ts';
 import { inputFromKeys, KEYMAP, LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from './helpers/context.ts';
 import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
+import { besidePage, seedOne, testSeedOne, type PageRun } from './helpers/seed-one.ts';
 
 const ctx = loadContext();
 const scenario = findScenario('training-keys');
@@ -22,9 +23,28 @@ interface Watched {
   readonly result: SimResult;
   /** The most active frames that one play of each move had. */
   readonly active: ReadonlyMap<string, number>;
+  /** The game of the page with this seed. Seeds 1 and 2 have it. */
+  readonly page: PageRun | null;
 }
 
 const runs = new Map<number, Watched>();
+
+const { zTmm } = ctx.content.rules.planes;
+/** What the run of seed 1 shows about the depth of the fighters. */
+const depth = { wrong: [] as string[], seen: new Set<number>(), stickInDepth: 0 };
+function lookAtDepth(state: GameState): void {
+  for (const f of state.fighters) {
+    const at = `tick ${state.tick}, fighter ${f.id}, ${f.status}, z ${f.pos.z}`;
+    if (f.status !== 'plane') {
+      depth.seen.add(f.pos.z);
+      if (!zTmm.includes(f.pos.z)) depth.wrong.push(at);
+    }
+    // The clamp puts the push box exactly on an edge of the room. So a box inside the two edges was not clamped.
+    const box = pushBox(f, ctx);
+    if (box.z0 <= 0 || box.z1 >= ctx.content.rules.room.depthTmm) depth.wrong.push(`${at}: at the edge of the room`);
+    if (f.grounded && f.input.held.z !== 0 && (f.status === 'neutral' || f.status === 'guard')) depth.stickInDepth += 1;
+  }
+}
 
 /** One run of the scenario for each seed, and the tests read it. The driver is the one of the scenario: this only looks at the states. */
 function watch(seed: number): Watched {
@@ -42,18 +62,28 @@ function watch(seed: number): Watched {
     lastFrame = f.move.frame;
     active.set(f.move.moveId, Math.max(active.get(f.move.moveId) ?? 0, count));
   };
+  // The game of the page and the depth of the fighters, next to the run. The tests read them for these seeds only.
+  const beside = seed <= 2 ? besidePage({ seed }, ctx) : null;
+  const see = (state: GameState, commands: readonly Command[]): void => {
+    look(state);
+    if (seed === 1) lookAtDepth(state);
+    beside?.look(state, commands);
+  };
   const makeDriver = (s: number): Driver => {
     const driver = scenario.makeDriver?.(s) ?? scenario.driver;
     return {
       name: driver.name,
       structural: driver.structural,
       commands(state, context, events) {
-        look(state);
-        return driver.commands(state, context, events);
+        const commands = driver.commands(state, context, events);
+        see(state, commands);
+        return commands;
       },
     };
   };
-  const watched = { result: runScenario({ ...scenario, makeDriver }, seed, { ctx }), active };
+  const result = seed === 1 ? seedOne(scenario.name, ctx, see).result : runScenario({ ...scenario, makeDriver }, seed, { ctx });
+  if (seed === 1) lookAtDepth(result.finalState);
+  const watched = { result, active, page: beside?.page ?? null };
   runs.set(seed, watched);
   return watched;
 }
@@ -69,35 +99,11 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-interface Played {
-  readonly frames: readonly KeyFrame[];
-  /** The commands of each tick. */
-  readonly commands: readonly (readonly Command[])[];
-  readonly final: GameState;
-}
-
-const memo = new Map<number, Played>();
-
-/** Plays a run tick by tick, as the page does with `bot=1`. */
-function playKeys(seed: number): Played {
-  const known = memo.get(seed);
-  if (known) return known;
-  const player = makeKeyPlayer(seed);
-  const frames: KeyFrame[] = [];
-  const commands: (readonly Command[])[] = [];
-  let held: InputState = { x: 0, z: 0, buttons: 0 };
-  let state = createGame({ seed }, ctx);
-  for (let i = 0; i < scenario.ticks; i++) {
-    const frame = player.next(state, ctx);
-    const next = keyFrameCommands(frame, held, state);
-    held = next.held;
-    state = step(state, next.commands, ctx).state;
-    frames.push(frame);
-    commands.push(next.commands);
-  }
-  const played = { frames, commands, final: state };
-  memo.set(seed, played);
-  return played;
+/** The game of the page with `bot=1`. */
+function playKeys(seed: number): PageRun {
+  const { page } = watch(seed);
+  if (!page) throw new Error(`no page for seed ${seed}`);
+  return page;
 }
 
 /** The lengths of the runs of equal values. The first and the last run can be cut, so they are not there. */
@@ -114,6 +120,18 @@ function runLengths(values: readonly unknown[]): { value: unknown; ticks: number
 function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
   return { ...first, events: first.events.map(change).filter((e) => e !== null) };
 }
+
+testSeedOne('drivers-keys.test.ts', ctx);
+
+describe('the depth of a fighter', () => {
+  it('is the z of a plane on each tick outside a plane change, and the room clamps it on no tick', () => {
+    expect(zTmm).toEqual([5000, 15000, 25000]);
+    expect(depth.wrong).toEqual([]);
+    // The bot used more than one plane, and it held Up or Down while a fighter was free. So the test can fail.
+    expect(depth.seen.size).toBeGreaterThan(1);
+    expect(depth.stickInDepth).toBeGreaterThan(0);
+  });
+});
 
 describe('the key driver', () => {
   // `pnpm fb run training-keys --seeds 1..20` does the wide sweep.
@@ -208,7 +226,10 @@ describe('the key driver', () => {
   });
 
   it('gives the page the same game as the scenario, and a replay gives the same hash', () => {
-    expect(hashState(playKeys(1).final)).toBe(first.hash);
+    for (const seed of [1, 2]) {
+      expect(playKeys(seed).frames).toHaveLength(scenario.ticks);
+      expect(playKeys(seed).fault).toBe('');
+    }
     expect(runScenario(scenario, 1, { ctx, replay: first.inputs }).hash).toBe(first.hash);
   });
 });

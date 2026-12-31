@@ -12,7 +12,7 @@ import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.
 import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN } from '../src/shell/arcade/screen-parts.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import { frameTicks } from '../src/shell/speed.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
 const { data, core } = ctx;

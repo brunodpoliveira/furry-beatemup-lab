@@ -11,6 +11,7 @@ import {
   type BackColor, type Backdrop, type Line,
 } from '../src/shell/arcade/screen-parts.ts';
 import { loadContext } from './helpers/context.ts';
+import { expectOk } from './helpers/same.ts';
 
 const core = loadContext();
 const raw = JSON.parse(readFileSync('content/arcade.json', 'utf8')) as ArcadeData;
@@ -116,7 +117,7 @@ describe('the other backdrops', () => {
       const model = select(cursor);
       expect(problems(model), id).toEqual([]);
       const dots = backdropDots(backdropOf(model));
-      for (let y = 80; y < 180; y++) for (let x = 0; x < FRAME_WIDTH; x += 8) expect(colorAt(dots, x, y), `${id} ${x} ${y}`).toBe('clear');
+      for (let y = 80; y < 180; y++) for (let x = 0; x < FRAME_WIDTH; x += 8) expectOk(colorAt(dots, x, y) === 'clear', () => `${id} ${x} ${y}: ${colorAt(dots, x, y)}`);
       for (const line of model.lines.filter((l) => !l.id.startsWith('fighter-'))) {
         const { x0, y0, x1, y1 } = lineArea(line);
         for (const [x, y] of [[x0, y0], [x1 - 1, y0], [x0, y1 - 1], [x1 - 1, y1 - 1]] as const) expect(colorAt(dots, x, y), `${id} ${line.id}`).toBeNull();

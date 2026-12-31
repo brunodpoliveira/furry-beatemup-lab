@@ -7,7 +7,7 @@ import {
 } from '../src/arcade/index.ts';
 import { DUMMY, PLAYER, type GameState } from '../src/core/index.ts';
 import { buttonBit, LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
 const { data, core } = ctx;

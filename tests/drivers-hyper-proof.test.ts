@@ -1,14 +1,14 @@
-// The proof of the hypers in the scenario runs, the reach of a grab with a run, and the hypers of the bots in a fight (task 0734).
+// The hypers of the scenarios (drivers-planes.test.ts has their check), the reach of a grab with a run, and the hypers of the bots in a fight (task 0734).
 import { describe, expect, it } from 'vitest';
-import { createCabinet, runArcade, stepCabinet, type CabinetInput } from '../src/arcade/index.ts';
+import { createCabinet, DEFAULT_GAMES, makeCabinetPlayer, makeDemoPilot, stepCabinet, tickLimit } from '../src/arcade/index.ts';
 import type { Move } from '../src/content/schema.ts';
 import {
   BUTTON_ORDER, createGame, DUMMY, PLAYER, step, type Command, type GameEvent, type GameState, type InputState,
 } from '../src/core/index.ts';
-import { findScenario, keyFrameCommands, makeKeyPlayer, runScenario, SCENARIOS, type SimResult } from '../src/drivers/index.ts';
+import { findScenario, keyFrameCommands, makeKeyPlayer, SCENARIOS } from '../src/drivers/index.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
-import { checkHypers, hyperHeads, needsMiss, runsToGrab } from '../src/drivers/signature.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { hyperHeads, runsToGrab } from '../src/drivers/signature.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 import { loadContext } from './helpers/context.ts';
 
 const ctx = loadContext();
@@ -63,73 +63,16 @@ describe('the reach of a grab with a run', () => {
   });
 });
 
-// --- the check --------------------------------------------------------------------------------------------------
+// --- the scenarios ----------------------------------------------------------------------------------------------
 
-describe('the check of the hypers', () => {
-  const runs = new Map<string, SimResult>();
-  const run = (name: string): SimResult => {
-    const result = runs.get(name) ?? runScenario(findScenario(name), 1, { ctx });
-    runs.set(name, result);
-    return result;
-  };
-  const moves = movesOf('quad');
-  const [first] = hyperHeads(moves);
-  const beatdown = moves.find((m) => m.endsOnGuard)!;
-  const grab = moves.find((m) => m.group === 'hyper' && runsToGrab(m))!;
-  const failures = (change: (e: GameEvent) => GameEvent | null): string[] =>
-    checkHypers(run('training-keys-quad').events.map(change).filter((e) => e !== null), moves);
-  const lost = (name: GameEvent['name'], m: Move) => (e: GameEvent): GameEvent | null => (e.name === name && e.detail.moveId === m.id ? null : e);
-
+describe('the scripts with real inputs', () => {
+  // tests/helpers/seed-one.ts proves that the check of each of these scenarios has the check of the hypers.
   const names = SCENARIOS.map((s) => s.name).filter((name) => name.startsWith('training-keys'));
 
   it('covers the three hypers of nine styles, in the order of their buttons', () => {
     const heads = names.map((name) => hyperHeads(movesOf(findScenario(name).fighters?.playerFighter ?? 'fox')));
     expect(heads.map((list) => list.map((m) => m.input.buttons.join('+')))).toEqual(Array(9).fill(['lp+mp', 'lk+mk', 'hp+hk']));
     expect(new Set(heads.flat().map((m) => m.id)).size).toBe(27);
-  });
-
-  it.each(names)('is a part of the check of %s', (name) => {
-    const { events } = run(name);
-    const { check } = findScenario(name);
-    const own = movesOf(findScenario(name).fighters?.playerFighter ?? 'fox');
-    expect(checkHypers(events, own)).toEqual([]);
-    const noShort = { ...run(name), events: events.filter((e) => e.name !== 'meter_short') };
-    expect(check!(noShort).join()).toContain('must give the only meter_short');
-  });
-
-  it('finds a start with no motion and a start with no freeze', () => {
-    for (const m of hyperHeads(moves)) {
-      const failure = `${m.id}: no start by its input with its freeze`;
-      expect(failures(lost('motion_read', m))).toEqual([failure]);
-      expect(failures(lost('freeze_started', m))).toEqual([failure]);
-    }
-  });
-
-  it('finds a beatdown with no guard proof and with no miss', () => {
-    expect(failures(lost('guarded', beatdown))).toContain(`${beatdown.id}: no guard stopped it before its hold`);
-    expect(failures((e) => (e.name === 'move_ended' && e.detail.moveId === beatdown.id ? { ...e, detail: { ...e.detail, reason: 'replace' } } : e)))
-      .toEqual([`${beatdown.id}: no miss from far away`]);
-  });
-
-  it('finds a grab that took no guard, whose run took no target, and that did not miss', () => {
-    expect(failures((e) => (e.name === 'status_changed' && e.detail.from === 'guard' && e.detail.to === 'thrown'
-      ? { ...e, detail: { ...e.detail, from: 'neutral' } } : e))).toEqual([`${grab.id}: it took no dummy that guards`]);
-    expect(failures(lost('move_active', grab))).toEqual([`${grab.id}: its run took no target`]);
-    expect(failures(lost('grab_missed', grab))).toEqual([`${grab.id}: no miss from far away`]);
-  });
-
-  it('finds a second meter_short and one with some meter', () => {
-    const wrong = `the input of ${first!.id} with an empty meter must give the only meter_short`;
-    const { events } = run('training-keys-quad');
-    const short = events.find((e) => e.name === 'meter_short')!;
-    expect(checkHypers([...events, short], moves).join()).toContain(wrong);
-    expect(failures((e) => (e === short ? { ...e, detail: { ...e.detail, meter: 10 } } : e)).join()).toContain(wrong);
-  });
-
-  it('asks for a miss only of a beatdown and of a grab with a run', () => {
-    const fox = movesOf('fox');
-    expect(fox.filter(needsMiss).every((m) => m.endsOnGuard === true)).toBe(true);
-    expect(moves.filter(needsMiss)).toEqual([beatdown, grab].sort((a, b) => moves.indexOf(a) - moves.indexOf(b)));
   });
 });
 
@@ -184,25 +127,23 @@ describe('the bots of the cabinet', () => {
   let total = 0;
 
   it.each([1, 2, 3, 4, 5])('start a hyper in the games of seed %i, and no input comes with too little meter', (seed) => {
-    const { inputs, ticks } = runArcade({ seed }, arcade);
+    // The loop of `runArcade`. That function does not give the events of the core, and a replay of its inputs takes the time of a second run.
+    const player = makeCabinetPlayer(seed, arcade);
+    const pilot = makeDemoPilot(arcade.core);
     let state = createCabinet(arcade);
-    let next = 0;
+    let games = 0;
     let hypers = 0;
     let short = 0;
-    while (state.tick < ticks) {
-      const record = inputs[next];
-      let input: CabinetInput = { ...state.held, demo: [], key: null };
-      if (record?.tick === state.tick) {
-        const { tick: _tick, ...now } = record;
-        input = now;
-        next += 1;
-      }
+    while (state.tick < tickLimit(arcade, DEFAULT_GAMES) && !(games >= DEFAULT_GAMES && state.screen.phase === 'attract')) {
       const isGame = state.screen.phase === 'playing';
-      const result = stepCabinet(state, input, arcade);
+      const result = stepCabinet(state, { ...player.next(state), demo: pilot.commands(state), key: null }, arcade);
+      pilot.note(result.events);
       state = result.state;
+      games += result.events.filter((e) => e.name === 'game_finished').length;
       if (isGame) hypers += result.coreEvents.filter((e) => e.name === 'freeze_started' && byPlayer(e)).length;
       short += result.coreEvents.filter((e) => e.name === 'meter_short').length;
     }
+    expect(games).toBe(DEFAULT_GAMES);
     expect(short).toBe(0);
     expect(hypers).toBeGreaterThan(0);
     total += hypers;

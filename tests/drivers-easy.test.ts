@@ -5,11 +5,12 @@ import type { EasyPart, Style } from '../src/content/schema.ts';
 import { BUTTON_ORDER, makeContext, PLAYER, type GameEvent } from '../src/core/index.ts';
 import { autoPlays, checkEasy, findScenario, MIN_AUTO_HITS, runScenario, type RosterContent, type SimResult } from '../src/drivers/index.ts';
 import { loadContext } from './helpers/context.ts';
+import { seedOne, testSeedOne } from './helpers/seed-one.ts';
 
 const ctx = loadContext();
 const { content } = ctx;
 const scenario = findScenario('easy-keys');
-const first = runScenario(scenario, 1, { ctx });
+const first = seedOne('easy-keys', ctx).result;
 const STANCES = ['ground', 'air'] as const;
 const CHORDS = ['special', 'hyper'] as const;
 /** An id that no table has, so no event has it. */
@@ -31,6 +32,8 @@ function withPart(styleId: string, stance: (typeof STANCES)[number], change: (pa
 function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
   return { ...first, events: first.events.map(change).filter((e) => e !== null) };
 }
+
+testSeedOne('drivers-easy.test.ts', ctx);
 
 describe('the easy driver', () => {
   it('starts each entry of each table, with time left at the end', () => {

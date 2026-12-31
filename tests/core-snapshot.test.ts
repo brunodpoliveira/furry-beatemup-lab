@@ -1,5 +1,5 @@
 // The state copy of `step` (`snapshot` in src/core/game.ts): it is equal to the state, and it shares nothing with it.
-// tests/drivers-planes.test.ts checks the copy of the state of each tick of each scenario, because it runs each one.
+// tests/helpers/seed-one.ts checks the copy of the state of each tick of each scenario.
 import { describe, expect, it } from 'vitest';
 import { createGame, DUMMY, PLAYER, snapshot, type GameState } from '../src/core/index.ts';
 import { loadContext } from './helpers/context.ts';

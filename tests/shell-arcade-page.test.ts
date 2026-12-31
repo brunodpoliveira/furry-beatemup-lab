@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Arcade from '../src/arcade/index.ts';
 import type { ScreenModel } from '../src/shell/arcade/screen-model.ts';
+import type * as Content from '../src/shell/content.ts';
 import type * as Feel from '../src/shell/feel.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 
@@ -19,6 +20,8 @@ const shared = vi.hoisted(() => ({
   held: [] as boolean[],
   /** The setting of the large flashes in the feel of the last fight. */
   flashes: null as unknown,
+  /** The checked content of the first load. Each load gives the same data, and the page only reads it. */
+  content: null as unknown,
 }));
 
 vi.mock('../src/shell/view.ts', () => ({
@@ -28,6 +31,10 @@ vi.mock('../src/shell/view.ts', () => ({
     return { scene: {}, draw, resize: () => undefined, setLook: (next: unknown) => { shared.looks.push(next); } };
   },
 }));
+vi.mock('../src/shell/content.ts', async (load) => {
+  shared.content ??= (await load<typeof Content>()).loadContent();
+  return { loadContent: () => shared.content };
+});
 vi.mock('../src/shell/feel.ts', async (load) => {
   const real = await load<typeof Feel>();
   const createFeel: typeof real.createFeel = (...args) => {

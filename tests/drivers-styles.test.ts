@@ -1,11 +1,10 @@
 // The drivers with each style of the tasks 0413 to 0417: the scenarios, the signatures, the forms of the ground combo and the reach.
 import { describe, expect, it } from 'vitest';
 import {
-  createGame, DUMMY, hashState, makeContext, PLAYER, step, type GameEvent, type GameState, type InputState,
+  BUTTON_ORDER, createGame, DUMMY, makeContext, PLAYER, type GameEvent,
 } from '../src/core/index.ts';
 import {
-  checkComboParts, checkSignatures, checkTrainingKeys, findScenario, keyFrameCommands, makeKeyPlayer, MIN_HOLD_TICKS, runScenario, signatureData, withOpponent,
-  type KeyFrame, type SimResult,
+  checkComboParts, checkSignatures, checkTrainingKeys, findScenario, MIN_HOLD_TICKS, runScenario, signatureData, withOpponent, type SimResult,
 } from '../src/drivers/index.ts';
 import { cancelTicks, CHAIN, chainEnds, comboHypers, comboTicks, fullFormFits, fullTicks, linkSpecials, shortForm } from '../src/drivers/combos.ts';
 import { GROUND_COMBO } from '../src/drivers/holds.ts';
@@ -14,6 +13,7 @@ import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
 import type { Move } from '../src/content/schema.ts';
 import { loadContext } from './helpers/context.ts';
+import { besidePage, seedOne, testSeedOne, type PageRun } from './helpers/seed-one.ts';
 
 const ctx = loadContext();
 const { rules } = ctx.content;
@@ -27,7 +27,7 @@ function movesOf(fighter: string): readonly Move[] {
 
 interface Played {
   readonly result: SimResult;
-  readonly frames: readonly KeyFrame[];
+  readonly page: PageRun;
 }
 const memo = new Map<Fighter, Played>();
 
@@ -35,22 +35,8 @@ const memo = new Map<Fighter, Played>();
 function play(fighter: Fighter): Played {
   const known = memo.get(fighter);
   if (known) return known;
-  const scenario = findScenario(`training-keys-${fighter}`);
-  const result = runScenario(scenario, 1, { ctx });
-  const player = makeKeyPlayer(1);
-  const frames: KeyFrame[] = [];
-  let held: InputState = { x: 0, z: 0, buttons: 0 };
-  let state: GameState = createGame(withOpponent({ seed: 1, playerFighter: fighter }, ctx), ctx);
-  for (let i = 0; i < scenario.ticks; i++) {
-    const frame = player.next(state, ctx);
-    const next = keyFrameCommands(frame, held, state);
-    held = next.held;
-    state = step(state, next.commands, ctx).state;
-    frames.push(frame);
-  }
-  // The page does these same steps with `bot=1`.
-  expect(hashState(state)).toBe(result.hash);
-  const played = { result, frames };
+  const { look, page } = besidePage({ seed: 1, playerFighter: fighter }, ctx);
+  const played = { result: seedOne(`training-keys-${fighter}`, ctx, look).result, page };
   memo.set(fighter, played);
   return played;
 }
@@ -65,16 +51,29 @@ function changed(e: GameEvent, detail: GameEvent['detail']): GameEvent {
   return { ...e, detail: { ...e.detail, ...detail } };
 }
 
+// The keys of the page come from the same runs, so these come before the tests of each run.
+FIGHTERS.forEach(play);
+testSeedOne('drivers-styles.test.ts', ctx);
+
 describe('the key driver with a new style', () => {
+  it('pushes Up in a flight with no guard button, so the test of the pushes to Up sees that push', () => {
+    const guard = 1 << BUTTON_ORDER.indexOf('guard');
+    const ups = play('protogen').result.inputs
+      .filter(({ command: c }) => c.kind === 'input' && c.fighter === PLAYER && c.z === -1 && (c.buttons & guard) === 0);
+    expect(ups.length).toBeGreaterThan(0);
+  });
+
   it.each(FIGHTERS)('gives the page the same game as the scenario of %s, and a replay gives the same hash', (fighter) => {
-    const { result } = play(fighter);
+    const { result, page } = play(fighter);
     const scenario = findScenario(`training-keys-${fighter}`);
+    expect(page.frames).toHaveLength(scenario.ticks);
+    expect(page.fault).toBe('');
     expect(scenario.fighters).toEqual({ playerFighter: fighter });
     expect(runScenario(scenario, 1, { ctx, replay: result.inputs }).hash).toBe(result.hash);
   });
 
   it.each(FIGHTERS)('has human limits with %s', (fighter) => {
-    const { frames } = play(fighter);
+    const { frames } = play(fighter).page;
     const lengths = (values: readonly (string | boolean)[]): { value: string | boolean; ticks: number }[] => {
       const out: { value: string | boolean; ticks: number }[] = [];
       for (const value of values) {

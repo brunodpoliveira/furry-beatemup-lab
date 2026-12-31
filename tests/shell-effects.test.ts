@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STRENGTHS, type Button, type Strength } from '../src/content/schema.ts';
+import { STRENGTHS, type Button, type Move, type Strength } from '../src/content/schema.ts';
 import {
   bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, planeZ, step, type GameEvent, type GameState,
 } from '../src/core/index.ts';
@@ -20,6 +20,7 @@ import { hyperTone, luminance, PATTERN_TONES, patternTones, shownHue } from '../
 import { createView, type View } from '../src/shell/view.ts';
 import { loadContext } from './helpers/context.ts';
 import { corners, edgesAt, flashPart, inside, insideRow, rgbOf, SMALL_PART } from './helpers/flash-limit.ts';
+import { expectOk, expectSame } from './helpers/same.ts';
 
 const ctx = loadContext();
 const KINDS: readonly FxKind[] = ['hit', 'guarded', 'dust'];
@@ -65,7 +66,7 @@ describe('the drawings of an effect', () => {
       for (let age = 0; age < FX_TICKS[kind]; age += 2) {
         const parts = fxParts(kind, cueOf(kind), age);
         expect(parts.length, `${kind} ${age}`).toBeGreaterThan(0);
-        expect(fxParts(kind, cueOf(kind), age + 1)).toEqual(parts);
+        expectSame(fxParts(kind, cueOf(kind), age + 1), parts, `${kind} ${age + 1}`);
         expect(fxParts(kind, cueOf(kind), age + 2)).not.toEqual(parts);
       }
       expect(fxParts(kind, cueOf(kind), -1)).toEqual([]);
@@ -166,7 +167,7 @@ describe('the drawings of the other effects', () => {
       for (let age = 0; age < life; age += 2) {
         const parts = styleParts(fx, age);
         expect(parts.length, `${nameOf(fx)} ${age}`).toBeGreaterThan(0);
-        expect(styleParts(fx, age + 1)).toEqual(parts);
+        expectSame(styleParts(fx, age + 1), parts, `${nameOf(fx)} ${age + 1}`);
         if (!STILL.has(fx.kind) || age >= life - 4) expect(styleParts(fx, age + 2), `${nameOf(fx)} ${age}`).not.toEqual(parts);
       }
       expect(styleParts(fx, -1)).toEqual([]);
@@ -185,9 +186,9 @@ describe('the drawings of the other effects', () => {
         if (fx.kind !== 'launched') expect(cores.length, `${nameOf(fx)} ${age}`).toBeGreaterThan(0);
         for (const core of cores) {
           const row = bandsOf(core).sort((a, b) => a.layer - b.layer);
-          expect(row.at(-1)).toBe(core);
-          expect(area(core)).toBeLessThan(area(row[1] ?? core));
-          expect(area(row[1] ?? core)).toBeLessThan(area(row[0] ?? core));
+          const [low = core, middle = core] = row;
+          expectOk(row.at(-1) === core, () => `${nameOf(fx)} ${age}: the core is not over the bands`);
+          expectOk(area(core) < area(middle) && area(middle) < area(low), () => `${nameOf(fx)} ${age}: a band is not larger than the one over it`);
         }
         expect(parts.some((p) => p.color === tone)).toBe(true);
       }
@@ -342,8 +343,9 @@ describe('the start of a beam', () => {
         const parts = effectParts(burst, age);
         expect(parts.length).toBeGreaterThan(0);
         for (const part of parts) {
-          expect((burst.at.x / 10000 + part.x - near) * facing, `${id} ${age}`).toBeGreaterThan(0);
-          for (const [x] of corners(part)) expect((burst.at.x / 10000 + x - near) * facing, `${id} ${age}`).toBeGreaterThanOrEqual(-1e-9);
+          const before = (x: number): number => (burst.at.x / 10000 + x - near) * facing;
+          expectOk(before(part.x) > 0, () => `${id} ${age}: the part at ${part.x} is behind the near side`);
+          for (const [x] of corners(part)) expectOk(before(x) >= -1e-9, () => `${id} ${age}: the corner at ${x} is behind the near side`);
         }
         const { core = FX_WHITE, light, strong, rim } = beamLook(id).tones;
         expect(new Set(parts.map((p) => p.color)), id).toEqual(new Set([core, light, strong, ...(rim === undefined ? [] : [rim])]));
@@ -481,11 +483,38 @@ describe('the flash limit (rule L17)', () => {
       scaleX: p.scaleX * effect.size, scaleY: p.scaleY * effect.size,
     }));
 
-    /** One picture for each tick, as the page draws them: the beam, its start burst, and the marks of its hits on a target 1 m in front. */
-    function pictures(moveId: string, length: number, name: 'hit' | 'guarded', start = 100): FxPart[][] {
+    /** Keeps the value of each key. The marks are the same for each length, and the beam is the same for each kind of mark. */
+    const shared = (): ((key: string, make: () => FxPart[][]) => FxPart[][]) => {
+      const kept = new Map<string, FxPart[][]>();
+      return (key, make) => {
+        const value = kept.get(key) ?? make();
+        kept.set(key, value);
+        return value;
+      };
+    };
+    const beamOnce = shared();
+    const marksOnce = shared();
+    const beamMove = (moveId: string): { active: number; beam: NonNullable<Move['beam']> } => {
       const move = ctx.moveById.get(moveId);
       if (!move?.beam) throw new Error(`no beam: ${moveId}`);
-      const { box, hitEveryTicks } = move.beam;
+      return { active: move.active, beam: move.beam };
+    };
+
+    /** One picture for each tick, as the page draws them: the beam, its start burst, and the marks of its hits on a target 1 m in front. */
+    function pictures(moveId: string, length: number, name: 'hit' | 'guarded', start = 100): FxPart[][] {
+      const beam = beamOnce(`${moveId} ${length}`, () => beamPictures(moveId, length));
+      return marksOnce(`${moveId} ${name} ${start}`, () => markPictures(moveId, name, start)).map((marks, tick) => [...(beam[tick] ?? []), ...marks]);
+    }
+
+    /** The beam on each tick of its life. The core counts the life down before the first picture. */
+    function beamPictures(moveId: string, length: number): FxPart[][] {
+      const { active, beam } = beamMove(moveId);
+      return Array.from({ length: active - 1 }, (_, tick) => [...beamParts(beamLook(moveId), { length, height: beam.box.h / 10000 }, active - tick - 1)]);
+    }
+
+    /** The start burst and the marks of the hits on each tick. */
+    function markPictures(moveId: string, name: 'hit' | 'guarded', start: number): FxPart[][] {
+      const { active, beam: { box, hitEveryTicks } } = beamMove(moveId);
       const state = game();
       const [player, dummy] = state.fighters;
       if (!player || !dummy) throw new Error('no fighters');
@@ -496,18 +525,15 @@ describe('the flash limit (rule L17)', () => {
       dummy.pos.x = near.x + 10000 - hurtBox(dummy, ctx).x0;
       const effects: Effect[] = [];
       let recent: FeelCue[] = [];
-      return Array.from({ length: move.active + EFFECT_TICKS.hit }, (_, tick) => {
+      return Array.from({ length: active + EFFECT_TICKS.hit }, (_, tick) => {
         state.tick = start + tick;
         const events: GameEvent[] = [];
         if (tick === 0) events.push(event('beam_started', { id: 1, owner: PLAYER, moveId }));
-        if (tick < move.active && tick % hitEveryTicks === 0) events.push(blow(name, moveId));
+        if (tick < active && tick % hitEveryTicks === 0) events.push(blow(name, moveId));
         const cues = feelCues(events, state, new Map(), ctx, recent);
         recent = [...recent, ...cues];
         effects.push(...effectsOf(events, state, new Map(), ctx, cues));
-        // The core counts the life down before the first picture.
-        const left = move.active - tick - 1;
-        const beam = left > 0 ? beamParts(beamLook(moveId), { length, height: box.h / 10000 }, left) : [];
-        return [...beam, ...effects.flatMap((e) => placed(e, near, state.tick - e.bornTick))];
+        return effects.flatMap((e) => placed(e, near, state.tick - e.bornTick));
       });
     }
 
@@ -846,10 +872,10 @@ describe('the drawn effects', () => {
         expect(meshes).toHaveLength(parts.length);
         meshes.forEach((mesh, i) => {
           const material = mesh.material as THREE.MeshBasicMaterial;
-          expect(material.opacity).toBe(1);
-          expect(material.blending).toBe(THREE.NoBlending);
-          expect(material.color.getHex()).toBe(parts[i]?.color);
-          expect(mesh.geometry.getAttribute('position').count).toBe(parts[i]?.outline.length);
+          const name = (): string => `${made.map((e) => e.kind).join(', ')}, age ${age}, part ${i}`;
+          expectOk(material.opacity === 1 && material.blending === THREE.NoBlending, () => `${name()} is transparent`);
+          expectOk(material.color.getHex() === parts[i]?.color, () => `${name()} has the color ${material.color.getHexString()}`);
+          expectOk(mesh.geometry.getAttribute('position').count === parts[i]?.outline.length, () => `${name()} has another outline`);
         });
       }
       effects.draw(state.tick + life);

@@ -8,7 +8,7 @@ import {
 } from '../src/arcade/index.ts';
 import { makeContext, stableStringify } from '../src/core/index.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 /** The real content with four fighters on the select screen. A new fighter of the content changes no test here. */
 const real = loadArcadeContext();
@@ -170,7 +170,14 @@ describe('the run', () => {
 
   it('stores the commands of the demo, so the replay needs no bot', () => {
     // A slow look at the attract mode shows the demo. One of these seeds has it.
-    const seen = [1, 2, 3, 4, 5, 6].map((seed) => runArcade({ seed, games: 1 }, ctx)).find((run) => run.inputs.some((i) => i.demo.length > 0));
+    let seen: ArcadeRun | undefined;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = runArcade({ seed, games: 1 }, ctx);
+      if (run.inputs.some((i) => i.demo.length > 0)) {
+        seen = run;
+        break;
+      }
+    }
     expect(seen?.trail).toContain('demo');
     if (seen) expect(replayArcade(seen, ctx)).toBe(seen.hash);
   });

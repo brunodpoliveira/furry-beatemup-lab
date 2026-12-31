@@ -8,7 +8,7 @@ import { PLAYER, type GameEvent } from '../src/core/index.ts';
 import { clockStood } from '../src/shell/arcade/cabinet-sounds.ts';
 import { loopTicks } from '../src/shell/arcade/loop-speed.ts';
 import { buttonBit } from '../src/shell/input.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
 const { data } = ctx;

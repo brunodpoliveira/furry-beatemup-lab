@@ -9,6 +9,7 @@ import { LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
 import { SOUND_NAMES } from '../src/shell/sound-cues.ts';
 import { loadArcadeContext } from '../tools/arcade.ts';
 import { CONTENT_DIR, loadAndCheckContent, loadContext } from '../tools/content.ts';
+import { loadArcadeContext as loadUnchecked } from './helpers/arcade-context.ts';
 
 const core = loadContext();
 const { content } = core;
@@ -90,6 +91,8 @@ describe('the list of the sound test', () => {
 
   it('is the same for `pnpm fb arcade`', () => {
     expect(loadArcadeContext().sounds).toEqual(makeArcadeContext(raw, core).sounds);
+    // The helper of the other tests reads the files with no check. The data is equal, so those tests read the checked data.
+    expect(loadUnchecked()).toStrictEqual(loadArcadeContext());
   });
 });
 

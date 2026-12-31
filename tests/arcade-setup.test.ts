@@ -8,7 +8,7 @@ import {
 import { PLAYER, type GameEvent } from '../src/core/index.ts';
 import { loopTicks } from '../src/shell/arcade/loop-speed.ts';
 import { buttonBit } from '../src/shell/input.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
 const { data } = ctx;
@@ -178,8 +178,11 @@ describe('the headless run', () => {
   /** A game of 5 ticks, so 20 seeds are fast. The bot takes the same choices as in a full game with one game for each run. */
   const short: ArcadeContext = { ...ctx, data: { ...data, game: { ...data.game, ticks: 5, timeUpTicks: 2 } } };
 
+  /** The run of seed 1. Three tests read it. */
+  const first = runArcade({ seed: 1, games: 1 }, short);
+
   it('takes each mode and each speed in the seeds 1 to 20', () => {
-    const games = Array.from({ length: 20 }, (_, i) => gamesOf(runArcade({ seed: i + 1, games: 1 }, short))).flat();
+    const games = Array.from({ length: 20 }, (_, i) => gamesOf(i === 0 ? first : runArcade({ seed: i + 1, games: 1 }, short))).flat();
     expect(games).toHaveLength(20);
     expect(new Set(games.map((g) => g.inputMode))).toEqual(new Set(INPUT_MODES));
     expect(new Set(games.map((g) => g.speed))).toEqual(new Set(SPEEDS));
@@ -195,14 +198,12 @@ describe('the headless run', () => {
     expect(off.trail).not.toContain('setup');
     expect([...checkOrder(off, short), ...checkPhaseTimes(off, short)]).toEqual([]);
     expect(checkOrder({ ...off, settings: EMPTY_SETTINGS }, short)).toContain('order: playing came after select');
-    const on = runArcade({ seed: 1, games: 1 }, short);
-    expect(checkOrder({ ...on, settings: withPlay({ setup: false }) }, short)).toContain('order: setup came after select');
+    expect(checkOrder({ ...first, settings: withPlay({ setup: false }) }, short)).toContain('order: setup came after select');
   });
 
   it('finds a step that is too long', () => {
-    const run = runArcade({ seed: 1, games: 1 }, short);
-    const events = run.events.map((e) => (e.name === 'phase_changed' && e.detail.to === 'playing' ? { ...e, time: e.time + 1000 } : e));
-    expect(checkPhaseTimes({ ...run, events }, short).join()).toMatch(/stuck: setup lasted \d+ ticks from tick \d+, the limit is 600/);
+    const events = first.events.map((e) => (e.name === 'phase_changed' && e.detail.to === 'playing' ? { ...e, time: e.time + 1000 } : e));
+    expect(checkPhaseTimes({ ...first, events }, short).join()).toMatch(/stuck: setup lasted \d+ ticks from tick \d+, the limit is 600/);
   });
 
   it('passes each check with a full game', () => {

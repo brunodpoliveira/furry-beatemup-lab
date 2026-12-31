@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGamepadReader, type PadSource } from '../src/shell/gamepad.ts';
-import { FIGHTER_KEYS, fighterKeyCommand, trainingKeyCommand } from '../src/drivers/index.ts';
+import { FIGHTER_KEYS, fighterKeyCommand, trainingKeyCommand } from '../src/drivers/keys.ts';
 import { fighterErrors, parseShellOptions } from '../src/shell/hook.ts';
 import {
   buttonBit, DEFAULT_LAYOUT, gamepadLayoutText, inputCommand, inputFromGamepad, inputFromKeys, joinInputs, keyLabel, KEYMAP, keyNames, LAYOUTS,

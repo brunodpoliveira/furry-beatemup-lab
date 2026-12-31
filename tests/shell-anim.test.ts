@@ -4,7 +4,8 @@ import {
   createGame, DUMMY, makeContext, PLAYER, step,
   type Command, type FighterState, type FighterStatus, type GameState, type InputState,
 } from '../src/core/index.ts';
-import { keyFrameCommands, makeKeyPlayer, withOpponent } from '../src/drivers/index.ts';
+import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/keys.ts';
+import { withOpponent } from '../src/drivers/signature.ts';
 import { LOW_TICKS, lowPart, motionFrame, moveFrame, planeSide, poseOf, type MoveFrame, type PlanClips } from '../src/shell/anim/animate.ts';
 import { BEAMTECH_MOVE_CLIPS } from '../src/shell/anim/beamtech-moves.ts';
 import { BRUISER_MOVE_CLIPS } from '../src/shell/anim/bruiser-moves.ts';
@@ -37,6 +38,7 @@ import { TENTACLE_STAND } from '../src/shell/rig/tentacle-poses.ts';
 import { sampleTentacle } from '../src/shell/rig/tentacle-sampler.ts';
 import { CHAIN_NAMES } from '../src/shell/rig/tentacle-skeleton.ts';
 import { loadContext } from './helpers/context.ts';
+import { expectOk } from './helpers/same.ts';
 
 /** The styles that have a pose clip for each move. The task for the poses of a style adds its style here. */
 const STYLES_WITH_CLIPS = ['brawler', 'bruiser', 'grappler', 'feral', 'ooze', 'tendril', 'shadow', 'beamtech', 'leech'] as const;
@@ -582,28 +584,34 @@ const noStartup = makeContext({
   ...ctx.content, rules: { ...ctx.content.rules, movement: { ...ctx.content.rules.movement, jumpStartTicks: 0 } },
 });
 const HURT: readonly FighterStatus[] = ['hitstun', 'blockstun', 'launched', 'knockdown', 'getup', 'thrown'];
+interface WayOut { readonly name: string; readonly low: number; readonly crouchTicks: number }
 /**
- * The ways out of the crouch of one fighter into a status that is no hit, with the low part on the first tick of that status.
- * The freeze of a hyper holds its first pose, so it does not count.
+ * The way out of the crouch of one fighter in the step from `before` to `s`, into a status that is no hit, with the low part on the first
+ * tick of that status. The freeze of a hyper holds its first pose, so it does not count.
  */
-function waysOut(states: readonly GameState[], id: number): { name: string; low: number; crouchTicks: number }[] {
-  return states.slice(1).flatMap((s, i) => {
-    const [was, f] = [states[i]?.fighters[id], s.fighters[id]];
-    if (!was || !f || was.status !== 'crouch' || f.status === 'crouch' || HURT.includes(f.status) || s.freeze > 0) return [];
-    return [{ name: `tick ${s.tick}, crouch ${was.statusTicks} to ${f.status}`, low: lowPart(f, ctx), crouchTicks: was.statusTicks }];
-  });
+function wayOut(before: GameState, s: GameState, id: number): WayOut[] {
+  const [was, f] = [before.fighters[id], s.fighters[id]];
+  if (!was || !f || was.status !== 'crouch' || f.status === 'crouch' || HURT.includes(f.status) || s.freeze > 0) return [];
+  return [{ name: `tick ${s.tick}, crouch ${was.statusTicks} to ${f.status}`, low: lowPart(f, ctx), crouchTicks: was.statusTicks }];
 }
-/** Plays the holds with one fighter, and gives the player of each tick. The dummy stands far away, or `near` metres in front. */
-function playPlan(id: string, holds: readonly Hold[], prepare: (s: GameState) => void = () => {}, rules = ctx): GameState[] {
-  let state = createGame({ seed: 1, playerFighter: id }, rules);
+/** The start of a game with one fighter. The dummy stands far away. `prepare` can change that. */
+function startPlan(id: string, prepare: (s: GameState) => void = () => {}, rules = ctx): GameState {
+  const state = createGame({ seed: 1, playerFighter: id }, rules);
   const dummy = state.fighters[DUMMY];
   if (dummy) dummy.pos.x = playerOf(state).pos.x + 60000;
   prepare(state);
-  return holds.flatMap(([ticks, x, z, ...buttons]) => range(1, ticks).map(() => {
-    const held: Command = { kind: 'input', fighter: PLAYER, x, z, buttons: buttons.reduce((mask, b) => mask | buttonBit(b), 0) };
-    return (state = step(state, [held], rules).state);
-  }));
+  return state;
 }
+/** Plays the holds from a state, and gives the state of each tick, one after the other. A long run does not keep them all. */
+function* playOn(state: GameState, holds: readonly Hold[], rules = ctx): Generator<GameState, void> {
+  for (const [ticks, x, z, ...buttons] of holds) {
+    const held: Command = { kind: 'input', fighter: PLAYER, x, z, buttons: buttons.reduce((mask, b) => mask | buttonBit(b), 0) };
+    for (let i = 0; i < ticks; i++) yield (state = step(state, [held], rules).state);
+  }
+}
+/** Plays the holds with one fighter, and gives the state of each tick. */
+const playPlan = (id: string, holds: readonly Hold[], prepare?: (s: GameState) => void, rules = ctx): GameState[] =>
+  [...playOn(startPlan(id, prepare, rules), holds, rules)];
 /** The most that a part of the body moves from one state to the next one. The place of the fighter does not count. */
 function moved(plan: Plan, a: FighterState, b: FighterState): number {
   const [p, q] = [plan.pointsOf(a), plan.pointsOf(b)];
@@ -678,12 +686,14 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
     let state = createGame(withOpponent({ seed: 1, playerFighter: plan.id, dummyFighter: 'dummy' }, ctx), ctx);
     const player = makeKeyPlayer(1);
     let held: InputState = { x: 0, z: 0, buttons: 0 };
-    const states = [state, ...range(1, 6000).map(() => {
+    const ways: WayOut[] = [];
+    for (let i = 0; i < 6000; i++) {
+      const before = state;
       const next = keyFrameCommands(player.next(state, ctx), held, state);
       held = next.held;
-      return (state = step(state, next.commands, ctx).state);
-    })];
-    const ways = waysOut(states, PLAYER);
+      state = step(state, next.commands, ctx).state;
+      ways.push(...wayOut(before, state, PLAYER));
+    }
     expect(ways.length).toBeGreaterThan(5);
     expect(ways.filter(({ low }) => low === 0)).toEqual([]);
   });
@@ -722,8 +732,11 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
   });
 
   it('shows no low start when a move ends and the stick left Down before that', () => {
+    // The runs are equal until the release, so each release goes on from one run that holds Down.
+    const down = playPlan(plan.id, [[20, 0, 0], [20, 0, 1], [30, 0, 1, 'lp']]);
     for (const release of range(1, 30)) {
-      const fs = playPlan(plan.id, [[20, 0, 0], [20, 0, 1], [release, 0, 1, 'lp'], [60, 0, 0]]).map(playerOf);
+      const same = down.slice(0, 40 + release);
+      const fs = [...same, ...playOn(same.at(-1) as GameState, [[60, 0, 0]])].map(playerOf);
       const ended = fs.findIndex((f, i) => i > 0 && f.status === 'neutral' && fs[i - 1]?.status === 'move');
       if (ended > 0) expect(lowPart(fs[ended] as FighterState, ctx), String(release)).toBe(0);
     }
@@ -738,18 +751,19 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
       const button = buttons[random(24)];
       return [1 + random(40),([0, 0, 1, -1] as const)[random(4)] ?? 0, ([1, 1, 0, 1, -1] as const)[random(5)] ?? 0, ...(button ? [button] : [])];
     });
-    const fs = playPlan(plan.id, holds, (s) => {
+    const from = startPlan(plan.id, (s) => {
       const dummy = s.fighters[DUMMY];
       if (dummy) dummy.pos.x = playerOf(s).pos.x + 9000;
       playerOf(s).inputMode = inputMode;
-    }).map(playerOf);
+    });
     let start = 0;
     let known = 0;
     /** The status of now came right after a crouch that started from the stand. */
     let direct = false;
     let crouchFrom = 0;
-    fs.slice(1).forEach((f, i) => {
-      const before = fs[i] as FighterState;
+    let before: FighterState | null = null;
+    let i = -1;
+    const check = (f: FighterState, before: FighterState): void => {
       if (f.status !== before.status || f.statusTicks < before.statusTicks) {
         const part = Math.min(1, before.statusTicks / LOW_TICKS);
         direct = before.status === 'crouch' && crouchFrom === 0;
@@ -759,12 +773,19 @@ describe.each(PLANS)('the crouch and the plane change of the fighter $id', (plan
       const ticks = f.statusTicks;
       const truth = f.status === 'crouch' ? Math.min(1, start + ticks / LOW_TICKS) : start * Math.max(0, 1 - ticks / LOW_TICKS);
       const shown = lowPart(f, ctx);
-      expect(shown, `tick ${i + 1}, ${before.status} to ${f.status}`).toBeLessThanOrEqual(truth + 1e-9);
+      const name = (): string => `tick ${i}, ${before.status} to ${f.status}: ${shown} and not ${truth}`;
+      expectOk(shown <= truth + 1e-9, name);
       if (ticks < LOW_TICKS && direct && f.status !== 'move' && !HURT.includes(f.status)) {
         known += 1;
-        expect(shown, `tick ${i + 1}, ${before.status} to ${f.status}`).toBeCloseTo(truth, 9);
+        expectOk(Math.abs(shown - truth) < 5e-10, name);
       }
-    });
+    };
+    for (const s of playOn(from, holds)) {
+      const f = playerOf(s);
+      i += 1;
+      if (before) check(f, before);
+      before = f;
+    }
     expect(known).toBeGreaterThan(40);
   });
 
@@ -849,7 +870,10 @@ describe('two fighters that attack with seeded random keys', () => {
   let state = createGame({ seed: 1, playerFighter: 'fox', dummyFighter: 'quad', dummyControl: 'player' }, ctx);
   const until = [0, 0];
   const held: Command[] = [];
-  const states = [state, ...range(0, 7999).map((tick) => {
+  const ways: WayOut[] = [];
+  /** Each fighter on the first tick of a hit that found it in the crouch. */
+  const hits: FighterState[] = [];
+  for (let tick = 0; tick < 8000; tick++) {
     for (const id of [PLAYER, DUMMY]) {
       if (tick < (until[id] ?? 0)) continue;
       until[id] = tick + 1 + random(14);
@@ -859,11 +883,13 @@ describe('two fighters that attack with seeded random keys', () => {
         buttons: button < 10 ? 1 << button : 0,
       };
     }
-    return (state = step(state, held, ctx).state);
-  })];
+    const before = state;
+    state = step(state, held, ctx).state;
+    ways.push(...[PLAYER, DUMMY].flatMap((id) => wayOut(before, state, id)));
+    hits.push(...state.fighters.filter((f) => HURT.includes(f.status) && before.fighters[f.id]?.status === 'crouch'));
+  }
 
   it('lose no way out of the crouch, and each one starts at least as low as the crouch was long', () => {
-    const ways = [PLAYER, DUMMY].flatMap((id) => waysOut(states, id));
     expect(ways.length).toBeGreaterThan(80);
     expect(ways.filter(({ low }) => low === 0)).toEqual([]);
     // The shortest startup of a move has less time for the way up, so its first tick is a little higher.
@@ -873,7 +899,6 @@ describe('two fighters that attack with seeded random keys', () => {
   });
 
   it('show each hit on a crouching fighter at once', () => {
-    const hits = states.slice(1).flatMap((s, i) => s.fighters.filter((f) => HURT.includes(f.status) && states[i]?.fighters[f.id]?.status === 'crouch'));
     expect(hits.length).toBeGreaterThan(0);
     for (const f of hits) expect(lowPart(f, ctx), f.status).toBe(0);
   });

@@ -18,6 +18,7 @@ import { COLOR_SETS } from '../src/shell/rig/palette.ts';
 import { toHsv } from '../src/shell/rig/tones.ts';
 import { soundCues } from '../src/shell/sound-cues.ts';
 import { loadContext } from './helpers/context.ts';
+import { expectOk } from './helpers/same.ts';
 
 const ctx = loadContext();
 const M = 1 / 10000;
@@ -479,22 +480,23 @@ const botRun = runScenario(scenario, 1, { ctx });
 const inputs = new Map<number, typeof botRun.inputs[number]['command'][]>();
 for (const { tick, command } of botRun.inputs) inputs.set(tick, [...(inputs.get(tick) ?? []), command]);
 
-function play(percent: number): Shown[] {
+/** One replay of the script, with a camera for each size of the shake. The cameras only read the states, so they share one game. */
+function play(percents: readonly number[]): Shown[][] {
   let state = createGame({ seed: 1 }, ctx);
-  const feel = createFeel(ctx, state, percent);
-  const shown: Shown[] = [{ state, events: [], camera: feel.camera() }];
+  const feels = percents.map((percent) => createFeel(ctx, state, percent));
+  const shown = feels.map((feel): Shown[] => [{ state, events: [], camera: feel.camera() }]);
   for (let i = 0; i < scenario.ticks; i++) {
-    const result = step(state, inputs.get(state.tick) ?? [], ctx);
-    state = result.state;
-    feel.note(result.events, state);
-    shown.push({ state, events: result.events, camera: feel.camera() });
+    const { state: next, events } = step(state, inputs.get(state.tick) ?? [], ctx);
+    state = next;
+    feels.forEach((feel, k) => {
+      feel.note(events, next);
+      shown[k]!.push({ state: next, events, camera: feel.camera() });
+    });
   }
   return shown;
 }
 
-const normal = play(100);
-const strong = play(200);
-const calm = play(0);
+const [normal, strong, calm] = play([100, 200, 0]) as [Shown[], Shown[], Shown[]];
 
 const isReset = (s: Shown): boolean => s.events.some((e) => e.name === 'training_reset' && e.detail.cause === 'command');
 const isBlow = (s: Shown): boolean => s.events.some((e) => e.name === 'hit' || e.name === 'guarded');
@@ -567,7 +569,8 @@ describe('the camera', () => {
     let quiet = 0;
     normal.forEach((s, i) => {
       quiet = isBlow(s) ? 0 : quiet + 1;
-      if (quiet >= MAX_SHAKE_TICKS && !isReset(s)) expect(s.camera.look.x).toBeCloseTo(calm[i]?.camera.look.x ?? 0, 9);
+      const off = s.camera.look.x - (calm[i]?.camera.look.x ?? 0);
+      if (quiet >= MAX_SHAKE_TICKS && !isReset(s)) expectOk(Math.abs(off) < 5e-10, () => `tick ${s.state.tick}: the camera is ${off} m off`);
     });
   });
 
@@ -842,7 +845,7 @@ describe('the tones of the pattern', () => {
   it('shows all four tones, and changes on each second tick only', () => {
     for (const kind of KINDS) {
       expect(new Set(POINTS.map((p) => hyperTone(kind, p, 20, CENTER, 1))), kind).toEqual(new Set([0, 1, 2, 3]));
-      for (const p of POINTS) for (const tick of [0, 6, 94, 1200]) expect(hyperTone(kind, p, tick + 1, CENTER, 1)).toBe(hyperTone(kind, p, tick, CENTER, 1));
+      for (const p of POINTS) for (const tick of [0, 6, 94, 1200]) expectOk(hyperTone(kind, p, tick + 1, CENTER, 1) === hyperTone(kind, p, tick, CENTER, 1), () => `${kind} ${p.x} ${p.y}: tick ${tick + 1}`);
     }
   });
 

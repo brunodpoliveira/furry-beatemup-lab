@@ -10,7 +10,7 @@ import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
 import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
 import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
 import { LAYOUTS, type KeyLayout } from '../src/shell/input.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
 const { core } = ctx;

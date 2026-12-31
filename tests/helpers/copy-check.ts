@@ -36,17 +36,21 @@ export function copyFault(source: unknown, copy: unknown, path = '$'): string {
 export function isDeepCopy(source: unknown, copy: unknown): boolean {
   if (source === null || typeof source !== 'object') return Object.is(source, copy);
   if (copy === null || typeof copy !== 'object' || source === copy) return false;
-  if (Array.isArray(source) || Array.isArray(copy)) {
-    if (!Array.isArray(source) || !Array.isArray(copy) || source.length !== copy.length) return false;
-    for (let i = 0; i < source.length; i++) if (!isDeepCopy(source[i], copy[i])) return false;
-    return true;
+  if (Array.isArray(source) && Array.isArray(copy)) return areCopies(source, copy);
+  if (Array.isArray(source) || Array.isArray(copy)) return false;
+  // A copy of the state has its fields in the same order, so two lists of values are enough. In another order, the slow check decides.
+  const [keys, own] = [Object.keys(source), Object.keys(copy)];
+  if (keys.length !== own.length) return false;
+  for (let i = 0; i < keys.length; i++) if (keys[i] !== own[i]) return copyFault(source, copy) === '';
+  return areCopies(Object.values(source), Object.values(copy));
+}
+
+function areCopies(sources: readonly unknown[], copies: readonly unknown[]): boolean {
+  if (sources.length !== copies.length) return false;
+  for (let i = 0; i < sources.length; i++) {
+    const [from, to] = [sources[i], copies[i]];
+    // Most values are plain, and they need no further call.
+    if (typeof from === 'object' && from !== null ? !isDeepCopy(from, to) : !Object.is(from, to)) return false;
   }
-  const a = source as Record<string, unknown>;
-  const b = copy as Record<string, unknown>;
-  let fields = 0;
-  for (const key in a) {
-    fields += 1;
-    if (!Object.hasOwn(b, key) || !isDeepCopy(a[key], b[key])) return false;
-  }
-  return Object.keys(b).length === fields;
+  return true;
 }
