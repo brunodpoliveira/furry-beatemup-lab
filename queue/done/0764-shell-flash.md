@@ -74,5 +74,14 @@ The acceptance items, from the design text:
 - The flash is the range of the shot for the eye of the player. In your picture, the flash must end where the hit box ends (`boxes=1` shows the box). Look at the picture and say what it shows.
 - The look pack (tasks `0810` to `0824`) is in `main`, and it changed the effects. `src/shell/look/fx-shapes.ts` holds the drawing of each effect as pure flat parts at an age: opaque tones with a white core. `src/shell/effects.ts` holds only the records and the painter. Draw a new effect in `fx-shapes.ts` in that style. The test of `tests/shell-effects.test.ts` covers each kind of effect.
 - The task `0739-shell-hyper-flash` puts each hyper of the content in one flash test with the real camera (rule L17, limit 2.8 percent of the picture). A muzzle flash is a bright shape that comes many times in one combo, so measure the longest combo of the hare with the same helper `tests/helpers/flash-limit.ts`. Large and few flashes are better than many fast ones. Write the numbers in the report.
+- Lead note after `0760-core-shot` (2026-12-31): `shot_fired` has the box from the place of the fighter in the move tick. The push of two bodies comes after it on the same tick. So the box can differ a little from the hit box when two bodies touch. `docs/CONTRACT.md` says this. Draw the flash from the box of the event, and do not calculate a second box.
+- The hypers `powder-reel`, `brass-hail` and `full-broadside` use the default sounds after `0762`. Give each one its row in `src/shell/sound-cues.ts`, as the hypers of the other styles have it.
 
 ## Open questions
+
+## Runner report (2026-12-31T14:35:45.013Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-113313-verify-385446 (151.5 s, 389.9 CPU s))
+- Run folder: runs/task-0764-shell-flash/20261231-110846
+- Time: 27.0 min. Tokens: 7.86 M.
