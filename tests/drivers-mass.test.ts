@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { FighterDef, FighterMass, Move } from '../src/content/schema.ts';
 import { createGame, DUMMY, makeContext, PLAYER, step, type GameEvent, type StepContext } from '../src/core/index.ts';
 import {
-  checkRange, checkTrainingKeys, findScenario, kindsOf, makeTrainingDriver, makeTrainingKeysDriver, runScenario, type Driver,
+  checkRange, checkSignatures, checkTrainingKeys, findScenario, kindsOf, makeTrainingDriver, makeTrainingKeysDriver, runScenario, signatureData, type Driver,
 } from '../src/drivers/index.ts';
 import { reachesFromStart } from '../src/drivers/holds.ts';
+import { checkGrowth } from '../src/drivers/keys.ts';
 import { hitSpans } from '../src/drivers/reach.ts';
 import { goesOver } from '../src/drivers/roster.ts';
-import { startMoves } from '../src/drivers/scenarios.ts';
 import { hasMassFor } from '../src/drivers/training.ts';
 import { testFighter, testHit, testMass, testMove } from './helpers/bundle.ts';
 import { loadContext } from './helpers/context.ts';
@@ -17,7 +17,7 @@ import { loadContext } from './helpers/context.ts';
 const { content, movesByStyle } = loadContext();
 const POINTS = 2;
 /** The ticks of the whole script of the slime with the moves that need mass. */
-const SLIME_TICKS = 170 * 60;
+const SLIME_TICKS = 185 * 60;
 /** Step 2 has a smaller body here, so a plan with the boxes of step 1 is too far away. */
 const SMALL = testMass({ steps: [{ from: 0, scalePermille: 1000, speedPermille: 1000 }, { from: 2, scalePermille: 700, speedPermille: 1200 }] });
 
@@ -100,17 +100,17 @@ describe('the plan of a driver at step 2', () => {
   // The slime has a grab with a run. At a large step, only a place behind the start point shows the run.
   it.each([2, 4])('does the whole script with real inputs for a slime with %i points', (points) => {
     const { styleId } = defOf('slime');
-    // The bot plays only the moves that start with these points. With 4 points, it plays each move of the style.
     const mass = testMass({ start: points });
-    const all = movesByStyle.get(styleId)!;
-    const moves = startMoves(all, mass);
-    const closed = all.filter((m) => !moves.includes(m));
+    const moves = movesByStyle.get(styleId)!;
+    // With 2 points, the bot eats for the moves of step 3. With 4 points, each move starts with no meal.
+    const closed = moves.filter((m) => !hasMassFor(m, mass, points));
     expect(closed.map((m) => m.mass?.minStep)).toEqual(points === 4 ? [] : [3, 3, 3]);
     const ctx = makeContext({ ...content, fighters: content.fighters.map((f) => (f.id === 'slime' ? { ...f, mass } : f)) });
-    // The dummy takes no inputs here. At step 3, the armor part of the key driver walks to a place that the large body does not reach.
-    const scenario = { ...findScenario('training-keys-slime'), opponent: false };
-    const result = runScenario({ ...scenario, ticks: SLIME_TICKS }, 1, { ctx });
+    // The opponent takes inputs, so the armor part plays too. `checkStuck` finds a walk that the two bodies stop.
+    const result = runScenario({ ...findScenario('training-keys-slime'), ticks: SLIME_TICKS }, 1, { ctx });
     expect(checkTrainingKeys(result, moves)).toEqual([]);
+    expect(checkSignatures(result, signatureData(result, ctx))).toEqual([]);
+    expect(checkGrowth(result.events, moves, mass)).toEqual([]);
   });
 });
 
@@ -130,7 +130,13 @@ describe('the mass at the moment of the pick', () => {
 
   /** The ids that need mass and that the player starts, when each reset is followed by the next number of points of this list. */
   function closedStarts(make: (seed: number) => Driver, start: number, after: number): Set<unknown> {
-    const ctx = makeContext({ ...content, fighters: content.fighters.map((f) => (f.id === 'slime' ? { ...f, mass: { ...f.mass!, start } } : f)) });
+    // No grab feeds here. If one did, the key driver would eat and open the moves by itself.
+    const moves = content.moves.map((m) => {
+      if (!m.grab) return m;
+      const { feed: _, ...grab } = m.grab;
+      return { ...m, grab };
+    });
+    const ctx = makeContext({ ...content, moves, fighters: content.fighters.map((f) => (f.id === 'slime' ? { ...f, mass: { ...f.mass!, start } } : f)) });
     const { styleId } = defOf('slime');
     const closed = new Set(movesByStyle.get(styleId)!.filter((m) => m.mass).map((m) => m.id));
     const result = runScenario({ ...findScenario('training-keys-slime'), opponent: false, ticks: SLIME_TICKS, makeDriver: (seed) => withPoints(make(seed), after) }, 1, { ctx });

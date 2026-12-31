@@ -4,18 +4,18 @@ import fightersJson from '../../content/fighters.json';
 import movesJson from '../../content/moves.json';
 import rulesJson from '../../content/rules.json';
 import stylesJson from '../../content/styles.json';
-import { CONTENT_FILES, type ContentBundle, type FighterMass, type Move } from '../content/schema.ts';
+import { CONTENT_FILES, type ContentBundle, type Move } from '../content/schema.ts';
 import { makeContext, PLAYER, TICK_HZ, type StepContext } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import { checkEasy, makeEasyDriver } from './easy.ts';
-import { checkRange, GROUND_COMBO, hitOf, need, type CannotDo, type StartData } from './holds.ts';
+import { checkRange, GROUND_COMBO, type CannotDo, type StartData } from './holds.ts';
 import type { FighterChoice, SimResult } from './sim.ts';
 import { idleDriver } from './idle.ts';
-import { checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
+import { checkGrowth, checkTrainingKeys, makeTrainingKeysDriver } from './keys.ts';
 import { checkRoster, makeRosterDriver, type RosterContent } from './roster.ts';
 import { checkSignatures, signatureData } from './signature.ts';
 import { checkSpecies, makeSpeciesDriver, type SpeciesPair } from './species.ts';
-import { checkComboParts, checkTraining, hasMassFor, makeTrainingDriver } from './training.ts';
+import { checkComboParts, checkTraining, makeTrainingDriver } from './training.ts';
 
 export interface Scenario {
   readonly name: string;
@@ -65,28 +65,14 @@ function trainingKeysOf(fighter: string, ticks: number, cannot: readonly CannotD
     opponent: true,
     cannot,
     check: (result) => {
-      const all = playerMoves(result);
-      const moves = startMoves(all, ownContext().fighterById.get(fighter)?.mass);
-      const gated = all.filter((m) => !moves.includes(m));
-      const rest = cannot.filter((c) => !gated.some((m) => hitOf(m) === c.what));
+      const moves = playerMoves(result);
       return [
-        ...checkTrainingKeys(result, moves, rest), ...checkRange(result, moves, startData(result), rest),
-        ...checkComboParts(result, moves, rest), ...checkSignatures(result, { ...signatureData(result, ownContext()), moves }),
-        ...gated.flatMap((m) => need(hitOf(m), didStart(result, m), `${m.id} did not start, and the list of the scenario has no entry for it`, cannot)),
+        ...checkTrainingKeys(result, moves, cannot), ...checkRange(result, moves, startData(result), cannot),
+        ...checkComboParts(result, moves, cannot), ...checkSignatures(result, signatureData(result, ownContext())),
+        ...checkGrowth(result.events, moves, ownContext().fighterById.get(fighter)?.mass),
       ];
     },
   };
-}
-
-const didStart = (result: SimResult, m: Move): boolean =>
-  result.events.some((e) => e.name === 'move_started' && e.detail.fighter === PLAYER && e.detail.moveId === m.id);
-
-/**
- * The moves that a fighter can start with its start points. The training script resets the fighters before each part, and each reset
- * gives these points.
- */
-export function startMoves(moves: readonly Move[], mass: FighterMass | undefined): readonly Move[] {
-  return moves.filter((m) => hasMassFor(m, mass, mass?.start ?? 0));
 }
 
 let context: StepContext | null = null;
@@ -108,9 +94,6 @@ function rosterContent(): RosterContent & ContentBundle {
 
 /** The partners of the scenario `species`. The run starts with them, and its driver reads them from the first state. */
 const SPECIES_PARTNERS: SpeciesPair = { player: 'fox', dummy: 'dummy' };
-
-const SPIT_CAUSE = 'it needs step 2 (2 points) and costs 1 point, and the reset before each part of the script gives 0 points';
-const BOIL_CAUSE = 'it needs step 3 (4 points), and the reset before each part of the script gives 0 points';
 
 export const SCENARIOS: readonly Scenario[] = [
   {
@@ -137,13 +120,10 @@ export const SCENARIOS: readonly Scenario[] = [
     makeDriver: makeTrainingKeysDriver,
     check: (result) => checkTrainingKeys(result, playerMoves(result)),
   },
-  // The scripts take about 7300, 7900 and 6100 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
+  // The scripts take about 7300, 9700 and 6100 ticks. A run needs 300 quiet ticks after its script (`checkStuck`).
   trainingKeysOf('quad', 130 * TICK_HZ),
-  // Each reset gives the slime 0 points, and the bot does not eat before a part. So it does not show the moves that need mass.
-  trainingKeysOf('slime', 140 * TICK_HZ, [
-    { what: 'hit:curd-spit-l', cause: SPIT_CAUSE }, { what: 'hit:curd-spit-m', cause: SPIT_CAUSE }, { what: 'hit:curd-spit-h', cause: SPIT_CAUSE },
-    { what: 'hit:rolling-boil-l', cause: BOIL_CAUSE }, { what: 'hit:rolling-boil-m', cause: BOIL_CAUSE }, { what: 'hit:rolling-boil-h', cause: BOIL_CAUSE },
-  ]),
+  // The last 1800 ticks of this script are the growth: the slime eats to its top step, and it plays the moves that need mass.
+  trainingKeysOf('slime', 175 * TICK_HZ),
   trainingKeysOf('tentacle', 110 * TICK_HZ),
   // The scripts of these five take 6500 to 10,000 ticks. An entry in `cannot` asks for the two shorter forms of the combo in its place.
   // The dragon and the wolf have no special for `linkSpecials`. Their short form has three normals and a special, so it is a full ground combo.

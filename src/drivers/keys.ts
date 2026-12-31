@@ -7,7 +7,7 @@
 // When the dummy takes inputs (`withOpponent`), the script gives them too: a hit or a shot that the player answers.
 // In a fight of the cabinet, the training keys do nothing. There the player reads its meter, and it uses a hyper by its kind.
 
-import type { Box, Button, Motion, Move } from '../content/schema.ts';
+import type { Box, Button, FighterMass, Motion, Move } from '../content/schema.ts';
 import {
   bodyScale, BUTTON_ORDER, createRng, DUMMY, isFree, massScale, massSpeed, movementOf, mulPermille, nextInt, planeOf, PLAYER,
   type Command, type DummyHeight, type DummyMode, type DummyPlane, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
@@ -265,7 +265,9 @@ class TrainingFingers implements KeyPlayer {
       ...hyperHeads(this.moves()).slice(0, 1).map((m) => this.ifStarts(m, () => this.meterShortPart(m))),
       ...this.signatureParts(),
     ];
-    for (const part of [...(this.combosFirst ? this.shuffle(combos) : []), ...this.shuffle(parts)]) {
+    // The growth is always the last part, so it does not change the parts before it.
+    const growth = this.when(() => this.closedMoves().length > 0 && this.meals().length > 0, () => this.growthPart());
+    for (const part of [...(this.combosFirst ? this.shuffle(combos) : []), ...this.shuffle(parts), ...growth]) {
       yield* this.tapTraining('KeyR');
       yield* this.turnToDummy();
       yield* this.fightHyper();
@@ -304,6 +306,51 @@ class TrainingFingers implements KeyPlayer {
       return form ? part(form) : this.rest(0);
     };
     return find() ? [play] : [];
+  }
+
+  /** The moves that need more mass than the player has now, and that its mass data permits. */
+  private closedMoves(): Move[] {
+    return withoutParts(this.styleMoves(this.player)).filter((m) => !this.canStart(this.player, m) && this.pointsFor(m) !== undefined);
+  }
+
+  /** The grabs that give mass, that need no meter, and that the player can start now. */
+  private meals(): Move[] {
+    return this.moves().filter((m) => m.grab?.feed && m.meterCost === 0);
+  }
+
+  /** The least points of mass with which the player can start the move. */
+  private pointsFor(m: Move): number | undefined {
+    const mass = this.ctx.fighterById.get(this.player.fighterId)?.mass;
+    return Array.from({ length: (mass?.max ?? 0) + 1 }, (_, points) => points).find((points) => hasMassFor(m, mass, points));
+  }
+
+  /**
+   * The player eats until it can start the moves that were closed, and it plays each one. The moves that need the most mass come first,
+   * so a move that costs mass does not close them again. The first meal is from the other side, so each move after it faces left.
+   */
+  private *growthPart(): Script {
+    const closed = this.shuffle(this.closedMoves()).sort((a, b) => (this.pointsFor(b) ?? 0) - (this.pointsFor(a) ?? 0));
+    const armored = this.hasOpponent ? armoredMoves(closed) : [];
+    const shield = armored.length > 0 ? this.pick(armored) : null;
+    yield* this.leftPart(this.pick(this.meals()));
+    yield* this.settle();
+    for (const m of closed) {
+      yield* this.eatFor(m);
+      if (!this.canStart(this.player, m) || !(yield* this.payFor(m))) continue;
+      yield* this.approach(m);
+      yield* this.settle();
+      if (m !== shield) continue;
+      yield* this.armorPart(m);
+      yield* this.settle();
+    }
+  }
+
+  /** Meals until the player has the mass for the move. An opponent can stop a meal, so the tries have a limit. */
+  private *eatFor(m: Move): Script {
+    for (let tries = 2 * (this.pointsFor(m) ?? 0); tries > 0 && !this.canStart(this.player, m); tries--) {
+      yield* this.approach(this.pick(this.meals()));
+      yield* this.settle();
+    }
   }
 
   /** The parts for the things that make a style special (`signature.ts`). Each one is there when the data permits it. */
@@ -720,7 +767,10 @@ class TrainingFingers implements KeyPlayer {
     const blow = this.pick(hits);
     const box = must(blow.hits[0], 'a hit of the opponent').box;
     yield* this.setMeter('normal');
-    yield* this.walkTo(Math.min(this.startDistance(m), this.edgeOf(box, this.dummy) - REACH_MARGIN));
+    yield* this.turnOpponent();
+    // The push boxes of two wide bodies stop the walk before the player is well inside the reach of a short hit.
+    const near = contactOf(this.state, this.ctx).x + 300;
+    yield* this.walkTo(Math.max(near, Math.min(this.startDistance(m), this.edgeOf(box, this.dummy) - REACH_MARGIN)));
     const start = this.state.tick + LEAD_TICKS;
     this.opponentDoes(blow, start + m.armor.fromFrame - 1 + ARMOR_DEPTH - blow.startup);
     yield* this.input(m, start, EXACT);
@@ -790,6 +840,14 @@ class TrainingFingers implements KeyPlayer {
     yield* this.rest(this.int(...QUICK_TAP));
     yield* this.hold(forward, 0, [], this.int(MIN_HOLD_TICKS, Math.max(MIN_HOLD_TICKS, (airDash?.ticks ?? 0) >> 1)));
     yield* this.press({ x: forward, z: 0 }, [], m.input.buttons, QUICK_TAP);
+  }
+
+  /** One tap of the opponent to the player when it faces away. The player can be on its other side after a pass. */
+  private *turnOpponent(): Script {
+    const side = Math.sign(this.player.pos.x - this.dummy.pos.x) as Sign;
+    if (side === 0 || side === this.dummy.facing) return;
+    for (let t = 0; t < MIN_HOLD_TICKS; t++) this.opponentPlan.set(this.state.tick + t, { x: side, z: 0, buttons: 0 });
+    yield* this.rest(MIN_HOLD_TICKS + 1);
   }
 
   /** The opponent does this move: its buttons go down at the tick `at`, and its motion comes before them. */
@@ -1525,6 +1583,25 @@ function checkFrameData(events: readonly GameEvent[], moves: readonly Move[]): s
     }
   }
   return failures;
+}
+
+/**
+ * A player that can grow eats to each step above its start. Each move that a step opens for no points hits before a cost takes the
+ * player under that step for the first time. A fighter with no mass data owes nothing.
+ */
+export function checkGrowth(events: readonly GameEvent[], moves: readonly Move[], mass: FighterMass | undefined): string[] {
+  return (mass?.steps ?? []).flatMap(({ from }, i) => {
+    const number = i + 1;
+    if (from <= (mass?.start ?? 0)) return [];
+    const crosses = (e: GameEvent, cause: string, up: boolean): boolean => e.name === 'mass_changed' && e.detail.fighter === PLAYER && e.detail.cause === cause
+      && Number(up ? e.detail.stepFrom : e.detail.stepTo) < number && Number(up ? e.detail.stepTo : e.detail.stepFrom) >= number;
+    const failures = events.some((e) => crosses(e, 'feed', true)) ? [] : [`no meal took the player to step ${number}`];
+    const drop = events.findIndex((e) => crosses(e, 'cost', false));
+    const before = drop < 0 ? events : events.slice(0, drop);
+    const late = moves.filter((m) => m.mass?.minStep === number && !m.mass.cost
+      && !before.some((e) => e.name === 'hit' && e.detail.attacker === PLAYER && e.detail.moveId === m.id));
+    return [...failures, ...late.map((m) => `${m.id} did not hit before a cost took the player under step ${number}`)];
+  });
 }
 
 /** No status and no wait of the script is too long, and the script ends before the run. */
