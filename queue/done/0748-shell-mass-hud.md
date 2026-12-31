@@ -71,5 +71,14 @@ The acceptance items, from the design text:
 - The design text gives the keys `7` and `8` to the mass. Another design uses those two keys for the input mode and the speed. Use `Minus` and `Equal` in their place: `Minus` takes one point, and `Equal` adds one. The key line shows them as `-` and `=`.
 - Bruno must see the growth. Take the three pictures of the last acceptance item, look at each one, and say in the report how large the figure is against the dummy.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- `docs/CONTRACT.md` has open points of the older mass tasks. Write them in this task. In section 3, "The mass", replace the text that no fighter of the content has mass data with "the three slimes have mass data". In section 7, add the growth cue, the effects `grown` and `shed`, and the sounds `grow` and `shrink`, with "Proposal, not confirmed by Bruno".
+- The keys of the mass are `Minus` and `Equal` in your `main`, not `7` and `8`. The key line has them since `0744-driver-mass-reach`.
 
 ## Open questions
+
+## Runner report (2026-12-31T04:46:39.880Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-014152-verify-229188 (286.8 s, 435.7 CPU s))
+- Run folder: runs/task-0748-shell-mass-hud/20261231-012003
+- Time: 26.6 min. Tokens: 4.70 M.
