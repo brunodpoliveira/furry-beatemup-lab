@@ -3,6 +3,7 @@
 
 import type { MoveGroup } from '../content/schema.ts';
 import { PLAYER, type GameState, type StepContext } from '../core/index.ts';
+import { FRAME_PANEL } from './hud.ts';
 import { inputText, moveList, type ButtonNames, type MoveKind, type MoveRow } from './move-list.ts';
 
 // --- the model (pure) -------------------------------------------------------------------------------------------
@@ -55,7 +56,30 @@ export interface PanelModel {
   readonly normals: readonly PanelSection[];
   /** What the signs of the inputs mean. It has only the signs of this list. */
   readonly notes: readonly string[];
+  /** True: the list is too long for a line for each title. Then the titles are in a column of their own, at the left of the moves. */
+  readonly tight: boolean;
 }
+
+// Proposal, not confirmed by Bruno: the place of the panel, and the tight list.
+/** The place of the panel in px: its top under the other panels of the column, its two border spaces, and the height of one line. */
+const PLACE = { top: 281, border: 16, line: 13 } as const;
+/** The height of the picture that the displays must fit, in px. */
+const PICTURE_HEIGHT = 720;
+/** The top of the panel of the frame data in that picture. */
+export const FRAME_TOP = PICTURE_HEIGHT - FRAME_PANEL.bottom - FRAME_PANEL.height;
+
+type Lines = Pick<PanelModel, 'easy' | 'moves' | 'normals' | 'notes' | 'tight'>;
+
+/** The number of lines of the longer one of the two lists. */
+function panelLines({ easy, moves, normals, notes, tight }: Lines): number {
+  const rows = (sections: readonly PanelSection[]): number => sections.reduce((sum, s) => sum + s.rows.length, 0);
+  // In the tight list, only the names of the two input columns have a line.
+  const titles = tight ? (easy ? 1 : 0) : moves.length;
+  return Math.max(1 + titles + rows(moves) + notes.length, normals.length + rows(normals));
+}
+
+/** The bottom of the panel in px, in a picture of 1280 x 720. */
+export const panelBottom = (model: Lines): number => PLACE.top + PLACE.border + PLACE.line * panelLines(model);
 
 /** One section for each group. The moves in the air have their own section. */
 function sectionsOf(rows: readonly MoveRow[], easy: boolean, facing: 1 | -1, names: ButtonNames): PanelSection[] {
@@ -100,13 +124,18 @@ export function panelModel(view: PanelView, state: GameState, ctx: StepContext, 
   const rows = moveList(fighter.styleId, ctx);
   const moves = rows.filter((r) => r.group !== 'normal');
   const normals = view === 'all' ? rows.filter((r) => r.group === 'normal') : [];
-  return {
-    title: `MOVES OF ${fighter.name.toUpperCase()}`,
-    hint: view === 'moves' ? '9 normals' : '9 hide',
+  const lists = {
     easy,
     moves: sectionsOf(moves, easy, player.facing, names),
     normals: sectionsOf(normals, easy, player.facing, names),
     notes: notesOf(moves, player.facing, names),
+  };
+  return {
+    title: `MOVES OF ${fighter.name.toUpperCase()}`,
+    hint: view === 'moves' ? '9 normals' : '9 hide',
+    ...lists,
+    // The mode and the view do not change the form of the list of a style. So a press of a key does not move the rows from side to side.
+    tight: panelBottom({ ...lists, normals: [], tight: false }) > FRAME_TOP,
   };
 }
 
@@ -121,9 +150,10 @@ export interface MovePanel {
 // The panel is wider than its column, so it grows to the left. The normals are on the left of the moves, because the
 // space under the moves belongs to the frame data.
 const CSS = `
-#hud .moves { align-self: flex-end; display: flex; gap: 18px; font-size: 11px; line-height: 13px; }
+#hud .moves { align-self: flex-end; display: flex; gap: 18px; font-size: 11px; line-height: ${PLACE.line}px; }
 #hud .moves .list { display: grid; grid-template-columns: repeat(4, auto); column-gap: 10px; align-content: start; }
-#hud .moves .list.easy { grid-template-columns: repeat(5, auto); }
+#hud .moves .list.easy, #hud .moves .list.tight { grid-template-columns: repeat(5, auto); }
+#hud .moves .list.easy.tight { grid-template-columns: repeat(6, auto); }
 #hud .moves .wide { grid-column: 1 / -1; }
 #hud .moves .head { display: flex; justify-content: space-between; color: #e8eaf0; }
 #hud .moves .group, #hud .moves .note { color: #9aa2b4; }
@@ -139,13 +169,14 @@ function add(parent: HTMLElement, className: string, text = '', tag = 'div'): HT
   return el;
 }
 
-/** `easy`: the list has the column of the easy inputs. */
-function addSections(list: HTMLElement, sections: readonly PanelSection[], easy: boolean): void {
+/** `easy`: the list has the column of the easy inputs. `tight`: the title of a section is at the left of its first row. */
+function addSections(list: HTMLElement, sections: readonly PanelSection[], easy: boolean, tight: boolean): void {
   sections.forEach(({ title, rows }, i) => {
     // The names of the two input columns are on the line of the first title, because a long list has no space for one more line.
-    if (easy && i === 0) for (const word of [title, 'EASY', 'MANUAL', '', '']) add(list, 'group', word);
-    else add(list, 'wide group', title);
-    for (const row of rows) {
+    if (easy && i === 0) for (const word of [...(tight ? ['', ''] : [title]), 'EASY', 'MANUAL', '', '']) add(list, 'group', word);
+    else if (!tight) add(list, 'wide group', title);
+    for (const [place, row] of rows.entries()) {
+      if (tight) add(list, 'group', place === 0 ? title : '');
       add(list, '', row.name);
       if (easy) add(list, 'chord', row.easy);
       add(list, 'input', row.input);
@@ -176,12 +207,12 @@ export function createMovePanel(root: HTMLElement, ctx: StepContext): MovePanel 
       box.replaceChildren();
       box.style.display = model ? '' : 'none';
       if (!model) return;
-      if (model.normals.length > 0) addSections(add(box, 'list'), model.normals, false);
-      const list = add(box, model.easy ? 'list easy' : 'list');
+      if (model.normals.length > 0) addSections(add(box, 'list'), model.normals, false, false);
+      const list = add(box, `list${model.easy ? ' easy' : ''}${model.tight ? ' tight' : ''}`);
       const head = add(list, 'wide head');
       add(head, '', model.title, 'span');
       add(head, '', model.hint, 'span');
-      addSections(list, model.moves, model.easy);
+      addSections(list, model.moves, model.easy, model.tight);
       for (const note of model.notes) add(list, 'wide note', note);
     },
   };

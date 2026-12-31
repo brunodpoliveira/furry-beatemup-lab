@@ -100,6 +100,23 @@ export interface MassNow {
   readonly change: 'up' | 'down' | null;
 }
 
+/** free: this flow can still start the form. used: this flow had it. on: the fighter is in it now. */
+export type FormState = 'free' | 'used' | 'on';
+
+/** The forms of a style. Proposal, not confirmed by Bruno. */
+export interface FormsNow {
+  /** One mark for each form, in the order of the style. */
+  readonly marks: readonly { readonly name: string; readonly state: FormState }[];
+  /** The form that is on, with the ticks left and the part of its time that is left, from 0 to 1. Null: no form is on. */
+  readonly now: {
+    readonly name: string;
+    readonly ticksLeft: number;
+    readonly part: number;
+    /** The follow moves of the form, in the order of the style. */
+    readonly moves: readonly { readonly buttons: string; readonly name: string }[];
+  } | null;
+}
+
 export interface HudModel {
   readonly player: {
     /** The name of the fighter. */
@@ -120,6 +137,8 @@ export interface HudModel {
     readonly meterNeeds: string | null;
     /** Null: the fighter has no mass data. */
     readonly mass: MassNow | null;
+    /** Null: the style of the fighter has no forms. */
+    readonly forms: FormsNow | null;
   };
   readonly dummy: {
     readonly name: string;
@@ -375,6 +394,28 @@ export function massPips({ points, max, from }: Pick<MassNow, 'points' | 'max' |
   return Array.from({ length: max }, (_, i) => ({ full: i < points, starts: from.includes(i + 1) }));
 }
 
+/** The marks of the forms, and the form that is on. The core keeps the used forms until the next flow starts, so the marks stay too. */
+export function formsNow(f: FighterState, ctx: StepContext): FormsNow | null {
+  const styleId = ctx.fighterById.get(f.fighterId)?.styleId ?? '';
+  const style = ctx.styleById.get(styleId);
+  const forms = style?.forms ?? [];
+  if (!style || forms.length === 0) return null;
+  const on = forms[f.form];
+  return {
+    marks: forms.map(({ name }, i) => ({ name, state: i === f.form ? 'on' : (f.formsUsed & (1 << i)) !== 0 ? 'used' : 'free' })),
+    now: on ? {
+      name: on.name, ticksLeft: f.formTicks, part: Math.min(f.formTicks / on.ticks, 1),
+      moves: style.moves.flatMap((id) => {
+        const move = ctx.moveById.get(id);
+        return move?.form?.needs === on.id ? [{ buttons: buttonNames(move.input.buttons), name: move.name }] : [];
+      }),
+    } : null,
+  };
+}
+
+/** The text beside the marks of the forms. */
+export const formLine = ({ now }: FormsNow): string => (now ? `${now.name} ${now.ticksLeft}` : 'no form');
+
 /**
  * The damage scale of a hit that is not of a hyper, after this number of hits. It is the rule `scaleAfter` of `src/core/hits.ts`.
  * `combo.scalePermille` is the scale of the next hyper: the hits of a hyper do not change it, so it is too high after a hyper.
@@ -413,6 +454,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
       bars: Array.from({ length: bars }, (_, i) => Math.min(Math.max(player.meter / barPoints - i, 0), 1)),
       ...meterWarning(memory, state.tick, barPoints),
       mass: massNow(player, memory, state.tick, ctx),
+      forms: formsNow(player, ctx),
     },
     dummy: {
       name: nameOf(dummy.fighterId),
@@ -494,6 +536,8 @@ export const keyLines = (
 
 /** The inner width of the frame bar in px. A long move gets thin cells. */
 const BAR_WIDTH = 880;
+/** The place of the panel of the frame data in px: the space under it, and its height with its border space. The move list ends over it. */
+export const FRAME_PANEL = { bottom: 72, height: 70 } as const;
 
 const CSS = `
 #hud .panel { font-size: 13px; }
@@ -501,7 +545,7 @@ const CSS = `
 #hud .left { left: 10px; width: 210px; }
 #hud .right { right: 10px; width: 270px; }
 #hud .left .panel, #hud .right .panel { position: static; }
-#hud .bc { bottom: 72px; left: 50%; transform: translateX(-50%); width: ${BAR_WIDTH}px; }
+#hud .bc { bottom: ${FRAME_PANEL.bottom}px; left: 50%; transform: translateX(-50%); width: ${BAR_WIDTH}px; height: ${FRAME_PANEL.height - 16}px; }
 #hud .keys { bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; text-align: center; color: #b4bac8; padding: 5px 10px; }
 #hud .title { color: #9aa2b4; font-size: 11px; letter-spacing: 0.08em; }
 #hud .bars { display: flex; gap: 4px; margin: 5px 0; }
@@ -516,6 +560,15 @@ const CSS = `
 #hud .pip.full { background: #54e08a; }
 #hud .pip.starts { position: relative; margin-left: 7px; }
 #hud .pip.starts::before { content: ''; position: absolute; top: -2px; bottom: -2px; left: -6px; width: 2px; background: #e8eaf0; }
+/* The forms: one mark for each form, then the form that is on with its time and its follow moves. The space of the moves is always there,
+   so the panel under it stays at its place. It is as low as it can be, because the panel of the frame data is under this column. */
+#hud .forms { display: flex; gap: 5px; align-items: center; height: 16px; font-size: 12px; margin-top: 3px; }
+#hud .form { box-sizing: border-box; width: 20px; height: 10px; border: 1px solid #6b7385; border-radius: 2px; background: #1c2029; }
+#hud .form.used { background: #8a93a6; border-color: #8a93a6; }
+#hud .form.on { background: #ffd257; border-color: #fff3c4; }
+#hud .forms .word { margin-left: 5px; }
+#hud .time { height: 5px; background: #2b303c; border-radius: 2px; overflow: hidden; }
+#hud .follow { display: grid; grid-template-columns: repeat(2, auto); column-gap: 6px; justify-content: start; font-size: 11px; line-height: 13px; height: 26px; margin-top: 3px; }
 #hud .health .track { height: 14px; }
 #hud .health .fill { background: #0aac23; }
 /* The longest move list ends over the frame data. So the two panels over it are low: each has its title beside its text. */
@@ -591,6 +644,13 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
   const massText = add(massRow, '');
   const pipBox = add(massRow, 'pips');
   const pips: HTMLElement[] = [];
+  const formBox = add(playerBox, '');
+  const formRow = add(formBox, 'forms');
+  const formMarks: HTMLElement[] = [];
+  const formWord = add(formRow, 'word', '', 'span');
+  const formFill = add(add(formBox, 'time'), 'fill full');
+  const followBox = add(formBox, 'follow');
+  const followMoves: HTMLElement[] = [];
   const playerNow = add(playerBox, 'now');
 
   const inputBox = add(left, 'panel');
@@ -668,6 +728,30 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     });
   }
 
+  function drawForms(forms: FormsNow | null): void {
+    setShown(formBox, forms !== null);
+    if (!forms) return;
+    while (formMarks.length < forms.marks.length) {
+      const mark = add(formRow, 'form', '', 'span');
+      formRow.insertBefore(mark, formWord);
+      formMarks.push(mark);
+    }
+    formMarks.forEach((el, i) => {
+      const mark = forms.marks[i];
+      setShown(el, mark !== undefined);
+      if (mark) setClass(el, `form ${mark.state}`);
+    });
+    setText(formWord, formLine(forms));
+    setClass(formWord, forms.now ? 'word now' : 'word');
+    setWidth(formFill, `${(forms.now?.part ?? 0) * 100}%`);
+    const moves = forms.now?.moves ?? [];
+    while (followMoves.length < moves.length) followMoves.push(add(followBox, '', '', 'span'));
+    followMoves.forEach((el, i) => {
+      const move = moves[i];
+      setText(el, move ? `${move.buttons} ${move.name}` : '');
+    });
+  }
+
   function draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout, speed: SpeedStatus): void {
     if (!on) return;
     const model = hudModel(state, memory, ctx);
@@ -685,6 +769,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     setClass(meterText, player.meterNeeds === null ? '' : 'needs');
     setText(meterText, player.meterNeeds ?? `meter ${player.fullBars} / ${player.bars.length}   ${player.meter} pt`);
     drawMass(player.mass);
+    drawForms(player.forms);
 
     rows.forEach(({ row, held, arrow, buttons }, i) => {
       const entry = model.inputs[i];

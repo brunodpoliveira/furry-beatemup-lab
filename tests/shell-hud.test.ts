@@ -8,7 +8,7 @@ import {
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
-import { clockLine, clockModel, EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, massLine, massPips, MAX_HELD, METER_FLASH_TICKS, METER_TEXT_TICKS, noteHud, nowLines, SIZE_WORD_TICKS, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { clockLine, clockModel, EMPTY_MEMORY, formLine, frameCells, HISTORY_ROWS, hudModel, keyLines, massLine, massPips, MAX_HELD, METER_FLASH_TICKS, METER_TEXT_TICKS, noteHud, nowLines, SIZE_WORD_TICKS, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from './helpers/context.ts';
 import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
@@ -527,6 +527,63 @@ describe('the mass display', () => {
     const pips = massPips({ points: 3, max: 6, from: [0, 2, 4] });
     expect(pips.map((p) => p.full)).toEqual([true, true, true, false, false, false]);
     expect(pips.map((p) => p.starts)).toEqual([false, true, false, true, false, false]);
+  });
+});
+
+describe('the form display', () => {
+  const real = loadContext();
+  /** The display of a fighter of the content with these fields of its forms. */
+  function formsOf(playerFighter: string, fields: Partial<Pick<FighterState, 'form' | 'formTicks' | 'formsUsed'>> = {}): HudModel['player']['forms'] {
+    const state = createGame({ seed: 1, playerFighter }, real);
+    Object.assign(state.fighters[PLAYER] ?? {}, fields);
+    const model = hudModel(state, EMPTY_MEMORY, real);
+    if (!model) throw new Error('no model');
+    return model.player.forms;
+  }
+
+  it('gives the name, the ticks left and the part of the time of the form that is on', () => {
+    const forms = formsOf('hare', { form: 1, formTicks: 18, formsUsed: 2 });
+    expect(forms?.now).toMatchObject({ name: 'Fold', ticksLeft: 18, part: 0.6 });
+    expect(forms && formLine(forms)).toBe('Fold 18');
+    expect(forms?.marks.map((m) => m.state)).toEqual(['free', 'on', 'free']);
+  });
+
+  it('gives the follow moves of each form with their buttons', () => {
+    const moves = [0, 1, 2].map((form) => formsOf('hare', { form, formTicks: 30, formsUsed: 1 << form })?.now?.moves.map((m) => `${m.buttons} ${m.name}`));
+    expect(moves).toEqual([
+      ['LP Skim shot', 'LK Upbeat', 'HP Rafter shot'],
+      ['LP Unfold', 'LK Wind-down', 'MK Closed hold', 'HP Swing doors'],
+      ['LP Sight line', 'LK Sashay', 'HP Closing time'],
+    ]);
+  });
+
+  it('gives one mark for each form: two used forms and one free form', () => {
+    const forms = formsOf('hare', { formsUsed: 3 });
+    expect(forms?.marks).toEqual([{ name: 'Bow', state: 'used' }, { name: 'Fold', state: 'used' }, { name: 'Span', state: 'free' }]);
+    expect(forms?.now).toBeNull();
+    expect(forms && formLine(forms)).toBe('no form');
+  });
+
+  it('gives no mark for each style with no forms', () => {
+    const none = real.content.fighters.filter((f) => !real.styleById.get(f.styleId)?.forms);
+    expect(none.length).toBe(real.content.fighters.length - 1);
+    for (const { id } of none) expect(formsOf(id, { formsUsed: 3 }), id).toBeNull();
+  });
+
+  it('follows a real flow: the form starts, its time goes down, and its mark stays used', () => {
+    let state = createGame({ seed: 1, playerFighter: 'hare' }, real);
+    const seen: string[] = [];
+    for (let i = 0; i < 80; i++) {
+      state = step(state, [{ kind: 'input', fighter: PLAYER, x: 0, z: 0, buttons: i === 0 ? 1 << BUTTON_ORDER.indexOf('hp') : 0 }], real).state;
+      const forms = hudModel(state, EMPTY_MEMORY, real)?.player.forms;
+      if (forms) seen.push(formLine(forms));
+    }
+    const names = seen.filter((text, i) => text !== seen[i - 1]);
+    expect(names[0]).toBe('no form');
+    expect(names.slice(1, -1)).toEqual(Array.from({ length: names.length - 2 }, (_, i) => `Fold ${30 - i}`));
+    expect(names.length).toBeGreaterThan(30);
+    expect(names.at(-1)).toBe('no form');
+    expect(hudModel(state, EMPTY_MEMORY, real)?.player.forms?.marks.map((m) => m.state)).toEqual(['free', 'used', 'free']);
   });
 });
 

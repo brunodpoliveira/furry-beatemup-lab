@@ -1,4 +1,5 @@
 // The 3D view of the training room: the stage (`look/stage.ts`), the fighters, the boxes of the rules, projectiles and beams.
+// It also gives a fighter the prop of its style (`STYLE_PROPS`).
 // It reads the core state and never writes it. The body plan and the species of a fighter select
 // its model (`rig/skins.ts`). `draw` starts the load of a model that a fighter of the state needs. Until the model is there,
 // the fighter is a plain body: a box of the size of its body box, with its name over it.
@@ -12,7 +13,7 @@ import {
 import type { BodyPlan } from '../content/schema.ts';
 import type { PoseClock } from './anim/pose-clock.ts';
 import { beamLook, shotAngle, shotLook } from './anim/shot-looks.ts';
-import { beamBurstName, createPainter, FREEZE_RING_NAME, glintName, standBox, TWIN_SET, type FxPainter } from './effects.ts';
+import { beamBurstName, createPainter, FREEZE_RING_NAME, glintName, LARGE_FLASHES, standBox, TWIN_SET, type FxPainter } from './effects.ts';
 import { CAMERA_FOV, type Feel, type Flash } from './feel.ts';
 import { parseShellOptions } from './hook.ts';
 import { beamParts } from './look/beam.ts';
@@ -27,7 +28,7 @@ import { rigOf, type Figure, type FigureMaker, type LoadedModel } from './rig/re
 import { BODIES } from './rig/skeleton.ts';
 import { skinOf, type Skin } from './rig/skins.ts';
 import { dullColor, type Rgb } from './rig/tones.ts';
-import { dullTones, setOutlineLines, setStageTones, wearColorSet, type Tint } from './rig/toon.ts';
+import { bodyMaterials, dullTones, setOutlineLines, setStageTones, wearColorSet, type Tint } from './rig/toon.ts';
 
 /** Core lengths are tenths of a millimetre. The view uses metres. */
 const M = 1 / 10000;
@@ -233,6 +234,121 @@ function createHyperBack(): HyperBack {
 /** The hue of the flat color of the dummy, in degrees. */
 const DUMMY_HUE = new THREE.Color(COLORS.dummy).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
 
+// --- the props of a style. Proposal, not confirmed by Bruno. ---
+
+/** The prop that a style holds in its hands, by style id. The core does not know the props. A style with no row holds nothing. */
+export const STYLE_PROPS: Readonly<Partial<Record<string, 'pistols'>>> = { gunslinger: 'pistols' };
+
+/** The name of each pistol in the scene. Its place is the point where the hand holds it, its x axis goes along the barrel, and y is up. */
+export const PISTOL_NAME = 'pistol';
+
+/**
+ * A pistol of three boxes, in metres from its place: the middle and the size of each box. The barrel is 0.28 m long, which is larger than a
+ * real one, so it is clear at the size of the game. The brass part shows where the hand is in a fast string.
+ */
+const PISTOL_BOXES = [
+  { at: [0.15, 0.05, 0], size: [0.28, 0.055, 0.05], color: 0x8f9bb4 },
+  { at: [-0.015, -0.03, 0], size: [0.06, 0.14, 0.05], color: 0x6a3a22 },
+  { at: [0.02, 0.05, 0], size: [0.1, 0.085, 0.075], color: 0xffbe2e },
+] as const;
+/** The dark edge round a pistol: this wide in metres, which is about one dot of the picture, with the value of the other outlines. */
+const PISTOL_EDGE = { wide: 0.012, color: 0x1c1826 } as const;
+/** The place of a pistol is this far from its hand bone, in metres along the barrel. The hand bone is the wrist. */
+const PISTOL_AT = 0.06;
+
+/** The boxes of a pistol as one shape. Each box is `more` larger on each side. */
+function pistolGeometry(more: number): THREE.BufferGeometry {
+  const points: { readonly position: number[]; readonly normal: number[]; readonly color: number[] } = { position: [], normal: [], color: [] };
+  for (const { at: [atX, atY, atZ], size: [x, y, z], color } of PISTOL_BOXES) {
+    const box = new THREE.BoxGeometry(x + 2 * more, y + 2 * more, z + 2 * more).translate(atX, atY, atZ).toNonIndexed();
+    const { r, g, b } = new THREE.Color(color);
+    points.position.push(...box.getAttribute('position').array);
+    points.normal.push(...box.getAttribute('normal').array);
+    for (let i = 0; i < box.getAttribute('position').count; i++) points.color.push(r, g, b);
+  }
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, values] of Object.entries(points)) geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
+  return geometry;
+}
+/** All pistols share these two shapes and the paint of the edge, so nothing frees them. */
+const PISTOL = {
+  body: pistolGeometry(0), edge: pistolGeometry(PISTOL_EDGE.wide),
+  edgePaint: new THREE.MeshBasicMaterial({ color: PISTOL_EDGE.color, side: THREE.BackSide }),
+} as const;
+
+/** Where the skin of a model has a bone in its rest pose. The bones move, and this does not change. */
+interface RestBone {
+  readonly bone: THREE.Bone;
+  readonly at: THREE.Vector3;
+  /** From the space of the skin to the space of the bone. */
+  readonly inverse: THREE.Matrix4;
+}
+
+function restBone(skeleton: THREE.Skeleton, name: RegExp): RestBone | null {
+  const i = skeleton.bones.findIndex((b) => name.test(b.name));
+  const [bone, inverse] = [skeleton.bones[i], skeleton.boneInverses[i]];
+  return bone && inverse ? { bone, inverse, at: new THREE.Vector3().setFromMatrixPosition(inverse.clone().invert()) } : null;
+}
+
+/**
+ * Puts a pistol in each hand of a figure that has no parent yet. Each pistol is a child of its hand bone, so it follows the pose, the facing
+ * and the size of the body. The barrel goes on along the line from the forearm bone to the hand bone, and the grip is on the side of the palm.
+ * Null: the figure has no hand bones, so it holds nothing.
+ */
+function holdPistols(object: THREE.Object3D): Pick<Figure, 'setTint'> | null {
+  const skins: THREE.SkinnedMesh[] = [];
+  object.traverse((o) => {
+    if (o instanceof THREE.SkinnedMesh) skins.push(o);
+  });
+  const skeleton = skins[0]?.skeleton;
+  if (!skeleton) return null;
+  const [low, high] = [restBone(skeleton, /Hips$/), restBone(skeleton, /Head$/)];
+  const hands = (['Left', 'Right'] as const).flatMap((side) => {
+    const [arm, hand] = [restBone(skeleton, new RegExp(`${side}ForeArm$`)), restBone(skeleton, new RegExp(`${side}Hand$`))];
+    return arm && hand ? [{ arm, hand }] : [];
+  });
+  if (!low || !high || hands.length < 2) return null;
+  object.updateMatrixWorld(true);
+  const pistols = hands.map(({ arm, hand }) => {
+    /** A way in the space of the skin, as a way in the space of the hand bone. */
+    const inHand = (way: THREE.Vector3): THREE.Vector3 => way.transformDirection(hand.inverse);
+    const along = inHand(hand.at.clone().sub(arm.at));
+    // In the rest pose, the palms look to the floor. So the grip points down there, and the pistol is upright when the arm points forward.
+    const side = along.clone().cross(inHand(high.at.clone().sub(low.at))).normalize();
+    const pistol = new THREE.Group().add(new THREE.Mesh(PISTOL.edge, PISTOL.edgePaint));
+    pistol.name = PISTOL_NAME;
+    pistol.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, side.clone().cross(along), side));
+    // The bones can be in centimetres. The pistol has its size in metres for each body.
+    const size = 1 / hand.bone.getWorldScale(new THREE.Vector3()).x;
+    pistol.scale.setScalar(size);
+    pistol.position.copy(along).multiplyScalar(PISTOL_AT * size);
+    hand.bone.add(pistol);
+    return pistol;
+  });
+  // The two pistols share one paint. Its owner is in the figure, so a pistol gets duller with its body on another plane.
+  const [first] = pistols;
+  if (!first) return null;
+  const { body, line, setTint } = bodyMaterials(first, { map: null }, 0xffffff);
+  line.dispose();
+  body.vertexColors = true;
+  for (const pistol of pistols) pistol.add(new THREE.Mesh(PISTOL.body, body));
+  return { setTint };
+}
+
+/** The figure with the prop of the style of its fighter, or the same figure when the style has none. */
+function withProp(figure: Figure, f: FighterState, ctx: StepContext): Figure {
+  const styleId = ctx.fighterById.get(f.fighterId)?.styleId ?? '';
+  const pistols = STYLE_PROPS[styleId] === 'pistols' ? holdPistols(figure.object) : null;
+  if (!pistols) return figure;
+  return {
+    ...figure,
+    setTint(tint) {
+      figure.setTint(tint);
+      pistols.setTint(tint);
+    },
+  };
+}
+
 /**
  * The model of a fighter, in the size of its standing hurt box, also when it crouches or is in the air now. The dummy has one flat color.
  * A twin of the player shows its texture in the second color set (the look rule L13). With no texture, it keeps the flat color.
@@ -244,7 +360,7 @@ function buildFigure(make: FigureMaker, f: FighterState, twin: boolean, ctx: Ste
     ...(f.id === PLAYER ? {} : { color: COLORS.dummy }),
   });
   if (twin) wearColorSet(figure.object, TWIN_SET);
-  return figure;
+  return withProp(figure, f, ctx);
 }
 
 // Proposal, not confirmed by Bruno: the figure has the size of its body box at each step of the mass.
@@ -341,6 +457,8 @@ function removeFighter(scene: THREE.Scene, view: FighterView): void {
   view.label?.material.dispose();
   view.holder?.traverse((o) => {
     if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+    // The shapes of a pistol stay, because the next one uses them.
+    if (o instanceof THREE.Mesh && o.geometry === PISTOL.body) (o.material as THREE.Material).dispose();
   });
 }
 
@@ -440,6 +558,8 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
   // Smooth edges only for the smallest dot. Each larger dot has a hard edge. A canvas cannot change this later.
   const renderer = options.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: look.dot === 1 });
   const scene = new THREE.Scene();
+  // `effects.ts` draws in this scene, and it reads the setting here.
+  scene.userData[LARGE_FLASHES] = look.flashes;
   scene.background = new THREE.Color(greybox ? 0x14161c : CITY_COLORS.skyHigh);
   setStageTones(greybox ? null : CITY_TONES);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x30343f, 1.5));
@@ -701,6 +821,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
     setLook(next) {
       const newDot = next.dot !== look.dot;
       look = next;
+      scene.userData[LARGE_FLASHES] = next.flashes;
       if (newDot && shownSize) resize(shownSize.width, shownSize.height);
     },
     setBoxes(on) {

@@ -381,6 +381,8 @@ interface ShotFlashFx {
   readonly twin: boolean;
   /** The shot is one of a hyper or of a hold: a thinner flash. */
   readonly calm: boolean;
+  /** The large flashes are off: one thin line that does not change. */
+  readonly quiet?: boolean;
   readonly tones: Tones;
 }
 export type FlashWay = 'along' | 'up' | 'down';
@@ -1024,6 +1026,14 @@ const TONGUE: Outline = [
  */
 const FLASH = { widths: [1, 0.45, 0.1], stars: [1, 0.5, 0.2], most: 0.17, twin: 0.24, calm: 0.08, star: 0.62 } as const;
 
+/**
+ * The flash of a shot with the large flashes off: a line from x 0 to 1 with a short point. It keeps its width almost to its end, so the
+ * far edge of the box is clear. It has no white and no burst, and all its drawings are the same. `QUIET_WIDE` is its width in metres. The
+ * width of a shot in a hyper is `calm`, because its flash is thin with the large flashes too.
+ */
+const QUIET_LINE: Outline = [[0, 0.5], [0.98, 0.5], [1, 0], [0.98, -0.5], [0, -0.5]];
+const QUIET_WIDE = { most: 0.04, calm: 0.025 } as const;
+
 /** Turns a part round the place of its effect. */
 const turnedBy = (a: number) => (p: FxPart): FxPart => ({
   ...p, x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a), turn: p.turn + a,
@@ -1031,12 +1041,21 @@ const turnedBy = (a: number) => (p: FxPart): FxPart => ({
 const WAY_TURN: Readonly<Record<FlashWay, number>> = { along: 0, up: Math.PI / 2, down: -Math.PI / 2 };
 
 /** The flash of a shot to the right, up or down. */
-function shotFlashDrawing({ way, length, wide, twin, calm, tones }: ShotFlashFx, { d }: Moment): FxPart[] {
+function shotFlashDrawing({ way, length, wide, twin, calm, quiet = false, tones }: ShotFlashFx, { d }: Moment): FxPart[] {
+  /** The middle of each tongue, across the way of the shot. */
+  const rows = twin ? [wide / 4, -wide / 4] : [0];
+  if (quiet) {
+    const line = calm ? QUIET_WIDE.calm : QUIET_WIDE.most;
+    return rows.flatMap((y) => [
+      part(QUIET_LINE, tones.strong, LAYER.strong, { y, scaleX: length, scaleY: line }),
+      part(QUIET_LINE, tones.light, LAYER.light, { y, scaleX: length * 0.9, scaleY: line / 2 }),
+    ]).map(turnedBy(WAY_TURN[way]));
+  }
   const thick = Math.min(twin ? wide / 2 : wide, calm ? FLASH.calm : twin ? FLASH.twin : FLASH.most);
   const [size, starSize] = [FLASH.widths[d] ?? 0, FLASH.stars[d] ?? 0];
   // The rim is the longest band of a shape that has one.
   const rim = tones.rim === undefined ? 1 : RIM;
-  const tongues = size === 0 ? [] : (twin ? [wide / 4, -wide / 4] : [0]).flatMap((y) =>
+  const tongues = size === 0 ? [] : rows.flatMap((y) =>
     bands(TONGUE, tones, { y, scaleX: length / rim, scaleY: thick * size }, [0.62, 0.3], [0.9, 0.78]));
   const outline = pick(BURSTS.light, 2);
   const radius = Math.min(FLASH.star * thick * (twin ? 1.5 : 1), length / 3) * starSize;
