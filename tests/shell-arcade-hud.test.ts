@@ -5,10 +5,13 @@ import { checkArcade, createCabinet, makeDemoPilot, rosterOf, stepCabinet, type 
 import { DUMMY, PLAYER, type GameEvent } from '../src/core/index.ts';
 import { makeArcadeContext } from '../src/shell/arcade/cabinet-sounds.ts';
 import { hasBoldGlyph, hasGlyph } from '../src/shell/arcade/pixel-font.ts';
-import { COUNTER_TICKS, NO_HITS, noteHits, screenModel, type HitMemory, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
+import {
+  COUNTER_TICKS, METER_FLASH_TICKS, METER_TEXT_TICKS, NO_HITS, noteHits, screenModel, type HitMemory, type ScreenModel,
+} from '../src/shell/arcade/screen-model.ts';
 import {
   BAR_FRAME, barDots, FRAME_HEIGHT, FRAME_WIDTH, HUD_COLORS, LIFE_BAR, lineArea, MARGIN, METER_BAR, type Box, type Line,
 } from '../src/shell/arcade/screen-parts.ts';
+import * as hud from '../src/shell/hud.ts';
 import { buttonBit } from '../src/shell/input.ts';
 import { loadContext } from './helpers/context.ts';
 
@@ -197,6 +200,71 @@ describe('the memory of the hits', () => {
   });
 });
 
+describe('the signs that the meter is too low for a hyper', () => {
+  const { tick } = screen.fight;
+  const event = (name: GameEvent['name'], detail: GameEvent['detail']): GameEvent => ({ time: tick - 1, name, detail });
+  const shortBy = (cost: number, fighter = PLAYER): GameEvent => event('meter_short', { fighter, moveId: 'nine-tail-flare', meter: 0, cost });
+  /** The memory of a short meter that showed first this many ticks before. */
+  const ago = (ticks: number, cost = barPoints): HitMemory => ({ ...HIT, short: { cost, tick: tick - ticks } });
+  const emptyColors = (model: ScreenModel): string[] => [...new Set(boxesOf(model, 'hud-meter').filter((b) => b.id.endsWith('-empty')).map((b) => b.color))];
+
+  it('are a red empty part for 20 ticks and a text for 90 ticks, as in the training room', () => {
+    expect([METER_FLASH_TICKS, METER_TEXT_TICKS]).toEqual([20, 90]);
+    expect([METER_FLASH_TICKS, METER_TEXT_TICKS]).toEqual([hud.METER_FLASH_TICKS, hud.METER_TEXT_TICKS]);
+    expect(emptyColors(show({}))).toEqual(['meter-empty']);
+    expect([0, 19, 20].map((ticks) => emptyColors(show({}, ago(ticks))))).toEqual([['red'], ['red'], ['meter-empty']]);
+    expect([0, 89, 90].map((ticks) => textOf(show({}, ago(ticks)), 'meter-needs'))).toEqual(['HYPER NEEDS 1 BAR', 'HYPER NEEDS 1 BAR', undefined]);
+  });
+
+  it('have the words of the data, for one bar and for two bars', () => {
+    expect(textOf(show({ meter: barPoints }, ago(0, 2 * barPoints)), 'meter-needs')).toBe('HYPER NEEDS 2 BARS');
+    const words = { ...data.words, playing: { ...data.words.playing, needsBar: 'ONE BAR', needsBars: 'COST {bars}' } };
+    const other = makeArcadeContext({ ...data, words }, core);
+    const textWith = (cost: number) => textOf(screenModel({ ...game, screen }, other, undefined, ago(0, cost)), 'meter-needs');
+    expect([textWith(barPoints), textWith(2 * barPoints)]).toEqual(['ONE BAR', 'COST 2']);
+  });
+
+  it('take the place of the line of the move list, show in the demo, and do not show at TIME UP', () => {
+    const model = show({}, ago(0));
+    expect(textOf(model, 'list-help')).toBeUndefined();
+    expect(textOf(show({}, ago(90)), 'list-help')).toBe('START - MOVE LIST');
+    expect(textOf(show({}, ago(0), { listLeft: 0 }), 'meter-needs')).toBe('HYPER NEEDS 1 BAR');
+    expect(textOf(showDemo({}, ago(0)), 'meter-needs')).toBe('HYPER NEEDS 1 BAR');
+    const timeUp = show({}, ago(0), { timeUp: true });
+    expect([textOf(timeUp, 'meter-needs'), emptyColors(timeUp)]).toEqual([undefined, ['meter-empty']]);
+  });
+
+  it('come from the event of the player, and go away when a hyper starts', () => {
+    const memory = noteHits(HIT, [shortBy(2 * barPoints)]);
+    expect(memory).toEqual(ago(0, 2 * barPoints));
+    expect(noteHits(HIT, [shortBy(barPoints, DUMMY)])).toBe(HIT);
+    expect(noteHits(memory, [event('freeze_started', { fighter: DUMMY, moveId: 'x', ticks: 30 })])).toBe(memory);
+    expect(noteHits(memory, [event('freeze_started', { fighter: PLAYER, moveId: 'nine-tail-flare', ticks: 30 })]).short).toBeNull();
+  });
+
+  it('follow a real game: the chord of the hyper with an empty meter', () => {
+    const chord = core.content.rules.easy.hyper.reduce((mask, button) => mask | buttonBit(button), 0);
+    let state = game;
+    let memory = NO_HITS;
+    const flashes: boolean[] = [];
+    const texts: boolean[] = [];
+    for (let i = 0; i < 130; i++) {
+      const step = stepCabinet(state, i === 3 ? { ...NOTHING, buttons: chord } : NOTHING, ctx);
+      state = step.state;
+      memory = noteHits(memory, step.coreEvents);
+      const model = screenModel(state, ctx, undefined, memory);
+      flashes.push(emptyColors(model)[0] === 'red');
+      texts.push(textOf(model, 'meter-needs') !== undefined);
+    }
+    const first = flashes.indexOf(true);
+    expect(first).toBe(3);
+    expect(flashes.lastIndexOf(true) - first + 1).toBe(20);
+    expect(flashes.filter(Boolean)).toHaveLength(20);
+    expect(texts.indexOf(true)).toBe(first);
+    expect(texts.filter(Boolean)).toHaveLength(90);
+  });
+});
+
 describe('the line that opens the moves', () => {
   it('shows in a game, and not in the demo, at TIME UP, on the move list or when the list has no time left', () => {
     expect(textOf(show({}), 'list-help')).toBe('START - MOVE LIST');
@@ -245,16 +313,20 @@ describe('the places of the HUD', () => {
     const long = makeArcadeContext({
       ...data, game: { ...data.game, ticks: Math.max(...data.settings.gameTicks) },
       // The longest word that the check of the data takes, with the widest letter.
-      words: { ...data.words, playing: { ...data.words.playing, hits: 'MMMMMM' } },
+      words: { ...data.words, playing: { ...data.words.playing, hits: 'MMMMMM', needsBar: 'M'.repeat(24) } },
     }, core);
     const fight = fightWith({ ...FULL, fighterId });
-    for (const more of [{}, { timeUp: true }]) {
-      const model = screenModel({ ...best, screen: { ...screen, ...most, ...more, fighterId, fight } }, long, undefined, HIT);
-      if (!('timeUp' in more)) expect(textOf(model, 'time')).toBe('180');
-      expect(problems(model), model.name).toEqual([]);
+    // With the text about a short meter, and without it.
+    const memories: HitMemory[] = [HIT, { ...HIT, short: { cost: barPoints, tick: fight.tick } }];
+    for (const memory of memories) {
+      for (const more of [{}, { timeUp: true }]) {
+        const model = screenModel({ ...best, screen: { ...screen, ...most, ...more, fighterId, fight } }, long, undefined, memory);
+        if (!('timeUp' in more)) expect(textOf(model, 'time')).toBe('180');
+        expect(problems(model), model.name).toEqual([]);
+      }
+      const modes = [...data.coins.modes].map(({ id }) => ({ ...game, credits: 8, halves: 1, record: { ...game.record, coinMode: id } }));
+      for (const state of modes) expect(problems(showDemo({ ...FULL, fighterId }, memory, state)), 'demo').toEqual([]);
     }
-    const modes = [...data.coins.modes].map(({ id }) => ({ ...game, credits: 8, halves: 1, record: { ...game.record, coinMode: id } }));
-    for (const state of modes) expect(problems(showDemo({ ...FULL, fighterId }, HIT, state)), 'demo').toEqual([]);
   });
 
   it('finds a bar over a text', () => {

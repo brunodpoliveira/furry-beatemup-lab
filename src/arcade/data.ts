@@ -47,6 +47,9 @@ const word = z.string().min(1).refine((text) => !/[a-z]/.test(text.replace(/\{[a
 /** A word beside the boxes of the mass. Its place has room for 10 letters, and a step has one digit. */
 const sizeWord = word.refine((text) => text.replace('{step}', '1').length <= 10, 'the word of the size has 10 letters or fewer');
 
+/** The text over the meter when a hyper does not start. Its place is between the level and the two words of the game. */
+const shortWord = word.refine((text) => text.replace('{bars}', '2').length <= 24, 'the text over the meter has 24 letters or fewer');
+
 /** Rows with an id and a label: each id of the list exactly one time. The order of the data is the order on the screen. */
 function rowsOf<const T extends readonly [string, ...string[]]>(ids: T) {
   return z.array(z.strictObject({ id: z.enum(ids), label: word }))
@@ -111,6 +114,8 @@ const WordsSchema =z.strictObject({
     hits: z.string().regex(/^[A-Z0-9!?.'-]{1,6}$/, 'the word of the hit counter has 1 to 6 characters of the bold font'),
     /** The step of the mass, beside its boxes, and the words after a change of the step. `{step}` counts from 1. Proposal, not confirmed by Bruno. */
     size: sizeWord.refine((text) => text.includes('{step}'), 'the word has the place {step}'), sizeUp: sizeWord, sizeDown: sizeWord,
+    /** What a hyper needs that did not start: for one bar, and for more bars. Proposal, not confirmed by Bruno. */
+    needsBar: shortWord, needsBars: shortWord.refine((text) => text.includes('{bars}'), 'the text has the place {bars}'),
   }),
   gameover: z.strictObject({ title: word, score: word }),
   initials: z.strictObject({ title: word, rank: word, score: word }),

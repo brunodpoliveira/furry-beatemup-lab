@@ -178,7 +178,9 @@
       "hits": "HITS",
       "size": "SIZE {step}",
       "sizeUp": "SIZE UP",
-      "sizeDown": "SIZE DOWN"
+      "sizeDown": "SIZE DOWN",
+      "needsBar": "HYPER NEEDS 1 BAR",
+      "needsBars": "HYPER NEEDS {bars} BARS"
     },
     "gameover": { "title": "GAME OVER", "score": "SCORE" },
     "initials": { "title": "ENTER YOUR NAME", "rank": "RANK", "score": "SCORE" },

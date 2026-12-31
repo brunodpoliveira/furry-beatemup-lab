@@ -186,12 +186,14 @@ export function lifeBar(id: string, x: number, y: number, health: number, most: 
   return bar(id, x, y, barDots(health, most, LIFE_BAR.width), { size: LIFE_BAR, bands: LIFE_BANDS, empty: 'life-lost' });
 }
 
-/** One segment for each level. Two segments share the lines of the frame between them. */
-export function meterBar(id: string, x: number, y: number, meter: number, { bars, barPoints }: { readonly bars: number; readonly barPoints: number }): Box[] {
+/** One segment for each level. Two segments share the lines of the frame between them. `empty` is the color of the part with no points. */
+export function meterBar(
+  id: string, x: number, y: number, meter: number, { bars, barPoints }: { readonly bars: number; readonly barPoints: number }, empty: BoxColor = 'meter-empty',
+): Box[] {
   return Array.from({ length: bars }, (_, i) => {
     const points = meter - i * barPoints;
     const bands = points >= barPoints ? LEVEL_BANDS : METER_BANDS;
-    return bar(`${id}-${i}`, x + i * (METER_BAR.width + BAR_FRAME), y, barDots(points, barPoints, METER_BAR.width), { size: METER_BAR, bands, empty: 'meter-empty' });
+    return bar(`${id}-${i}`, x + i * (METER_BAR.width + BAR_FRAME), y, barDots(points, barPoints, METER_BAR.width), { size: METER_BAR, bands, empty });
   }).flat();
 }
 
