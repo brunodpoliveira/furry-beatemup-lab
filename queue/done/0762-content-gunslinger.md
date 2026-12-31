@@ -100,5 +100,14 @@ The acceptance items, from the design text:
 - The counts in the acceptance items come from an older design text. Hypers, beatdowns and slime growth added moves since then. Take the count of your `main` before your change, add your new records, and write both numbers in the report. No old move, fighter or style goes away.
 - A new fighter and a new style can change the hash of a run that reads the whole roster. Such a hash changes with `pnpm fb hashes --write`, and the report names each one with its cause. Each other golden hash stays.
 - The bodies and stances of the tasks `0692` to `0695` wait for Bruno, so `src/shell/anim/stances.ts` and `src/shell/rig/shapes.ts` can be absent in your `main`. Then do not make them: use the stand pose and the mesh of today, and say so in the report.
+- Lead note after `0761-core-forms` (2026-12-31): easy rule 7 of `src/content/check.ts` refuses a follow move of a form in an `auto` list, because no cancel starts such a move. Do not change the rule. Section 8 of the design text says that combo 1 "can be" the auto list. Take only the steps that a cancel starts: normal attacks, and as the last entry a move that `gives` a form, if a cancel can start it. In the form, a plain press of a button starts the follow move of that button by its own input. Add a test with real inputs in the easy mode for that: repeated presses of `A` play the list, and the test shows which move the next press starts. Write the result in the report.
+- The state version is 18 now. The section "The forms of a style" in `docs/CONTRACT.md` has the exact rules of the forms. Read it before you write the data.
 
 ## Open questions
+
+## Runner report (2026-12-31T13:45:01.705Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-104231-verify-373013 (149.5 s, 384.3 CPU s))
+- Run folder: runs/task-0762-content-gunslinger/20261231-101415
+- Time: 30.8 min. Tokens: 11.39 M.
