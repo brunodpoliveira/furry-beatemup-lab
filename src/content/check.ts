@@ -132,6 +132,7 @@ function checkMove(m: Move, gravity: number, at:(message: string) => void): void
   if (m.buff) checkBuff(m, m.buff, gravity, at);
   if (m.drain) checkDrain(m, m.drain, at);
   if (m.mass && m.mass.minStep === undefined && m.mass.cost === undefined) at('mass: it needs minStep or cost');
+  if (m.form) checkMoveForm(m, m.form, at);
   if (m.airRecovery !== undefined) checkAirRecovery(m, m.airRecovery, at);
   for (const [i, c] of m.cancels.entries()) {
     inRange(`cancels[${i}]`, c.fromFrame, c.toFrame, max);
@@ -176,6 +177,42 @@ function checkPart(m: Move, at: (message: string) => void): void {
   if (m.cancels.length > 0) at('a part of a series has no cancel');
   if (m.hyperKind) at('a part of a series has no hyperKind: its head has it');
   if (m.mass) at('a part of a series has no mass data: only its head has minStep and cost');
+}
+
+/** The form data of one move. `checkForms` compares it with the forms of its style. Proposal, not confirmed by Bruno. */
+function checkMoveForm(m: Move, { needs, gives, fromFrame }: NonNullable<Move['form']>, at: (message: string) => void): void {
+  if (needs === undefined && gives === undefined) at('form: it needs "needs" or "gives"');
+  if (m.stance !== 'ground') at('form: only a move with the stance "ground" has form data');
+  if ((gives === undefined) !== (fromFrame === undefined)) at('form: "gives" and "fromFrame" come together');
+  if (needs !== undefined) {
+    if (needs === gives) at(`form: "needs" and "gives" must be two different forms, and both are "${needs}"`);
+    if (m.chainStep !== null) at('form: a move that needs a form has no chainStep');
+    if (m.onlyFrom) at(`form: a move that needs a form has no "onlyFrom", and it has "${m.onlyFrom}"`);
+  }
+  if (gives === undefined || fromFrame === undefined) return;
+  if (m.type !== 'strike' && m.type !== 'rush') at(`form: "gives" is only for the types "strike" and "rush", and not for "${m.type}"`);
+  if (m.endsOnLanding) at('form: a move that ends on landing has no fixed last frame, so it gives no form');
+  const lastActive = m.startup + m.active;
+  const last = lastActive + m.recovery;
+  if (fromFrame <= lastActive) at(`form: fromFrame ${fromFrame} is not after the last active frame ${lastActive}`);
+  if (fromFrame > last) at(`form: fromFrame ${fromFrame} is after the last frame ${last}`);
+}
+
+/** The forms of a style and its moves: each name is known, and each form has a move that gives it and a move that needs it. */
+function checkForms({ forms = [] }: Style, moves: readonly Move[], at: (message: string) => void): void {
+  const ids = forms.map((form) => form.id);
+  for (const formId of new Set(ids)) {
+    if (ids.indexOf(formId) !== ids.lastIndexOf(formId)) at(`forms: two forms have the id "${formId}"`);
+    for (const part of ['gives', 'needs'] as const) {
+      if (!moves.some((m) => m.form?.[part] === formId)) at(`forms: no move of the style ${part} the form "${formId}"`);
+    }
+  }
+  for (const m of moves) {
+    for (const part of ['gives', 'needs'] as const) {
+      const formId = m.form?.[part];
+      if (formId !== undefined && !ids.includes(formId)) at(`"${m.id}" ${part} the form "${formId}", and the style has no such form`);
+    }
+  }
 }
 
 function checkVolley(
@@ -424,8 +461,8 @@ function familyOf(m: Move): string {
 function hasCancelTo(from: Move, to: Move | typeof AUTO_JUMP): boolean {
   const has = (into: CancelTarget): boolean => from.cancels.some((c) => c.into === into);
   if (to === AUTO_JUMP) return has('jump');
-  // No cancel goes into a move of the type "grab", into a move from a run or into a part of a series.
-  if (to.type === 'grab' || to.onlyFrom || to.group === 'throw') return false;
+  // No cancel goes into a move of the type "grab", a move from a run, a part of a series or a move that needs a form.
+  if (to.type === 'grab' || to.onlyFrom || to.form?.needs || to.group === 'throw') return false;
   if (to.group !== 'normal') return has(to.group);
   return has('chain') && from.chainStep !== null && to.chainStep !== null && to.chainStep > from.chainStep;
 }
@@ -607,8 +644,8 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
         continue; // It has the input of its head, and no input starts it.
       }
       // Two moves of one style with the same stance, motion and buttons: the player cannot select the second one.
-      // A move from a run can share the input of a move that does not need the run.
-      const key = `${m.onlyFrom ?? m.stance} ${inputKey(m)}`;
+      // A move from a run can share the input of a move that does not need the run. Each form has inputs of its own too.
+      const key = `${m.onlyFrom ?? m.stance}${m.form?.needs ? ` in the form ${m.form.needs}` : ''} ${inputKey(m)}`;
       const other = inputs.get(key);
       if (other) at(`"${moveId}" and "${other}" have the same input (${key})`);
       inputs.set(key, moveId);
@@ -618,8 +655,8 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       if (!m) continue;
       for (const c of m.cancels) {
         if (c.into === 'jump' || c.into === 'chain') continue;
-        // No cancel goes into a move of the type "grab", into a move from a run or into a part of a series.
-        const fits = (other: Move | undefined): boolean => other?.group === c.into && other.type !== 'grab' && !other.onlyFrom;
+        // No cancel goes into a move of the type "grab", a move from a run, a part of a series or a move that needs a form.
+        const fits = (other: Move | undefined): boolean => other?.group === c.into && other.type !== 'grab' && !other.onlyFrom && !other.form?.needs;
         if (!s.moves.some((other) => fits(moves.get(other)))) at(`"${moveId}" cancels into "${c.into}", but the style has no such move`);
       }
     }
@@ -632,9 +669,11 @@ export function checkContent(raw: Readonly<Record<ContentKind, unknown>>): Conte
       if (m.group !== 'special' || m.stance !== 'ground') at(`lends: "${moveId}" must have the group "special" and the stance "ground"`);
       if (m.buff) at(`lends: "${moveId}" has a buff, so it would end the borrow`);
       if (m.mass) at(`lends: "${moveId}" has mass data, and the fighter that borrows it can have none`);
+      if (m.form) at(`lends: "${moveId}" has form data, and the style that borrows it can have no such form`);
       if (isPart(m)) at(`lends: "${moveId}" is a part of a series, and no input starts it`);
       if (m.onlyFrom === 'run') at(`lends: "${moveId}" starts only from a run, and the fighter that borrows it can have no run`);
     }
+    checkForms(s, s.moves.flatMap((moveId) => moves.get(moveId) ?? []), at);
     checkEasy(s, moves, at);
     // A fighter in flight does not land, so a move that ends only at the landing would hold it until the flight ends.
     const flies = s.moves.find((moveId) => moves.get(moveId)?.buff?.flight);

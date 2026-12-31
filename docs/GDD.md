@@ -211,6 +211,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | buff (optional) | PROPOSED: the move changes its own fighter for a set time (see "The timed buff", "Flight" and "The borrow" below) |
 | drain (optional) | PROPOSED: each hit takes health or meter for the attacker (see "The drain" below) |
 | mass (optional) | PROPOSED: the step of mass that the move needs, and the points that it costs (see "The mass" below) |
+| form (optional) | PROPOSED: the form that the move gives, and the form that it needs (see "The forms" below) |
 | only from (optional) | `run`: the move starts only from a run (see "The run" below). PROPOSED: `link`, the move is a part of a series. |
 | link (optional) | PROPOSED: the next part of a series, which starts by itself (see "The series and the volley" below) |
 | type data | For a projectile: speed, life, size, and PROPOSED a volley. For a beam: length, duration, hits. For a grab: see "Grabs" below. A strike or a rush can also have grab data. |
@@ -375,6 +376,48 @@ A hit window of a strike or a rush can have a shot mark. The mark is `shot`, and
 - The damage does not fall with the range. One shot has one damage value.
 
 A target can guard the shot. It can also change its plane when the box has a `reach` of 0. It can jump over a low shot.
+
+### The forms
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0761). The idea is from Bruno (2026-12-28): the moves of the pistol fighter flow, as the moves of a kung fu fighter with stances do.
+
+**What works now:** the rule, the two events and the content check. No style of the content has a form yet, and the page shows no form yet.
+
+A style can have forms. A form is a named pose with a time. A move can give a form, and a move can need a form.
+
+| Word | Meaning |
+|---|---|
+| form frame | The recovery frame on which a move gives its form |
+| form time | The ticks that the form lasts. They count from the form frame. |
+| follow move | A move that starts only in one form |
+| plain end | The last frame of a move by its data: startup, active and recovery |
+| flow | The moves from the first move of a free fighter until the fighter is free again |
+
+- **The start:** the form starts on the form frame. A hit, a guard and a miss give it.
+- **The wait:** in the form, the fighter stays in its move. It does not walk, turn, jump, dash or guard. The move does not end at its plain end: it waits for the end of the form.
+- **The follow move:** it can start on each tick of the form. The result of the move before it does not matter. A follow grab can start too.
+- **Only in the form:** no free fighter starts a follow move, and no cancel starts it.
+- **The cancels:** until the plain end, the cancels of the move work as before. After it, only follow moves start.
+- **The button:** a follow move and a normal can have the same button. In the form, the follow move comes first in its group.
+- **The limit:** each form comes one time in a flow. A move that gives a used form ends at its plain end.
+
+The form ends in one of four ways:
+
+| Reason | When |
+|---|---|
+| `time` | The form time is over |
+| `move` | A follow move or a cancel starts, also a jump cancel |
+| `hit` | A hit or a grab takes the fighter |
+| `guard` | GRD is down at the plain end or after it |
+
+The details:
+
+- When the form ends by its time or by GRD, the move ends at its plain end. After the plain end, it ends on that tick. The fighter is free on the next tick.
+- So a player that wants no form holds GRD. The move then ends as a move with no form.
+- The fighter has no guard in a form, also with GRD held.
+- A hit that armor takes does not end the form.
+- A hit stop and a freeze do not use the form time.
+- Only a strike or a rush on the ground gives a form. A lent move has no form data.
 
 ### The timed buff
 

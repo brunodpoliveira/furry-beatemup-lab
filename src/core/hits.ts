@@ -12,7 +12,7 @@ import { isHeld } from './input.ts';
 import { changeMass, massScale } from './mass.ts';
 import { drainTick, gainMeter, type DrainHit } from './meter.ts';
 import { breakPlaneChange, endAirDash, endFollow, fallTicks, keepInRoom, touchDown } from './movement.ts';
-import { currentMove, isActiveFrame } from './moves.ts';
+import { currentMove, endForm, isActiveFrame } from './moves.ts';
 import { reachHalf } from './planes.ts';
 import { guardStops, isLow } from './posture.ts';
 import { setStatus } from './status.ts';
@@ -189,13 +189,17 @@ function knockDown(state: GameState, f: FighterState, ticks: number, ctx: StepCo
   changeMass(state, f, f.mass - loss, 'knockdown', null, ctx, events);
 }
 
-/** Ends the plane change, the move, the dash in the air, the rule of the follow jump and the flight of a target that a hit or a grab touched. */
+/**
+ * Ends the plane change, the move with its form, the dash in the air, the rule of the follow jump and the flight of a target that a hit
+ * or a grab touched.
+ */
 function breakMove(state: GameState, target: FighterState, by: 'hit' | 'grab', ctx: StepContext, events: GameEvent[]): void {
   breakPlaneChange(state, target, by, ctx, events);
   endAirDash(state, target, 'hit', events);
   endFollow(target);
   endFlight(state, target, 'hit', ctx, events);
   if (!target.move) return;
+  endForm(state, target, 'hit', ctx, events);
   emit(state, events, 'move_ended', { fighter: target.id, moveId: target.move.moveId, frames: target.move.frame, reason: 'hit' });
   target.move = null;
   target.waitTicks = 0;
@@ -257,7 +261,8 @@ function moveTicksLeft(f: FighterState, ctx: StepContext): number | null {
   if (!m || !f.move) return 0;
   // The next part of a series can follow. That depends on the last result, and each part can have a landing or a link of its own.
   if (m.link) return null;
-  if (!m.endsOnLanding) return m.startup + m.active + m.recovery - f.move.frame + Math.max(f.waitTicks - 1, 0);
+  // The plain end counts, also for a move that gives a form. A move that waits in its form is after it, so it needs no more ticks.
+  if (!m.endsOnLanding) return Math.max(m.startup + m.active + m.recovery - f.move.frame, 0) + Math.max(f.waitTicks - 1, 0);
   if (!f.grounded) {
     const landing = fallTicks(f, ctx);
     // On the last tick of the air recovery, a landing comes first.

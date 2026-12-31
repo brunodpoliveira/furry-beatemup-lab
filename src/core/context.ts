@@ -7,12 +7,12 @@ import type { FighterState, StepContext } from './contracts/types.ts';
 const GROUP_ORDER: readonly MoveGroup[] = ['hyper', 'special', 'throw', 'command', 'normal'];
 
 /**
- * The place of a move in the input priority. In its group, a move from a run comes first. A normal from a run comes with
- * the command normals: forward is held in a run, so a command normal with "forward" would always win over it.
+ * The place of a move in the input priority. In its group, a move from a run and a move that needs a form come first. A normal from a
+ * run comes with the command normals: forward is held in a run, so a command normal with "forward" would always win over it.
  */
 function priorityOf(m: Move): number {
   const group = m.onlyFrom && m.group === 'normal' ? 'command' : m.group;
-  return 2 * GROUP_ORDER.indexOf(group) + (m.onlyFrom ? 0 : 1);
+  return 2 * GROUP_ORDER.indexOf(group) + (m.onlyFrom || m.form?.needs ? 0 : 1);
 }
 
 export function makeContext(content: ContentBundle): StepContext {

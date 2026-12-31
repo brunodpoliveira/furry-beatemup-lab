@@ -27,6 +27,7 @@ function fullState(): GameState {
     f.chainUsed = ['lp', 'mp'];
     f.planeTo = 2;
     f.shoveTicks = 5;
+    Object.assign(f, { form: 1, formTicks: 12, formsUsed: 3 });
     f.combo.shoves = 1;
     f.input.stopTicks = 4;
     f.input.history = [{ x: 1, z: 0, buttons: 1, tick: 5, fwd: 1, stopTicks: 2 }, { x: 0, z: -1, buttons: 0, tick: 9, fwd: 0, stopTicks: 3 }];

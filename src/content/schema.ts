@@ -345,6 +345,22 @@ export const MoveMassSchema = z.strictObject({
   cost: pos.optional(),
 });
 
+/** The most forms of a style: `formsUsed` of the core state has one bit for each of them. */
+export const MAX_FORMS = 8;
+
+/**
+ * What a move has to do with the forms of its style (`StyleSchema.forms`). The content check wants `needs` or `gives`.
+ * `src/core/moves.ts` reads it. Proposal, not confirmed by Bruno.
+ */
+export const MoveFormSchema = z.strictObject({
+  /** The move starts only while its fighter is in this form. No free fighter and no cancel rule starts it. */
+  needs: id.optional(),
+  /** The move puts its fighter in this form on `fromFrame`, a recovery frame. */
+  gives: id.optional(),
+  /** With `gives`, and only with it: the form frame. */
+  fromFrame: pos.optional(),
+});
+
 export const MoveSchema = z.strictObject({
   id,
   /** An original name. Shell text. */
@@ -418,6 +434,8 @@ export const MoveSchema = z.strictObject({
   drain: z.strictObject({ healPermille: pos.optional(), meter: pos.optional() }).optional(),
   /** The step and the points that the move needs. Each fighter with a style that lists the move has mass data. */
   mass: MoveMassSchema.optional(),
+  /** Absent: the move gives no form and needs none. */
+  form: MoveFormSchema.optional(),
   cancels: z.array(CancelSchema),
   /**
    * Type "projectile": one object leaves at the first active frame, or a volley from that frame on.
@@ -475,6 +493,11 @@ export const StyleSchema = z.strictObject({
   moves: z.array(id),
   /** The light, the medium and the heavy record of the special that the style lends to a buff with `borrow`. Absent: it lends nothing. */
   lends: z.tuple([id, id, id]).optional(),
+  /**
+   * The forms: the named poses that a move can leave its fighter in for `ticks` ticks (GDD, section 7: "The forms"). The core state
+   * holds the place in this list. Absent: the style has no form. Proposal, not confirmed by Bruno.
+   */
+  forms: z.array(z.strictObject({ id, name: z.string().min(1), ticks: pos })).max(MAX_FORMS).optional(),
   /** The table of the easy inputs (docs/styles/EASY.md). Absent: the style has no easy input. */
   easy: z.strictObject({ ground: EasyPartSchema, air: EasyPartSchema }).optional(),
 });

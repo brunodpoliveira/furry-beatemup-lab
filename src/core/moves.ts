@@ -1,7 +1,7 @@
-// Moves: selection from inputs, the frame counter, self motion, cancels, the chain rule and the link of a series (GDD, section 7).
+// Moves: selection from inputs, the frame counter, self motion, cancels, the chain rule, the link of a series and the forms (GDD, section 7).
 // The signatures are part of the M2 contract.
 
-import type { Button, CancelTarget, Move, MoveGroup } from '../content/schema.ts';
+import type { Button, CancelTarget, Move, MoveGroup, Style } from '../content/schema.ts';
 import { moveToStart, startBuff } from './buff.ts';
 import type { GameEvent } from './contracts/events.ts';
 import { ATTACK_BUTTONS, type FighterState, type GameState, type StepContext } from './contracts/types.ts';
@@ -9,7 +9,7 @@ import { isRunning, movementOf } from './context.ts';
 import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
 import { bodyScale, placeBox } from './geometry.ts';
-import { freshPresses, motionDone, usePresses } from './input.ts';
+import { freshPresses, isHeld, motionDone, usePresses } from './input.ts';
 import { changeMass, massStep } from './mass.ts';
 import {
   canAirJump, canMoveFromPlaneChange, endAirDash, endFollow, endPlaneChange, isInJumpStart, isPlaneChangeOver, keepInRoom,
@@ -34,6 +34,7 @@ interface Choice {
  * the fighter is free, or it is in the recovery of a plane change, or the input wins over the startup of a jump (`canMoveFromJumpStart`),
  * or its move has a cancel rule that fits (target group, cause, frame range, chain step not used),
  * or the move replaces a move that just started from one of its buttons (`canReplace`).
+ * A move that needs a form has one rule in place of all of these: the fighter is in that form (`isInForm`).
  * `ctx.movesByStyle` gives the priority. A hyper needs its meter cost, and starts the freeze.
  * A move with mass data needs its step and its points (`hasMassFor`), and its start takes the points.
  * When only the meter is too low for a hyper, `meter_short` tells it, and a move with a lower priority can start.
@@ -139,17 +140,19 @@ function tellMeterShort(state: GameState, f: FighterState, { move, way }: Choice
 
 /**
  * True: the fresh presses give this input of `m`, and a rule permits the start now. The caller checks the meter (`canPay`).
- * No input starts a part of a series.
+ * No input starts a part of a series. Only its form starts a move with `form.needs`, also a move of the type `grab`.
  */
 function canStart(state: GameState, f: FighterState, m: Move, way: InputWay, fresh: readonly Button[], ctx: StepContext): boolean {
   if (m.onlyFrom === 'link' || !fitsStance(f, m) || !buttonsToPress(f, m, way, ctx).every((b) => fresh.includes(b))) return false;
   const starts = moveToStart(f, m, ctx);
+  const needs = m.form?.needs;
   return fitsStance(f, starts)
     && (m.onlyFrom !== 'run' || isRunning(f, ctx) || (f.moveFromRun === 1 && startedFree(f) && canReplace(f, m, way, ctx)))
     && hasObjectLeft(state, f, starts)
     && hasMassFor(f, starts, ctx)
-    && (isFree(f) || canMoveFromPlaneChange(f, ctx) || canMoveFromJumpStart(f, m, way)
-      || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
+    && (needs !== undefined ? isInForm(f, needs, ctx)
+      : isFree(f) || canMoveFromPlaneChange(f, ctx) || canMoveFromJumpStart(f, m, way)
+        || canReplace(f, m, way, ctx) || canCancelInto(f, starts, ctx))
     && motionDone(f.input, way.input.motion, state.tick, ctx);
 }
 
@@ -179,7 +182,7 @@ function cancelIntoJump(
   state: GameState, f: FighterState, launched: readonly FighterState[], button: Button, ctx: StepContext, events: GameEvent[],
 ): void {
   const target = movementOf(f, ctx).followJump.ticks > 0 ? launchedTarget(f, launched, ctx) : undefined;
-  endMove(state, f, 'cancel', events);
+  endMove(state, f, 'cancel', ctx, events);
   usePresses(f.input, [button]);
   if (!f.grounded) {
     startAirJump(state, f, ctx, events);
@@ -257,7 +260,7 @@ function dropReplaced(state: GameState, f: FighterState, ctx: StepContext, event
   const from = currentMove(f, ctx);
   if (!from || !f.move) return [];
   const { frame, openGroups } = f.move;
-  endMove(state, f, 'replace', events);
+  endMove(state, f, 'replace', ctx, events);
   f.chainUsed = f.chainUsed.filter((id) => id !== from.id);
   // `startMove` stops a fighter on the ground. In the air, the speed of the jump stays when the normal did not change it.
   if (from.selfMotion.some((s) => s.fromFrame <= frame)) f.vel = { x: 0, y: 0, z: 0 };
@@ -305,7 +308,9 @@ function startMove(
   state: GameState, f: FighterState, m: Move, { input, easy }: InputWay, openGroups: MoveGroup[], ctx: StepContext, events: GameEvent[],
 ): void {
   const cancelOf = f.move?.moveId ?? null;
-  if (f.move) endMove(state, f, 'cancel', events);
+  // A free fighter starts a new flow. A cancel, a follow move, a replace and a part of a series go on with the flow of now.
+  if (f.status !== 'move') f.formsUsed = 0;
+  if (f.move) endMove(state, f, 'cancel', ctx, events);
   // After a replace, the status is still "move", and the chain before the old move counts.
   else if (f.grounded && f.status !== 'move') f.chainUsed = [];
   if (m.group === 'normal') f.chainUsed.push(m.id);
@@ -354,16 +359,20 @@ function startPart(state: GameState, f: FighterState, part: Move, linkOf: string
   emit(state, events, 'move_started', { fighter: f.id, moveId: part.id, cancelOf: null, linkOf });
 }
 
-/** Removes the move and emits `move_ended`. The caller sets the next status. */
-function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 'land' | 'replace' | 'link', events: GameEvent[]): void {
+/** Removes the move and emits `move_ended`. The caller sets the next status. A form that is still on ends here: another move or a jump starts. */
+function endMove(
+  state: GameState, f: FighterState, reason: 'done' | 'cancel' | 'land' | 'replace' | 'link', ctx: StepContext, events: GameEvent[],
+): void {
   if (!f.move) return;
+  endForm(state, f, 'move', ctx, events);
   emit(state, events, 'move_ended', { fighter: f.id, moveId: f.move.moveId, frames: f.move.frame, reason });
   f.move = null;
 }
 
 /**
  * Plays one frame of the move of a fighter: self motion, the warp, the events of the first active and the first recovery frame,
- * the shots, the objects, and the end of the move or its link. hits.ts reads the hit windows.
+ * the shots, the objects, the form, and the end of the move or its link. hits.ts reads the hit windows.
+ * A move whose form is on does not end at its last frame. Its frames go on until the form ends.
  */
 export function moveTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const m = currentMove(f, ctx);
@@ -388,9 +397,11 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
   if (!recovery) return;
   const { before, ticks, reason } = recovery;
   if (frame === before + 1 && ticks > 0) emit(state, events, 'move_recovery', { fighter: f.id, moveId: m.id, frame });
-  if (frame >= before + ticks) {
+  const isOver = frame >= before + ticks;
+  formTick(state, f, m, isOver, ctx, events);
+  if (isOver && f.form < 0) {
     const part = linkedPart(f, m, ctx);
-    endMove(state, f, part ? 'link' : reason, events);
+    endMove(state, f, part ? 'link' : reason, ctx, events);
     if (part) {
       startPart(state, f, part, m.id, events);
       return;
@@ -399,6 +410,51 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
     if (m.stance === 'air' && reason === 'done') f.chainUsed = [];
     setStatus(state, f, f.grounded ? 'neutral' : 'air', 0, events);
   }
+}
+
+/** The forms of the style of the fighter. */
+function formsOf(f: FighterState, ctx: StepContext): NonNullable<Style['forms']> {
+  return ctx.styleById.get(f.styleId)?.forms ?? [];
+}
+
+/** True: the fighter is in this form of its style. */
+function isInForm(f: FighterState, formId: string, ctx: StepContext): boolean {
+  return formsOf(f, ctx)[f.form]?.id === formId;
+}
+
+/**
+ * One frame of the form: its time, or its start on the form frame of the move. The tick that starts it does not use its time.
+ * `isOver`: the move is on its last frame or after it, so the held guard button ends the form.
+ */
+function formTick(state: GameState, f: FighterState, m: Move, isOver: boolean, ctx: StepContext, events: GameEvent[]): void {
+  if (f.form >= 0) {
+    f.formTicks -= 1;
+    if (f.formTicks === 0) endForm(state, f, 'time', ctx, events);
+  } else if (m.form?.gives !== undefined && m.form.fromFrame === f.move?.frame) {
+    startForm(state, f, m, m.form.gives, ctx, events);
+  }
+  if (isOver && f.form >= 0 && isHeld(f.input, 'guard')) endForm(state, f, 'guard', ctx, events);
+}
+
+/** Puts a fighter on the ground in this form, if its flow did not use the form before. */
+function startForm(state: GameState, f: FighterState, m: Move, formId: string, ctx: StepContext, events: GameEvent[]): void {
+  const forms = formsOf(f, ctx);
+  const index = forms.findIndex((form) => form.id === formId);
+  const form = forms[index];
+  if (!form || !f.grounded || (f.formsUsed & (1 << index)) !== 0) return;
+  f.form = index;
+  f.formTicks = form.ticks;
+  f.formsUsed |= 1 << index;
+  emit(state, events, 'form_started', { fighter: f.id, moveId: m.id, form: form.id, ticks: form.ticks });
+}
+
+/** Ends the form of the fighter, if it is in one. The move stays, and the caller ends it when its time is over. */
+export function endForm(state: GameState, f: FighterState, reason: 'time' | 'move' | 'hit' | 'guard', ctx: StepContext, events: GameEvent[]): void {
+  const form = formsOf(f, ctx)[f.form];
+  if (!form) return;
+  f.form = -1;
+  f.formTicks = 0;
+  emit(state, events, 'form_ended', { fighter: f.id, form: form.id, reason });
 }
 
 /**
