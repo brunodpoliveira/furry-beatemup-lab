@@ -101,3 +101,10 @@ The acceptance items, from the design text:
 - The first entry of a style in `special2` changes exact counts in old tests (report of the task `0737-core-easy-special2`): in `tests/drivers-easy.test.ts` the two tests of the pressed buttons and of the slot `up`, and the test "does not press the chord for a style with no entry". The list `PLANNED_UPS` in `tests/drivers-planes.test.ts` changes too. Update the numbers and keep each rule. The hashes of `easy-keys` change with it.
 
 ## Open questions
+
+## Runner report (2026-12-31T03:46:04.180Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-004303-verify-178931 (180.8 s, 395.9 CPU s))
+- Run folder: runs/task-0746-content-ooze-moves/20261231-002917
+- Time: 16.8 min. Tokens: 1.48 M.
