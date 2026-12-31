@@ -20,6 +20,7 @@ owns:
   - tests/*.test.ts
   - content/arcade.json
   - tools/planes-data.ts
+  - tests/helpers/seed-one.ts
 depends: [0700-tests-speed, 0738-shell-easy-special2]
 merge: authorized
 timeout_min: 120
@@ -44,7 +45,7 @@ Start:
 - The task `0700-tests-speed` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0700-tests-speed/` (the newest folder, `builder-report.md`).
 - The task `0738-shell-easy-special2` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0738-shell-easy-special2/` (the newest folder, `builder-report.md`).
 
-The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-beamtech.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `docs/styles/EASY.md`, `tests/drivers-styles.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/easy.ts`, `tests/*.test.ts`, `content/arcade.json`, `tools/planes-data.ts`.
+The files of this task: `content/moves.json`, `content/styles.json`, `tests/content-beamtech.test.ts`, `src/drivers/scenarios.ts`, `tests/golden/hashes.json`, `docs/GDD.md`, `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `docs/styles/EASY.md`, `tests/drivers-styles.test.ts`, `tests/drivers-roster.test.ts`, `tests/drivers-easy.test.ts`, `src/drivers/easy.ts`, `tests/*.test.ts`, `content/arcade.json`, `tools/planes-data.ts`, `tests/helpers/seed-one.ts` (only the lists of seeds and files).
 
 The acceptance items, from the design text:
 
@@ -93,3 +94,10 @@ The acceptance items, from the design text:
 - The first entry of a style in `special2` changes exact counts in old tests (report of the task `0737-core-easy-special2`): in `tests/drivers-easy.test.ts` the two tests of the pressed buttons and of the slot `up`, and the test "does not press the chord for a style with no entry". The list `PLANNED_UPS` in `tests/drivers-planes.test.ts` changes too. Update the numbers and keep each rule. The hashes of `easy-keys` change with it.
 
 ## Open questions
+
+## Runner report (2026-12-31T16:27:59.177Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-131437-verify-428888 (798.2 s, 510.1 CPU s))
+- Run folder: runs/task-0770-content-tech-moves/20261231-123445
+- Time: 53.2 min. Tokens: 6.96 M.
