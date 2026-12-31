@@ -136,6 +136,9 @@ export const SCENARIOS: readonly Scenario[] = [
   trainingKeysOf('sergal', 160 * TICK_HZ),
   trainingKeysOf('protogen', 160 * TICK_HZ),
   trainingKeysOf('wolf', 160 * TICK_HZ),
+  // Proposal, not confirmed by Bruno: the style with forms. Its short form of the combo is a full ground combo too.
+  // The script ends at tick 7038 or before it, for the seeds 1 to 30.
+  trainingKeysOf('hare', 140 * TICK_HZ),
   {
     name: 'roster',
     description: 'Task 0401: each kind of player against each kind of dummy (`kindsOf`). Walk, plane change, dash, jump, guard, the full chain and the launcher.',
