@@ -272,7 +272,7 @@ export const GrabSchema = z.strictObject({
   /** True: the target has no body box in the hold, and the shell does not show it. */
   hide: z.boolean().optional(),
   /**
-   * The mass points that the attacker gets when the hold comes to its end. No rule reads it yet.
+   * The mass points that the attacker gets when the hold comes to its end. A hold that breaks gives none.
    * Proposal, not confirmed by Bruno.
    */
   feed: pos.optional(),
@@ -327,7 +327,7 @@ export const BuffSchema = z.strictObject({
 });
 
 /**
- * What a move needs of the mass of its fighter. The content check wants one of the two values. No rule reads them yet.
+ * What a move needs of the mass of its fighter. The content check wants one of the two values. `src/core/moves.ts` reads them.
  * Proposal, not confirmed by Bruno.
  */
 export const MoveMassSchema = z.strictObject({
@@ -506,7 +506,7 @@ export const FighterMassSchema = z.strictObject({
     /** The part of the speed of the walk, the dash, the run and the back dash. */
     speedPermille: pos,
   })).min(1),
-  /** The points that each knockdown takes. Absent: a knockdown takes nothing. No rule reads it yet. */
+  /** The points that each knockdown takes. Absent: a knockdown takes nothing. */
   loss: z.strictObject({ knockdown: nat }).optional(),
 });
 

@@ -744,7 +744,7 @@ A move can need one full turn of the stick before its button. Its motion is `ful
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0740). The idea is of Bruno: a slime eats to get mass. More mass gives a larger body and more moves, and it costs speed (section 14).
 
-**What works now:** the data, the state and the command `set-mass` of the training room. No rule of a fight uses the mass yet, and no fighter has mass data. Later tasks add the rules below.
+**What works now:** each rule of this section. In the training room, the key `-` takes one point from the player, and the key `=` adds one. No fighter has mass data yet, so no fight shows the rules. A later task adds the data.
 
 A fighter can have mass data. The mass is a number of points from 0 to a maximum. The data sorts the points into steps.
 
@@ -769,7 +769,8 @@ The details:
 - A change of the step works on the tick of the change. The fighter stays at its place.
 - The scale of the step also scales the range, the near edge and the height of a grab. It does not change the planes that a box reaches.
 - The scale of the step does not change a shot, a self motion, a jump, an air dash or a flight.
-- The gate and the cost count only at the start of a move.
+- The gate and the cost count only at the start of a move. A move that a second button replaces gives no points back.
+- A later part of a series has no gate and no cost.
 - The points stop at 0 and at the maximum.
 - A reset of the training room and a change of the fighter give the start points.
 - A lent move has no mass data, so a fighter that borrows it needs none.

@@ -527,8 +527,9 @@ describe('the names of the fighters', () => {
     expect(keyLines(true, 'Bracken', 'Dollop', START, { ...others, KeyF: 'plane-back', KeyT: 'plane-front' })).toContain('   plane F T   ');
   });
 
-  it('names the keys of the input mode, of the speed and of the move list in the key line', () => {
-    expect(keyLines(true, 'Bracken', 'Dollop', START).split('\n')[2]).toBe('7 easy or manual input   8 next speed   9 move list   dummy: [ plane (middle)  ] height (stand)');
+  it('names the keys of the input mode, of the speed, of the move list and of the mass in the key line', () => {
+    expect(keyLines(true, 'Bracken', 'Dollop', START).split('\n')[2])
+      .toBe('7 easy or manual input   8 next speed   9 move list   dummy: [ plane (middle)  ] height (stand)   mass: - less  = more');
   });
 
   it('names the keys [ and ] with the values of the two dummy settings in the key line', () => {

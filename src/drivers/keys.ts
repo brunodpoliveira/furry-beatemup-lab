@@ -7,9 +7,9 @@
 // When the dummy takes inputs (`withOpponent`), the script gives them too: a hit or a shot that the player answers.
 // In a fight of the cabinet, the training keys do nothing. There the player reads its meter, and it uses a hyper by its kind.
 
-import type { Button, Motion, Move } from '../content/schema.ts';
+import type { Box, Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, planeOf, PLAYER,
+  bodyScale, BUTTON_ORDER, createRng, DUMMY, isFree, massScale, massSpeed, movementOf, mulPermille, nextInt, planeOf, PLAYER,
   type Command, type DummyHeight, type DummyMode, type DummyPlane, type FighterState, type GameEvent, type GameState, type InputState, type MeterMode,
   type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
@@ -20,7 +20,7 @@ import {
 } from './combos.ts';
 import type { Driver } from './driver.ts';
 import { AIR_COMBO, checkHolds, need, reachesFromStart, type CannotDo } from './holds.ts';
-import { hitSpans, isInSpans, type ReachBody, type Span } from './reach.ts';
+import { grabRange, hitSpans, isInSpans, type ReachBody, type Span } from './reach.ts';
 import {
   airShots, armoredMoves, borrowMoves, checkHypers, flightMoves, healingMoves, hitsForArmor, hyperHeads, lentMove, needsMiss, runsToGrab,
   warpsThrough,
@@ -91,6 +91,12 @@ const DUMMY_MODE_KEYS: Readonly<Record<string, DummyMode>> = {
   Digit1: 'stand', Digit2: 'jump', Digit3: 'guard-all', Digit4: 'guard-after-first',
 };
 
+/**
+ * The keys - and = change the mass of the player by this number of points. The core keeps the points from 0 to the maximum, and it
+ * rejects the command for a fighter with no mass data.
+ */
+const MASS_KEYS: Readonly<Record<string, number>> = { Minus: -1, Equal: 1 };
+
 /** The values of the two dummy settings that have one key each, in the order of the key. After the last one, the first one comes again. */
 const DUMMY_PLANES: readonly DummyPlane[] = ['middle', 'front', 'back', 'follow'];
 const DUMMY_HEIGHTS: readonly DummyHeight[] = ['stand', 'crouch', 'match'];
@@ -106,6 +112,11 @@ export function trainingKeyCommand(code: string, keys: ReadonlySet<string>, stat
   if (code === 'Digit7') {
     const player = state.fighters[PLAYER];
     return player ? { kind: 'set-input-mode', fighter: PLAYER, mode: player.inputMode === 'easy' ? 'manual' : 'easy' } : null;
+  }
+  const points = MASS_KEYS[code];
+  if (points !== undefined) {
+    const player = state.fighters[PLAYER];
+    return player ? { kind: 'set-mass', fighter: PLAYER, mass: player.mass + points } : null;
   }
   if (code === 'BracketLeft') return { kind: 'set-dummy-plane', plane: nextOf(DUMMY_PLANES, state.training.dummyPlane) };
   if (code === 'BracketRight') return { kind: 'set-dummy-height', height: nextOf(DUMMY_HEIGHTS, state.training.dummyHeight) };
@@ -296,8 +307,9 @@ class TrainingFingers implements KeyPlayer {
   private *soloPart(m: Move): Script {
     if (!(yield* this.payFor(m))) return;
     const far = runsToGrab(m) ? this.runDistance(m) : 0;
-    if (far === 0 || this.distance < far) return yield* this.approach(m);
-    yield* this.walkTo(far);
+    if (far === 0) return yield* this.approach(m);
+    // At a large step of the mass, this place is farther away than the start point.
+    yield* this.goTo(far);
     // A short walk and the forward step of the motion are two taps, and two quick taps are a dash.
     yield* this.rest(movementOf(this.player, this.ctx).dashTapTicks);
     yield* this.solo(m);
@@ -305,7 +317,7 @@ class TrainingFingers implements KeyPlayer {
 
   /** A distance to the dummy from which only the run of a grab reaches it, also after the steps of the motion. */
   private runDistance(m: Move): number {
-    const near = (m.grab?.rangeTmm ?? 0) + this.longestWay(m);
+    const near = grabRange(m, this.player, this.ctx) + this.longestWay(m);
     return this.int(near, Math.max(near, Math.min(this.farOf(m) - REACH_MARGIN, this.ctx.content.rules.training.startGapTmm)));
   }
 
@@ -377,7 +389,7 @@ class TrainingFingers implements KeyPlayer {
   private *approach(m: Move): Script {
     if (m.onlyFrom === 'run') return yield* this.fromRun(m);
     // The grab at range shows its range: the player does not walk.
-    if (!reachesFromStart(m, this.ctx.content.rules.training.startGapTmm)) {
+    if (!reachesFromStart(m, this.ctx.content.rules.training.startGapTmm, massScale(this.player, this.ctx))) {
       const distance = this.startDistance(m);
       // In the cabinet no reset gives the room back. The player does not walk away when the move reaches from its place.
       yield* this.goTo(this.distance < distance && this.reachesFrom(m, this.distance) ? this.distance : distance);
@@ -582,7 +594,7 @@ class TrainingFingers implements KeyPlayer {
     const spike = this.pick(this.normals('air').filter(hasSpike));
     // The body comes down at the speed of the bounce. A low box gives too few ticks for a press that can come late.
     const { bounceSpeed = 0 } = spike.hits.find((h) => h.spike)?.spike ?? {};
-    const givesTime = ({ hits: [h] }: Move): boolean => h !== undefined && h.box.y + h.box.h >= BOUNCE_ROOM * bounceSpeed;
+    const givesTime = ({ hits: [h] }: Move): boolean => h !== undefined && this.topOf(h.box) >= BOUNCE_ROOM * bounceSpeed;
     const quick = this.normals('ground').filter((m) => m.strength !== 'heavy');
     const last = this.pick(quick.some(givesTime) ? quick.filter(givesTime) : quick);
     const others = [...quick].sort((a, b) => a.startup - b.startup);
@@ -609,7 +621,8 @@ class TrainingFingers implements KeyPlayer {
   private meetsInAir(m: Move, ready: number): boolean {
     const box = must(m.hits[0], 'a hit of an air normal').box;
     const { air } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
-    const scale = this.ctx.content.rules.bodyScalePermille[this.player.bodyType];
+    const scale = bodyScale(this.player, this.ctx);
+    const airH = mulPermille(air.h, bodyScale(this.dummy, this.ctx));
     const heightIn = (f: FighterState, ticks: number, fall: number): number => f.pos.y + ticks * f.vel.y - (fall * ticks * ticks) / 2;
     const { gravity } = movementOf(this.player, this.ctx);
     const fall = mulPermille(movementOf(this.dummy, this.ctx).gravity, this.dummy.combo.gravityPermille);
@@ -617,7 +630,7 @@ class TrainingFingers implements KeyPlayer {
       const ticks = ready + late + m.startup + 1 - this.state.tick;
       const low = heightIn(this.player, ticks, gravity) + mulPermille(box.y, scale);
       const body = heightIn(this.dummy, ticks, fall);
-      return low < body + air.h && low + mulPermille(box.h, scale) > body;
+      return low < body + airH && low + mulPermille(box.h, scale) > body;
     });
   }
 
@@ -636,12 +649,11 @@ class TrainingFingers implements KeyPlayer {
     const inReach = (m: Move): boolean => {
       const { pos, vel, bounceSpeed } = this.dummy;
       const { box } = must(m.hits[0], 'a hit for the bounce');
-      return bounceSpeed === 0 && pos.y + (m.startup + 1) * vel.y < box.y + box.h;
+      return bounceSpeed === 0 && pos.y + (m.startup + 1) * vel.y < this.topOf(box);
     };
     const isNear = (m: Move): boolean => {
       const { box } = must(m.hits[0], 'a hit for the bounce');
-      const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
-      return this.distance + (m.startup + 1 + BOUNCE_LATE[1]) * Math.abs(this.dummy.vel.x) < mulPermille(box.x + box.w, this.ctx.content.rules.bodyScalePermille[this.player.bodyType]) + (stand.w >> 1);
+      return this.distance + (m.startup + 1 + BOUNCE_LATE[1]) * Math.abs(this.dummy.vel.x) < mulPermille(box.x + box.w, bodyScale(this.player, this.ctx)) + this.bodyOf(this.dummy).halfW;
     };
     const inTime = (m: Move): boolean => heightIn(m.startup + 1 + BOUNCE_LATE[1]) > 0;
     const works = (m: Move): boolean => inTime(m) && isNear(m);
@@ -674,7 +686,7 @@ class TrainingFingers implements KeyPlayer {
     const blow = this.pick(hits);
     const box = must(blow.hits[0], 'a hit of the opponent').box;
     yield* this.setMeter('normal');
-    yield* this.walkTo(Math.min(this.startDistance(m), box.x + box.w - REACH_MARGIN));
+    yield* this.walkTo(Math.min(this.startDistance(m), this.edgeOf(box, this.dummy) - REACH_MARGIN));
     const start = this.state.tick + LEAD_TICKS;
     this.opponentDoes(blow, start + m.armor.fromFrame - 1 + ARMOR_DEPTH - blow.startup);
     yield* this.input(m, start, EXACT);
@@ -698,7 +710,7 @@ class TrainingFingers implements KeyPlayer {
     const blow = must(this.stylesMoves(this.dummy).find((x) => x.group === 'normal' && x.stance === 'ground' && x.input.motion === 'none'), 'a normal of the opponent');
     const box = must(blow.hits[0], 'a hit of the opponent').box;
     yield* this.setMeter('normal');
-    yield* this.walkTo(Math.max(contactOf(this.state, this.ctx).x + 300, box.x + box.w - REACH_MARGIN));
+    yield* this.walkTo(Math.max(contactOf(this.state, this.ctx).x + 300, this.edgeOf(box, this.dummy) - REACH_MARGIN));
     this.opponentDoes(blow, this.state.tick + this.int(2, 8));
     yield* this.rest(LEAD_TICKS);
     yield* this.settle();
@@ -737,7 +749,8 @@ class TrainingFingers implements KeyPlayer {
     yield* this.walkTo(this.int(...AIR_DASH_START));
     yield* this.tap(['jump']);
     // The dash keeps the height of now. So it starts in the fall, when the hit box is not over the head of the dummy.
-    const top = this.bodyOf(this.dummy).h - must(m.hits[0], 'a hit').box.y - REACH_MARGIN;
+    const low = mulPermille(must(m.hits[0], 'a hit').box.y, bodyScale(this.player, this.ctx));
+    const top = this.bodyOf(this.dummy).h - low - REACH_MARGIN;
     for (let i = 0; i < WAIT_CAP && !(this.player.vel.y < 0 && this.player.pos.y <= top); i++) yield RELEASED;
     yield* this.hold(forward, 0, [], this.int(...QUICK_TAP));
     yield* this.rest(this.int(...QUICK_TAP));
@@ -952,7 +965,12 @@ class TrainingFingers implements KeyPlayer {
   }
 
   private get walkSpeed(): number {
-    return movementOf(this.player, this.ctx).walkSpeedX;
+    return this.groundSpeed(this.player, movementOf(this.player, this.ctx).walkSpeedX);
+  }
+
+  /** A walk speed or a dash speed of the data, at the mass step of the fighter. */
+  private groundSpeed(f: FighterState, speed: number): number {
+    return mulPermille(speed, massSpeed(f, this.ctx));
   }
 
   /** The moves that the inputs of the player can start. */
@@ -971,18 +989,31 @@ class TrainingFingers implements KeyPlayer {
 
   /** The distances at which the first hit of a move reaches the standing dummy. An air move starts in the middle of its time to press. */
   private spansOf(m: Move, from?: { y: number; speedY: number; flies?: boolean }): Span[] {
-    const { bodyScalePermille } = this.ctx.content.rules;
     const { jumpSpeedY, gravity } = movementOf(this.player, this.ctx);
     const ticks = Math.floor((2 * jumpSpeedY) / gravity) - ((BEFORE_LANDING[0] + BEFORE_LANDING[1]) >> 1);
     const jump = { y: ticks * jumpSpeedY - ((gravity * ticks * ticks) >> 1), speedY: jumpSpeedY - ticks * gravity };
     const at = from ?? (m.stance === 'air' ? jump : { y: 0, speedY: 0 });
-    return hitSpans(m, { scalePermille: bodyScalePermille[this.player.bodyType], gravity, ...at }, this.bodyOf(this.dummy));
+    const scales = { scalePermille: bodyScale(this.player, this.ctx), grabScalePermille: massScale(this.player, this.ctx) };
+    return hitSpans(m, { ...scales, gravity, ...at }, this.bodyOf(this.dummy));
+  }
+
+  /**
+   * The distance from a fighter to the far edge of one of its hit boxes, at its mass step. The scale of the body type is not in it.
+   * So a large fighter plans with a margin, and `inReach` corrects a distance that is too long for a small one.
+   */
+  private edgeOf(box: Box, f: FighterState): number {
+    return mulPermille(box.x + box.w, massScale(f, this.ctx));
+  }
+
+  /** The height of the top edge of a hit box of the player on the floor, at its mass step. The scale of the body type is not in it. */
+  private topOf(box: Box): number {
+    return mulPermille(box.y + box.h, massScale(this.player, this.ctx));
   }
 
   /** The body of a fighter that stands. */
   private bodyOf(f: FighterState): ReachBody {
     const { stand } = must(this.ctx.fighterById.get(f.fighterId), 'the data of a fighter').boxes;
-    const scale = this.ctx.content.rules.bodyScalePermille[f.bodyType];
+    const scale = bodyScale(f, this.ctx);
     return { halfW: mulPermille(stand.w, scale) >> 1, h: mulPermille(stand.h, scale) };
   }
 
@@ -991,13 +1022,14 @@ class TrainingFingers implements KeyPlayer {
    * A second tap forward starts a dash.
    */
   private wayOf(motion: Motion, f: FighterState, stepTicks: number): number {
-    const { walkSpeedX, dashSpeed } = movementOf(f, this.ctx);
+    const rules = movementOf(f, this.ctx);
+    const [walk, dash] = [this.groundSpeed(f, rules.walkSpeedX), this.groundSpeed(f, rules.dashSpeed)];
     const { steps, lock } = MOTION_PLANS[motion];
     if (lock) return 0;
     let taps = 0;
     return steps.reduce((sum, [forward], i) => {
       if (forward > 0 && steps[i - 1]?.[0] !== forward) taps += 1;
-      return sum + (forward > 0 ? stepTicks * (taps > 1 ? dashSpeed : walkSpeedX) : 0);
+      return sum + (forward > 0 ? stepTicks * (taps > 1 ? dash : walk) : 0);
     }, 0);
   }
 
@@ -1020,16 +1052,15 @@ class TrainingFingers implements KeyPlayer {
 
   /** A distance to the dummy where the first hit of the move reaches it. */
   private startDistance(m: Move): number {
-    const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
     const near = contactOf(this.state, this.ctx).x + 300;
     const box = m.hits[0]?.box;
-    const reach = m.grab?.rangeTmm ? this.farOf(m) : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
+    const reach = m.grab?.rangeTmm ? this.farOf(m) : box ? this.edgeOf(box, this.player) + this.bodyOf(this.dummy).halfW : FAR_START + REACH_MARGIN;
     const distance = this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
     // The back steps of a motion are a walk away from the dummy. The player starts nearer when they would take it out of reach.
-    const { walkSpeedX, lockWalkPermille } = movementOf(this.player, this.ctx);
+    const { lockWalkPermille } = movementOf(this.player, this.ctx);
     const plan = MOTION_PLANS[m.input.motion];
     const backTicks = plan.steps.reduce((sum, [forward], i) => sum + (forward < 0 ? MAX_STEP_TICKS + this.chargeOf(plan, i) : 0), 0);
-    const walkBack = backTicks * (plan.lock ? mulPermille(walkSpeedX, lockWalkPermille) : walkSpeedX);
+    const walkBack = backTicks * (plan.lock ? mulPermille(this.walkSpeed, lockWalkPermille) : this.walkSpeed);
     return this.inReach(m, near, Math.max(near, Math.min(distance, reach - walkBack)));
   }
 

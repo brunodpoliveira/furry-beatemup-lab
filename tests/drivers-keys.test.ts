@@ -1,7 +1,7 @@
 // The real-input driver of the training room and the check of its scenario (milestone M4).
 import { describe, expect, it } from 'vitest';
 import {
-  createGame, isActiveFrame, PLAYER, pushBox, step,
+  createGame, isActiveFrame, makeContext, PLAYER, pushBox, step,
   type Command, type GameEvent, type GameState,
 } from '../src/core/index.ts';
 import { AIR_RHYTHM } from '../src/drivers/keys.ts';
@@ -10,6 +10,7 @@ import {
   type Driver, type SimResult,
 } from '../src/drivers/index.ts';
 import { inputFromKeys, KEYMAP, LAYOUTS } from '../src/shell/input.ts';
+import { massBundle } from './helpers/bundle.ts';
 import { loadContext } from './helpers/context.ts';
 import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
 import { besidePage, seedOne, testSeedOne, type PageRun } from './helpers/seed-one.ts';
@@ -262,9 +263,27 @@ describe('the training keys', () => {
     }
   });
 
-  it('[ and ] are no game key of a layout', () => {
+  it('- takes one point of mass from the player, and = adds one. The points stay from 0 to the maximum', () => {
+    const massCtx = makeContext(massBundle());
+    let state = createGame({ seed: 1 }, massCtx);
+    const press = (code: string): Command | null => {
+      const command = trainingKeyCommand(code, new Set(), state);
+      state = step(state, command ? [command] : [], massCtx).state;
+      return command;
+    };
+    expect(press('Equal')).toEqual({ kind: 'set-mass', fighter: PLAYER, mass: 1 });
+    expect(press('Equal')).toEqual({ kind: 'set-mass', fighter: PLAYER, mass: 2 });
+    expect(press('Minus')).toEqual({ kind: 'set-mass', fighter: PLAYER, mass: 1 });
+    expect(state.fighters.map((f) => f.mass)).toEqual([1, 0]);
+    for (let i = 0; i < 3; i++) press('Minus');
+    expect(state.fighters[PLAYER]?.mass).toBe(0);
+    for (let i = 0; i < 9; i++) press('Equal');
+    expect(state.fighters[PLAYER]?.mass).toBe(6);
+  });
+
+  it('[, ], - and = are no game key of a layout', () => {
     for (const layout of Object.values(LAYOUTS)) {
-      for (const code of ['BracketLeft', 'BracketRight']) expect(layout).not.toHaveProperty(code);
+      for (const code of ['BracketLeft', 'BracketRight', 'Minus', 'Equal']) expect(layout).not.toHaveProperty(code);
     }
   });
 

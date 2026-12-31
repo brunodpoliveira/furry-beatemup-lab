@@ -34,7 +34,7 @@ export const EVENT_NAMES = [
   'combo_ended',
   'drained',
   'meter_changed',
-  // The mass. Only the command `set-mass` gives it now.
+  // The mass: the end of a hold, the start of a move, a knockdown and the command `set-mass` give it.
   'mass_changed',
   // M2: move types
   'projectile_spawned',

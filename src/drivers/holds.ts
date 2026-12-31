@@ -2,7 +2,7 @@
 // All of it reads the content data. No check knows a move, a style or a fighter.
 
 import type { Grab, Move } from '../content/schema.ts';
-import { DUMMY, PLAYER, type FighterStatus, type GameEvent, type TimedCommand } from '../core/index.ts';
+import { DUMMY, mulPermille, PLAYER, type FighterStatus, type GameEvent, type TimedCommand } from '../core/index.ts';
 import { withoutParts } from './combos.ts';
 
 /**
@@ -105,13 +105,15 @@ function holdFaults(events: readonly GameEvent[], m: Move, grab: Grab, start: Ga
 export interface StartData {
   /** The distance between the two start points. */
   readonly startGapTmm: number;
-  /** The walk speed of the player along the stage. */
+  /** The walk speed of the player along the stage, at the mass step of its start points. */
   readonly walkSpeedX: number;
+  /** The scale of the grab box of the player (`massScale` of the core) at its start points. Each reset gives these points. Default: 1000. */
+  readonly grabScalePermille?: number;
 }
 
-/** True: the grab reaches the target from the start point, with no walk. */
-export function reachesFromStart(m: Move, startGapTmm: number): boolean {
-  return m.type === 'grab' && (m.grab?.rangeTmm ?? 0) >= startGapTmm;
+/** True: the grab reaches the target from the start point, with no walk. `scalePermille` is the scale of its grab box. */
+export function reachesFromStart(m: Move, startGapTmm: number, scalePermille: number): boolean {
+  return m.type === 'grab' && mulPermille(m.grab?.rangeTmm ?? 0, scalePermille) >= startGapTmm;
 }
 
 /**
@@ -129,9 +131,9 @@ function isReplacedAt(events: readonly GameEvent[], i: number, tick: number): bo
  */
 export function checkRange(
   { events, inputs }: { readonly events: readonly GameEvent[]; readonly inputs: readonly TimedCommand[] },
-  moves: readonly Move[], { startGapTmm, walkSpeedX }: StartData, cannot: readonly CannotDo[] = [],
+  moves: readonly Move[], { startGapTmm, walkSpeedX, grabScalePermille = 1000 }: StartData, cannot: readonly CannotDo[] = [],
 ): string[] {
-  const throwRange = Math.max(0, ...moves.filter((m) => m.group === 'throw').map((m) => m.grab?.rangeTmm ?? 0));
+  const throwRange = Math.max(0, ...moves.filter((m) => m.group === 'throw').map((m) => mulPermille(m.grab?.rangeTmm ?? 0, grabScalePermille)));
   /** The smallest distance at a tick, or 0 when a dash or a hit makes it unknown. */
   const distanceAt = (tick: number): number => {
     const reset = events.findLast((e) => e.name === 'training_reset' && e.detail.cause === 'command' && e.time <= tick);
@@ -151,7 +153,7 @@ export function checkRange(
     if (x !== 0) walk += tick - since;
     return startGapTmm - walk * walkSpeedX;
   };
-  return withoutParts(moves).filter((m) => reachesFromStart(m, startGapTmm)).flatMap((m) => {
+  return withoutParts(moves).filter((m) => reachesFromStart(m, startGapTmm, grabScalePermille)).flatMap((m) => {
     const far = events.some((e, i) => {
       if (e.name !== 'move_started' || e.detail.fighter !== PLAYER || e.detail.moveId !== m.id) return false;
       const end = events.slice(i + 1).find((x) => (x.name === 'grab_connected' || x.name === 'grab_missed' || x.name === 'move_ended') && x.detail.moveId === m.id);

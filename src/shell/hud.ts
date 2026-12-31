@@ -430,7 +430,7 @@ export type DummySettings = Pick<TrainingState, 'dummyPlane' | 'dummyHeight'>;
 
 /**
  * The key line, with the key names of the layout and the values of the two dummy settings. The keys 5 and 6 are `FIGHTER_KEYS` of the
- * key driver, and the keys [ and ] are in `trainingKeyCommand` there.
+ * key driver, and the keys [ and ], - and = are in `trainingKeyCommand` there.
  */
 export const keyLines = (
   soundOn: boolean, player: string, dummy: string, { dummyPlane, dummyHeight }: DummySettings, layout: KeyLayout = KEYMAP,
@@ -439,7 +439,7 @@ export const keyLines = (
   + `   jump ${keyNames(layout, 'jump')}   guard + lock ${keyNames(layout, 'guard')}   plane ${keyNames(layout, 'plane-back', 'plane-front')}   0 next key layout`
   + `   next fighter: 5 player (${player})  6 dummy (${dummy})`,
   `B boxes   P pause   N one tick   R reset   Shift+R reset at the wall   M meter   V sound ${soundOn ? 'on' : 'off'}   dummy: 1 stand  2 jump  3 guard all  4 guard after hit 1`,
-  `7 easy or manual input   8 next speed   9 move list   dummy: [ plane (${dummyPlane})  ] height (${dummyHeight})`,
+  `7 easy or manual input   8 next speed   9 move list   dummy: [ plane (${dummyPlane})  ] height (${dummyHeight})   mass: - less  = more`,
 ].join('\n');
 
 /** The inner width of the frame bar in px. A long move gets thin cells. */
