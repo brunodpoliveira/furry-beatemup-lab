@@ -69,3 +69,10 @@ The acceptance items, from the design text:
 - The bodies and stances of the tasks `0692` to `0695` wait for Bruno, so `src/shell/anim/stances.ts` and `src/shell/rig/shapes.ts` can be absent in your `main`. Then do not make them: use the stand pose and the mesh of today, and say so in the report.
 
 ## Open questions
+
+## Runner report (2026-12-31T14:59:10.326Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-115636-verify-392683 (153.3 s, 393.9 CPU s))
+- Run folder: runs/task-0765-shell-poses-gunslinger/20261231-113756
+- Time: 21.2 min. Tokens: 6.55 M.
