@@ -28,6 +28,8 @@ export const SKINS: readonly Skin[] = [
   { bodyPlan: 'biped', species: 'bear', files: [new URL('../../../art/species/bear/bear.glb', import.meta.url).href] },
   { bodyPlan: 'biped', species: 'tiger', files: [new URL('../../../art/species/tiger/tiger.glb', import.meta.url).href] },
   { bodyPlan: 'biped', species: 'rabbit', files: [new URL('../../../art/species/rabbit/rabbit.glb', import.meta.url).href] },
+  // The mesh of the rabbit with other colors. Proposal, not confirmed by Bruno.
+  { bodyPlan: 'biped', species: 'hare', files: [new URL('../../../art/species/hare/hare.glb', import.meta.url).href] },
   { bodyPlan: 'quad', species: 'wolf', files: [new URL('../../../art/species/quad-wolf/quad-wolf.glb', import.meta.url).href] },
   { bodyPlan: 'quad', species: 'panther', files: [new URL('../../../art/species/quad-panther/quad-panther.glb', import.meta.url).href] },
   { bodyPlan: 'slime', species: 'cat', files: [new URL('../../../art/species/slime-cat/slime-cat.glb', import.meta.url).href] },

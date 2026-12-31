@@ -343,7 +343,7 @@
   {
     "id": "hare",
     "name": "Mesquite",
-    "species": "rabbit",
+    "species": "hare",
     "bodyType": "normal",
     "bodyPlan": "biped",
     "styleId": "gunslinger",
