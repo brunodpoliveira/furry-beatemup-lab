@@ -18,6 +18,7 @@ export const SOUND_NAMES = [
   'plane-change', 'plane-refused',
   'low-sign', 'over-sign', 'guard-failed',
   'meter-short', 'freeze-big', 'flurry', 'spin', 'crash', 'howl',
+  'grow', 'shrink',
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
 
@@ -42,7 +43,7 @@ export interface LongSound {
 /** The feel cues that have one sound. A hit depends on its move. A launch and a spike come with a hit, so they add no sound. */
 const FEEL_SOUNDS: Readonly<Partial<Record<CueKind, SoundName>>> = {
   guard: 'guard', hyper: 'freeze', land: 'land', fall: 'fall', bounce: 'bounce', jump: 'jump', dash: 'dash',
-  'air-dash': 'air-dash', 'plane-refused': 'plane-refused',
+  'air-dash': 'air-dash', 'plane-refused': 'plane-refused', grow: 'grow', shrink: 'shrink',
 };
 /** The start and the hit of a shot, by its shape. */
 const SHOT_SOUNDS: Readonly<Record<ShotShape, { readonly start: SoundName; readonly hit: SoundName }>> = {
@@ -522,6 +523,17 @@ export const RECIPES: Readonly<Record<SoundName, readonly Layer[]>> = {
     { source: 'sawtooth', from: 175, to: 349, peak: 0.2, attack: 0.1, decay: 0.45 },
     { source: 'triangle', from: 262, to: 440, peak: 0.3, attack: 0.12, decay: 0.45 },
     { source: 'noise', from: 450, to: 1500, q: 2.6, peak: 0.6, attack: 0.08, decay: 0.45 },
+  ],
+  // Proposal, not confirmed by Bruno: a soft body that gets larger. A thick tone swells up, with a wet bubble at its end.
+  grow: [
+    { source: 'triangle', from: 98, to: 294, peak: 0.6, attack: 0.03, decay: 0.24 },
+    { source: 'sine', from: 147, to: 440, peak: 0.35, delay: 0.05, attack: 0.04, decay: 0.2 },
+    { source: 'sine', from: 420, to: 760, peak: 0.3, delay: 0.19, attack: 0.006, decay: 0.07 },
+  ],
+  // Proposal, not confirmed by Bruno: a lump that comes off and falls on the floor. Low and short.
+  shrink: [
+    { source: 'sine', from: 165, to: 65, peak: 0.75, attack: 0.004, decay: 0.12 },
+    { source: 'noise', filter: 'lowpass', from: 480, to: 170, peak: 0.5, delay: 0.04, attack: 0.004, decay: 0.08 },
   ],
 };
 

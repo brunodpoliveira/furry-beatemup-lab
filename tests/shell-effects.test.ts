@@ -13,7 +13,7 @@ import {
 import { CAMERA_FOV, createFeel, feelCues, type FeelCue } from '../src/shell/feel.ts';
 import { beamParts, hasBurst } from '../src/shell/look/beam.ts';
 import {
-  DUST_TONES, FX_TICKS, FX_WHITE, fxParts, fxSize, GUARD_TONES, SPARK_SIZES, SPARK_TONES, STRIKE_END_TICKS, STYLE_TICKS, styleParts,
+  DUST_TONES, FX_TICKS, FX_WHITE, fxParts, fxSize, GUARD_TONES, SPARK_SIZES, SPARK_TONES, STRIKE_END_TICKS, STYLE_TICKS, STYLE_TONES, styleParts,
   type FxCue, type FxKind, type FxPart, type StyleFx,
 } from '../src/shell/look/fx-shapes.ts';
 import { hyperTone, luminance, PATTERN_TONES, patternTones, shownHue } from '../src/shell/look/hyper-back.ts';
@@ -145,6 +145,9 @@ const STYLES: readonly StyleFx[] = [
   { kind: 'freeze_started', big: true },
   ...(['crash', 'shock'] as const).map((kind) => ({ kind, tones: tonesIn(CRASH_LOOKS['summit-collapse-2']), w: 4, h: 1 })),
   { kind: 'flock', tones: tonesIn(HOLD_LOOKS['moonless-hour']) },
+  // The largest body that grows, and the largest body that loses a lump.
+  { kind: 'grown', dir: 1, tones: { light: 0xa0ff70, strong: 0x2f9919 }, w: 1.41, h: 1.25 },
+  { kind: 'shed', dir: 1, tones: { light: 0xa0ff70, strong: 0x2f9919 }, w: 1.14, h: 1.01 },
 ];
 function tonesIn(look: { readonly tones: Tones } | undefined): Tones {
   if (!look) throw new Error('no look');
@@ -751,6 +754,59 @@ describe('the arc and the dust of a plane change', () => {
   });
 });
 
+describe('the drops and the lump of a new step of the mass', () => {
+  /** The effects of one change of the mass, in a room of two fighters. */
+  function change(fighter: number, stepFrom: number, stepTo: number, playerFighter = 'slime', dummyFighter = 'dummy'): Effect[] {
+    const state = createGame({ seed: 1, playerFighter, dummyFighter }, ctx);
+    return effectsOf([event('mass_changed', { fighter, from: 1, to: 2, cause: 'command', stepFrom, stepTo, moveId: null })], state, new Map(), ctx);
+  }
+
+  it('gives a ring of drops for a larger step, one lump for a smaller step, and nothing for the same step', () => {
+    expect(change(PLAYER, 1, 2).map((e) => e.kind)).toEqual(['grown']);
+    expect(change(PLAYER, 3, 2).map((e) => e.kind)).toEqual(['shed']);
+    expect(change(PLAYER, 2, 2)).toEqual([]);
+    // One shape has 3 bands.
+    const [grown, shed] = [change(PLAYER, 1, 2)[0], change(PLAYER, 3, 2)[0]];
+    if (!grown || !shed) throw new Error('no effect');
+    expect(effectParts(grown, 0)).toHaveLength(3 * 11);
+    for (let age = 0; age < EFFECT_TICKS.shed; age++) expect(effectParts(shed, age)).toHaveLength(3);
+  });
+
+  it('starts the drops round the body and sends them out, over the floor', () => {
+    const [grown] = change(PLAYER, 1, 2);
+    if (!grown?.box) throw new Error('no drops');
+    const [first, later] = [bounds(effectParts(grown, 0)), bounds(effectParts(grown, 8))];
+    expect(first.width).toBeGreaterThan(grown.box.w / 10000);
+    expect(later.width).toBeGreaterThan(first.width);
+    for (let age = 0; age < EFFECT_TICKS.grown; age++) for (const p of effectParts(grown, age)) expect(p.y).toBeGreaterThan(0);
+  });
+
+  it('drops the lump behind the body, from its top to the floor, for each facing', () => {
+    for (const dir of [1, -1] as const) {
+      const [shed] = change(PLAYER, 3, 2);
+      if (!shed) throw new Error('no lump');
+      const places = [0, 4, 8, 12].map((age) => effectParts({ ...shed, dir }, age)[0]);
+      for (const p of places) expect((p?.x ?? 0) * dir).toBeLessThan(0);
+      const heights = places.map((p) => p?.y ?? 0);
+      expect(heights[0]).toBeGreaterThan(0.6);
+      expect([...heights].sort((a, b) => b - a)).toEqual(heights);
+      expect(heights.at(-1)).toBeLessThan(0.2);
+    }
+  });
+
+  it('has the hue of the body: green for the slime, pink for the cat, another hue for a twin, and grey for a plain dummy', () => {
+    const hueOf = (effects: readonly Effect[]): number => {
+      const hsl = { h: 0, s: 0, l: 0 };
+      new THREE.Color(effects[0]?.tones?.strong ?? 0).getHSL(hsl, THREE.SRGBColorSpace);
+      return hsl.h * 360;
+    };
+    expect(hueOf(change(PLAYER, 1, 2))).toBeCloseTo(shownHue('slime', 0), -1);
+    expect(hueOf(change(PLAYER, 1, 2, 'slime-cat'))).toBeCloseTo(shownHue('slime-cat', 0), -1);
+    expect(hueOf(change(DUMMY, 1, 2, 'slime', 'slime'))).toBeCloseTo(shownHue('slime', 1), -1);
+    expect(change(DUMMY, 1, 2, 'fox', 'slime')[0]?.tones).toEqual(STYLE_TONES.smoke);
+  });
+});
+
 describe('the room in a hyper', () => {
   beforeEach(() => {
     const pen = { measureText: () => ({ width: 40 }), strokeText: () => undefined, fillText: () => undefined };
@@ -850,6 +906,8 @@ describe('the drawn effects', () => {
     [mine('move_active', { moveId: 'summit-collapse-2', frame: 1 })],
     [event('grab_connected', { attacker: PLAYER, target: DUMMY, moveId: 'moonless-hour', hide: false, holdTicks: 66 })],
     ...['low', 'over'].map((level) => [event('guard_failed', { attacker: PLAYER, target: DUMMY, moveId: 'shin-kick', level })]),
+    [mine('mass_changed', { from: 1, to: 2, cause: 'feed', stepFrom: 1, stepTo: 2 })],
+    [mine('mass_changed', { from: 2, to: 1, cause: 'knockdown', stepFrom: 2, stepTo: 1 })],
   ];
 
   it('draws each part with its full color on each tick, for each kind of effect: no part is transparent', () => {

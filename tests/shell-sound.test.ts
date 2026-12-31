@@ -186,6 +186,26 @@ describe('the sounds of the five new styles', () => {
   });
 });
 
+describe('the sounds of a new step of the mass', () => {
+  const changed = (stepFrom: number, stepTo: number): GameEvent =>
+    event('mass_changed', { fighter: PLAYER, from: 2 * stepFrom - 2, to: 2 * stepTo - 2, cause: 'command', stepFrom, stepTo, moveId: null });
+
+  it('gives one sound for a larger step, one for a smaller step, and none for the same step', () => {
+    expect(names(changed(1, 2))).toEqual(['grow']);
+    expect(names(changed(3, 2))).toEqual(['shrink']);
+    expect(names(changed(2, 2))).toEqual([]);
+  });
+
+  it('rises for a larger step, and is short and low for a smaller one', () => {
+    const waves = (name: SoundName) => RECIPES[name].filter((l) => l.source !== 'noise');
+    for (const { from, to } of waves('grow')) expect(to).toBeGreaterThan(from);
+    for (const { from, to } of RECIPES.shrink) expect(to).toBeLessThan(from);
+    expect(Math.max(...waves('shrink').map((l) => l.from))).toBeLessThan(200);
+    expect(soundLength('shrink')).toBeLessThan(0.15);
+    expect(soundLength('shrink')).toBeLessThan(soundLength('grow'));
+  });
+});
+
 describe('the sounds of a low hit, of an overhead and of a guard that fails', () => {
   const started = (fighter: number, moveId: string): GameEvent => event('move_started', { fighter, moveId, cancelOf: null });
 

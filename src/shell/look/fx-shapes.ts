@@ -359,6 +359,15 @@ interface FlockFx {
   readonly kind: 'flock';
   readonly tones: Tones;
 }
+/** A body gets to another step of its mass. Its place is the floor under the body, and `w` and `h` are the size of the new standing body. */
+interface MassFx {
+  /** shed: a lump falls off, on the side away from `dir`. */
+  readonly kind: 'grown' | 'shed';
+  readonly dir: -1 | 1;
+  readonly tones: Tones;
+  readonly w: number;
+  readonly h: number;
+}
 /** What the drawings of each other effect read. Lengths are in metres. */
 export type StyleFx =
   | { readonly kind: 'armor'; readonly armorLeft: number }
@@ -374,6 +383,7 @@ export type StyleFx =
   | GuardFailedFx
   | CrashFx
   | FlockFx
+  | MassFx
   /** `big`: the longer freeze of a hyper for two bars. */
   | { readonly kind: 'freeze_started'; readonly big?: boolean }
   | { readonly kind: 'launched' | 'knocked_down' };
@@ -386,7 +396,7 @@ export type StyleKind = StyleFx['kind'];
 export const STYLE_TICKS: Readonly<Record<StyleKind, number>> = {
   armor: 18, warp_sink: 8, warp_out: 10, warp_in: 12, air_dash: 14, air_dash_ended: 10, buff_started: 30, buff_ended: 18, drained: 26,
   shot_spark: 10, projectile_ended: 14, strike: 16, launched: 18, knocked_down: 20, beam_started: 16, freeze_started: 30,
-  plane_arc: 8, guard_failed: 30, crash: 50, shock: 22, flock: 76,
+  plane_arc: 8, guard_failed: 30, crash: 50, shock: 22, flock: 76, grown: 18, shed: 22,
 };
 /** The light of a strike gets thin in these ticks after the last active frame. */
 export const STRIKE_END_TICKS = 8;
@@ -945,6 +955,37 @@ function guardFailedDrawing(level: MarkLevel, now: Moment): FxPart[] {
   return [...wedge(level, now, 'over', -(wide + gap) / 2), ...bars];
 }
 
+// Proposal, not confirmed by Bruno: the drops and the lump of a body that gets to another step of its mass.
+
+/** The ring starts at the edge of the body, and `out` is its way as a part of the size of the body. The other lengths are in metres. */
+const DROPS = { count: 11, out: 0.32, fall: 0.22, size: 0.08, ofWidth: 0.03, low: -0.35 } as const;
+
+/** A ring of drops flies off a body that gets larger. No drop is under the body, because the floor is there. */
+function grownDrawing({ tones, w, h }: MassFx, { t }: Moment): FxPart[] {
+  const { count, out, fall, size, ofWidth, low } = DROPS;
+  const far = 1 + out * ease(t);
+  return Array.from({ length: count }, (_, i) => {
+    const [x, y] = polar(low + (i / (count - 1)) * (Math.PI - 2 * low), 0.5 * far);
+    const r = (size + ofWidth * w) * (i % 2 === 0 ? 1 : 0.7) * shrink(t);
+    return bands(pick(LUMPS, i), tones, { x: x * w, y: Math.max(r, h / 2 + y * h - fall * t * t), ...square(r) });
+  }).flat();
+}
+
+/** The radius, the two places along the stage and the first height are parts of the size of the body. `air` is the part of the life in the air. */
+const LUMP_FALL = { radius: 0.19, from: -0.4, to: -0.78, high: 0.8, air: 0.5 } as const;
+
+/** One lump falls off the back of a body that looks to the right. On the floor it gets flat, and then it goes away. */
+function shedDrawing({ tones, w, h }: MassFx, { t }: Moment): FxPart[] {
+  const { radius, from, to, high, air } = LUMP_FALL;
+  const way = clamp(t / air);
+  const flat = clamp((t - air) / 0.2);
+  const r = radius * w * shrink(t, 0.7);
+  const scaleY = r * (1 - 0.5 * flat);
+  return bands(pick(LUMPS, 0), tones, {
+    x: w * (from + (to - from) * way), y: scaleY + high * h * (1 - way * way), scaleX: r * (1 + 0.5 * flat), scaleY,
+  });
+}
+
 function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
   const { t } = now;
   switch (fx.kind) {
@@ -969,6 +1010,8 @@ function styleDrawing(fx: StyleFx, now: Moment): FxPart[] {
     case 'crash':
     case 'shock': return fx.kind === 'crash' ? crashDrawing(fx, now) : shockDrawing(fx, now);
     case 'flock': return flockDrawing(fx, now);
+    case 'grown': return grownDrawing(fx, now);
+    case 'shed': return shedDrawing(fx, now);
     case 'plane_arc': return planeArcDrawing(fx.way, now);
     case 'guard_failed': return guardFailedDrawing(fx.level, now);
   }

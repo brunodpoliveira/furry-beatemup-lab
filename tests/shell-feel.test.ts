@@ -99,6 +99,62 @@ describe('the cues', () => {
   });
 });
 
+describe('a new step of the mass', () => {
+  const slimes = createGame({ seed: 1, playerFighter: 'slime' }, ctx);
+  const changed = (from: number, to: number, stepFrom: number, stepTo: number): GameEvent =>
+    event('mass_changed', { fighter: PLAYER, from, to, cause: 'command', stepFrom, stepTo, moveId: null });
+  const at = (tick: number): GameState => ({ ...slimes, tick });
+  const sizeAt = (cues: readonly FeelCue[], tick: number): number => bodyFeel(cues, PLAYER, tick).size ?? 1;
+  const sizes = (cues: readonly FeelCue[]): number[] => Array.from({ length: 14 }, (_, age) => sizeAt(cues, 100 + age));
+
+  it('gives 12 ticks of growth from the old size, with one overshoot to 1.08', () => {
+    const cues = cuesOf([changed(1, 2, 1, 2)], at(100));
+    expect(cues).toMatchObject([{ kind: 'grow', ticks: 12, fighter: PLAYER }]);
+    const all = sizes(cues);
+    expect(all[0]).toBeCloseTo(1 / 1.3);
+    expect(Math.max(...all)).toBeCloseTo(1.08);
+    const top = all.indexOf(Math.max(...all));
+    for (let i = 1; i <= 12; i++) expect(Math.sign((all[i] ?? 0) - (all[i - 1] ?? 0)), `age ${i}`).toBe(i <= top ? 1 : -1);
+    expect(all.slice(0, 12).every((s) => s !== 1)).toBe(true);
+    expect(all.slice(12)).toEqual([1, 1]);
+    // The other body keeps its size, and the body does not flash.
+    expect(bodyFeel(cues, DUMMY, 100)).toEqual({ flash: null, shakeX: 0 });
+    expect(bodyFeel(cues, PLAYER, 100)).toMatchObject({ flash: null, shakeX: 0 });
+  });
+
+  it('gives a loss in the same time, with one overshoot to 0.92', () => {
+    const cues = cuesOf([changed(4, 3, 3, 2)], at(100));
+    expect(cues.map((c) => c.kind)).toEqual(['shrink']);
+    const all = sizes(cues);
+    expect(all[0]).toBeCloseTo(1.6 / 1.3);
+    expect(Math.min(...all)).toBeCloseTo(0.92);
+    expect(all.slice(12)).toEqual([1, 1]);
+  });
+
+  it('gives no cue for a change of the points in the same step', () => {
+    expect(cuesOf([changed(2, 3, 2, 2)], at(100))).toEqual([]);
+  });
+
+  it('goes on from the size of the picture when the step changes again', () => {
+    const first = cuesOf([changed(1, 2, 1, 2)], at(100));
+    // The size in the picture, as a part of the size of step 1.
+    const before = sizeAt(first, 104) * 1.3;
+    const second = cuesOf([changed(2, 4, 2, 3)], at(104), first);
+    expect(sizeAt([...first, ...second], 104) * 1.6).toBeCloseTo(before);
+    // Two changes on one tick that end at the old step do not move the size away from it.
+    const both = cuesOf([changed(1, 2, 1, 2), changed(2, 1, 2, 1)], at(100));
+    expect(sizeAt(both, 100)).toBeCloseTo(1);
+  });
+
+  it('ends with a reset of the room, which gives the start points with no event', () => {
+    const feel = createFeel(ctx, at(99));
+    feel.note([changed(1, 2, 1, 2)], at(100));
+    expect(feel.body(PLAYER).size).toBeLessThan(1);
+    feel.note([event('training_reset', { cause: 'command' })], at(101));
+    expect(feel.body(PLAYER)).toEqual({ flash: null, shakeX: 0 });
+  });
+});
+
 describe('the shake of the picture', () => {
   it('grows with the strength, in size and in time', () => {
     const all = [LIGHT, MEDIUM, HEAVY, SPECIAL, HYPER];

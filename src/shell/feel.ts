@@ -5,7 +5,7 @@
 
 import type { Move, Strength } from '../content/schema.ts';
 import {
-  bodyScale, clamp, currentMove, hurtBox, placeBox, step,
+  bodyScale, clamp, currentMove, hurtBox, massScale, placeBox, step,
   type Facing, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3,
 } from '../core/index.ts';
 import { CRASH_LOOKS } from './anim/shot-looks.ts';
@@ -21,9 +21,10 @@ const M = 1 / 10000;
  * plane-change: a body starts to go to another plane. plane-refused: there is no plane on that side.
  * Of a hyper only. slam: a hold ends with a slam. crash: a hit window that breaks the floor (`CRASH_LOOKS`). window: another hit window
  * after the first one starts. Proposal, not confirmed by Bruno.
+ * grow, shrink: a body gets to another step of its mass. Proposal, not confirmed by Bruno.
  */
 export type CueKind = 'hit' | 'guard' | 'launch' | 'spike' | 'hyper' | 'land' | 'fall' | 'bounce' | 'jump' | 'dash' | 'air-dash'
-  | 'plane-change' | 'plane-refused' | 'slam' | 'crash' | 'window';
+  | 'plane-change' | 'plane-refused' | 'slam' | 'crash' | 'window' | 'grow' | 'shrink';
 
 export interface FeelCue {
   readonly kind: CueKind;
@@ -65,6 +66,8 @@ export interface FeelCue {
   readonly more?: true;
   /** The place of the hit window in the data of the move, from 0. Only for `crash` and `window`. */
   readonly window?: number;
+  /** The size that the body shows at the start of the cue, as a part of its new size. Only for `grow` and `shrink`. */
+  readonly sizeFrom?: number;
   /** True: the armor of the body or of its move took this hit. The body flinches one time: it does not flash and it does not shake. */
   readonly armor: boolean;
   /** The hits that the armor of the move can still take after this one. Null: the armor of a move did not take this hit. */
@@ -201,6 +204,11 @@ const SLAM_POWER = 900;
 /** The burst round the body, and then the ring that goes out. */
 const CRASH_POWER = { crash: 950, shock: 700 } as const;
 const AIR_DASH_POWER = 300;
+/**
+ * A body that gets to another step of its mass. The picture goes from the old size to the new one in `ticks`. It goes past the new size one
+ * time, by the part `over`, at the age `peak`. The boxes of the core change at once. Proposal, not confirmed by Bruno.
+ */
+export const GROWTH = { ticks: 12, peak: 8, over: 0.08, power: 500 } as const;
 const DUST_TICKS = 18;
 /**
  * In a hyper and in the second after it, a new cloud is at least this far from each cloud of the last second, in core units. A body that
@@ -335,6 +343,16 @@ export function feelCues(
       const f = state.fighters[Number(detail.fighter)];
       const cue = f && move ? windowCue(f, move, 0, state.tick) : null;
       if (cue) cues.push(cue);
+    } else if (name === 'mass_changed') {
+      const f = state.fighters[Number(detail.fighter)];
+      const steps = Number(detail.stepTo) - Number(detail.stepFrom);
+      if (!f || steps === 0) continue;
+      const scaleOf = (points: unknown): number => massScale({ fighterId: f.fighterId, mass: Number(points) }, ctx);
+      // The last change can still show. Then this one goes on from the size of the picture.
+      const sizeFrom = (bodySize([...recent, ...cues], f.id, state.tick) * scaleOf(detail.from)) / scaleOf(detail.to);
+      cues.push({
+        ...plain, kind: steps > 0 ? 'grow' : 'shrink', power: GROWTH.power, ticks: GROWTH.ticks, at: { ...f.pos }, fighter: f.id, dir: 0, sizeFrom,
+      });
     } else if (name === 'plane_change_refused') {
       const f = state.fighters[Number(detail.fighter)];
       if (f) cues.push({ ...plain, kind: 'plane-refused', power: REFUSED.power, ticks: REFUSED.ticks, at: { ...f.pos }, fighter: f.id, dir: 0 });
@@ -445,6 +463,25 @@ export interface BodyFeel {
   readonly flash: Flash | null;
   /** The move of the drawn body along the stage in metres. The core position does not change. */
   readonly shakeX: number;
+  /** The size of the drawn body as a part of the size of its body box, while a new step of the mass shows. Default: 1. */
+  readonly size?: number;
+}
+
+/** The size of a body at an age of its growth or of its loss, in ticks. 1 is the new size. */
+function growthSize({ kind, sizeFrom = 1 }: FeelCue, age: number): number {
+  const { ticks, peak, over } = GROWTH;
+  const past = kind === 'grow' ? 1 + over : 1 - over;
+  if (age >= peak) return past + ((1 - past) * (age - peak)) / (ticks - peak);
+  // Fast at the start, then slow.
+  const left = 1 - age / peak;
+  return past + (sizeFrom - past) * left * left;
+}
+
+/** The size that a body shows as a part of the size of its body box. The last change of its step counts. */
+function bodySize(cues: readonly FeelCue[], fighter: number, tick: number): number {
+  const last = cues.findLast((c) => c.fighter === fighter && (c.kind === 'grow' || c.kind === 'shrink'));
+  const age = last ? ageOf(last, tick, last.ticks) : null;
+  return last && age !== null ? growthSize(last, age) : 1;
 }
 
 export function bodyFeel(cues: readonly FeelCue[], fighter: number, tick: number, percent = 100): BodyFeel {
@@ -482,7 +519,8 @@ export function bodyFeel(cues: readonly FeelCue[], fighter: number, tick: number
     const size = (0.015 + 0.05 * (c.power / 1000)) * (c.repeat ? 0.5 : 1) * (1 - age / c.stopTicks);
     shakeX = (sideOf(age) * (c.dir || 1) * size * percent) / 100;
   }
-  return { flash, shakeX };
+  const size = bodySize(cues, fighter, tick);
+  return { flash, shakeX, ...(size === 1 ? {} : { size }) };
 }
 
 // --- the camera -------------------------------------------------------------------------------------------------
