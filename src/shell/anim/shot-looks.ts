@@ -58,6 +58,8 @@ const OWL_LIGHT_VOLLEY: ShotLook = { ...NIGHT_NEEDLE, tones: { light: 0xe0a0ff, 
 const GLINT_BOLT: ShotLook = { shape: 'bolt', tones: { light: 0x4ae3ff, strong: 0x1a7cff }, length: 0.66, height: 0.36, spark: true };
 /** One bolt to the floor. It is longer and thinner than the bolt from the ground. */
 const SLANT_BOLT: ShotLook = { ...GLINT_BOLT, tones: { light: 0x6affb0, strong: 0x0aa88a }, length: 0.8, height: 0.28 };
+/** The slow spark from the feet, as large as its hit box. A first look: a later task makes the real one. */
+const VOLT_DROP: ShotLook = { ...GLINT_BOLT, tones: { light: 0x8ac8ff, strong: 0x3a4cff }, length: 0.44 };
 /** A crack that runs along the floor, with stones over it. */
 const CREEPING_FAULT: ShotLook = { shape: 'wave', tones: { light: 0xdc9c68, strong: 0x7a3e3a }, length: 0.7, height: 0.49, spark: true };
 /** A thick lump of slime. It is near to the size of its hit box, and its tones are those of the other slime effects. */
@@ -78,6 +80,9 @@ export const SHOT_LOOKS: Readonly<Partial<Record<string, ShotLook>>> = {
   'slant-bolt-l': SLANT_BOLT,
   'slant-bolt-m': SLANT_BOLT,
   'slant-bolt-h': SLANT_BOLT,
+  'volt-drop-l': VOLT_DROP,
+  'volt-drop-m': VOLT_DROP,
+  'volt-drop-h': VOLT_DROP,
   'creeping-fault-l': CREEPING_FAULT,
   'creeping-fault-m': CREEPING_FAULT,
   'creeping-fault-h': CREEPING_FAULT,

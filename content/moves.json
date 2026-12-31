@@ -3652,6 +3652,51 @@
     "projectile": null, "beam": null, "grab": null
   },
   {
+    "id": "dynamo-crown-l", "name": "Dynamo crown", "type": "strike", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcb", "buttons": ["lk"] }, "chainStep": null,
+    "startup": 9, "active": 8, "recovery": 24, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 10, "toFrame": 12, "box": { "x": -9000, "y": 2000, "w": 18000, "h": 21000, "reach": 1 }, "level": "mid", "damage": 24, "hitStun": 0, "blockStun": 12, "push": 0, "launch": { "vx": -150, "vy": 420 }, "knockdown": false },
+      { "fromFrame": 15, "toFrame": 17, "box": { "x": -11000, "y": 1000, "w": 22000, "h": 24000, "reach": 1 }, "level": "mid", "damage": 50, "hitStun": 0, "blockStun": 16, "push": 500, "launch": { "vx": 500, "vy": 900 }, "knockdown": true }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 10, "toFrame": 25 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "dynamo-crown-m", "name": "Dynamo crown", "type": "strike", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcb", "buttons": ["mk"] }, "chainStep": null,
+    "startup": 11, "active": 13, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 12, "toFrame": 14, "box": { "x": -9000, "y": 2000, "w": 18000, "h": 21000, "reach": 1 }, "level": "mid", "damage": 24, "hitStun": 0, "blockStun": 12, "push": 0, "launch": { "vx": -150, "vy": 420 }, "knockdown": false },
+      { "fromFrame": 17, "toFrame": 19, "box": { "x": -9000, "y": 2000, "w": 18000, "h": 21000, "reach": 1 }, "level": "mid", "damage": 24, "hitStun": 0, "blockStun": 12, "push": 0, "launch": { "vx": -150, "vy": 420 }, "knockdown": false },
+      { "fromFrame": 22, "toFrame": 24, "box": { "x": -11000, "y": 1000, "w": 22000, "h": 24000, "reach": 1 }, "level": "mid", "damage": 55, "hitStun": 0, "blockStun": 16, "push": 500, "launch": { "vx": 500, "vy": 900 }, "knockdown": true }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 12, "toFrame": 32 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "dynamo-crown-h", "name": "Dynamo crown", "type": "strike", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcb", "buttons": ["hk"] }, "chainStep": null,
+    "startup": 13, "active": 18, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 14, "toFrame": 16, "box": { "x": -9000, "y": 2000, "w": 18000, "h": 21000, "reach": 1 }, "level": "mid", "damage": 24, "hitStun": 0, "blockStun": 12, "push": 0, "launch": { "vx": -150, "vy": 420 }, "knockdown": false },
+      { "fromFrame": 19, "toFrame": 21, "box": { "x": -9000, "y": 2000, "w": 18000, "h": 21000, "reach": 1 }, "level": "mid", "damage": 24, "hitStun": 0, "blockStun": 12, "push": 0, "launch": { "vx": -150, "vy": 420 }, "knockdown": false },
+      { "fromFrame": 24, "toFrame": 26, "box": { "x": -9000, "y": 2000, "w": 18000, "h": 21000, "reach": 1 }, "level": "mid", "damage": 24, "hitStun": 0, "blockStun": 12, "push": 0, "launch": { "vx": -150, "vy": 420 }, "knockdown": false },
+      { "fromFrame": 29, "toFrame": 31, "box": { "x": -11000, "y": 1000, "w": 22000, "h": 24000, "reach": 1 }, "level": "mid", "damage": 60, "hitStun": 0, "blockStun": 16, "push": 500, "launch": { "vx": 500, "vy": 900 }, "knockdown": true }
+    ],
+    "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 14, "toFrame": 39 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
     "id": "slant-bolt-l", "name": "Slant bolt", "type": "projectile", "group": "special", "strength": "special", "stance": "air",
     "input": { "motion": "qcf", "buttons": ["lp"] }, "chainStep": null,
     "startup": 10, "active": 1, "recovery": 8, "endsOnLanding": true, "airRecovery": 14, "freezeTicks": 0, "meterCost": 0,
@@ -3681,6 +3726,39 @@
     "projectile": {
       "offset": { "x": 4500, "y": 7000 }, "speed": 1000, "speedY": -200, "lifeTicks": 60, "max": 1,
       "hit": { "box": { "x": -1200, "y": -1200, "w": 2400, "h": 2400, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 18, "blockStun": 13, "push": 240, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "volt-drop-l", "name": "Volt drop", "type": "projectile", "group": "special", "strength": "special", "stance": "air",
+    "input": { "motion": "qcf", "buttons": ["lk"] }, "chainStep": null,
+    "startup": 9, "active": 1, "recovery": 8, "endsOnLanding": true, "airRecovery": 16, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": {
+      "offset": { "x": 3000, "y": 3500 }, "speed": 120, "speedY": -330, "lifeTicks": 90, "max": 2,
+      "hit": { "box": { "x": -1800, "y": -1800, "w": 3600, "h": 3600, "reach": 0 }, "level": "mid", "damage": 55, "hitStun": 0, "blockStun": 14, "push": 240, "launch": { "vx": 100, "vy": 650 }, "knockdown": true }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "volt-drop-m", "name": "Volt drop", "type": "projectile", "group": "special", "strength": "special", "stance": "air",
+    "input": { "motion": "qcf", "buttons": ["mk"] }, "chainStep": null,
+    "startup": 10, "active": 1, "recovery": 8, "endsOnLanding": true, "airRecovery": 16, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": {
+      "offset": { "x": 3000, "y": 3500 }, "speed": 320, "speedY": -330, "lifeTicks": 90, "max": 2,
+      "hit": { "box": { "x": -1800, "y": -1800, "w": 3600, "h": 3600, "reach": 0 }, "level": "mid", "damage": 55, "hitStun": 0, "blockStun": 14, "push": 240, "launch": { "vx": 100, "vy": 650 }, "knockdown": true }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "volt-drop-h", "name": "Volt drop", "type": "projectile", "group": "special", "strength": "special", "stance": "air",
+    "input": { "motion": "qcf", "buttons": ["hk"] }, "chainStep": null,
+    "startup": 11, "active": 1, "recovery": 8, "endsOnLanding": true, "airRecovery": 16, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [], "cancels": [],
+    "projectile": {
+      "offset": { "x": 3000, "y": 3500 }, "speed": 520, "speedY": -330, "lifeTicks": 90, "max": 2,
+      "hit": { "box": { "x": -1800, "y": -1800, "w": 3600, "h": 3600, "reach": 0 }, "level": "mid", "damage": 55, "hitStun": 0, "blockStun": 14, "push": 240, "launch": { "vx": 100, "vy": 650 }, "knockdown": true }
     },
     "beam": null, "grab": null
   },

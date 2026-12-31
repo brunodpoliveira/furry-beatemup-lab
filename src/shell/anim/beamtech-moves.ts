@@ -540,7 +540,7 @@ const PRISM_FLOOD: MoveClip = {
   ],
 };
 
-// The next four clips are first clips. A later task makes the real ones.
+// The next six clips are first clips. A later task makes the real ones.
 
 /** The body is side-on, and the rear arm is the balance behind it. The front arm alone is the beam. */
 const RASTER_BODY: Partial<Pose> = { chest: [['x', 2], ['y', -8]], head: [['y', 70]], upperArmR: w(-0.92, -0.3, 0.25), forearmR: w(-0.95, -0.25, 0.15) };
@@ -629,6 +629,61 @@ const FLASHOVER_RING: MoveClip = {
   ],
 };
 
+/** The knees bend, and both arms are level and out to the two sides. They are the spokes of the ring. */
+const CROWN_POSE = P({
+  ...DIP, spine: [['x', 12]], chest: [['x', 4]], neck: [['x', -6]], head: [['x', -6], ['y', 14]],
+  upperArmL: w(0.7, -0.15, -0.7), forearmL: w(0.88, 0.08, -0.46), handL: w(0.6, 0.8, 0), upperArmR: w(-0.7, -0.15, 0.7), forearmR: w(-0.88, 0.08, 0.46), handR: w(-0.6, 0.8, 0),
+});
+const DYNAMO_CROWN: MoveClip = {
+  startup: [
+    stance(0),
+    // The arms close over the chest, and the ring starts from there.
+    {
+      at: 0.6, root: R(-0.02, 0, 62), pose: P({
+        ...DIP, spine: [['x', 24]], chest: [['x', 12]], neck: [['x', -4]], head: [['x', -4], ['y', 12]], upperArmL: d(0.2, -0.75, 0.62), forearmL: d(-0.8, 0.5, 0.35), upperArmR: d(-0.2, -0.75, 0.62), forearmR: d(0.8, 0.5, 0.35),
+      }),
+    },
+  ],
+  // The arms pull in a little with each hit of the ring.
+  active: [
+    { at: 0, e: 'out', root: R(0, 0, 66), pose: CROWN_POSE },
+    { at: 1, root: R(0, 0, 66), pose: { ...CROWN_POSE, spine: [['x', 18]], upperArmL: w(0.6, -0.35, -0.72), upperArmR: w(-0.6, -0.35, 0.72) } },
+  ],
+  // The blast: the arms go up and out, and the feet stay on the floor.
+  last: [{ at: 0, e: 'out', root: R(0, 0, 66), pose: { ...RING_POSE, ...WIDE } }],
+  recovery: [
+    { at: 0.3, e: 'in', root: R(0, 0, 66), pose: P({ ...DIP, ...TRIM, spine: [['x', 20]], chest: [['x', 8]], neck: [['x', -6]], head: [['x', -4], ['y', 14]] }) },
+    { at: 0.65, root: R(0, 0, 60), pose: P({ ...TALL, spine: [['x', 14]], chest: [['x', 6]], upperArmL: w(0.35, -0.9, -0.25), forearmL: w(0.7, -0.7, 0), upperArmR: w(0.1, -0.93, 0.35), forearmR: w(0.6, -0.7, 0.35) }) },
+    stance(1),
+  ],
+};
+
+/** The body sits in the air with the knees up, and the two feet are side by side in front. The spark leaves the feet. */
+const DROP_POSE = P({
+  hips: [['x', -6]], spine: [['x', 20]], chest: [['x', 8]], neck: [['x', 4]], head: [['x', 14], ['y', 6]],
+  upperArmL: w(-0.2, 0.1, -0.97), forearmL: w(0.1, 0.45, -0.88), upperArmR: w(-0.3, 0.1, 0.95), forearmR: w(0, 0.45, 0.89),
+  thighL: w(0.86, -0.5, -0.08), shinL: w(-0.18, -0.98, 0), footL: w(0.7, -0.7, 0), thighR: w(0.82, -0.56, 0.08), shinR: w(-0.14, -0.99, 0), footR: w(0.7, -0.7, 0),
+});
+const VOLT_DROP: MoveClip = {
+  startup: [
+    airStart,
+    // The knees come up to the chest, and the feet are under the body.
+    {
+      at: 0.6, root: R(-0.03, -0.1, 74), pose: P({
+        ...TRIM, spine: [['x', 28]], chest: [['x', 12]], neck: [['x', -4]], head: [['x', 0], ['y', 8]],
+        thighL: w(0.92, 0.3, -0.08), shinL: w(-0.7, -0.71, 0), footL: w(0.5, -0.86, 0), thighR: w(0.9, 0.25, 0.08), shinR: w(-0.7, -0.71, 0), footR: w(0.5, -0.86, 0),
+      }),
+    },
+  ],
+  active: [{ at: 0, e: 'in', root: R(0, -0.02, 82), pose: DROP_POSE }],
+  fall: [
+    // The spark pushes the body up a little, and the legs open.
+    { at: 0.3, e: 'out', root: R(-0.05, 0, 78), pose: { ...DROP_POSE, spine: [['x', 10]], thighL: w(0.7, -0.7, -0.1), shinL: w(-0.5, -0.86, 0), thighR: w(0.4, -0.9, 0.1), shinR: w(-0.6, -0.8, 0) } },
+    free,
+  ],
+  recovery: LAND,
+};
+
 /** By move id. */
 export const BEAMTECH_MOVE_CLIPS: MoveClips = {
   'spark-jab': SPARK_JAB,
@@ -657,9 +712,15 @@ export const BEAMTECH_MOVE_CLIPS: MoveClips = {
   'burner-lift-l': BURNER_LIFT,
   'burner-lift-m': BURNER_LIFT,
   'burner-lift-h': BURNER_LIFT,
+  'dynamo-crown-l': DYNAMO_CROWN,
+  'dynamo-crown-m': DYNAMO_CROWN,
+  'dynamo-crown-h': DYNAMO_CROWN,
   'slant-bolt-l': SLANT_BOLT,
   'slant-bolt-m': SLANT_BOLT,
   'slant-bolt-h': SLANT_BOLT,
+  'volt-drop-l': VOLT_DROP,
+  'volt-drop-m': VOLT_DROP,
+  'volt-drop-h': VOLT_DROP,
   'static-hurl': STATIC_HURL,
   'prism-flood': PRISM_FLOOD,
   'raster-sweep': RASTER_SWEEP,

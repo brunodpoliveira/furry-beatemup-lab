@@ -505,7 +505,10 @@ describe.each(byStyle)('the third chord of %s, in a copy with one more family of
   });
 
   it('starts nothing with no entry in the map: the presses give the events of a manual fighter', () => {
-    for (const empty of [ctx, withParts(style, { ground: { special2: {} } })]) {
+    // The real content counts only when its entry cannot start here: the style has none, or the move needs mass that the fighter does not have.
+    const real = style.easy?.ground.special2?.neutral;
+    const startsNothing = real === undefined || ctx.moveById.get(real)!.mass !== undefined;
+    for (const empty of [...(startsNothing ? [ctx] : []), withParts(style, { ground: { special2: {} } })]) {
       const [easy, manual] = (['easy', 'manual'] as const).map((mode) => {
         const sim = new Sim(style, { mode, context: empty });
         sim.press(MP, MK);

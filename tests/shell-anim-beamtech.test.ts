@@ -99,14 +99,28 @@ describe('the poses of the beamtech style', () => {
     }
   });
 
-  it('put a paw where each shot starts, on the ground and in the air', () => {
+  it('put a paw where each bolt starts, on the ground and in the air, and a foot where each drop starts', () => {
     const shots = MOVES.filter((m) => m.projectile);
-    expect(shots.length).toBe(6);
+    const isDrop = (m: Move): boolean => m.id.startsWith('volt-drop');
+    expect([shots.filter((m) => !isDrop(m)).length, shots.filter(isDrop).length]).toEqual([6, 3]);
     for (const m of shots) {
       const at = { x: (m.projectile?.offset.x ?? 0) * M, y: (m.projectile?.offset.y ?? 0) * M };
       const s = poseOf(inMove(m, m.startup + 1), ctx);
-      const far = Math.min(...HANDS.map((j) => placeOf(s, j)).map((p) => Math.hypot(p.x - at.x, p.y - at.y)));
-      expect(far, m.id).toBeLessThan(0.15);
+      const from = isDrop(m) ? (['footL', 'footR'] as const) : HANDS;
+      const far = Math.min(...from.map((j) => placeOf(s, j)).map((p) => Math.hypot(p.x - at.x, p.y - at.y)));
+      expect(far, `${m.id}: ${from.map((j) => JSON.stringify(placeOf(s, j))).join(' ')}`).toBeLessThan(0.15);
+    }
+  });
+
+  it('open both arms to the two sides on each hit of the crown, with the feet on the floor', () => {
+    for (const id of ['dynamo-crown-l', 'dynamo-crown-m', 'dynamo-crown-h']) {
+      const m = moveById(id);
+      for (const { fromFrame } of m.hits) {
+        const s = poseOf(inMove(m, fromFrame), ctx);
+        expect(placeOf(s, 'handEndL').x, `${id} frame ${fromFrame}`).toBeGreaterThan(0.3);
+        expect(placeOf(s, 'handEndR').x, `${id} frame ${fromFrame}`).toBeLessThan(-0.3);
+        expect(Math.min(placeOf(s, 'toeL').y, placeOf(s, 'toeR').y), `${id} frame ${fromFrame}`).toBeLessThan(0.05);
+      }
     }
   });
 
@@ -176,7 +190,8 @@ describe('the poses of the beamtech style', () => {
 
   it('are back in the pose of the fall when an air recovery ends', () => {
     const recovers = MOVES.filter((m) => m.airRecovery !== undefined);
-    expect(recovers.length).toBe(9);
+    // Six normals, three bolts and three drops.
+    expect(recovers.length).toBe(12);
     const falling = poseOf({ ...base, status: 'air', grounded: false, pos: { x: 0, y: 9000, z: 0 }, vel: { x: 0, y: -100, z: 0 } }, ctx);
     for (const m of recovers) expect(gap(poseOf(inMove(m, m.startup + m.active + (m.airRecovery ?? 0)), ctx), falling), m.id).toBeLessThan(0.15);
   });

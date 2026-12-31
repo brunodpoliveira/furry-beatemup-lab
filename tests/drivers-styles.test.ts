@@ -13,6 +13,7 @@ import type { Driver } from '../src/drivers/driver.ts';
 import { GROUND_COMBO } from '../src/drivers/holds.ts';
 import { checkStuck, checkTurns, measureMoves, STATUS_CAP } from '../src/drivers/keys.ts';
 import { hitSpans, isInSpans } from '../src/drivers/reach.ts';
+import { withFlightEntries } from '../src/drivers/scenarios.ts';
 import { checkForms } from '../src/drivers/signature.ts';
 import { flowPlans } from '../src/drivers/training.ts';
 import { inputFromKeys, KEYMAP } from '../src/shell/input.ts';
@@ -324,6 +325,30 @@ describe('the check of the signatures', () => {
 
   it('finds a flight with no shot that hit', () => {
     expect(signatures('protogen', (e) => (e.name === 'buff_started' ? null : e))).toEqual(['no shot from a flight hit']);
+  });
+
+  it('excuses a flight with no hit only for the light drop that leaves after the time of the flight and ends on the floor', () => {
+    const { cannot = [] } = findScenario('training-keys-protogen');
+    expect(cannot.map((c) => c.what)).toEqual(['flight-shot:volt-drop-l']);
+    const none = 'no shot from a flight hit';
+    const e = (name: GameEvent['name'], detail: GameEvent['detail']): GameEvent => ({ time: 0, name, detail });
+    const shot = (moveId: string, reason: string): GameEvent[] =>
+      [e('projectile_spawned', { id: 7, owner: PLAYER, moveId }), e('projectile_ended', { id: 7, reason })];
+    const start = e('buff_started', { fighter: PLAYER });
+    const end = (reason: string): GameEvent => e('buff_ended', { fighter: PLAYER, reason });
+    const landed = e('landed', { fighter: PLAYER });
+    const left = (events: readonly GameEvent[]): string[] => withFlightEntries([none, 'other'], events, cannot);
+    expect(left([start, end('time'), ...shot('volt-drop-l', 'floor'), landed])).toEqual(['other']);
+    // Another shot, another end of the flight, another end of the shot, or a shot after the landing gives no excuse.
+    expect(left([start, end('time'), ...shot('volt-drop-m', 'floor'), landed])).toEqual([none, 'other']);
+    expect(left([start, end('hit'), ...shot('volt-drop-l', 'floor'), landed])).toEqual([none, 'other']);
+    expect(left([start, end('time'), ...shot('volt-drop-l', 'time'), landed])).toEqual([none, 'other']);
+    expect(left([start, end('time'), landed, ...shot('volt-drop-l', 'floor')])).toEqual([none, 'other']);
+    expect(withFlightEntries([none], [start, end('time'), ...shot('volt-drop-l', 'floor')], [])).toEqual([none]);
+    // The entry is wrong when the drop hits from a flight.
+    const wrong = withFlightEntries([], [start, ...shot('volt-drop-l', 'hit'), end('time'), landed], cannot);
+    expect(wrong).toHaveLength(1);
+    expect(wrong[0]).toContain('flight-shot:volt-drop-l came');
   });
 
   it('finds a drain that gives no health, and a borrow that does not hit', () => {

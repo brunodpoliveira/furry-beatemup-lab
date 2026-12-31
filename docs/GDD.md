@@ -1139,12 +1139,22 @@ The task 0734 measured the ticks of the runs again, on the seeds 1 to 3. Each nu
 | Scoria | 190 ticks on each seed, with Caldera vent | not needed | not needed |
 | Burl | 245 ticks for the shortest one: too long by 5. The chain 43, light long haul 22 and its hold 34, Sawmill spin 146 (from the data, task 0727) | 144, 136 and 142 ticks | three normals and Sawmill spin: 188, 188 and 189 ticks |
 | Gloam | 185, 183 and 190 ticks, with Longest night | not needed | not needed |
-| Diode | 205, 202 and 198 ticks, with Prism flood | not needed | not needed |
+| Diode | 202 ticks on each seed, with Prism flood (task 0770) | not needed | not needed |
 | Tithe | 191, 191 and 190 ticks, with Lean season | not needed | not needed |
 
 The combos of the sections 21 to 25 stay possible. The cap is a rule of the test, and not a rule of the game.
 
 No special of the grappler cancels into a hyper (task 0727). Long haul is the only special that a chain can start, and with that cancel the status is over the cap.
+
+#### The light drop in the flight part
+
+**Proposal, not confirmed by Bruno.** Task 0770 added this rule.
+
+- The seed picks one air shot of Diode for the flight part. The part starts 2.0 m from the dummy.
+- The light volt drop reaches a dummy that is 1.6 m away at most. So the bot finds no height that reaches the dummy, and the time ends the flight. The bot then fires the drop in the fall, and the floor ends it.
+- The `cannot` list of `training-keys-protogen` has one entry for this drop. The entry permits only this case. Each other shot must hit from the flight.
+- When the light drop hits from a flight, the check fails and asks for the removal of the entry.
+- The drop hits in its own part of the script, from a jump beside the dummy.
 
 ## 17. The feral style: move list
 
@@ -1778,9 +1788,11 @@ A playtest must tune every number in this section.
 
 **Proposal, not confirmed by Bruno.** All names are new, and every number is a first proposal.
 
+The name of the style on the screen is `TECH` (PROPOSED, task 0770). The id stays `beamtech`.
+
 Style idea: a body that fights with light from far away. Diode (`protogen`) fills the room with bolts and beams, and each mistake of the opponent costs a beam. The signature is the flight: the feet fire down, and Diode moves freely in the air for 2 to 4 seconds.
 
-The style uses the rules of section 7. `docs/styles/beamtech.md` has the full data: the boxes, the stun, the cancels and the combos.
+The style uses the rules of section 7. `docs/styles/beamtech.md` has the full data: the boxes, the stun, the cancels and the combos. The part "Dynamo crown and Volt drop" below has the data of the two newest specials.
 
 ### Strong points and weak points
 
@@ -1839,6 +1851,24 @@ The chain order is LP, LK, MP, MK, HP, HK. The cancels are the cancels of the br
 - A ground normal can cancel into the lift, on hit and on guard.
 - After a slant bolt, Diode is free in the air 14 ticks later, and the flight goes on.
 
+### Dynamo crown and Volt drop
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each name and each value of this part (task 0770). With these 6 records the style has 41.
+
+| Move | Input | Type | Frames (L / M / H) | Damage (L / M / H) | What the body does |
+|---|---|---|---|---|---|
+| Dynamo crown | QCB + kick, with GRD held | strike | 9 / 8 / 24, 11 / 13 / 26, 13 / 18 / 28 | 1, 2 or 3 hits of 24, then 50 / 55 / 60 | A ring of light opens around the body and pulls the target in. Then it bursts. |
+| Volt drop | QCF + kick in the air | projectile | 9 / 1 / 8, 10 / 1 / 8, 11 / 1 / 8 | 55 | The feet let go one slow spark. It sinks forward to the floor. |
+
+- **The crown** hits in front of Diode, behind Diode and over the head. The ring goes 0.90 m to each side, and the blast goes 1.10 m.
+- The ring pulls a target from the two sides. The blast sends it more than 1.5 m away, and the target lies.
+- In a cancel, the QCB needs no GRD. The crown cancels into a hyper, on hit and on guard.
+- On guard, the light crown is at -10 and does 7 chip damage.
+- **The drop** goes 120, 320 or 520 forward and 330 down for each tick. The hit launches, and the target lies after it.
+- From the ceiling of the flight, the motion takes Diode a little down first. The heavy drop then lands about 3.8 m ahead.
+- Two drops of one record can be in the room. A third press starts no drop.
+- After a drop, Diode is free in the air 16 ticks later, and the flight goes on.
+
 ### Throw
 
 | Move | Input | Type | Startup | What the body does |
@@ -1864,6 +1894,8 @@ The tests play each combo on the training dummy with real inputs. Combo 3 starts
 | The full ground chain, light lumen lance | 9 | 267 |
 | MP, MK, HP, heavy glint bolt, hyper | 24 | 407 |
 | Medium beacon pillar, hyper | 21 | 385 |
+| Combo A (PROPOSED, task 0770): MP, MK, heavy dynamo crown | 6 | 192 |
+| Combo B (PROPOSED, task 0770): light dynamo crown, hyper | 22 | 334 |
 | Launcher, follow jump, LP, LK, MP, MK, double jump, LK, MK, HP with the spike, LP in the bounce | 9 | 271 |
 
 Each combo connects when each press comes 0 to 3 ticks after the first possible tick.
