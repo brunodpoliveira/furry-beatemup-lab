@@ -67,3 +67,10 @@ The acceptance items, from the design text:
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 
 ## Open questions
+
+## Runner report (2026-12-31T04:16:00.662Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-011033-verify-187796 (326.9 s, 423.3 CPU s))
+- Run folder: runs/task-0747-shell-mass-scale/20261231-004806
+- Time: 27.9 min. Tokens: 7.19 M.
