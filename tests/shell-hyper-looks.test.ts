@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Move } from '../src/content/schema.ts';
 import {
-  bodyScale, createGame, DUMMY, hurtBox, placeBox, PLAYER, step, type GameEvent, type GameState,
+  bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, step, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
 import { BEAM_LOOKS, beamLook, CRASH_LOOKS, HOLD_LOOKS, SHOT_LOOKS, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
 import {
@@ -60,6 +60,51 @@ function play(id: string, metres: number, most = 330): { first: GameState; ticks
   return { first, ticks };
 }
 
+/**
+ * Plays a combo of one fighter from real inputs, 0.6 m from the dummy. Each press comes on the first tick on which its move can start. A
+ * motion goes in the hit stop of the hit before it.
+ */
+function playCombo(fighterId: string, ids: readonly string[]): { first: GameState; ticks: Tick[]; hits: number } {
+  const first = createGame({ seed: 1, playerFighter: fighterId, playerMeter: 3000 }, ctx);
+  const [player, dummy] = first.fighters;
+  if (!player || !dummy) throw new Error('no fighters');
+  dummy.pos.x = player.pos.x + player.facing * 6000;
+  const forms = ctx.styleById.get(ctx.fighterById.get(fighterId)?.styleId ?? '')?.forms ?? [];
+  const ticks: Tick[] = [];
+  let state = first;
+  const tick = (input?: readonly [x: Sign, z: Sign, buttons: number]): void => {
+    const result = step(state, input ? [{ kind: 'input', fighter: PLAYER, x: input[0], z: input[1], buttons: input[2] }] : [], ctx);
+    state = result.state;
+    ticks.push({ state, events: result.events });
+  };
+  const until = (what: string, done: (f: GameState['fighters'][number]) => boolean): void => {
+    for (let i = 0; !done(state.fighters[PLAYER]!); i++) {
+      if (i > 300) throw new Error(`${what} did not come`);
+      tick();
+    }
+  };
+  const hitsOf = (id?: string): number =>
+    ticks.flatMap((t) => t.events).filter((e) => e.name === 'hit' && e.detail.attacker === PLAYER && (!id || e.detail.moveId === id)).length;
+  ids.forEach((id, i) => {
+    const { input, form } = moveOf(id);
+    const before = ids[i - 1];
+    if (before) until(`the last hit of ${before}`, () => hitsOf(before) >= moveOf(before).hits.length);
+    const isMotion = input.motion === 'qcf';
+    if (isMotion) {
+      for (const at of [[0, 1, 0], [1, 1, 0], [1, 0, 0]] as const) {
+        tick(at);
+        tick();
+      }
+    }
+    until(`the start of ${id}`, (f) => f.hitStop === 0 && (!form?.needs || forms[f.form]?.id === form.needs));
+    tick([isMotion ? 1 : 0, 0, input.buttons.reduce((mask, b) => mask | (1 << BUTTON_ORDER.indexOf(b)), 0)]);
+    tick([0, 0, 0]);
+  });
+  until('the end', (f) => !f.move);
+  for (let i = 0; i < 30; i++) tick();
+  return { first, ticks, hits: hitsOf() };
+}
+
 /** Each effect of a played hyper, with the tick after which it came. The feel cues are those of the page. */
 function effectsIn({ first, ticks }: { first: GameState; ticks: readonly Tick[] }): Effect[] {
   const feel = createFeel(ctx, first);
@@ -84,9 +129,10 @@ describe('the look of each hyper', () => {
     expect(beams.filter((m) => !BEAM_LOOKS[m.id])).toEqual([]);
     const own = beams.filter((m) => m.onlyFrom !== 'link').map((m) => JSON.stringify(beamLook(m.id)));
     expect(new Set(own).size).toBe(own.length);
-    // Only the rays share a shape, and the prism has one more band. The third ray, full-broadside, has the simple look of its task.
+    // Only the rays share a shape, and the prism has one more band.
     const shapes = beams.filter((m) => m.onlyFrom !== 'link').map((m) => beamLook(m.id).shape);
-    expect([...shapes].sort()).toEqual(['breath', 'howl', 'none', 'ray', 'ray', 'ray', 'ring', 'scan', 'storm', 'wave']);
+    expect([...shapes].sort()).toEqual(['blast', 'breath', 'howl', 'none', 'ray', 'ray', 'ring', 'scan', 'storm', 'wave']);
+    expect(beamLook('full-broadside').shape).toBe('blast');
     for (const id of ['raster-sweep-2', 'raster-sweep-3']) expect(beamLook(id)).toBe(beamLook('raster-sweep'));
   });
 
@@ -407,15 +453,17 @@ describe('the whole picture of a hyper (rule L17)', () => {
     return cells;
   }
 
+  const isShot = (e: GameEvent): boolean => e.name === 'shot_fired' || e.name === 'form_started';
+
   /** The picture of a tick with this stage. In a hyper, the pattern replaces the stage, so the picture is the same for each stage. */
   type OnStage = (stage: Picture) => Picture;
 
   /**
    * One picture for each tick, on the grid from the middle of the picture: the pattern or the stage, the beams, the shots and the
    * effects. The camera is the real one of `feel.ts`, with its follow, its move toward the fighters and its shakes. The bodies are not in it.
+   * `part` keeps only the effects of the shots and of the forms, or only the other effects.
    */
-  function pictures(id: string, metres: number): OnStage[] {
-    const { first, ticks } = play(id, metres);
+  function pictures({ first, ticks }: { readonly first: GameState; readonly ticks: readonly Tick[] }, part: 'all' | 'shots' | 'others' = 'all'): OnStage[] {
     let parts: FxPart[] = [];
     let pattern: Picture | null = null;
     const corner = new THREE.Vector3();
@@ -454,7 +502,9 @@ describe('the whole picture of a hyper (rule L17)', () => {
     const feel = createFeel(ctx, first);
     const effects = createEffects(view.scene, ctx);
     return ticks.map(({ state, events }) => {
-      effects.note(events, state, feel.note(events, state));
+      const cues = feel.note(events, state);
+      if (part === 'all') effects.note(events, state, cues);
+      else effects.note(events.filter((e) => isShot(e) === (part === 'shots')), state, part === 'shots' ? [] : cues);
       effects.draw(state.tick);
       view.draw(state, feel);
       const [now, shown] = [parts, pattern];
@@ -473,14 +523,34 @@ describe('the whole picture of a hyper (rule L17)', () => {
     expect(IDS.length).toBeGreaterThanOrEqual(27);
   });
 
-  it.each(IDS)('changes less than 2.8 percent of the picture between light and dark more than 3 times in one second: %s', (id) => {
-    const drawn = pictures(id, 1.2);
-    // The dark room, and a pale stage. The stage shows for one second before the hyper, so the start of the picture is no change.
-    const flickers = [STAGE, 0xcccccc].map((color) => {
+  /** The part of the picture that flickers, in percent, for the dark room and for a pale stage. */
+  function flickersOf(drawn: readonly OnStage[]): number[] {
+    // The stage shows for one second before the first move, so the start of the picture is no change.
+    return [STAGE, 0xcccccc].map((color) => {
       const stage = drawPicture([rect(-edge - 1, edge + 1, -half, half, color, BACK)], grid);
       const before = Array.from({ length: 60 }, () => stage);
       return Number((100 * flashOf([...before, ...drawn.map((on) => on(stage))], grid, height, 60)).toFixed(2));
     });
+  }
+
+  // The flash of a shot comes many times in one combo. The marks of the blows and the camera already flicker above the limit in a long
+  // combo, so this test measures the flashes: with no other effect, and what they add. The hits are those of `content-gunslinger.test.ts`.
+  it.each([
+    ['the chain into the flow', 9, ['snap-shot', 'dust-scuff', 'hip-shot', 'jig-kick', 'both-barrels', 'unfold', 'sight-line', 'rafter-shot']],
+    ['the list of the easy mode', 9, ['snap-shot', 'dust-scuff', 'hip-shot', 'jig-kick', 'both-barrels', 'unfold', 'sight-line', 'skim-shot']],
+    ['the flow into three shots', 8, ['hip-shot', 'jig-kick', 'both-barrels', 'unfold', 'closing-time']],
+    ['the flow into the martial hyper', 11, ['hip-shot', 'jig-kick', 'both-barrels', 'unfold', 'powder-reel']],
+    ['the long shot into the beam', 20, ['hip-shot', 'jig-kick', 'both-barrels', 'long-report-h', 'full-broadside']],
+  ] as const)('keeps the flashes of the shots in a combo below 2.8 percent of the picture, and they add less than 1 percent: %s', (_, count, ids) => {
+    const combo = playCombo('hare', ids);
+    expect(combo.hits).toBe(count);
+    const [alone, all, old] = (['shots', 'all', 'others'] as const).map((part) => flickersOf(pictures(combo, part))) as [number[], number[], number[]];
+    expect(Math.max(...alone), `${alone.join(' ')} percent`).toBeLessThan(100 * SMALL_PART);
+    all.forEach((percent, i) => expect(percent - (old[i] ?? 0), `${all.join(' ')} percent, and ${old.join(' ')} with no shot`).toBeLessThan(1));
+  });
+
+  it.each(IDS)('changes less than 2.8 percent of the picture between light and dark more than 3 times in one second: %s', (id) => {
+    const flickers = flickersOf(pictures(play(id, 1.2)));
     expect(Math.max(...flickers), `${flickers.join(' ')} percent`).toBeLessThan(100 * SMALL_PART);
   });
 

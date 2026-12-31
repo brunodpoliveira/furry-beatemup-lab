@@ -349,6 +349,30 @@ function howlParts(tones: Tones, { length, height }: BeamSize, { age, thin }: Mo
   return [...bows, ...lines];
 }
 
+/**
+ * The giant flash of two barrels, from x 0 to 1: a wide body with spurs that lean to the front, and two long tips. The two tips are at the
+ * far end of the beam.
+ */
+const BLAST: Outline = [
+  [0, 0.14], [0.03, 0.36], [0.1, 0.48], [0.09, 0.4], [0.24, 0.5], [0.22, 0.41], [0.42, 0.48], [0.39, 0.38], [0.6, 0.43], [0.57, 0.33],
+  [0.78, 0.35], [0.76, 0.26], [1, 0.17], [0.86, 0.08], [0.8, 0],
+  [0.87, -0.09], [1, -0.18], [0.74, -0.27], [0.77, -0.36], [0.54, -0.34], [0.58, -0.44], [0.36, -0.39], [0.39, -0.49], [0.19, -0.41],
+  [0.21, -0.5], [0.07, -0.4], [0.08, -0.47], [0.02, -0.34], [0, -0.14],
+];
+/** The height of the flash and the radius of its star as parts of the hit box. The star grows slowly, as the start of a ray does. */
+const BLAST_SIZE = { tall: 1.24, star: 0.72 } as const;
+
+/** One giant flash that stays. It keeps its length, so it shows the range. A flash that comes and goes is above the limit of rule L17. */
+function blastParts(tones: Tones, { length, height }: BeamSize, { left, thin }: Moment): FxPart[] {
+  const swell = Math.max(SWELL.small, 1 - SWELL.step * calmOf(height) ** 2 * Math.max(0, left - LAST_HEIGHTS.length - 1));
+  // A short beam gets a smaller star.
+  const star = Math.min(BLAST_SIZE.star * height, length / 2) * swell * thin;
+  return [
+    ...nested(BLAST, tones, { plane: 'near', scaleX: length, scaleY: BLAST_SIZE.tall * height * thin }, [0.74, 0.42], [0.95, 0.86]),
+    ...nested(STAR, tones, { plane: 'near', x: star, scaleX: star, scaleY: star }, [0.7, 0.38]).map((p) => ({ ...p, layer: p.layer + 4 })),
+  ];
+}
+
 /** A long cloud from (0, 0) to (-1, 0): high at its front, low at its end, with round bumps on its top. */
 const DUST_LINE: Outline = (() => {
   const steps = 32;
@@ -376,13 +400,13 @@ function trailParts(tones: Tones, { height, body = 0 }: BeamSize, { age }: Momen
 
 const SHAPES: Readonly<Record<BeamShape, (tones: Tones, size: BeamSize, now: Moment, ticksLeft: number) => readonly FxPart[]>> = {
   ray: (tones, size, _, ticksLeft) => rayParts(tones, size, ticksLeft),
-  wave: waveParts, storm: stormParts, breath: breathParts, scan: scanParts, ring: ringParts, howl: howlParts, none: trailParts,
+  wave: waveParts, storm: stormParts, breath: breathParts, scan: scanParts, ring: ringParts, howl: howlParts, blast: blastParts, none: trailParts,
 };
 
 /**
  * True for a beam with a burst at its start. A beam that goes round the attacker has none. A breath and a howl have none: they start thin at
  * the head, and a burst hides that start. A scan has none too: it is a thin line, and the burst of its first part would come between two of
- * its lines (rule L17).
+ * its lines (rule L17). A blast has a star of its own.
  */
 export const hasBurst = ({ shape }: BeamLook): boolean => shape === 'ray' || shape === 'wave' || shape === 'storm';
 

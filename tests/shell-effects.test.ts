@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STRENGTHS, type Button, type Move, type Strength } from '../src/content/schema.ts';
 import {
-  bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, planeZ, step, type GameEvent, type GameState,
+  bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, planeZ, step, type GameEvent, type GameState, type WorldBox,
 } from '../src/core/index.ts';
-import { beamLook, CHURCH_MOVES, CRASH_LOOKS, HOLD_LOOKS, shotLook, STRIKE_LOOKS, type Tones } from '../src/shell/anim/shot-looks.ts';
+import {
+  beamLook, CHURCH_MOVES, CRASH_LOOKS, FLASH_TONES, HOLD_LOOKS, HOLD_SHOTS, shotLook, STRIKE_LOOKS, TWIN_SHOTS, type Tones,
+} from '../src/shell/anim/shot-looks.ts';
 import {
   createEffects, createPainter, drawOrder, dustOf, EFFECT_TICKS, effectAge, effectParts, effectsOf, followChange, type Effect,
 } from '../src/shell/effects.ts';
@@ -148,6 +150,11 @@ const STYLES: readonly StyleFx[] = [
   // The largest body that grows, and the largest body that loses a lump.
   { kind: 'grown', dir: 1, tones: { light: 0xa0ff70, strong: 0x2f9919 }, w: 1.41, h: 1.25 },
   { kind: 'shed', dir: 1, tones: { light: 0xa0ff70, strong: 0x2f9919 }, w: 1.14, h: 1.01 },
+  // The longest shot of one pistol, the longest one of two pistols, and a shot up. Then the start of a form.
+  { kind: 'shot_fired', dir: 1, way: 'along', length: 3, wide: 0.25, twin: false, calm: false, tones: FLASH_TONES },
+  { kind: 'shot_fired', dir: 1, way: 'along', length: 3.1, wide: 1, twin: true, calm: true, tones: FLASH_TONES },
+  { kind: 'shot_fired', dir: 1, way: 'up', length: 2.1, wide: 0.8, twin: true, calm: false, tones: FLASH_TONES },
+  { kind: 'form_started' },
 ];
 function tonesIn(look: { readonly tones: Tones } | undefined): Tones {
   if (!look) throw new Error('no look');
@@ -593,6 +600,132 @@ describe('the flash limit (rule L17)', () => {
   });
 });
 
+describe('the flash of a shot with no object, and the start of a form', () => {
+  const marked = ctx.content.moves.flatMap((move) => move.hits.flatMap((hit, i) => (hit.shot ? [{ move, hit, i, shot: hit.shot }] : [])));
+
+  /** The room, the box of the event and the flash of one hit window. The box comes from the core function that fills the event. */
+  function fire(moveId: string, i: number, facing: 1 | -1): { box: WorldBox; flash: Effect; all: Effect[] } {
+    const state = createGame({ seed: 1, playerFighter: 'hare' }, ctx);
+    const player = state.fighters[PLAYER];
+    const hit = ctx.moveById.get(moveId)?.hits[i];
+    if (!player || !hit) throw new Error(`no hit window ${i} of ${moveId}`);
+    player.facing = facing;
+    player.pos.y = 10000;
+    const box = placeBox(hit.box, player.pos, facing, bodyScale(player, ctx), ctx);
+    const all = effectsOf([event('shot_fired', { fighter: PLAYER, moveId, hit: i, direction: hit.shot, box })], state, new Map(), ctx);
+    if (!all[0]) throw new Error('no flash');
+    return { box, flash: all[0], all };
+  }
+  /** The flat box round the drawing in core units. */
+  function fireBox(flash: Effect, age: number): { x0: number; x1: number; y0: number; y1: number } {
+    const points = effectParts(flash, age).flatMap(corners);
+    const [xs, ys] = [points.map(([x]) => flash.at.x + x * 10000), points.map(([, y]) => flash.at.y + y * 10000)];
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  }
+
+  it('goes from the near edge to the far edge of the box of the event on each of its ticks, for each shot of the content and the four directions', () => {
+    expect(new Set(marked.map((m) => m.shot))).toEqual(new Set(['forward', 'back', 'up', 'down']));
+    for (const { move, i, shot } of marked) {
+      for (const facing of [1, -1] as const) {
+        const { box, flash, all } = fire(move.id, i, facing);
+        expect(all.map((e) => e.kind)).toEqual(['shot_fired']);
+        for (let age = 0; age < STYLE_TICKS.shot_fired; age++) {
+          const seen = fireBox(flash, age);
+          const name = `${move.id} ${i} ${shot} ${facing} ${age}`;
+          const [near, far, shownNear, shownFar] = shot === 'up' ? [box.y0, box.y1, seen.y0, seen.y1] : shot === 'down' ? [box.y1, box.y0, seen.y1, seen.y0]
+            : (shot === 'forward') === (facing === 1) ? [box.x0, box.x1, seen.x0, seen.x1] : [box.x1, box.x0, seen.x1, seen.x0];
+          expect(shownFar, name).toBeCloseTo(far, 3);
+          expect(shownNear, name).toBeCloseTo(near, 3);
+        }
+      }
+    }
+  });
+
+  it('keeps the tip at the far edge with the tones of the church, whose rim is the longest band', () => {
+    const church = CHURCH_MOVES as Set<string>;
+    try {
+      church.add('sight-line');
+      const { box, flash } = fire('sight-line', 0, 1);
+      expect(fireBox(flash, 0).x1).toBeCloseTo(box.x1, 3);
+    } finally {
+      church.clear();
+    }
+  });
+
+  it('gives a box of 1.4 m and a box of 3.4 m flashes of two different lengths', () => {
+    const state = createGame({ seed: 1, playerFighter: 'hare' }, ctx);
+    const long = [14000, 34000].map((w) => {
+      const box = { x0: 60000, x1: 60000 + w, y0: 10000, y1: 12500, z0: 14000, z1: 16000 };
+      const [flash] = effectsOf([event('shot_fired', { fighter: PLAYER, moveId: 'long-report-h', hit: 0, direction: 'forward', box })], state, new Map(), ctx);
+      if (!flash) throw new Error('no flash');
+      const { x0, x1 } = fireBox(flash, 0);
+      return x1 - x0;
+    });
+    expect(long[0]).toBeCloseTo(14000, 3);
+    expect(long[1]).toBeCloseTo(34000, 3);
+  });
+
+  it('gives two flashes for two shots on one tick, one to each side', () => {
+    const [front, back] = [fire('swing-doors', 0, 1), fire('swing-doors', 1, 1)];
+    const events = [front, back].map(({ box }, i) => event('shot_fired', { fighter: PLAYER, moveId: 'swing-doors', hit: i, direction: i === 0 ? 'forward' : 'back', box }));
+    expect(effectsOf(events, createGame({ seed: 1, playerFighter: 'hare' }, ctx), new Map(), ctx).map((e) => e.dir)).toEqual([1, -1]);
+  });
+
+  it('has two tongues for two pistols, and a thinner one in a hyper', () => {
+    const tips = (moveId: string, i: number): number => effectParts(fire(moveId, i, 1).flash, 0).filter((p) => p.color === FLASH_TONES.strong).length - 1;
+    expect([tips('snap-shot', 0), tips('both-barrels', 0), tips('closing-time', 0), tips('closing-time', 2)]).toEqual([1, 2, 1, 2]);
+    const high = (moveId: string): number => {
+      const { y0, y1 } = fireBox(fire(moveId, 0, 1).flash, 0);
+      return y1 - y0;
+    };
+    expect(high('powder-reel')).toBeLessThan(0.6 * high('sight-line'));
+    // Each row names a hit window with a mark.
+    for (const [id, rows] of Object.entries(TWIN_SHOTS)) for (const i of rows ?? []) expect(marked.some((m) => m.move.id === id && m.i === i), id).toBe(true);
+  });
+
+  it('gives each hit in the hold of a pistol grab one flash of 0.4 m that ends at the middle of the target, and other holds none', () => {
+    const kinds = (moveId: string, facing: 1 | -1): Effect[] => {
+      const state = game();
+      const [player, dummy] = state.fighters;
+      if (!player || !dummy) throw new Error('no fighters');
+      dummy.pos.x = player.pos.x + facing * 6000;
+      return effectsOf([event('hit', { ...blow('hit', moveId).detail, hold: true, hitStop: 0 })], state, new Map(), ctx).filter((e) => e.kind === 'shot_fired');
+    };
+    for (const id of HOLD_SHOTS) {
+      expect(ctx.moveById.get(id)?.grab?.holdHits, id).toBeDefined();
+      for (const facing of [1, -1] as const) {
+        const [flash, ...others] = kinds(id, facing);
+        if (!flash) throw new Error('no flash');
+        expect(others).toEqual([]);
+        const { x0, x1 } = fireBox(flash, 0);
+        expect(x1 - x0).toBeCloseTo(4000, 3);
+        expect(facing === 1 ? x1 : x0).toBeCloseTo((game().fighters[PLAYER]?.pos.x ?? 0) + facing * 6000, 3);
+      }
+    }
+    expect(kinds('longest-night', 1)).toEqual([]);
+  });
+
+  it('shows one small glint for each hand at the start of a form', () => {
+    const effects = effectsOf([event('form_started', { fighter: PLAYER, moveId: 'both-barrels', form: 'fold', ticks: 30 })], game(), new Map(), ctx);
+    expect(effects.map((e) => [e.kind, e.hand])).toEqual([['form_started', 0], ['form_started', 1]]);
+    for (const [x, y] of effects.flatMap((e) => effectParts(e, 0)).flatMap(corners)) expect(Math.hypot(x, y)).toBeLessThan(0.2);
+  });
+
+  it('gives a style with no shot no new effect: only the marked moves and the forms start one', () => {
+    let state = createGame({ seed: 1 }, ctx);
+    const kinds = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const button = (['lp', 'lk', 'mp', 'mk', 'hp', 'hk'] as const)[Math.floor(i / 60) % 6] ?? 'lp';
+      const result = step(state, [{ kind: 'input', fighter: PLAYER, x: 0, z: 0, buttons: i % 60 === 0 ? 1 << BUTTON_ORDER.indexOf(button) : 0 }], ctx);
+      state = result.state;
+      for (const e of effectsOf(result.events, state, new Map(), ctx)) kinds.add(e.kind);
+    }
+    for (const kind of ['shot_fired', 'form_started']) expect(kinds.has(kind), kind).toBe(false);
+    const owners = ctx.content.styles.filter((s) => s.forms || s.moves.some((id) => marked.some((m) => m.move.id === id))).map((s) => s.id);
+    expect(owners).toEqual(['gunslinger']);
+  });
+});
+
 describe('the arc and the dust of a plane change', () => {
   interface Tick {
     readonly events: readonly GameEvent[];
@@ -908,6 +1041,8 @@ describe('the drawn effects', () => {
     ...['low', 'over'].map((level) => [event('guard_failed', { attacker: PLAYER, target: DUMMY, moveId: 'shin-kick', level })]),
     [mine('mass_changed', { from: 1, to: 2, cause: 'feed', stepFrom: 1, stepTo: 2 })],
     [mine('mass_changed', { from: 2, to: 1, cause: 'knockdown', stepFrom: 2, stepTo: 1 })],
+    [mine('shot_fired', { moveId: 'both-barrels', hit: 0, direction: 'forward', box: { x0: 62000, x1: 76000, y0: 10000, y1: 14500, z0: 14000, z1: 16000 } })],
+    [mine('form_started', { moveId: 'both-barrels', form: 'fold', ticks: 30 })],
   ];
 
   it('draws each part with its full color on each tick, for each kind of effect: no part is transparent', () => {

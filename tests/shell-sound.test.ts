@@ -186,6 +186,50 @@ describe('the sounds of the five new styles', () => {
   });
 });
 
+describe('the sounds of a shot with no object and of a form', () => {
+  const fired = (moveId: string, more: Record<string, unknown> = {}): GameEvent => event('shot_fired', { fighter: PLAYER, moveId, hit: 0, direction: 'forward', ...more });
+  const ended = (reason: string): GameEvent => event('form_ended', { fighter: PLAYER, form: 'fold', reason });
+
+  it.each([
+    ['a shot of a light move', fired('snap-shot'), 'shot'],
+    ['a shot of a medium move', fired('hip-shot'), 'shot'],
+    ['a shot of a heavy move', fired('both-barrels'), 'shot-heavy'],
+    ['a shot of a special', fired('long-report-l'), 'shot-heavy'],
+    ['a shot of a hyper', fired('powder-reel'), 'shot-heavy'],
+    ['the start of a form', event('form_started', { fighter: PLAYER, moveId: 'both-barrels', form: 'fold', ticks: 30 }), 'form'],
+    ['the end of the time of a form', ended('time'), 'form-end'],
+  ] as const)('gives one sound for %s', (_, e, name) => {
+    expect(names(e)).toEqual([name]);
+  });
+
+  it('gives two shots on one tick one sound: the strongest one', () => {
+    expect(names(fired('swing-doors'), fired('swing-doors', { hit: 1, direction: 'back' }))).toEqual(['shot-heavy']);
+    expect(names(fired('snap-shot'), fired('both-barrels', { fighter: DUMMY }))).toEqual(['shot-heavy']);
+  });
+
+  it('gives no whiff with a shot, and keeps the sound of its hit', () => {
+    expect(names(active('snap-shot'), fired('snap-shot'))).toEqual(['shot']);
+    expect(names(active('snap-shot'), fired('snap-shot'), hit('snap-shot', 25))).toEqual(['hit-light', 'shot']);
+    expect(names(active('jig-kick'))).toEqual(['whiff']);
+    // The shot of one fighter does not take the whiff of the other one.
+    expect(names(active('jab'), fired('snap-shot', { fighter: DUMMY }))).toEqual(['whiff', 'shot']);
+  });
+
+  it('gives no sound for a form that a move, a hit or the guard ends', () => {
+    for (const reason of ['move', 'hit', 'guard']) expect(names(ended(reason)), reason).toEqual([]);
+  });
+
+  it('makes the heavy shot longer and lower, and the clicks short: the second click of a form is higher', () => {
+    expect(soundLength('shot-heavy')).toBeGreaterThan(soundLength('shot'));
+    const low = (name: SoundName): number => Math.min(...RECIPES[name].filter((l) => l.source !== 'noise').map((l) => l.to));
+    expect(low('shot-heavy')).toBeLessThan(low('shot'));
+    const [first, second] = RECIPES.form;
+    expect(second?.delay).toBe(0.035);
+    expect(second?.from).toBeGreaterThan(first?.from ?? Infinity);
+    for (const name of ['form', 'form-end'] as const) expect(soundLength(name), name).toBeLessThan(0.06);
+  });
+});
+
 describe('the sounds of a new step of the mass', () => {
   const changed = (stepFrom: number, stepTo: number): GameEvent =>
     event('mass_changed', { fighter: PLAYER, from: 2 * stepFrom - 2, to: 2 * stepTo - 2, cause: 'command', stepFrom, stepTo, moveId: null });
@@ -353,7 +397,7 @@ describe('the sounds of the hypers', () => {
   const HOLDS: readonly (readonly [string, SoundName])[] = [
     ['wildfire-chase', 'flurry'], ['bramble-frenzy', 'hit-heavy'], ['undergrowth-maul', 'flurry'], ['sinkhole-feast', 'drain'],
     ['mooring-knot', 'hit-heavy'], ['heartwood-crush', 'hit-heavy'], ['cordwood-stack', 'quake-hit'], ['longest-night', 'flurry'],
-    ['moonless-hour', 'flurry'], ['lean-season', 'drain'], ['midwinter-marrow', 'drain'], ['brass-hail', 'hit-heavy'],
+    ['moonless-hour', 'flurry'], ['lean-season', 'drain'], ['midwinter-marrow', 'drain'], ['brass-hail', 'shot'],
   ];
 
   it('knows each hyper with hits in a hold', () => {
@@ -369,7 +413,7 @@ describe('the sounds of the hypers', () => {
 
   it.each([
     ['wildfire-chase', 'hit-heavy'], ['longest-night', 'hit-heavy'], ['sinkhole-feast', 'fire'], ['mooring-knot', 'quake-hit'],
-    ['cordwood-stack', 'crash'], ['moonless-hour', 'fall'],
+    ['cordwood-stack', 'crash'], ['moonless-hour', 'fall'], ['brass-hail', 'shot-heavy'],
   ] as const)('%s: the end of the hold has the sound %s, and a hold that a hit breaks has none', (id, name) => {
     const [end, ...others] = at(play(id), (e) => e.name === 'grab_ended');
     expect(others).toEqual([]);
@@ -378,7 +422,7 @@ describe('the sounds of the hypers', () => {
   });
 
   it('starts a beatdown with a dash and not with a whiff, and the flock comes with the sound of a warp', () => {
-    for (const id of ['wildfire-chase', 'longest-night', 'lean-season']) expect(names(active(id)), id).toEqual(['dash']);
+    for (const id of ['wildfire-chase', 'longest-night', 'lean-season', 'brass-hail']) expect(names(active(id)), id).toEqual(['dash']);
     expect(names(event('grab_connected', { attacker: PLAYER, target: DUMMY, moveId: 'moonless-hour' }))).toEqual(['warp']);
   });
 
@@ -419,6 +463,7 @@ describe('the sounds of the hypers', () => {
   it.each([
     ['nine-tail-flare', 'beam', 'beam', 'beam-hit'], ['caldera-vent', 'howl', 'howl', 'beam-hit'], ['hollow-belly-howl', 'howl', 'howl', 'drain'],
     ['flashover-ring', 'buff', 'howl', 'beam-hit'], ['thornball-tumble', 'spin', 'spin', 'hit-light'],
+    ['full-broadside', 'shot-heavy', 'beam', 'beam-hit'],
   ] as const)('%s: starts with the sound %s, the long sound is %s, and each hit gives %s', (id, start, hum, blow) => {
     const ticks = play(id);
     expect(at(ticks, (e) => e.name === 'beam_started')[0]?.cues.map((c) => c.name)).toContain(start);
@@ -426,6 +471,16 @@ describe('the sounds of the hypers', () => {
     const hits = at(ticks, (e) => e.name === 'hit' && e.detail.moveId === id);
     expect(hits.length).toBeGreaterThan(5);
     for (const { cues } of hits) expect(cues.filter((c) => c.name === blow)).toHaveLength(1);
+  });
+
+  it('gives Powder reel one heavy shot for each tick with a shot, and a short sound for each hit', () => {
+    const ticks = play('powder-reel');
+    // Eight windows, and two of them start on one tick.
+    expect(named(ticks, 'shot-heavy')).toHaveLength(7);
+    const hits = at(ticks, (e) => e.name === 'hit');
+    expect(hits).toHaveLength(6);
+    for (const { cues } of hits) expect(cues.map((c) => c.name)).toContain('flurry');
+    expect(named(ticks, 'whiff')).toEqual([]);
   });
 
   it('has a row only for a hyper, and a sound only for a hit window that the move has', () => {

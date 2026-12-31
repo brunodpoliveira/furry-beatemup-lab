@@ -9,12 +9,14 @@ import {
   bodyScale, hurtBox, placeBox, planeZ, PLAYER, type FighterState, type GameEvent, type GameState, type StepContext, type Vec3, type WorldBox,
 } from '../core/index.ts';
 import type { Buff, Move } from '../content/schema.ts';
-import { beamLook, CRASH_LOOKS, HOLD_LOOKS, shotLook, STRIKE_LOOKS, tonesOf, type Tones } from './anim/shot-looks.ts';
+import {
+  beamLook, CRASH_LOOKS, FLASH_TONES, HOLD_LOOKS, HOLD_SHOTS, isTwinShot, shotLook, STRIKE_LOOKS, tonesOf, type Tones,
+} from './anim/shot-looks.ts';
 import { feelCues, shotStart, trackProjectiles, withSpawned, type CueKind, type FeelCue, type ProjectileTracks } from './feel.ts';
 import { hasBurst } from './look/beam.ts';
 import {
-  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, fxTicks, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS, STYLE_TONES, styleParts,
-  type BuffKind, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
+  FLOCK_END_TICKS, FX_TICKS, fxParts, fxSize, fxTicks, GOO_END_TICKS, GUARD_SIZES, levelMarkParts, SPARK_SIZES, STRIKE_END_TICKS, STYLE_TICKS,
+  STYLE_TONES, styleParts, type BuffKind, type FlashWay, type FxCue, type FxKind, type FxPart, type FxPlane, type Outline, type StyleFx, type StyleKind,
 } from './look/fx-shapes.ts';
 import { shownHue } from './look/hyper-back.ts';
 import { levelMarks, standTop, type LevelMark, type MarkLevel } from './look/levels.ts';
@@ -34,6 +36,8 @@ type Beam = NonNullable<Move['beam']>;
  * crash, shock: a strike with a row in `CRASH_LOOKS` breaks the floor. flock: a hold with a row in `HOLD_LOOKS`.
  * plane_arc: a body travels to another plane. guard_failed: the word over a body whose guard did not stop the level of a hit.
  * grown, shed: a body gets to a larger or to a smaller step of its mass.
+ * shot_fired: the flash of a shot with no object, from the near edge of its hit box to the far one.
+ * form_started: the glint on one weapon at the start of a form.
  */
 export type EffectKind = FxKind | StyleKind;
 
@@ -77,10 +81,21 @@ export interface Effect {
   readonly tones?: Tones;
   /** The level that beat the guard. */
   readonly level?: MarkLevel;
+  /** The way of a flash. Its `box` has the length along this way as `w`, and the size across it as `h`. */
+  readonly way?: FlashWay;
+  /** Two pistols fire together. */
+  readonly twin?: boolean;
+  /** A flash in a hyper or in a hold: it is thinner. */
+  readonly calm?: boolean;
+  /** The hand of a glint: 0 or 1. */
+  readonly hand?: number;
 }
 
 /** The name of the group of the burst at the start of a beam. `view.ts` hides it for a body that is its own beam. */
 export const beamBurstName = (owner: number): string => `beam burst ${owner}`;
+
+/** The name of the group of a glint on the weapon of one hand. `view.ts` puts it on the hand of a figure that has hands. */
+export const glintName = (fighter: number, hand: number): string => `form glint ${fighter} ${hand}`;
 
 /**
  * The name of the group of the ring of a freeze. `view.ts` keeps its place and its size in the picture, as it does for the rays behind it.
@@ -152,6 +167,28 @@ function besideTarget(target: FighterState, dir: number, ctx: StepContext): Vec3
   const { x0, x1, y0, y1 } = hurtBox(target, ctx);
   return { x: dir === -1 ? x0 - HOLD_MARK.away : x1 + HOLD_MARK.away, y: Math.round(y0 + (y1 - y0) * HOLD_MARK.up), z: target.pos.z };
 }
+
+// Proposal, not confirmed by Bruno: the flash of a shot with no object, and the start of a form.
+/** The flash of a `shot_fired` event. Its two ends are the near edge and the far edge of the box of the event, so it shows the range. */
+function shotFlash(f: FighterState, { detail: d }: GameEvent, move: Move | undefined, tick: number): Effect {
+  const { x0, x1, y0, y1, z0, z1 } = d.box as WorldBox;
+  const [w, h] = [x1 - x0, y1 - y0];
+  const way = d.direction === 'up' || d.direction === 'down' ? d.direction : 'along';
+  const dir = d.direction === 'back' ? (-f.facing as -1 | 1) : f.facing;
+  const at = way === 'along' ? { x: dir === 1 ? x0 : x1, y: (y0 + y1) / 2 } : { x: (x0 + x1) / 2, y: way === 'up' ? y0 : y1 };
+  const moveId = String(d.moveId);
+  return {
+    kind: 'shot_fired', at: { ...at, z: (z0 + z1) / 2 }, size: 1, bornTick: tick, moveId, dir, way, box: way === 'along' ? { w, h } : { w: h, h: w },
+    twin: isTwinShot(moveId, Number(d.hit)),
+    // The shots of a hyper come fast, so each one is thin (rule L17).
+    calm: move?.group === 'hyper',
+  };
+}
+
+/** The flash of a hit in a hold, in core units: a shot at no distance. It ends at the middle of the target. */
+const HOLD_FLASH = { w: 4000, h: 2000 } as const;
+/** The places of the two glints on a body with no hands: this far from its middle in core units, and at this part of its height. */
+const GLINT_AT = { away: 3000, up: 0.65 } as const;
 
 /** The effect of one hit window of a strike with a row in `STRIKE_LOOKS` or in `CRASH_LOOKS`. */
 function windowEffect(f: FighterState, move: Move, i: number, tick: number, ctx: StepContext): Effect | null {
@@ -238,6 +275,12 @@ export function effectsOf(
           : cue && attacker && move?.beam ? beforeBeam(cue, size, beamStart(attacker, move.beam, ctx).at.x, attacker.facing) : cue?.at;
         if (cue?.armorLeft === null && at) put(e.name, at, { size, cue, ticks: fxTicks(e.name, cue) });
         else if (cue) put('armor', cue.at, { size: plateSize(cue), cue });
+        const shot = d.hold === true && HOLD_SHOTS.has(String(d.moveId)) ? state.fighters[Number(d.target)] : undefined;
+        if (shot && attacker) {
+          const dir = shot.pos.x === attacker.pos.x ? attacker.facing : shot.pos.x > attacker.pos.x ? 1 : -1;
+          const { x, y, z } = middle(shot);
+          put('shot_fired', { x: x - dir * HOLD_FLASH.w, y, z }, { dir, box: HOLD_FLASH, moveId: String(d.moveId), calm: true });
+        }
         break;
       }
       case 'move_started':
@@ -276,6 +319,18 @@ export function effectsOf(
       case 'move_active': {
         const first = fighter && move ? windowEffect(fighter, move, 0, state.tick, ctx) : null;
         if (first) effects.push(first);
+        break;
+      }
+      case 'shot_fired':
+        if (fighter) effects.push(shotFlash(fighter, e, move, state.tick));
+        break;
+      case 'form_started': {
+        if (!fighter) break;
+        const { y0, y1 } = hurtBox(fighter, ctx);
+        for (const hand of [0, 1]) {
+          const x = fighter.pos.x + (hand === 0 ? -1 : 1) * GLINT_AT.away;
+          put(e.name, { x, y: y0 + (y1 - y0) * GLINT_AT.up, z: fighter.pos.z }, { fighter: fighter.id, hand });
+        }
         break;
       }
       case 'grab_connected': {
@@ -444,6 +499,11 @@ function styleOf(kind: StyleKind, effect: Effect): StyleFx {
       return { kind, dir, tones, w: box.w * M, h: box.h * M };
     }
     case 'freeze_started': return { kind, big };
+    case 'shot_fired': {
+      const { way = 'along', twin = false, calm = false } = effect;
+      if (!box) throw new Error(`the shot of "${moveId}" has no box`);
+      return { kind, dir, way, length: box.w * M, wide: box.h * M, twin, calm, tones: tonesOf(moveId, FLASH_TONES) };
+    }
     case 'plane_arc': return { kind, dir, way: (at.z - to.z) * M };
     case 'guard_failed': return { kind, level };
     default: return { kind };
@@ -600,6 +660,7 @@ export function createEffects(scene: THREE.Scene, ctx: StepContext): Effects {
         if (!old) {
           if (effect.owner !== undefined) group.name = beamBurstName(effect.owner);
           if (effect.kind === 'freeze_started') group.name = FREEZE_RING_NAME;
+          if (effect.fighter !== undefined && effect.hand !== undefined) group.name = glintName(effect.fighter, effect.hand);
           group.scale.setScalar(effect.size);
           scene.add(group);
           live.set(effect, group);

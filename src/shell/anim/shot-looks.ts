@@ -95,9 +95,10 @@ export function shotLook(moveId: string): ShotLook {
 /**
  * ray: straight bands with teeth and a burst at the far end. wave: a low wall of water with crests. storm: six lines that whip.
  * breath: a cone that is wide at its far end. scan: one thin flat line between two hairlines. ring: an open ring round the attacker, behind
- * the bodies. howl: bows that grow as they go. none: the figure draws the beam, so only dust shows behind it.
+ * the bodies. howl: bows that grow as they go. blast: one giant flash of two barrels. none: the figure draws the beam, so only
+ * dust shows behind it.
  */
-export type BeamShape = 'ray' | 'wave' | 'storm' | 'breath' | 'scan' | 'ring' | 'howl' | 'none';
+export type BeamShape = 'ray' | 'wave' | 'storm' | 'breath' | 'scan' | 'ring' | 'howl' | 'blast' | 'none';
 
 /** The look of a beam. `look/beam.ts` gives its flat shapes. */
 export interface BeamLook {
@@ -127,8 +128,8 @@ const FLASHOVER_RING: BeamLook = { shape: 'ring', tones: { core: 0xfff2b0, light
 /** A cold breath from an empty belly. */
 const HOLLOW_BELLY_HOWL: BeamLook = { shape: 'howl', tones: { core: 0xc8e4ff, light: 0xb8d8ff, strong: 0x4a5ab8 } };
 
-/** The fire of the two pistols: hot brass with a dark brass edge. Task 0764 makes the final look. */
-const FULL_BROADSIDE: BeamLook = { shape: 'ray', tones: { core: 0xfff2c8, light: 0xffc84a, strong: 0xc87820 } };
+/** The fire of the two pistols: hot brass with a dark brass edge. It is one giant flash that stays. */
+const FULL_BROADSIDE: BeamLook = { shape: 'blast', tones: { core: 0xfff2c8, light: 0xffc84a, strong: 0xc87820 } };
 
 /** The looks by move id. A new beam hyper gets one row here. */
 export const BEAM_LOOKS: Readonly<Partial<Record<string, BeamLook>>> = {
@@ -204,3 +205,17 @@ export interface HoldLook {
 export const HOLD_LOOKS: Readonly<Partial<Record<string, HoldLook>>> = {
   'moonless-hour': { shape: 'flock', tones: { core: 0x8268d0, light: 0x6246b0, strong: 0x1c0f3e } },
 };
+
+// Proposal, not confirmed by Bruno: the flash of a shot with no object (`shot_fired`). The event gives the place, the length and the way.
+/** The tones of the flash of each shot: a white core, a hot yellow and an orange edge. */
+export const FLASH_TONES: Tones = { light: 0xffe04a, strong: 0xff7a1a };
+/** The hit windows that two pistols fire together, by move id. Their flash has two tongues. Each other shot has one tongue. */
+export const TWIN_SHOTS: Readonly<Partial<Record<string, readonly number[]>>> = {
+  'both-barrels': [0],
+  'rafter-shot': [0],
+  'closing-time': [2],
+  'powder-reel': [7],
+};
+export const isTwinShot = (moveId: string, window: number): boolean => TWIN_SHOTS[moveId]?.includes(window) === true;
+/** The holds whose hits are shots at no distance. Each of these hits has a small flash at the target. */
+export const HOLD_SHOTS: ReadonlySet<string> = new Set(['twirl-out', 'closed-hold', 'brass-hail']);
