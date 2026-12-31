@@ -7,6 +7,9 @@ owns:
   - tests/shell-anim-slime.test.ts
   - tests/shell-anim-shots.test.ts
   - tests/*.test.ts
+  - src/shell/anim/hidden-target.ts
+  - src/shell/rig/registry.ts
+  - src/shell/view.ts
 depends: [0746-content-ooze-moves, 0748-shell-mass-hud]
 merge: authorized
 timeout_min: 120
@@ -61,5 +64,13 @@ The acceptance items, from the design text:
 - The task `0701-shell-key-layouts` changes the keys of a new browser page to the layout `arrows`: the four arrow keys, `KeyA KeyS KeyD` for the punches, `KeyZ KeyX KeyC` for the kicks, `Space` and `ShiftLeft`. Read `LAYOUTS` in `src/shell/input.ts` of your `main`. If it is there, each `--play` step of yours uses those codes. If it is not there, use the codes of `KEYMAP`.
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
+- From the report of `0747-shell-mass-scale`: a slime of step 2 or 3 shows a swallowed target 1.3 or 1.6 times too large. `src/shell/anim/hidden-target.ts` gives the radius in metres, and the figure then scales it. Prove this with a test or a picture first. Then give the pose the scale of the figure, so that the swallowed target keeps its size and stays in the body. Show it in one picture at step 1 and one at step 3.
 
 ## Open questions
+
+## Runner report (2026-12-31T05:16:33.374Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-021205-verify-243584 (267.7 s, 432.5 CPU s))
+- Run folder: runs/task-0749-shell-ooze-poses/20261231-014943
+- Time: 26.8 min. Tokens: 8.87 M.
