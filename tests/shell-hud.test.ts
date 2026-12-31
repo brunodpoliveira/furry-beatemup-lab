@@ -8,7 +8,7 @@ import {
 } from '../src/core/index.ts';
 import type { Button } from '../src/content/schema.ts';
 import { createEffects, EFFECT_TICKS, effectAge, effectsOf, trackProjectiles, type Effect } from '../src/shell/effects.ts';
-import { clockLine, clockModel, EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, MAX_HELD, METER_FLASH_TICKS, METER_TEXT_TICKS, noteHud, nowLines, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
+import { clockLine, clockModel, EMPTY_MEMORY, frameCells, HISTORY_ROWS, hudModel, keyLines, massLine, massPips, MAX_HELD, METER_FLASH_TICKS, METER_TEXT_TICKS, noteHud, nowLines, SIZE_WORD_TICKS, type HudMemory, type HudModel, type MoveRecord } from '../src/shell/hud.ts';
 import { LAYOUTS } from '../src/shell/input.ts';
 import { loadContext } from './helpers/context.ts';
 import { circleBundle, testContext, testMove } from './helpers/bundle.ts';
@@ -439,6 +439,94 @@ describe('the buff, the flight, the armor and the borrow displays', () => {
     const warp = event('warped', { moveId: 'eventide-step-l' });
     expect(shown((f) => inMove(f, 'eventide-step-l', 9, 0), [start]).frames?.result).toBe('no hit');
     expect(shown((f) => inMove(f, 'eventide-step-l', 9, 0), [start, warp]).frames).toMatchObject({ name: 'Eventide step', result: 'warp' });
+  });
+});
+
+describe('the mass display', () => {
+  const full = loadContext();
+  /** A room of the real content that takes the commands of a test. */
+  class MassRoom {
+    private state: GameState;
+    private memory = EMPTY_MEMORY;
+
+    constructor(playerFighter = 'slime', dummyFighter = 'dummy') {
+      this.state = createGame({ seed: 1, playerFighter, dummyFighter }, full);
+    }
+
+    tick(...commands: Command[]): void {
+      const result = step(this.state, commands, full);
+      this.state = result.state;
+      this.memory = noteHud(this.memory, result.events, this.state, full);
+    }
+
+    set(mass: number, fighter = PLAYER): void {
+      this.tick({ kind: 'set-mass', fighter, mass });
+    }
+
+    get model(): HudModel {
+      const model = hudModel(this.state, this.memory, full);
+      if (!model) throw new Error('no model');
+      return model;
+    }
+
+    get text(): string {
+      const { mass } = this.model.player;
+      return mass ? massLine(mass) : '';
+    }
+  }
+
+  it('has the points, the maximum, the step and the step limits of each fighter with mass data, and null for each other fighter', () => {
+    for (const { id, mass } of full.content.fighters) {
+      const { player, dummy } = new MassRoom(id, id).model;
+      const wanted = mass ? { points: mass.start, max: mass.max, step: 1, from: mass.steps.map((s) => s.from), change: null } : null;
+      expect([player.mass, dummy.mass], id).toEqual([wanted, wanted]);
+    }
+    expect(new MassRoom().model.player.mass).toEqual({ points: 0, max: 6, step: 1, from: [0, 2, 4], change: null });
+    expect(new MassRoom('fox').model.player.mass).toBeNull();
+  });
+
+  it('follows the points of the player and of the dummy', () => {
+    const room = new MassRoom('slime', 'slime');
+    const steps = [0, 1, 2, 3, 4, 5, 6].map((points) => {
+      room.set(points);
+      expect(room.model.player.mass?.points).toBe(points);
+      return room.model.player.mass?.step;
+    });
+    expect(steps).toEqual([1, 1, 2, 2, 3, 3, 3]);
+    expect(room.model.dummy.mass).toMatchObject({ points: 0, step: 1, change: null });
+    room.set(2, DUMMY);
+    expect(room.model.dummy.mass).toMatchObject({ points: 2, step: 2, change: 'up' });
+  });
+
+  it('shows SIZE UP or SIZE DOWN for 60 ticks after a new step, and the size at each other time', () => {
+    const room = new MassRoom();
+    room.set(1);
+    expect(room.text).toBe('mass 1 / 6   size 1 of 3');
+    room.set(3);
+    for (let i = 0; i < 60; i++) {
+      expect(room.text).toBe('mass 3 / 6   SIZE UP');
+      room.tick();
+    }
+    expect(room.text).toBe('mass 3 / 6   size 2 of 3');
+    room.set(0);
+    expect(room.text).toBe('mass 0 / 6   SIZE DOWN');
+    expect(SIZE_WORD_TICKS).toBe(60);
+  });
+
+  it('forgets the change after a reset by command and after a new fighter', () => {
+    const room = new MassRoom();
+    for (const command of [{ kind: 'training-reset', dummyPlace: 'wall' }, { kind: 'select-fighter', fighter: PLAYER, fighterId: 'slime-cat' }] as const) {
+      room.set(4);
+      expect(room.model.player.mass?.change).toBe('up');
+      room.tick(command);
+      expect(room.model.player.mass).toMatchObject({ points: 0, change: null });
+    }
+  });
+
+  it('has one pip for each point, and a line before the first pip of each step above the first one', () => {
+    const pips = massPips({ points: 3, max: 6, from: [0, 2, 4] });
+    expect(pips.map((p) => p.full)).toEqual([true, true, true, false, false, false]);
+    expect(pips.map((p) => p.starts)).toEqual([false, true, false, true, false, false]);
   });
 });
 

@@ -53,7 +53,7 @@ function fightWith({ health, enemyHealth, meter, hits = 0, fighterId }: Fight): 
   enemy.combo.hits = hits;
   return fight;
 }
-const HIT: HitMemory = { enemy: DUMMY, ended: null };
+const HIT: HitMemory = { ...NO_HITS, enemy: DUMMY };
 const show = (fight: Fight, memory: HitMemory = HIT, more: Partial<Playing> = {}): ScreenModel =>
   screenModel({ ...game, screen: { ...screen, fight: fightWith(fight), fighterId: fight.fighterId ?? screen.fighterId, ...more } }, ctx, undefined, memory);
 const showDemo = (fight: Fight, memory: HitMemory = HIT, state = game): ScreenModel => {
@@ -153,7 +153,7 @@ describe('the hit counter', () => {
 
   it('keeps the last number of a combo for a short time, until a new combo starts', () => {
     const { tick } = screen.fight;
-    const ended = (ago: number, hits: number): HitMemory => ({ enemy: DUMMY, ended: { hits, tick: tick - ago } });
+    const ended = (ago: number, hits: number): HitMemory => ({ ...HIT, ended: { hits, tick: tick - ago } });
     expect(textOf(show({}, ended(COUNTER_TICKS - 1, 5)), 'hits')).toBe('5');
     expect(textOf(show({}, ended(COUNTER_TICKS, 5)), 'hits')).toBeUndefined();
     expect(textOf(show({}, ended(0, 1)), 'hits')).toBeUndefined();

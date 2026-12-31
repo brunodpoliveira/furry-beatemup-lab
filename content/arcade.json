@@ -170,7 +170,16 @@
         "martial": "MARTIAL"
       }
     },
-    "playing": { "score": "SCORE", "time": "TIME", "best": "BEST", "timeUp": "TIME UP", "hits": "HITS" },
+    "playing": {
+      "score": "SCORE",
+      "time": "TIME",
+      "best": "BEST",
+      "timeUp": "TIME UP",
+      "hits": "HITS",
+      "size": "SIZE {step}",
+      "sizeUp": "SIZE UP",
+      "sizeDown": "SIZE DOWN"
+    },
     "gameover": { "title": "GAME OVER", "score": "SCORE" },
     "initials": { "title": "ENTER YOUR NAME", "rank": "RANK", "score": "SCORE" },
     "service": {

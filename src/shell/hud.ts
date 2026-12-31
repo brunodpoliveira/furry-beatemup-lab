@@ -4,7 +4,7 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, currentMove, DUMMY, flightOf, isLow, planeOf, PLAYER,
+  BUTTON_ORDER, currentMove, DUMMY, flightOf, isLow, massStep, planeOf, PLAYER,
   type DummyMode, type FighterState, type FighterStatus, type GameEvent, type GameState, type InputMode, type InputSample, type StepContext,
   type TrainingState,
 } from '../core/index.ts';
@@ -22,6 +22,8 @@ export const MAX_HELD = 999;
 export const METER_FLASH_TICKS = 20;
 /** The text stays longer than the flash, because a player needs time to read it. */
 export const METER_TEXT_TICKS = 90;
+/** The row of the mass shows `SIZE UP` or `SIZE DOWN` for this many ticks. Proposal, not confirmed by Bruno. */
+export const SIZE_WORD_TICKS = 60;
 
 export type Contact = 'hit' | 'guard' | 'grab';
 /** air: a move that ends on landing is past its active frames and did not land yet. */
@@ -61,9 +63,11 @@ export interface HudMemory {
   readonly changeFrom: Readonly<Record<number, number>>;
   /** The last hyper of the player that did not start, because the meter was too low: the first tick that shows it, and the cost in points. */
   readonly meterShort: { readonly tick: number; readonly cost: number } | null;
+  /** The last change of the step of the mass of each fighter: the first tick that shows it, and its way. */
+  readonly sizeChange: Readonly<Record<number, { readonly tick: number; readonly up: boolean }>>;
 }
 
-export const EMPTY_MEMORY: HudMemory = { last: null, ended: null, accepted: null, changeFrom: {}, meterShort: null };
+export const EMPTY_MEMORY: HudMemory = { last: null, ended: null, accepted: null, changeFrom: {}, meterShort: null, sizeChange: {} };
 
 export interface FrameCell {
   readonly phase: Phase;
@@ -84,6 +88,18 @@ export interface FighterNow {
   readonly armor: { readonly left: number; readonly hits: number } | null;
 }
 
+/** The mass of a fighter. The word `size` on the page is the step. Proposal, not confirmed by Bruno. */
+export interface MassNow {
+  readonly points: number;
+  readonly max: number;
+  /** The step of now, from 1. */
+  readonly step: number;
+  /** The least points of each step. */
+  readonly from: readonly number[];
+  /** The way of a change of the step, for a short time after it. */
+  readonly change: 'up' | 'down' | null;
+}
+
 export interface HudModel {
   readonly player: {
     /** The name of the fighter. */
@@ -102,6 +118,8 @@ export interface HudModel {
     readonly meterFlash: boolean;
     /** What that hyper needs, or null. */
     readonly meterNeeds: string | null;
+    /** Null: the fighter has no mass data. */
+    readonly mass: MassNow | null;
   };
   readonly dummy: {
     readonly name: string;
@@ -115,6 +133,8 @@ export interface HudModel {
     /** The setting `dummyHeight`. */
     readonly height: string;
     readonly meterMode: string;
+    /** As for the player. */
+    readonly mass: MassNow | null;
   };
   /** The newest entry is first. */
   readonly inputs: readonly { readonly held: number; readonly arrow: string; readonly buttons: string }[];
@@ -173,7 +193,7 @@ function inputName(move: Move, easy: unknown, ctx: StepContext): string {
 
 /** Takes the events of one tick. `state` is the state after that tick. */
 export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: GameState, ctx: StepContext): HudMemory {
-  let { last, ended, accepted, changeFrom, meterShort } = memory;
+  let { last, ended, accepted, changeFrom, meterShort, sizeChange } = memory;
   let contact: Contact | null = null; // The contact of the last move on this tick.
 
   const touch = (e: GameEvent, kind: Contact): void => {
@@ -207,6 +227,11 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
       case 'plane_change_started':
         changeFrom = { ...changeFrom, [Number(d.fighter)]: Number(d.from) };
         break;
+      case 'mass_changed': {
+        const steps = Number(d.stepTo) - Number(d.stepFrom);
+        if (steps !== 0) sizeChange = { ...sizeChange, [Number(d.fighter)]: { tick: state.tick, up: steps > 0 } };
+        break;
+      }
       case 'warped':
         if (d.fighter === PLAYER && last && last.moveId === d.moveId) last = { ...last, warped: true };
         break;
@@ -233,6 +258,7 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
         if (d.cause !== 'command') break;
         ended = null;
         meterShort = null;
+        sizeChange = {};
         if (last && last.endedTick === null) last = { ...last, endedTick: e.time };
         break;
       case 'fighter_changed':
@@ -249,7 +275,7 @@ export function noteHud(memory: HudMemory, events: readonly GameEvent[], state: 
   const playing = state.fighters[PLAYER]?.move;
   if (last && last.endedTick === null && playing?.moveId === last.moveId) last = { ...last, frame: playing.frame };
   if (last && contact) last = { ...last, marks: [...last.marks, { frame: last.frame, contact }] };
-  return { last, ended, accepted, changeFrom, meterShort };
+  return { last, ended, accepted, changeFrom, meterShort, sizeChange };
 }
 
 /** One cell for each frame of the move. A move that ends on landing gets its landing frame from the play. */
@@ -327,6 +353,28 @@ function planeText(f: FighterState, { changeFrom }: HudMemory, ctx: StepContext)
   return `${word(from)} → ${word(f.planeTo)}`;
 }
 
+/** The points, the maximum and the steps of a fighter with mass data. */
+function massNow(f: FighterState, { sizeChange }: HudMemory, tick: number, ctx: StepContext): MassNow | null {
+  const mass = ctx.fighterById.get(f.fighterId)?.mass;
+  if (!mass) return null;
+  const last = sizeChange[f.id];
+  return {
+    points: f.mass, max: mass.max, step: massStep(f, ctx), from: mass.steps.map((s) => s.from),
+    change: last && tick - last.tick < SIZE_WORD_TICKS ? (last.up ? 'up' : 'down') : null,
+  };
+}
+
+/** The text of the row of the mass. */
+export function massLine({ points, max, step, from, change }: MassNow): string {
+  const size = change === null ? `size ${step} of ${from.length}` : change === 'up' ? 'SIZE UP' : 'SIZE DOWN';
+  return `mass ${points} / ${max}   ${size}`;
+}
+
+/** One pip for each point of the maximum. `full`: the fighter has this point. `starts`: a step starts with this point, so a line is before it. */
+export function massPips({ points, max, from }: Pick<MassNow, 'points' | 'max' | 'from'>): { readonly full: boolean; readonly starts: boolean }[] {
+  return Array.from({ length: max }, (_, i) => ({ full: i < points, starts: from.includes(i + 1) }));
+}
+
 /**
  * The damage scale of a hit that is not of a hyper, after this number of hits. It is the rule `scaleAfter` of `src/core/hits.ts`.
  * `combo.scalePermille` is the scale of the next hyper: the hits of a hyper do not change it, so it is too high after a hyper.
@@ -364,6 +412,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
       fullBars: Math.floor(player.meter / barPoints),
       bars: Array.from({ length: bars }, (_, i) => Math.min(Math.max(player.meter / barPoints - i, 0), 1)),
       ...meterWarning(memory, state.tick, barPoints),
+      mass: massNow(player, memory, state.tick, ctx),
     },
     dummy: {
       name: nameOf(dummy.fighterId),
@@ -375,6 +424,7 @@ export function hudModel(state: GameState, memory: HudMemory, ctx: StepContext):
       mode: DUMMY_MODE_NAMES[state.training.dummyMode],
       height: state.training.dummyHeight,
       meterMode: state.training.meterMode,
+      mass: massNow(dummy, memory, state.tick, ctx),
     },
     inputs: inputRows(player.input.history, state.tick),
     frames: memory.last && move ? {
@@ -460,6 +510,12 @@ const CSS = `
 #hud .fill.full { background: #ffd257; }
 #hud .bars.short .track { background: #b3261e; box-shadow: 0 0 0 2px #ff9a7a; }
 #hud .needs { color: #ff9a7a; }
+/* The mass: one pip for each point, and a line before the first pip of each step. */
+#hud .pips { display: flex; gap: 3px; height: 10px; margin: 3px 0; }
+#hud .pip { flex: 1; background: #2b303c; border-radius: 2px; }
+#hud .pip.full { background: #54e08a; }
+#hud .pip.starts { position: relative; margin-left: 7px; }
+#hud .pip.starts::before { content: ''; position: absolute; top: -2px; bottom: -2px; left: -6px; width: 2px; background: #e8eaf0; }
 #hud .health .track { height: 14px; }
 #hud .health .fill { background: #0aac23; }
 /* The longest move list ends over the frame data. So the two panels over it are low: each has its title beside its text. */
@@ -531,6 +587,10 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
   const meterBars = add(playerBox, 'bars');
   const meterFills = Array.from({ length: ctx.content.rules.meter.bars }, () => add(add(meterBars, 'track'), 'fill'));
   const meterText = add(playerBox, '');
+  const massRow = add(playerBox, '');
+  const massText = add(massRow, '');
+  const pipBox = add(massRow, 'pips');
+  const pips: HTMLElement[] = [];
   const playerNow = add(playerBox, 'now');
 
   const inputBox = add(left, 'panel');
@@ -594,6 +654,20 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     });
   }
 
+  function drawMass(mass: MassNow | null): void {
+    setShown(massRow, mass !== null);
+    if (!mass) return;
+    setText(massText, massLine(mass));
+    setClass(massText, mass.change === null ? '' : 'now');
+    const list = massPips(mass);
+    while (pips.length < list.length) pips.push(add(pipBox, 'pip'));
+    pips.forEach((el, i) => {
+      const pip = list[i];
+      setShown(el, pip !== undefined);
+      if (pip) setClass(el, `pip${pip.full ? ' full' : ''}${pip.starts ? ' starts' : ''}`);
+    });
+  }
+
   function draw(state: GameState, boxes: boolean, paused: boolean, sound: SoundStatus, layout: KeyLayout, speed: SpeedStatus): void {
     if (!on) return;
     const model = hudModel(state, memory, ctx);
@@ -610,6 +684,7 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
     setClass(meterBars, player.meterFlash ? 'bars short' : 'bars');
     setClass(meterText, player.meterNeeds === null ? '' : 'needs');
     setText(meterText, player.meterNeeds ?? `meter ${player.fullBars} / ${player.bars.length}   ${player.meter} pt`);
+    drawMass(player.mass);
 
     rows.forEach(({ row, held, arrow, buttons }, i) => {
       const entry = model.inputs[i];
@@ -619,7 +694,9 @@ export function createHud(root: HTMLElement, ctx: StepContext, on: boolean): Hud
       setText(buttons, entry?.buttons ?? '');
     });
 
-    setText(dummyText, `DUMMY  ${dummy.name}\n${dummy.now.doing}\nplane ${dummy.plane}`);
+    // This panel has no free line, so the mass of the dummy is on the line of its status.
+    const dummyMass = dummy.mass ? `   mass ${dummy.mass.points} / ${dummy.mass.max}` : '';
+    setText(dummyText, `DUMMY  ${dummy.name}\n${dummy.now.doing}${dummyMass}\nplane ${dummy.plane}`);
     setText(dummyNow, nowLines(dummy.now).join('\n'));
     setWidth(healthFill, `${(dummy.health / Math.max(dummy.healthMax, 1)) * 100}%`);
     // The longest move list leaves one free line over the frame data, and the plane has it. So the height is on the line of the meter mode.

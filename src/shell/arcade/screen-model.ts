@@ -7,7 +7,7 @@ import {
   setupCountLeft, SPEEDS,
   type ArcadeContext, type AttractPage, type CabinetState, type Phase, type ScreenOf, type SetupRow, type StoredRecord,
 } from '../../arcade/index.ts';
-import { clamp, PLAYER, TICK_HZ, type GameEvent, type GameState } from '../../core/index.ts';
+import { clamp, massStep, PLAYER, TICK_HZ, type FighterState, type GameEvent, type GameState } from '../../core/index.ts';
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
 import { listLines, listRows } from './moves-model.ts';
@@ -345,17 +345,22 @@ export interface HitMemory {
   readonly enemy: number | null;
   /** The last combo of the player that ended, and its tick. */
   readonly ended: { readonly hits: number; readonly tick: number } | null;
+  /** The last change of the step of the mass of the player, and its tick. */
+  readonly size: { readonly up: boolean; readonly tick: number } | null;
 }
-export const NO_HITS: HitMemory = { enemy: null, ended: null };
+export const NO_HITS: HitMemory = { enemy: null, ended: null, size: null };
 
 /** The memory after the core events of one tick. A hit on a guard counts too, because it can also take health. */
 export function noteHits(memory: HitMemory, events: readonly GameEvent[]): HitMemory {
-  let { enemy, ended } = memory;
+  let { enemy, ended, size } = memory;
   for (const { name, time, detail } of events) {
     if (name === 'hit' || name === 'guarded') enemy = Number(detail.attacker === PLAYER ? detail.target : detail.attacker);
     if (name === 'combo_ended' && detail.target !== PLAYER) ended = { hits: Number(detail.hits), tick: time };
+    if (name === 'mass_changed' && detail.fighter === PLAYER && detail.stepFrom !== detail.stepTo) {
+      size = { up: Number(detail.stepTo) > Number(detail.stepFrom), tick: time };
+    }
   }
-  return enemy === memory.enemy && ended === memory.ended ? memory : { enemy, ended };
+  return enemy === memory.enemy && ended === memory.ended && size === memory.size ? memory : { enemy, ended, size };
 }
 
 /** The counter stays for these ticks after the end of a combo, so the player reads the last number. */
@@ -381,13 +386,52 @@ const HUD = {
   /** The width of the place to the left of the bar of the enemy. */
   leftWidth: 124,
   counterY: 60,
+  /** The boxes of the mass are under the name. For a fighter with mass data, the score and the counter are lower by `drop`. */
+  mass: { y: 37, height: 8, drop: 9, boxesWidth: 61, boxWidth: 6, textGap: 4 },
   levelY: 202,
   meter: { x: 41, y: FRAME_HEIGHT - MARGIN - BAR_FRAME - METER_BAR.height },
 } as const;
 /** In the demo, the meter is higher by this much, because the coin line is under it. */
 const DEMO_LIFT = 16;
 
-/** The bars, the names, the level and the hit counter. `lift` moves the meter up. */
+/** The words SIZE UP and SIZE DOWN show for these ticks. */
+export const SIZE_WORD_TICKS = 60;
+
+/** How much lower the score and the counter are, because the boxes of the mass are over them. */
+function massDrop({ fighters }: GameState, { core }: ArcadeContext): number {
+  return core.fighterById.get(fighters[PLAYER]?.fighterId ?? '')?.mass ? HUD.mass.drop : 0;
+}
+
+/**
+ * The mass of the player: a place for each point of the maximum, a full box for each point that the fighter has, and a line before the
+ * first place of each step. The word beside them is the size. Proposal, not confirmed by Bruno.
+ */
+function massRow(player: FighterState, tick: number, { size }: HitMemory, ctx: ArcadeContext): { lines: Line[]; boxes: Box[] } {
+  const mass = ctx.core.fighterById.get(player.fighterId)?.mass;
+  if (!mass) return { lines: [], boxes: [] };
+  const { y, height, boxesWidth, boxWidth, textGap } = HUD.mass;
+  /** The number of step lines up to the place of a point. A line has one dot, with one dark dot on each side. */
+  const linesTo = (i: number): number => mass.steps.filter(({ from }) => from > 0 && from <= i + 1).length;
+  const width = clamp(Math.floor((boxesWidth - 1 - 2 * linesTo(mass.max - 1)) / mass.max) - 1, 1, boxWidth);
+  const xOf = (i: number): number => MARGIN + 1 + i * (width + 1) + 2 * linesTo(i);
+  const end = xOf(mass.max - 1) + width + 1;
+  const places = (id: string, count: number, color: Box['color']): Box[] =>
+    Array.from({ length: count }, (_, i) => box(`${id}-${i}`, xOf(i), y + 1, width, height - 2, { color }));
+  const { size: word, sizeUp, sizeDown } = ctx.data.words.playing;
+  const change = size && tick - size.tick < SIZE_WORD_TICKS ? size : null;
+  const text = change ? (change.up ? sizeUp : sizeDown) : word.replace('{step}', String(massStep(player, ctx.core)));
+  return {
+    boxes: [
+      box('hud-mass-frame', MARGIN, y, end - MARGIN, height, { color: 'hud-dark' }),
+      ...places('hud-mass-empty', mass.max, 'meter-empty'),
+      ...places('hud-mass-point', player.mass, 'green'),
+      ...mass.steps.flatMap(({ from }, i) => (from > 0 ? [box(`hud-mass-step-${i + 1}`, xOf(from - 1) - 2, y, 1, height, { color: 'hud-light' })] : [])),
+    ],
+    lines: [line('size', text, y, { x: end + textGap, align: 'left', color: change ? 'gold' : 'white' })],
+  };
+}
+
+/** The bars, the names, the mass, the level and the hit counter. `lift` moves the meter up. */
 function fightHud(fight: GameState, memory: HitMemory, lift: number, ctx: ArcadeContext): { lines: Line[]; boxes: Box[] } {
   const { fighterById, content: { rules: { meter } } } = ctx.core;
   const left: Look = { x: MARGIN, align: 'left' };
@@ -396,13 +440,16 @@ function fightHud(fight: GameState, memory: HitMemory, lift: number, ctx: Arcade
   const player = fight.fighters[PLAYER];
   if (player) {
     const level = Math.floor(player.meter / meter.barPoints);
+    const mass = massRow(player, fight.tick, memory, ctx);
     boxes.push(
       ...lifeBar('hud-player', HUD.player.x, HUD.player.y, player.health, fighterById.get(player.fighterId)?.health ?? 0),
       ...meterBar('hud-meter', HUD.meter.x, HUD.meter.y - lift, player.meter, meter),
+      ...mass.boxes,
     );
     lines.push(
       line('fighter', cutText(fighterName(player.fighterId, ctx), HUD.leftWidth), HUD.player.nameY, { ...left, color: 'gold' }),
       line('level', String(level), HUD.levelY - lift, { ...left, size: 2, bold: true, color: level > 0 ? 'gold' : 'white' }),
+      ...mass.lines,
     );
   }
   const enemy = memory.enemy === null ? undefined : fight.fighters[memory.enemy];
@@ -412,7 +459,7 @@ function fightHud(fight: GameState, memory: HitMemory, lift: number, ctx: Arcade
   }
   const hits = counterHits(fight, memory);
   if (hits > 0) {
-    const count = line('hits', String(hits), HUD.counterY, { ...left, size: 2, bold: true, color: 'gold' });
+    const count = line('hits', String(hits), HUD.counterY + massDrop(fight, ctx), { ...left, size: 2, bold: true, color: 'gold' });
     const { x1, y1 } = lineArea(count);
     const word = line('hits-word', ctx.data.words.playing.hits, 0, { x: x1 + 2, align: 'left', bold: true, color: 'orange' });
     // The word stands on the same floor as the digits.
@@ -431,13 +478,14 @@ function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeCo
   // The labels are gold: orange is weak over the orange sky of the city.
   const best: Look = { x: 187, align: 'left' };
   const hud = fightHud(screen.fight, hits, 0, ctx);
+  const drop = massDrop(screen.fight, ctx);
   const lines = [
     line('best-label', words.best, 8, { ...best, color: 'gold' }),
     line('best', String(bestOfTable(state)), 18, best),
     line('time-label', words.time, 8, { x: 255, align: 'right', color: 'gold' }),
     line('time', String(count), 8, { ...right, size: 3, color }),
-    line('score-label', words.score, 44, { ...left, color: 'gold' }),
-    line('score', String(screen.score), 40, { ...left, x: 42, size: 2 }),
+    line('score-label', words.score, 44 + drop, { ...left, color: 'gold' }),
+    line('score', String(screen.score), 40 + drop, { ...left, x: 42, size: 2 }),
     line('mode', settings.inputMode[screen.inputMode], 214, right),
     line('speed', settings.speed[screen.speed], 225, right),
     ...hud.lines,
