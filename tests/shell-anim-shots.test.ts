@@ -18,6 +18,7 @@ import { FX_WHITE, shotParts, type FxPart } from '../src/shell/look/fx-shapes.ts
 import type { LoadedModel } from '../src/shell/rig/registry.ts';
 import { createView, type View } from '../src/shell/view.ts';
 import { loadContext } from './helpers/context.ts';
+import { expectOk } from './helpers/same.ts';
 
 const ctx = loadContext();
 const M = 1 / 10000;
@@ -397,8 +398,8 @@ describe('the effects of the five new styles', () => {
         effects.draw(state.tick + i);
         expect(scene.children.length).toBeGreaterThan(0);
         scene.traverse((o) => {
-          expect([...o.position.toArray(), ...o.scale.toArray()].every(Number.isFinite)).toBe(true);
-          if (o instanceof THREE.Mesh && o.visible) expect(isFlat(o)).toBe(true);
+          expectOk([...o.position.toArray(), ...o.scale.toArray()].every(Number.isFinite), () => `${made.map((e) => e.kind).join(', ')}, tick ${i}: a place or a scale is no number`);
+          if (o instanceof THREE.Mesh && o.visible) expectOk(isFlat(o), () => `${made.map((e) => e.kind).join(', ')}, tick ${i}: a part is not flat`);
         });
       }
       effects.draw(state.tick + life);

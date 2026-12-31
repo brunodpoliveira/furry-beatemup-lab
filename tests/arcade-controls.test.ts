@@ -8,7 +8,7 @@ import {
 import { createRng, hashState, nextInt } from '../src/core/index.ts';
 import { cabinetInput } from '../src/shell/arcade/keys.ts';
 import { LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
 const { arrows, classic } = LAYOUTS;

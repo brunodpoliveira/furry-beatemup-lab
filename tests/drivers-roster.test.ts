@@ -6,12 +6,13 @@ import { checkRoster, checkSpecies, fighterKeyCommand, findScenario, kindsOf, ru
 import { checkStuck } from '../src/drivers/keys.ts';
 import { loadContext } from './helpers/context.ts';
 import { storedHashes } from './helpers/golden.ts';
+import { seedOne, testSeedOne } from './helpers/seed-one.ts';
 import { testFighter } from './helpers/bundle.ts';
 
 const stored = storedHashes();
 const ctx = loadContext();
 const scenario = findScenario('roster');
-const first = runScenario(scenario, 1, { ctx });
+const first = seedOne('roster', ctx).result;
 const check = (result: SimResult): string[] => checkRoster(result, ctx.content);
 const NEW_IDS = ['quad', 'slime', 'tentacle'];
 /** The first large fighter of the content. */
@@ -34,6 +35,8 @@ const brawlerCtx = makeContext({
 function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
   return { ...first, events: first.events.map(change).filter((e) => e !== null) };
 }
+
+testSeedOne('drivers-roster.test.ts', ctx);
 
 describe('the roster driver', () => {
   it('plays each pair of kinds, with time left at the end', () => {
@@ -102,7 +105,7 @@ describe('the check of the roster scenario', () => {
 describe('the species scenario', () => {
   const species = findScenario('species');
   const partners = { player: 'fox', dummy: 'dummy' };
-  const run = runScenario(species, 1, { ctx });
+  const run = seedOne('species', ctx).result;
   const checkRun = (events: SimResult['events']): string[] => checkSpecies({ ...run, events }, ctx.content, partners);
   const ids = ctx.content.fighters.map((f) => f.id);
 
@@ -201,6 +204,17 @@ describe('a run with other fighters', () => {
     expect(ids(runScenario(idle, 1, { ctx, dummyFighter: 'tentacle' }))).toEqual(['quad', 'tentacle']);
   });
 
+  /** The ticks of the script of `training-keys` for the fighters whose runs two tests read. The large one has the longest range of the two. */
+  const LONG_TICKS: Readonly<Record<string, number>> = { [AIR_DASHER]: 9000, [LARGE]: 8500 };
+  const longRuns = new Map<string, SimResult>();
+  /** The script of `training-keys` with this fighter as the player. Each pair of a fighter and a seed runs one time. */
+  function longRun(playerFighter: string, seed: number): SimResult {
+    const key = `${playerFighter}@${seed}`;
+    const result = longRuns.get(key) ?? runScenario({ ...findScenario('training-keys'), ticks: LONG_TICKS[playerFighter]! }, seed, { ctx, playerFighter });
+    longRuns.set(key, result);
+    return result;
+  }
+
   // `training-keys` with a new fighter as the player is the scenario of that fighter. determinism.test.ts runs it with the
   // same seeds, and its check asks for no stuck state and no rejected command too.
   // The large fighters have no scenario of their own, so they play the script here. One has the style of the fox.
@@ -217,7 +231,9 @@ describe('a run with other fighters', () => {
   ])('has no stuck state in $name with $choice', ({ name, choice }) => {
     const script = findScenario(name);
     // A slow fighter needs more time for the script of `training-keys`. The scenario keeps its own ticks and hashes.
-    const result = runScenario({ ...script, ticks: Math.max(script.ticks, 8500) }, 1, { ctx: brawlerCtx, ...choice });
+    const player = name === 'training-keys' && 'playerFighter' in choice ? choice.playerFighter : undefined;
+    const result = player !== undefined && player in LONG_TICKS ? longRun(player, 1) : runScenario({ ...script, ticks: Math.max(script.ticks, 8500) }, 1, { ctx: brawlerCtx, ...choice });
+    expect(result.ticks).toBeGreaterThanOrEqual(8500);
     expect(checkStuck(result)).toEqual([]);
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
   });
@@ -227,7 +243,7 @@ describe('a run with other fighters', () => {
   // special and the hyper take 255 ticks or more in one status `move`, so the driver plays that combo in two parts (`combos.ts`).
   it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the air dash, and no move is longer than 240 ticks, seed %i', (seed) => {
     const moves = ctx.movesByStyle.get(ctx.fighterById.get(AIR_DASHER)!.styleId)!;
-    const result = runScenario({ ...findScenario('training-keys'), ticks: 9000 }, seed, { ctx, playerFighter: AIR_DASHER });
+    const result = longRun(AIR_DASHER, seed);
     expect(result.inputs.at(-1)?.tick ?? 0).toBeLessThan(9000 - 300);
     expect(result.finalState.fighters.map((f) => f.status)).toEqual(['neutral', 'neutral']);
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);
@@ -264,9 +280,8 @@ describe('a run with other fighters', () => {
   it('the key driver does each move with the charge motion, to the right and to the left, and it hits', () => {
     const charged = (ctx.movesByStyle.get(ctx.fighterById.get(LARGE)!.styleId) ?? []).filter((m) => m.input.motion === 'charge').map((m) => m.id);
     expect(charged).toHaveLength(3);
-    const script = findScenario('training-keys');
     for (const seed of [1, 2, 3]) {
-      const { events } = runScenario({ ...script, ticks: 8000 }, seed, { ctx, playerFighter: LARGE });
+      const { events } = longRun(LARGE, seed);
       const hits = new Set(events.filter((e) => e.name === 'hit').map((e) => e.detail.moveId));
       expect(charged.filter((id) => !hits.has(id)), `seed ${seed}`).toEqual([]);
       // Each one from the start points, one of them from the other side, and one more in the combo with the hyper.

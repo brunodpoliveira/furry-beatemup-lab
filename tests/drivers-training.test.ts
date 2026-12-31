@@ -1,9 +1,10 @@
 // The structural driver of the training room and the check of its scenario (milestone M2).
 import { describe, expect, it } from 'vitest';
-import { PLAYER, type GameEvent } from '../src/core/index.ts';
+import type { GameEvent } from '../src/core/index.ts';
 import { checkTraining, findScenario, runScenario, type SimResult } from '../src/drivers/index.ts';
 import { loadContext } from './helpers/context.ts';
 import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
+import { seedOne, testSeedOne } from './helpers/seed-one.ts';
 
 const ctx = loadContext();
 const scenario = findScenario('training');
@@ -14,7 +15,7 @@ const stored = storedHashes();
 const memo = new Map<number, SimResult>();
 /** Each seed runs one time, and the tests read the result. */
 function resultOf(seed: number): SimResult {
-  const result = memo.get(seed) ?? run(seed);
+  const result = memo.get(seed) ?? (seed === 1 ? seedOne('training', ctx).result : run(seed));
   memo.set(seed, result);
   return result;
 }
@@ -28,6 +29,8 @@ function edited(change: (e: GameEvent) => GameEvent | null): SimResult {
 function moveOrder(result: SimResult): unknown[] {
   return result.events.filter((e) => e.name === 'move_started').map((e) => e.detail.moveId);
 }
+
+testSeedOne('drivers-training.test.ts', ctx);
 
 describe('the training driver', () => {
   // `pnpm fb run training --seeds A..B` does a wide sweep.
@@ -51,21 +54,6 @@ describe('the training driver', () => {
     const kinds = new Set(first.inputs.map((c) => c.command.kind));
     expect([...kinds].sort()).toEqual(['input', 'set-dummy-height', 'set-dummy-mode', 'set-meter-mode', 'training-reset']);
     expect(first.events.some((e) => e.name === 'driver_assist')).toBe(false);
-  });
-
-  it.each(['training', 'training-keys', 'training-keys-slime', 'roster'])('%s sets the height match for each guard check, and stand after it', (name) => {
-    const { events } = runScenario(findScenario(name), 1, { ctx });
-    const dummy: Record<string, unknown> = { 'dummy-mode': 'stand', 'dummy-height': 'stand' };
-    let guards = 0;
-    for (const { name: event, time, detail } of events) {
-      if (event === 'training_setting_changed') dummy[String(detail.setting)] = detail.value;
-      if (event !== 'move_started' || detail.fighter !== PLAYER) continue;
-      const isGuard = dummy['dummy-mode'] === 'guard-all';
-      expect(dummy['dummy-height'], `the height at tick ${time}`).toBe(isGuard ? 'match' : 'stand');
-      if (isGuard) guards += 1;
-    }
-    expect(guards).toBeGreaterThan(0);
-    expect(events.filter((e) => e.name === 'guard_failed')).toEqual([]);
   });
 
   it('gives the same run for the same seed, and a different order for a different seed', () => {

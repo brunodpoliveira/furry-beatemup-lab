@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkArcadeRun, createCabinet, gamesOf, makeCabinetPlayer, rosterOf, runArcade, stepCabinet } from '../src/arcade/index.ts';
 import { BUTTON_ORDER, DUMMY, PLAYER } from '../src/core/index.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
 const NEW_STYLES = ['bruiser', 'grappler', 'shadow', 'beamtech', 'leech'];

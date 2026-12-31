@@ -18,6 +18,7 @@ import {
 import { PLAN_RIGS } from '../src/shell/rig/registry.ts';
 import { BODIES } from '../src/shell/rig/skeleton.ts';
 import { loadContext } from './helpers/context.ts';
+import { expectOk } from './helpers/same.ts';
 
 const ctx = loadContext();
 const JOINTS = Object.keys(QUAD_SKELETON) as QuadJoint[];
@@ -208,7 +209,8 @@ describe('the binder on the model file', () => {
     const used = new Set<number>();
     for (let i = 0; i < position.count; i++) {
       const w = [weight.getX(i), weight.getY(i), weight.getZ(i), weight.getW(i)];
-      expect(w.reduce((a, b) => a + b)).toBeCloseTo(1, 5);
+      const sum = w.reduce((a, b) => a + b);
+      expectOk(Math.abs(sum - 1) < 5e-6, () => `vertex ${i}: the sum is ${sum}`);
       [index.getX(i), index.getY(i), index.getZ(i), index.getW(i)].forEach((bone, k) => {
         if ((w[k] ?? 0) > 0) used.add(bone);
       });

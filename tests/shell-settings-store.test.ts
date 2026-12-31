@@ -4,7 +4,7 @@ import { EMPTY_SETTINGS, LAYOUT_IDS, type CustomLayout, type SettingsRecord, typ
 import type { TextStore } from '../src/shell/arcade/storage.ts';
 import { DEFAULT_LAYOUT, LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
 import { createSettingsStore, SETTINGS_KEY } from '../src/shell/settings-store.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const { data, core } = loadArcadeContext();
 const rules: SettingsRules = { data, fighterIds: core.content.fighters.map((f) => f.id), reservedKeys: RESERVED_KEYS };

@@ -17,6 +17,7 @@ import {
   CHAIN_NAMES, CORE, LEG_NAMES, TENTACLE_CHAINS, TENTACLE_SEGMENTS, tentacleHeight, tentacleRadius,
 } from '../src/shell/rig/tentacle-skeleton.ts';
 import { loadContext } from './helpers/context.ts';
+import { expectOk } from './helpers/same.ts';
 
 const ctx = loadContext();
 const NORMAL = BODIES.normal;
@@ -122,7 +123,10 @@ describe('the tentacle sampler', () => {
           for (const name of CHAIN_NAMES) {
             const { points, long } = chains[name];
             expect(points).toHaveLength(TENTACLE_SEGMENTS + 1);
-            points.slice(1).forEach((p, i) => expect(length(sub(p, points[i] ?? p)), `${m.name} ${name}`).toBeCloseTo(long / TENTACLE_SEGMENTS, 6));
+            points.slice(1).forEach((p, i) => {
+              const off = length(sub(p, points[i] ?? p)) - long / TENTACLE_SEGMENTS;
+              expectOk(Math.abs(off) < 5e-7, () => `${m.name} ${name}: segment ${i} is ${off} too long`);
+            });
           }
         }
       }
@@ -153,7 +157,7 @@ describe('the tentacle sampler', () => {
         expect(core.y, `${m.name} ${f}`).toBeGreaterThan(0.2);
         for (const name of CHAIN_NAMES) {
           const { points, wide } = chains[name];
-          points.forEach((p, i) => expect(p.y, `${m.name} ${f} ${name} ${i}`).toBeGreaterThan(tentacleRadius(i / TENTACLE_SEGMENTS) * wide - 1e-6));
+          points.forEach((p, i) => expectOk(p.y > tentacleRadius(i / TENTACLE_SEGMENTS) * wide - 1e-6, () => `${m.name} ${f} ${name} ${i}: ${p.y} is under the floor`));
         }
       }
     }
@@ -206,7 +210,8 @@ describe('the bones of the tentacle', () => {
     const { index, weight } = bindTentacle(positions);
     const used = new Set<number>();
     for (let i = 0; i < index.length; i += 4) {
-      expect((weight[i] ?? 0) + (weight[i + 1] ?? 0)).toBeCloseTo(1, 5);
+      const sum = (weight[i] ?? 0) + (weight[i + 1] ?? 0);
+      expectOk(Math.abs(sum - 1) < 5e-6, () => `vertex ${i / 4}: the sum is ${sum}`);
       for (const k of [i, i + 1]) if ((weight[k] ?? 0) > 0) used.add(index[k] ?? -1);
     }
     expect([...used].sort((a, b) => a - b)).toEqual(Array.from({ length: TENTACLE_SEGMENTS + 1 }, (_, k) => k));

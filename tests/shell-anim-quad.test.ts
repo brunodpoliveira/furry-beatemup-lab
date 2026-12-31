@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Move } from '../src/content/schema.ts';
 import { movementOf } from '../src/core/context.ts';
 import { createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState } from '../src/core/index.ts';
-import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
+import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/keys.ts';
 import { LOW_TICKS, poseOf } from '../src/shell/anim/animate.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
 import { quadMotionFrame, quadPoseOf } from '../src/shell/anim/quad-animate.ts';
@@ -238,13 +238,22 @@ describe('the hold of a grab', () => {
     if (typeof data !== 'object' || data === null) return data;
     return Object.fromEntries(Object.entries(data).map(([key, v]) => [key, rounded(v)]));
   };
-  /** The pose of a fighter, for each body plan. The tail lags behind the key pose, so it does not count. */
-  const rotOf = (f: FighterState): unknown => {
-    const plan = ctx.fighterById.get(f.fighterId)?.bodyPlan;
-    if (plan === 'quad') return rounded(quadPoseOf(f, ctx).rot);
-    if (plan === 'slime') return rounded(slimePoseOf(f, ctx));
-    return rounded(plan === 'tentacle' ? tentaclePoseOf(f, ctx) : { ...poseOf(f, ctx).rot, tail1: null, tail2: null });
+  /** True when `rounded(data)` equals `want`. It makes no copy of the data. */
+  const isRounded = (data: unknown, want: unknown): boolean => {
+    if (typeof data === 'number') return Math.round(data * 1e9) / 1e9 + 0 === want;
+    if (typeof data !== 'object' || data === null || typeof want !== 'object' || want === null) return data === want;
+    const keys = Object.keys(data);
+    return Array.isArray(data) === Array.isArray(want) && keys.length === Object.keys(want).length
+      && keys.every((key) => key in want && isRounded((data as Record<string, unknown>)[key], (want as Record<string, unknown>)[key]));
   };
+  /** The pose of a fighter, for each body plan. The tail lags behind the key pose, so it does not count. */
+  const exactOf = (f: FighterState): unknown => {
+    const plan = ctx.fighterById.get(f.fighterId)?.bodyPlan;
+    if (plan === 'quad') return quadPoseOf(f, ctx).rot;
+    if (plan === 'slime') return slimePoseOf(f, ctx);
+    return plan === 'tentacle' ? tentaclePoseOf(f, ctx) : { ...poseOf(f, ctx).rot, tail1: null, tail2: null };
+  };
+  const rotOf = (f: FighterState): unknown => rounded(exactOf(f));
 
   /** Starts the last active frame of a move as if the strike touched on it, and gives the state of each tick to the end of the move. */
   function playHold(m: Move, dummyFighter: string): { states: GameState[]; events: GameEvent[] } {
@@ -315,7 +324,8 @@ describe('the hold of a grab', () => {
         const lying = rotOf({ ...target(held[0] as GameState), status: 'knockdown', heldBy: -1, heldMove: -1, ticksLeft: 0 });
         for (const s of [...held, ...after]) {
           expect(target(s).pos.x, `${m.id} on ${id}`).toBe(player(s).pos.x);
-          expectSame(rotOf(target(s)), lying, `${m.id} on ${id}, tick ${s.tick}`);
+          const exact = exactOf(target(s));
+          if (!isRounded(exact, lying)) expectSame(rounded(exact), lying, `${m.id} on ${id}, tick ${s.tick}`);
         }
       }
     }

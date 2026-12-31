@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { findScenario, runScenario, SCENARIOS, type SimResult } from '../src/drivers/index.ts';
 import { loadContext } from './helpers/context.ts';
 import { GOLDEN_SEEDS, storedHashes } from './helpers/golden.ts';
+import { scenariosOf, SEED_ONE_FILES } from './helpers/seed-one.ts';
 
 const ctx = loadContext();
 const stored = storedHashes();
@@ -18,12 +19,10 @@ const GOLDEN_ELSEWHERE: Readonly<Record<string, { file: string; seeds?: readonly
   'training-keys': { file: 'drivers-keys.test.ts' },
   roster: { file: 'drivers-roster.test.ts', seeds: [1] },
 };
-/** This file runs each scenario with seed 1 and checks the golden hash and the check of the scenario. Only idle, the shortest one, stays here too. */
-const SEED_1_FILE = 'drivers-planes.test.ts';
-
 const pairs = SCENARIOS.flatMap((scenario) =>
   (scenario.goldenSeeds ?? GOLDEN_SEEDS).map((seed) => ({ key: `${scenario.name}@${seed}`, scenario, seed })));
 const here = pairs.filter(({ scenario, seed }) => {
+  // The files of `SEED_ONE_FILES` run each scenario with seed 1. Only idle, the shortest one, stays here too.
   if (seed === 1 && scenario.name !== 'idle') return false;
   const other = GOLDEN_ELSEWHERE[scenario.name];
   return other === undefined || (other.seeds !== undefined && !other.seeds.includes(seed));
@@ -61,10 +60,12 @@ describe('determinism', () => {
     expect(source).toContain(`it.each(${list})('matches the stored golden hash of seed %i'`);
   });
 
-  it('leaves seed 1 to the file that runs each scenario, and that file checks the hash and the check of the scenario', () => {
-    const source = readFileSync(new URL(SEED_1_FILE, import.meta.url), 'utf8');
-    expect(source).toContain("it.each(SCENARIOS)('matches the stored golden hash of $name@1'");
-    expect(source).toContain("it.each(SCENARIOS.filter((s) => s.check))('passes the check of its scenario in $name@1'");
+  it('leaves seed 1 of each scenario to one file, and that file has the tests of the run: its hash, its check and its state copies', () => {
+    for (const file of SEED_ONE_FILES) {
+      expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).toContain(`\ntestSeedOne('${file}', ctx);\n`);
+      expect(scenariosOf(file).length, file).toBeGreaterThan(0);
+    }
+    expect(SEED_ONE_FILES.flatMap(scenariosOf).sort()).toEqual(SCENARIOS.map((s) => s.name).sort());
     // Each other pair is here, or in a file of `GOLDEN_ELSEWHERE`.
     const left = pairs.filter((p) => !here.includes(p) && p.seed !== 1).map((p) => p.scenario.name);
     expect([...new Set(left)].sort()).toEqual(['training', 'training-keys']);

@@ -6,8 +6,11 @@ import { budgetFailure, HANG_RULE, isHung, procTimes, runStep, selfCpuS, treeCpu
 /** The rule of the game with short times, so a test is fast. The window is 1 s, and a step must use 0.1 s of CPU in it. */
 const FAST: HangRule = { windowMs: 1000, minCpuS: 0.1, capMs: 20_000, pollMs: 200 };
 
-/** A program that uses one core for `ms` milliseconds. */
-const busy = (ms: number): string => `const end = Date.now() + ${ms}; while (Date.now() < end) {}`;
+/** A program that works for `ms` milliseconds. It uses 0.03 s of CPU and then sleeps for 0.04 s: that is 4 times the CPU that the rule wants. */
+const busy = (ms: number): string => [
+  'const cell = new Int32Array(new SharedArrayBuffer(4))', 'const cpu = () => { const { user, system } = process.cpuUsage(); return user + system; }',
+  `const end = Date.now() + ${ms}`, 'while (Date.now() < end) { const from = cpu(); while (cpu() - from < 30000) {} Atomics.wait(cell, 0, 0, 40); }',
+].join('; ');
 
 describe('the hang rule of Bruno', () => {
   it('is less than 2 s of CPU in 60 s, with a hard cap of 15 minutes', () => {

@@ -17,7 +17,8 @@ import { FLOCK_END_TICKS, STYLE_TICKS, styleParts, type FxPart } from '../src/sh
 import { hyperPattern, hyperTone } from '../src/shell/look/hyper-back.ts';
 import { createView } from '../src/shell/view.ts';
 import { loadContext } from './helpers/context.ts';
-import { corners, flashPart, SMALL_PART } from './helpers/flash-limit.ts';
+import { corners, drawPicture, flashOf, GRID, gridOf, lightOf, SMALL_PART, type Picture } from './helpers/flash-limit.ts';
+import { expectOk, expectSame } from './helpers/same.ts';
 
 const ctx = loadContext();
 const hypers = ctx.content.moves.filter((m) => m.group === 'hyper');
@@ -115,7 +116,7 @@ describe('the shapes of the beams', () => {
       for (let left = 2; left <= last; left += 2) {
         const parts = beamParts(look, size, left);
         expect(parts.length, m.id).toBeGreaterThan(0);
-        expect(beamParts(look, size, left - 1), m.id).toEqual(parts);
+        expectSame(beamParts(look, size, left - 1), parts, `${m.id} ${left - 1}`);
         if (left < last) expect(beamParts(look, size, left + 2), `${m.id} ${left}`).not.toEqual(parts);
         const { x0, x1, y0, y1 } = extent(parts);
         // Only the ring and the ball go round the attacker.
@@ -139,7 +140,7 @@ describe('the shapes of the beams', () => {
     for (let left = 2; left <= ring.active - 8; left += 2) {
       const parts = beamParts(beamLook(ring.id), size, left);
       expect(parts.every((p) => p.plane === 'behind')).toBe(true);
-      for (const [x, y] of parts.flatMap(corners)) expect(Math.hypot((x - size.body) / 3, y / (0.62 * size.height)), `${left}`).toBeGreaterThan(0.6);
+      for (const [x, y] of parts.flatMap(corners)) expectOk(Math.hypot((x - size.body) / 3, y / (0.62 * size.height)) > 0.6, () => `${left}: a corner at ${x} ${y}`);
     }
     // The wall cuts the far side of the box, and the ring stays round the attacker.
     const cut = extent(beamParts(beamLook(ring.id), { ...size, length: 4 }, 10));
@@ -374,7 +375,7 @@ describe('the whole picture of a hyper (rule L17)', () => {
   const height = pictureHeight();
   const half = height / 2;
   const edge = (height * 2) / 3;
-  const GRID = 0.1;
+  const grid = gridOf(-edge, edge);
   const rect = (x0: number, x1: number, y0: number, y1: number, color: number, layer: number): FxPart => ({
     outline: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], color, layer, x: 0, y: 0, z: 0, plane: 'floor', turn: 0, scaleX: 1, scaleY: 1,
   });
@@ -382,17 +383,45 @@ describe('the whole picture of a hyper (rule L17)', () => {
   const [BACK, FRAME] = [-90, 900];
   /** The color of the dark room. */
   const STAGE = 0x1a1a1a;
+  const FRAMES = [rect(-edge - 1, edge + 1, half, 9, 0, FRAME), rect(-edge - 1, edge + 1, -9, -half, 0, FRAME)];
+
+  /** The tone of a point that the pattern does not cover: it is outside the picture. */
+  const NO_TONE = 255;
+  const patterns = new Map<string, Uint8Array>();
+  /**
+   * The tone of the pattern at each point of the grid. Each hyper has the same lines on the same tick, and one drawing lasts 2 ticks. So
+   * these tests ask `hyperTone` one time for each drawing.
+   */
+  function patternOf(kind: 'rays' | 'lines', tick: number, center: { readonly x: number; readonly y: number }, facing: 1 | -1): Uint8Array {
+    // The lines do not read the center.
+    const key = `${kind} ${tick} ${facing} ${kind === 'rays' ? `${center.x} ${center.y}` : ''}`;
+    const known = patterns.get(key);
+    if (known) return known;
+    const cells = new Uint8Array(grid.wide * grid.tall).fill(NO_TONE);
+    for (let j = 0; j < grid.tall; j++) {
+      const y = GRID.low + j * GRID.step;
+      if (y < -half || y >= half) continue;
+      for (let i = 0; i < grid.wide; i++) cells[j * grid.wide + i] = hyperTone(kind, { x: (grid.from + i * GRID.step) / half, y: y / half }, tick, center, facing);
+    }
+    patterns.set(key, cells);
+    return cells;
+  }
+
+  /** The picture of a tick with this stage. In a hyper, the pattern replaces the stage, so the picture is the same for each stage. */
+  type OnStage = (stage: Picture) => Picture;
 
   /**
-   * One list of flat parts for each tick, in metres from the middle of the picture: the pattern or the stage, the beams, the shots and the
+   * One picture for each tick, on the grid from the middle of the picture: the pattern or the stage, the beams, the shots and the
    * effects. The camera is the real one of `feel.ts`, with its follow, its move toward the fighters and its shakes. The bodies are not in it.
    */
-  function pictures(id: string, metres: number): FxPart[][] {
+  function pictures(id: string, metres: number): OnStage[] {
     const { first, ticks } = play(id, metres);
     let parts: FxPart[] = [];
+    let pattern: Picture | null = null;
     const corner = new THREE.Vector3();
     const render = (scene: THREE.Scene, camera: THREE.Camera): void => {
       parts = [];
+      pattern = null;
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
       scene.traverseVisible((o) => {
@@ -402,18 +431,10 @@ describe('the whole picture of a hyper (rule L17)', () => {
         if (mesh.name === 'hyper back') {
           const { isRays, tick, facing, center, tones } = (material as THREE.ShaderMaterial).uniforms as Record<string, { value: unknown }>;
           const kind = isRays?.value ? 'rays' : 'lines';
-          const colors = (tones?.value as THREE.Vector3[]).map((v) => new THREE.Color().setRGB(v.x, v.y, v.z, THREE.LinearSRGBColorSpace).getHex(THREE.LinearSRGBColorSpace));
-          for (let y = -2.6; y < half; y += GRID) {
-            if (y < -half) continue;
-            let from = -edge;
-            let last = -1;
-            for (let x = -edge; x <= edge + GRID; x += GRID) {
-              const tone = x > edge ? -1 : hyperTone(kind, { x: x / half, y: y / half }, tick?.value as number, center?.value as THREE.Vector2, facing?.value as 1);
-              if (tone === last) continue;
-              if (last >= 0) parts.push(rect(from - GRID / 2, x - GRID / 2, y - GRID / 2, y + GRID / 2, colors[last] ?? 0, BACK));
-              [from, last] = [x, tone];
-            }
-          }
+          const tonesNow = (tones?.value as THREE.Vector3[]).map((v) => lightOf(new THREE.Color().setRGB(v.x, v.y, v.z, THREE.LinearSRGBColorSpace).getHex(THREE.LinearSRGBColorSpace)));
+          const cells = patternOf(kind, tick?.value as number, center?.value as THREE.Vector2, facing?.value as 1);
+          pattern = new Float64Array(cells.length);
+          for (let cell = 0; cell < cells.length; cell++) pattern[cell] = tonesNow[cells[cell]!] ?? 0;
           return;
         }
         // Only the painter uses paints with no blending.
@@ -425,8 +446,7 @@ describe('the whole picture of a hyper (rule L17)', () => {
         });
         parts.push({ ...rect(0, 0, 0, 0, material.color.getHex(), (mesh.renderOrder - 2) / 0.05), outline });
       });
-      if (!scene.children.some((o) => o.name === 'hyper back' && o.visible)) parts.unshift(rect(-edge - 1, edge + 1, -half, half, STAGE, BACK));
-      parts.push(rect(-edge - 1, edge + 1, half, 9, 0, FRAME), rect(-edge - 1, edge + 1, -9, -half, 0, FRAME));
+      parts.push(...FRAMES);
     };
     const canvas = { style: {} } as HTMLCanvasElement;
     const view = createView(canvas, ctx, { boxes: false, renderer: { render, setSize: () => undefined } });
@@ -437,7 +457,10 @@ describe('the whole picture of a hyper (rule L17)', () => {
       effects.note(events, state, feel.note(events, state));
       effects.draw(state.tick);
       view.draw(state, feel);
-      return parts;
+      const [now, shown] = [parts, pattern];
+      if (!shown) return (stage) => drawPicture(now, grid, stage);
+      const picture = drawPicture(now, grid, shown);
+      return () => picture;
     });
   }
 
@@ -451,12 +474,12 @@ describe('the whole picture of a hyper (rule L17)', () => {
   });
 
   it.each(IDS)('changes less than 2.8 percent of the picture between light and dark more than 3 times in one second: %s', (id) => {
-    const played = pictures(id, 1.2);
+    const drawn = pictures(id, 1.2);
     // The dark room, and a pale stage. The stage shows for one second before the hyper, so the start of the picture is no change.
     const flickers = [STAGE, 0xcccccc].map((color) => {
-      const before = Array.from({ length: 60 }, () => [rect(-edge - 1, edge + 1, -half, half, color, BACK)]);
-      const drawings = played.map((parts) => parts.map((p) => (p.layer === BACK && p.color === STAGE ? { ...p, color } : p)));
-      return Number((100 * flashPart([...before, ...drawings], { height, from: -edge, to: edge, perSecond: 60 })).toFixed(2));
+      const stage = drawPicture([rect(-edge - 1, edge + 1, -half, half, color, BACK)], grid);
+      const before = Array.from({ length: 60 }, () => stage);
+      return Number((100 * flashOf([...before, ...drawn.map((on) => on(stage))], grid, height, 60)).toFixed(2));
     });
     expect(Math.max(...flickers), `${flickers.join(' ')} percent`).toBeLessThan(100 * SMALL_PART);
   });
@@ -467,6 +490,9 @@ describe('the whole picture of a hyper (rule L17)', () => {
       const feel = createFeel(ctx, first);
       const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 4 / 3, 0.1, 200);
       const places: number[][] = [];
+      const point = new THREE.Vector3();
+      /** The points of a body that are not in the picture. */
+      const outside: string[] = [];
       for (const { state, events } of ticks) {
         feel.note(events, state);
         const pattern = hyperPattern(state, ctx);
@@ -479,11 +505,12 @@ describe('the whole picture of a hyper (rule L17)', () => {
         camera.updateMatrixWorld(true);
         for (const { pos } of state.fighters) {
           for (const dy of [0, 1.7]) {
-            const { x, y } = new THREE.Vector3(pos.x / 10000, pos.y / 10000 + dy, pos.z / 10000).project(camera);
-            expect(Math.max(Math.abs(x), Math.abs(y)), `${metres} m, tick ${state.tick}`).toBeLessThan(1);
+            const { x, y } = point.set(pos.x / 10000, pos.y / 10000 + dy, pos.z / 10000).project(camera);
+            if (!(Math.max(Math.abs(x), Math.abs(y)) < 1)) outside.push(`${metres} m, tick ${state.tick}: ${x} ${y}`);
           }
         }
       }
+      expect(outside).toEqual([]);
       expect(places.length).toBeGreaterThan(20);
       for (const axis of [0, 1, 2]) {
         // The last centimetres of a long smooth move come in the first ticks after the freeze.

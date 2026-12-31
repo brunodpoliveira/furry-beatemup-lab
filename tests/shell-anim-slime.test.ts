@@ -5,7 +5,7 @@ import { hasBody, movementOf } from '../src/core/context.ts';
 import {
   createGame, DUMMY, PLAYER, step, type FighterState, type FighterStatus, type GameEvent, type GameState,
 } from '../src/core/index.ts';
-import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/index.ts';
+import { keyFrameCommands, makeKeyPlayer } from '../src/drivers/keys.ts';
 import { LOW_TICKS } from '../src/shell/anim/animate.ts';
 import { lastFrame } from '../src/shell/anim/clip.ts';
 import { hiddenTarget } from '../src/shell/anim/hidden-target.ts';

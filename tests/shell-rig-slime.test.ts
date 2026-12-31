@@ -15,6 +15,7 @@ import { SLIME_STANCE, SLIME_STAND } from '../src/shell/rig/slime-poses.ts';
 import { sampleSlime, type SlimeMotion, type SlimePose } from '../src/shell/rig/slime-sampler.ts';
 import { SLIME_BASE, SLIME_BODY, SLIME_BONES, SLIME_HEIGHT, SLIME_SEGMENT } from '../src/shell/rig/slime-skeleton.ts';
 import { loadContext } from './helpers/context.ts';
+import { expectOk } from './helpers/same.ts';
 
 const ctx = loadContext();
 const NORMAL = BODIES.normal;
@@ -137,7 +138,8 @@ describe('the bones of the slime', () => {
     const weight = geometry.getAttribute('skinWeight');
     const used = new Set<number>();
     for (let i = 0; i < index.count; i++) {
-      expect(weight.getX(i) + weight.getY(i)).toBeCloseTo(1, 5);
+      const sum = weight.getX(i) + weight.getY(i);
+      expectOk(Math.abs(sum - 1) < 5e-6, () => `vertex ${i}: the sum is ${sum}`);
       if (weight.getX(i) > 0) used.add(index.getX(i));
       if (weight.getY(i) > 0) used.add(index.getY(i));
     }

@@ -13,7 +13,7 @@ import { DOTS, dotGrid, LOOK, lookWith } from '../src/shell/look/settings.ts';
 import type { LoadedModel } from '../src/shell/rig/registry.ts';
 import { trainingLook } from '../src/shell/training-settings.ts';
 import { createView } from '../src/shell/view.ts';
-import { loadArcadeContext } from '../tools/arcade.ts';
+import { loadArcadeContext } from './helpers/arcade-context.ts';
 import { testContext, testFighter } from './helpers/bundle.ts';
 
 describe('the grid of dots', () => {
