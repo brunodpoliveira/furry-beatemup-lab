@@ -23,7 +23,7 @@ import type { Driver } from './driver.ts';
 import { AIR_COMBO, checkHolds, need, reachesFromStart, type CannotDo } from './holds.ts';
 import { grabRange, hitSpans, isInSpans, type ReachBody, type Span } from './reach.ts';
 import {
-  airShots, armoredMoves, borrowMoves, checkForms, checkHypers, flightMoves, healingMoves, hitsForArmor, hyperHeads, lentMove, needsMiss, runsToGrab,
+  airShots, armoredMoves, borrowMoves, checkForms, checkHypers, coverShots, flightMoves, healingMoves, hitsForArmor, hyperHeads, lentMove, needsMiss, runsToGrab,
   warpsThrough,
 } from './signature.ts';
 import type { SimResult } from './sim.ts';
@@ -359,7 +359,7 @@ class TrainingFingers implements KeyPlayer {
   private signatureParts(): (() => Script)[] {
     const moves = this.moves();
     const [armored, warps, heals] = [armoredMoves(moves), warpsThrough(moves), healingMoves(moves)];
-    const [flights, shots] = [flightMoves(moves), airShots(moves)];
+    const [flights, shots, cover] = [flightMoves(moves), airShots(moves), coverShots(moves)];
     const borrows = borrowMoves(moves).filter((m) => lentMove(m, this.dummy.styleId, this.ctx));
     return [
       ...(this.hasOpponent ? this.withOne(armored, (m) => this.armorPart(m)) : []),
@@ -368,6 +368,8 @@ class TrainingFingers implements KeyPlayer {
       ...this.withOne(borrows, (m) => this.borrowPart(m)),
       ...this.when(() => [flights, shots].every((list) => this.starting(list).length > 0),
         () => this.flightPart(this.pick(this.starting(flights)), this.pick(this.starting(shots)))),
+      ...this.when(() => [flights, cover].every((list) => this.starting(list).length > 0),
+        () => this.coverPart(this.starting(flights), this.starting(cover))),
       ...(movementOf(this.player, this.ctx).airDash ? [() => this.airDashPart()] : []),
     ];
   }
@@ -857,14 +859,50 @@ class TrainingFingers implements KeyPlayer {
   /** Up in the flight to a height from which the shot reaches the dummy, the shot, then down to the floor. */
   private *flightPart(lift: Move, shot: Move): Script {
     yield* this.setMeter('normal');
+    yield* this.nearForFlight(lift, shot);
+    yield* this.liftOff(lift);
+    const reaches = (): boolean => this.player.pos.y >= FLIGHT_SHOT_Y && isInSpans(this.flightSpans(shot, this.player.pos.y), this.distance);
+    yield* this.holdUntil(0, -1, () => reaches() || !this.player.buff);
+    yield* this.shootInFlight(shot);
+    yield* this.holdUntil(0, 1, () => this.player.grounded);
+  }
+
+  /** Up to the ceiling with the longest flight, then each of these shots one time, then down to the floor. */
+  private *coverPart(lifts: readonly Move[], shots: readonly Move[]): Script {
+    const time = (m: Move): number => m.buff?.ticks ?? 0;
+    const lift = lifts.reduce((best, m) => (time(m) > time(best) ? m : best));
+    yield* this.setMeter('normal');
+    yield* this.nearForFlight(lift, this.pick(shots));
+    yield* this.liftOff(lift);
+    yield* this.holdUntil(0, -1, () => this.player.pos.y >= ceilingOf(lift) || !this.player.buff);
+    for (const shot of this.shuffle(shots)) if (this.player.buff) yield* this.shootInFlight(shot);
+    yield* this.holdUntil(0, 1, () => this.player.grounded);
+  }
+
+  /** A slow shot falls near the player. So the player walks to a place from which the shot reaches the dummy, when it is too far away. */
+  private *nearForFlight(lift: Move, shot: Move): Script {
+    const far = Math.max(...this.flightSpans(shot, ceilingOf(lift)).map((s) => s.far)) - REACH_MARGIN;
+    if (this.distance <= far) return;
+    yield* this.walkTo(far);
+    // The walk and the forward step of the motion are two taps, and two quick taps are a dash.
+    yield* this.rest(movementOf(this.player, this.ctx).dashTapTicks);
+  }
+
+  /** The distances at which a shot from a flight at this height reaches the standing dummy. */
+  private flightSpans(shot: Move, y: number): Span[] {
+    return this.spansOf(shot, { y, speedY: 0, flies: true });
+  }
+
+  /** The move that starts the flight, until the player is free in the air. */
+  private *liftOff(lift: Move): Script {
     yield* this.input(lift);
     for (let i = 0; i < WAIT_CAP && !(this.player.buff && this.player.status === 'air'); i++) yield RELEASED;
-    const reaches = (): boolean => this.player.pos.y >= FLIGHT_SHOT_Y
-      && isInSpans(this.spansOf(shot, { y: this.player.pos.y, speedY: 0, flies: true }), this.distance);
-    yield* this.holdUntil(0, -1, () => reaches() || !this.player.buff);
+  }
+
+  /** One shot in the air, until the player is free again. */
+  private *shootInFlight(shot: Move): Script {
     yield* this.input(shot);
     for (let i = 0; i < WAIT_CAP && this.player.status !== 'air' && !this.player.grounded; i++) yield RELEASED;
-    yield* this.holdUntil(0, 1, () => this.player.grounded);
   }
 
   /** Two taps forward in the air, then an air normal before the dash ends. */
@@ -927,9 +965,7 @@ class TrainingFingers implements KeyPlayer {
     if (takesAirOnly(m)) return yield* this.soloOnJump(m);
     if (m.stance === 'air') {
       // The press comes near the end of the jump, so a low move touches the dummy, and early enough for the active frames.
-      const { jumpSpeedY, gravity } = movementOf(this.player, this.ctx);
-      const airTicks = Math.floor((2 * jumpSpeedY) / gravity);
-      const wait = this.int(airTicks - BEFORE_LANDING[1], airTicks - Math.max(BEFORE_LANDING[0], m.startup + 1 + LANDING_ROOM));
+      const wait = this.int(this.airTicks - BEFORE_LANDING[1], this.latestInJump(m));
       yield* this.tap(['jump']);
       yield* this.untilAir();
       // The time counts from the tick on which the fighter left the ground.
@@ -1137,10 +1173,24 @@ class TrainingFingers implements KeyPlayer {
     return hasMassFor(m, this.ctx.fighterById.get(f.fighterId)?.mass, f.mass);
   }
 
-  /** The distances at which the first hit of a move reaches the standing dummy. An air move starts in the middle of its time to press. */
+  /** The ticks of a jump of the player, from the floor to the floor. */
+  private get airTicks(): number {
+    const { jumpSpeedY, gravity } = movementOf(this.player, this.ctx);
+    return Math.floor((2 * jumpSpeedY) / gravity);
+  }
+
+  /** The last tick of a jump on which the player presses the button of this air move with no combo. */
+  private latestInJump(m: Move): number {
+    return this.airTicks - Math.max(BEFORE_LANDING[0], m.startup + 1 + LANDING_ROOM);
+  }
+
+  /**
+   * The distances at which the first hit of a move reaches the standing dummy. An air move starts in the middle of its time to press.
+   * A shot that falls has its shortest reach after the latest press, because it starts lowest there. So an air shot starts at that press.
+   */
   private spansOf(m: Move, from?: { y: number; speedY: number; flies?: boolean }): Span[] {
     const { jumpSpeedY, gravity } = movementOf(this.player, this.ctx);
-    const ticks = Math.floor((2 * jumpSpeedY) / gravity) - ((BEFORE_LANDING[0] + BEFORE_LANDING[1]) >> 1);
+    const ticks = m.projectile ? this.latestInJump(m) : this.airTicks - ((BEFORE_LANDING[0] + BEFORE_LANDING[1]) >> 1);
     const jump = { y: ticks * jumpSpeedY - ((gravity * ticks * ticks) >> 1), speedY: jumpSpeedY - ticks * gravity };
     const at = from ?? (m.stance === 'air' ? jump : { y: 0, speedY: 0 });
     const scales = { scalePermille: bodyScale(this.player, this.ctx), grabScalePermille: massScale(this.player, this.ctx) };
@@ -1290,6 +1340,11 @@ function takesAirOnly(m: Move): boolean {
 /** True: a grab from the ground with the full turn. */
 function isTurnGrab(m: Move): boolean {
   return m.type === 'grab' && m.stance === 'ground' && m.input.motion === 'full';
+}
+
+/** The ceiling of the flight that this move starts. */
+function ceilingOf(lift: Move): number {
+  return lift.buff?.flight?.maxYTmm ?? 0;
 }
 
 function hasSpike(m: Move): boolean {

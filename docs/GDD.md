@@ -1127,7 +1127,7 @@ Each `training-keys` scenario proves the three hypers of its fighter, also `trai
 The same bot plays Scoria, Burl, Gloam, Diode and Tithe, with the same human limits. The scenarios are `training-keys-dragon`, `training-keys-bear`, `training-keys-sergal`, `training-keys-protogen` and `training-keys-wolf`.
 
 - Each move does its work: a strike hits, a grab holds, and a move with no hit gives its warp or its buff.
-- Each signature must come. The armor takes a hit and then hits. The warp goes through a shot. The drain gives health, and the borrowed special hits. A shot from the flight hits. The dash in the air goes into an air normal.
+- Each signature must come. The armor takes a hit and then hits. The warp goes through a shot. The drain gives health, and the borrowed special hits. A shot from the flight hits, and one flight has the three volt drops. The dash in the air goes into an air normal.
 - Some signatures need an opponent that attacks. The bot then gives the inputs of the training dummy too. In the page, this comes only with `bot=1`.
 - The three hypers of each fighter pass the list of "The proof of the hypers" above. Longest night and Lean season show the stop at a guard and the miss. Cordwood stack and Moonless hour show the run and the miss. Heartwood crush and Midwinter marrow have no run.
 - The chain, the special and the hyper are one status `move`. The judge calls a status of more than 240 ticks stuck. When the full combo is longer, the bot plays it in two parts.
@@ -1139,22 +1139,26 @@ The task 0734 measured the ticks of the runs again, on the seeds 1 to 3. Each nu
 | Scoria | 190 ticks on each seed, with Caldera vent | not needed | not needed |
 | Burl | 245 ticks for the shortest one: too long by 5. The chain 43, light long haul 22 and its hold 34, Sawmill spin 146 (from the data, task 0727) | 144, 136 and 142 ticks | three normals and Sawmill spin: 188, 188 and 189 ticks |
 | Gloam | 185, 183 and 190 ticks, with Longest night | not needed | not needed |
-| Diode | 202 ticks on each seed, with Prism flood (task 0770) | not needed | not needed |
+| Diode | 201, 206 and 198 ticks, with Prism flood (task 0772) | not needed | not needed |
 | Tithe | 191, 191 and 190 ticks, with Lean season | not needed | not needed |
 
 The combos of the sections 21 to 25 stay possible. The cap is a rule of the test, and not a rule of the game.
 
 No special of the grappler cancels into a hyper (task 0727). Long haul is the only special that a chain can start, and with that cancel the status is over the cap.
 
-#### The light drop in the flight part
+#### The proof of the tech specials
 
-**Proposal, not confirmed by Bruno.** Task 0770 added this rule.
+**Proposal, not confirmed by Bruno.** PROPOSED: each item of this section (task 0772).
 
-- The seed picks one air shot of Diode for the flight part. The part starts 2.0 m from the dummy.
-- The light volt drop reaches a dummy that is 1.6 m away at most. So the bot finds no height that reaches the dummy, and the time ends the flight. The bot then fires the drop in the fall, and the floor ends it.
-- The `cannot` list of `training-keys-protogen` has one entry for this drop. The entry permits only this case. Each other shot must hit from the flight.
-- When the light drop hits from a flight, the check fails and asks for the removal of the entry.
-- The drop hits in its own part of the script, from a jump beside the dummy.
+The bot shows Dynamo crown and Volt drop in `training-keys-protogen`. The `cannot` list of that scenario is empty.
+
+- **Six hits:** each of the three crowns and each of the three drops hits the dummy in its own part of the script. The drops of these parts come from a jump.
+- **One shot from a flight:** the seed picks one of the six air shots. It must hit from the flight. The light drop reaches 1.6 m at most, so the bot walks nearer before it lifts off.
+- **Three drops in one flight:** the bot uses the longest lift and flies up to the ceiling. It fires the light, the medium and the heavy drop, in an order that the seed picks.
+- The check asks for one flight with each of the three drops, and one of them must hit. A hit launches the dummy, so the drops after it can pass over it and end on the floor.
+- The check reads the data: it asks for this when a style has a flight and two or more air shots with a `max` above 1. It names no move.
+- **The place of a solo air shot:** a late press starts the shot lower, and then a drop has a shorter reach. So the bot plans its place for the latest press.
+- The seeds 1 to 200 show all of this. The script ends at tick 8382 or before it, and the run has 9600 ticks.
 
 ## 17. The feral style: move list
 

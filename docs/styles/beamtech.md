@@ -47,9 +47,10 @@ Speeds are in tenths of a millimetre for each tick. A jump with an air normal re
 
 ## 3. Move list
 
-The list has 35 records: the 30 of the brawler shape, one more special with 3 records, and 2 more parts of Raster sweep.
+The list has 41 records: the 30 of the brawler shape, three more specials with 3 records each, and 2 more parts of Raster sweep.
 
-- The extra special is Slant bolt, a shot from the air. Without it, flight has no attack that reaches the floor.
+- The first extra special is Slant bolt, a shot from the air. Without it, flight has no attack that reaches the floor.
+- PROPOSED (task 0770): the other two are Dynamo crown and Volt drop. "The two new specials" below has their inputs.
 - The style lists a QCF special before a rise special, as the brawler does. Then a QCF after a walk forward stays a QCF.
 
 ### Normals
@@ -90,6 +91,19 @@ The chain order is LP, LK, MP, MK, HP, HK, on the ground and in the air.
 
 - Punch means LP, MP or HP. Kick means LK, MK or HK. The button gives the strength.
 - Rise is the motion forward, down, down-forward.
+
+### The two new specials
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each name and each value (task 0770).
+
+| Move | Ids | Input | Type | What the body does |
+|---|---|---|---|---|
+| Dynamo crown | `dynamo-crown-l`, `dynamo-crown-m`, `dynamo-crown-h` | QCB + kick, with GRD held | strike | A ring of small lamps opens around the body and spins. It pulls the target in. Then it bursts. |
+| Volt drop | `volt-drop-l`, `volt-drop-m`, `volt-drop-h` | QCF + kick in the air | projectile | The feet let go one slow spark. It sinks forward to the floor. |
+
+- QCB is the motion down, down-back, back. In a cancel, it needs no GRD, because the move before it holds the facing.
+- Volt drop is the second air special. Slant bolt keeps QCF + punch in the air.
+- The bot of `training-keys-protogen` plays the two specials with these inputs (GDD, section 16).
 
 ### Throw
 
@@ -149,7 +163,7 @@ The cancels are the cancels of the brawler (GDD, section 7), where a table does 
 - The launcher cancels into a jump on hit, in its recovery frames.
 - A special cancels into the hyper on hit or on guard.
 - The window of a special is from the first active frame to recovery frame 8.
-- Burner lift, Slant bolt, the throw, the knockdown command normal and the hyper have no cancel.
+- Burner lift, Slant bolt, Volt drop, the throw, the knockdown command normal and the hyper have no cancel.
 
 ### Ground normals
 
@@ -249,7 +263,7 @@ It has no safe frames. An opponent that is already close hits Diode first.
 | Meter | `none` | same | same |
 
 The move has no hit. The flight starts 0.29, 0.35 or 0.38 m above the floor.
-In flight, Diode has its air normals, Slant bolt and the air dash. It has no guard.
+In flight, Diode has its air normals, Slant bolt, Volt drop and the air dash. It has no guard.
 
 ### Slant bolt
 
@@ -271,6 +285,52 @@ In flight, Diode has its air normals, Slant bolt and the air dash. It has no gua
 The light bolt goes down steeply. The heavy bolt goes far.
 From the ceiling of the flight, the floor ends the light bolt. The other two end by their life before the floor.
 After the air recovery, Diode is free in the air again.
+
+### Dynamo crown
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0770).
+
+| Field | L | M | H |
+|---|---|---|---|
+| Frames | `9 / 8 / 24` | `11 / 13 / 26` | `13 / 18 / 28` |
+| Ring hits | `1 hit of 24` | `2 hits of 24` | `3 hits of 24` |
+| Ring frames | `10 to 12` | `12 to 14, 17 to 19` | `14 to 16, 19 to 21, 24 to 26` |
+| Ring box | `x -0.90 to 0.90, y 0.20 to 2.30, reach 1` | same | same |
+| Ring, on hit | `launch -150 / 420` | same | same |
+| Ring, on guard | `stun 12, push 0` | same | same |
+| Blast damage | `50` | `55` | `60` |
+| Blast frames | `15 to 17` | `22 to 24` | `29 to 31` |
+| Blast box | `x -1.10 to 1.10, y 0.10 to 2.50, reach 1` | same | same |
+| Blast, on hit | `launch 500 / 900, then the target lies` | same | same |
+| Blast, on guard | `stun 16, push 500` | same | same |
+| Cancels | `hyper, frames 10 to 25` | `hyper, frames 12 to 32` | `hyper, frames 14 to 39` |
+| Meter | `80 for each hit` | same | same |
+
+A launch speed under zero moves the target toward Diode. So the ring pulls a target in from the front and from behind.
+The move has no safe frames. The light crown is at -10 on guard, with 7 chip damage.
+
+### Volt drop
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this table (task 0770).
+
+| Field | L | M | H |
+|---|---|---|---|
+| Frames | `9 / 1 / 8` | `10 / 1 / 8` | `11 / 1 / 8` |
+| Air recovery | `16` | same | same |
+| Damage | `55` | same | same |
+| Shot speed forward | `120` | `320` | `520` |
+| Shot speed down | `330` | same | same |
+| Shot life | `90 ticks, or until the floor` | same | same |
+| Shot start | `x 0.30, y 0.35` | same | same |
+| Shots in the room | `2 for each record` | same | same |
+| Box of the shot | `0.36 long, 0.36 high, reach 0` | same | same |
+| On hit | `launch 100 / 650, then the target lies` | same | same |
+| On guard | `stun 14, chip 5` | same | same |
+| Cancels | `none` | same | same |
+| Meter | `80` | same | same |
+
+The drops cover the floor under the flight. The heavy lift has the time for one drop of each strength from the ceiling.
+A drop does not hit a target that lies.
 
 ### Static hurl (throw)
 
