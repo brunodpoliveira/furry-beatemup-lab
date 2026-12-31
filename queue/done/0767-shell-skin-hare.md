@@ -72,3 +72,10 @@ The acceptance items, from the design text:
 - The bodies and stances of the tasks `0692` to `0695` wait for Bruno, so `src/shell/anim/stances.ts` and `src/shell/rig/shapes.ts` can be absent in your `main`. Then do not make them: use the stand pose and the mesh of today, and say so in the report.
 
 ## Open questions
+
+## Runner report (2026-12-31T15:32:44.284Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-123008-verify-403897 (155.4 s, 398.1 CPU s))
+- Run folder: runs/task-0767-shell-skin-hare/20261231-122208
+- Time: 10.6 min. Tokens: 2.04 M.
