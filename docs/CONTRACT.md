@@ -346,7 +346,7 @@ Proposal, not confirmed by Bruno (task 1120). The code is in `src/core/training.
 
 ### The mass
 
-Proposal, not confirmed by Bruno (tasks 0740 to 0744). `docs/GDD.md`, section 7, has the rule ("The mass"). The rules of a fight read the mass now, but no fighter of the content has mass data yet.
+Proposal, not confirmed by Bruno (tasks 0740 to 0744). `docs/GDD.md`, section 7, has the rule ("The mass"). The rules of a fight read the mass, and the three slimes have mass data. Section 7 has what the pages show ("The mass on the screen").
 
 - `FighterState.mass` is the points of mass, an integer from 0 to `mass.max` of the fighter. A fighter with no mass data has 0.
 - The state holds no step. The functions of `src/core/mass.ts` give the step, the scale and the speed part from the points and the data.
@@ -508,6 +508,33 @@ Proposal, not confirmed by Bruno (task 1123). The code is in `src/shell/hud.ts`.
 - The panel of the dummy shows its height setting as one word: `stand`, `crouch` or `match`.
 - The key line names the keys `[` and `]` with the values of their settings. The plane setting `follow` shows only there.
 
+#### The mass on the screen
+
+Proposal, not confirmed by Bruno (tasks 0747 and 0748).
+
+The figure and the change of a step:
+
+- The figure of a fighter has the size of its standing body box. `figureScale` in `view.ts` divides the box of now by the box at the build of the figure.
+- A `mass_changed` event with a new step starts a growth cue in `feel.ts`: `grow` for a larger step and `shrink` for a smaller step. A change in the same step gives no cue.
+- The cue has 12 ticks (`GROWTH`). The picture goes from the old size to the new size, and it goes past the new size one time by 8 percent. The boxes of the core change at once.
+- The effect `grown` is a ring of drops around the body. The effect `shed` is one lump that falls off the back. They have the hue of the body, and those of a plain dummy are grey.
+- The sound `grow` rises. The sound `shrink` is low and short.
+
+The training page (`hud.ts`):
+
+- The model of the player and of the dummy has `mass`: the points, the maximum, the step and the least points of each step (`from`). It is null for a fighter with no mass data.
+- The panel of the player has one row for the mass, for example `mass 3 / 6   size 2 of 3`. Under it is one pip for each point of the maximum. A line stands before the first pip of each step above the first one.
+- For 60 ticks after a new step, the row shows `SIZE UP` or `SIZE DOWN`. A `training-reset` by command and a new fighter end that text.
+- The panel of the dummy shows only the points and the maximum, on the line of its status.
+- The key line names the keys `-` and `=`.
+
+The cabinet page (`arcade/screen-model.ts`):
+
+- Under the name of the player is one full box for each point, on a row of places for the maximum. The lines of the steps are as on the training page.
+- The word beside the boxes is `SIZE 1`, `SIZE 2` or `SIZE 3`. For 60 ticks after a new step, it is `SIZE UP` or `SIZE DOWN`.
+- The words are `size`, `sizeUp` and `sizeDown` in `words.playing` of `content/arcade.json`. Each one has 10 letters or fewer.
+- For a fighter with mass data, the score and the hit counter are 9 dots lower. The mass of the enemy does not show.
+
 ### The look
 
 Proposal, not confirmed by Bruno. Only the dot of 2 pixels has his word (`docs/RULINGS.md`, round 15).
@@ -569,6 +596,7 @@ The settings `dot`, `twos` and `flashes` change this look (`docs/ARCADE.md`, sec
 | `seed=N` | The seed of the game. Default 1. |
 | `p1=<fighter id>` | The fighter of the player, an id of `content/fighters.json`. Default `fox`. A wrong id shows an error on the page and in the hook. |
 | `p2=<fighter id>` | The fighter that is the dummy. Default `dummy`. A wrong id shows an error in the same way. |
+| `mass=N` | The points of mass of the player at the start, with the command `set-mass` on the first tick. So a page with `pause=1` needs `skip=1` or more, and the growth cue ends after 12 ticks. A value above the maximum gives the maximum. It has no effect for a fighter with no mass data, and none with `bot=1`. A reset of the room gives the start points of the data. `main.ts` reads it. Proposal, not confirmed by Bruno (task 0748). |
 | `skip=N` | Steps N ticks before the first frame. With no bot, the ticks have no input. With `bot=1`, the driver plays them. |
 | `pause=1` | The clock stops after the skip. |
 | `boxes=1` | The boxes show at the start. |

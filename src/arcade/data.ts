@@ -44,6 +44,9 @@ const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an id is kebab-case');
 /** A text on the screen. All are capitals. `{name}` is a place for a value. */
 const word = z.string().min(1).refine((text) => !/[a-z]/.test(text.replace(/\{[a-z]+\}/g, '')), 'a word on the screen is in capitals');
 
+/** A word beside the boxes of the mass. Its place has room for 10 letters, and a step has one digit. */
+const sizeWord = word.refine((text) => text.replace('{step}', '1').length <= 10, 'the word of the size has 10 letters or fewer');
+
 /** Rows with an id and a label: each id of the list exactly one time. The order of the data is the order on the screen. */
 function rowsOf<const T extends readonly [string, ...string[]]>(ids: T) {
   return z.array(z.strictObject({ id: z.enum(ids), label: word }))
@@ -106,6 +109,8 @@ const WordsSchema =z.strictObject({
     score: word, time: word, best: word, timeUp: word,
     /** The word after the number of the hit counter. It is in the bold font, and it stays to the left of the name of the enemy. */
     hits: z.string().regex(/^[A-Z0-9!?.'-]{1,6}$/, 'the word of the hit counter has 1 to 6 characters of the bold font'),
+    /** The step of the mass, beside its boxes, and the words after a change of the step. `{step}` counts from 1. Proposal, not confirmed by Bruno. */
+    size: sizeWord.refine((text) => text.includes('{step}'), 'the word has the place {step}'), sizeUp: sizeWord, sizeDown: sizeWord,
   }),
   gameover: z.strictObject({ title: word, score: word }),
   initials: z.strictObject({ title: word, rank: word, score: word }),

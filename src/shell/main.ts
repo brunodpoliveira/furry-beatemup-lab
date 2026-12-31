@@ -24,6 +24,8 @@ import { layoutKeys, nextTrainingLayout, saveLayout, savePlay, startCommands, st
 import { createView } from './view.ts';
 
 const options = parseShellOptions(window.location.search);
+/** The URL option `mass=N`: the points of mass of the player. Null: the start points of the data. Proposal, not confirmed by Bruno. */
+const startPoints = /^\d{1,9}$/.exec(new URLSearchParams(window.location.search).get('mass') ?? '')?.[0] ?? null;
 const hook: ShellHook = { ready: false, tick: 0, statuses: [], frameMs: [], sounds: 0, errors: [] };
 window.__fb = hook;
 
@@ -96,7 +98,11 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
   let skipping = true;
   let held: InputState = { x: 0, z: 0, buttons: 0 };
   /** The commands of the next tick, before the change of the held input. */
-  let pending: Command[] = startCommands(first);
+  let pending: Command[] = [
+    ...startCommands(first),
+    // The core keeps the points under the maximum, and it rejects the command for a fighter with no mass data. The bot does not get it.
+    ...(startPoints === null ? [] : [{ kind: 'set-mass', fighter: PLAYER, mass: Number(startPoints) } as const]),
+  ];
   let paused = options.pause;
   let boxes = options.boxes;
   let speed = first.speed;

@@ -15,8 +15,10 @@ import { createCabinetPad } from '../src/shell/arcade/pad.ts';
 import {
   BOLD_HEIGHT, BOLD_OUTLINE, BOLD_SHADE, BOLD_WIDTH, boldText, boldTextWidth, hasBoldGlyph, hasGlyph, textPath, textWidth, wrapText,
 } from '../src/shell/arcade/pixel-font.ts';
-import { screenModel, tileWay, type ScreenModel, type ScreenName } from '../src/shell/arcade/screen-model.ts';
-import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN } from '../src/shell/arcade/screen-parts.ts';
+import {
+  NO_HITS, noteHits, screenModel, SIZE_WORD_TICKS, tileWay, type HitMemory, type ScreenModel, type ScreenName,
+} from '../src/shell/arcade/screen-model.ts';
+import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type Box } from '../src/shell/arcade/screen-parts.ts';
 import { createRecords, STORE_KEY, type TextStore } from '../src/shell/arcade/storage.ts';
 import type { PadSource } from '../src/shell/gamepad.ts';
 import { buttonBit, KEYMAP, LAYOUTS, RESERVED_KEYS } from '../src/shell/input.ts';
@@ -362,6 +364,76 @@ describe('the select screen and the game', () => {
     const page = playing(5).wait(5 + data.game.timeUpTicks);
     expect(page.model).toMatchObject({ name: 'gameover', view: 'none' });
     expect([page.text('title-0'), page.text('score')]).toEqual(['GAME OVER', '0']);
+  });
+});
+
+describe('the mass of the player on the screen', () => {
+  const page = playing(3600);
+  const { screen } = page.state;
+  if (screen.phase !== 'playing') throw new Error('no game');
+  const { fight } = screen;
+  /** The game with this fighter and these points. */
+  function show(fighterId: string, mass: number, hits: HitMemory = NO_HITS, ctx = page.ctx): ScreenModel {
+    const fighters = fight.fighters.map((f) => (f.id === PLAYER ? { ...f, fighterId, mass } : f));
+    return screenModel({ ...page.state, screen: { ...screen, fighterId, fight: { ...fight, fighters } } as CabinetState['screen'] }, ctx, undefined, hits);
+  }
+  const boxes = (model: ScreenModel, start: string): Box[] => model.boxes.filter((b) => b.id.startsWith(start));
+  const word = (model: ScreenModel): string | undefined => model.lines.find((l) => l.id === 'size')?.text;
+
+  it('has one full box for each point, on the places of the maximum', () => {
+    for (let mass = 0; mass <= 6; mass++) {
+      const model = show('slime', mass);
+      const places = boxes(model, 'hud-mass-empty');
+      expect(places).toHaveLength(6);
+      expect(boxes(model, 'hud-mass-point').map((b) => b.x)).toEqual(places.slice(0, mass).map((b) => b.x));
+    }
+  });
+
+  it('has a line before the first box of each step above the first one', () => {
+    const model = show('slime', 6);
+    const points = boxes(model, 'hud-mass-point');
+    const lines = boxes(model, 'hud-mass-step');
+    expect(lines).toHaveLength(2);
+    [1, 3].forEach((first, i) => {
+      const [before, after, at] = [points[first - 1], points[first], lines[i]];
+      if (!before || !after || !at) throw new Error('no box');
+      expect(at.x).toBeGreaterThanOrEqual(before.x + before.width);
+      expect(at.x + at.width).toBeLessThanOrEqual(after.x);
+    });
+  });
+
+  it('has no box, no word and the score at its old place for a fighter with no mass data', () => {
+    const model = show('fox', 0);
+    expect([boxes(model, 'hud-mass'), word(model)]).toEqual([[], undefined]);
+    expect(model.lines.find((l) => l.id === 'score')?.y).toBe(40);
+  });
+
+  it('names the size with the words of the data', () => {
+    expect([0, 1, 2, 3, 4, 6].map((mass) => word(show('slime', mass)))).toEqual(['SIZE 1', 'SIZE 1', 'SIZE 2', 'SIZE 2', 'SIZE 3', 'SIZE 3']);
+    const other = makeArcadeContext({ ...data, words: { ...data.words, playing: { ...data.words.playing, size: 'BULK {step}' } } }, core);
+    expect(word(show('slime', 2, NO_HITS, other))).toBe('BULK 2');
+  });
+
+  it('says SIZE UP or SIZE DOWN for 60 ticks after a new step of the player', () => {
+    const changed = (stepFrom: number, stepTo: number, ago = 0, fighter = PLAYER): HitMemory =>
+      noteHits(NO_HITS, [{ time: fight.tick - ago, name: 'mass_changed', detail: { fighter, stepFrom, stepTo } }]);
+    expect(SIZE_WORD_TICKS).toBe(60);
+    expect([changed(1, 2), changed(1, 2, 59), changed(2, 1), changed(1, 2, 60)].map((hits) => word(show('slime', 2, hits))))
+      .toEqual(['SIZE UP', 'SIZE UP', 'SIZE DOWN', 'SIZE 2']);
+    expect([changed(2, 2), changed(1, 2, 0, DUMMY)]).toEqual([NO_HITS, NO_HITS]);
+  });
+
+  it.each([6, 9, 12])('keeps the longest word left of the bar of the enemy with %i points', (max) => {
+    const fighters = core.content.fighters.map((f) => (f.mass ? { ...f, mass: { ...f.mass, max } } : f));
+    const words = { ...data.words, playing: { ...data.words.playing, sizeDown: 'A'.repeat(10) } };
+    const model = show(
+      'slime', max, { ...NO_HITS, enemy: DUMMY, size: { up: false, tick: fight.tick } }, makeArcadeContext({ ...data, words }, makeContext({ ...core.content, fighters })),
+    );
+    const text = model.lines.find((l) => l.id === 'size');
+    const enemy = model.boxes.find((b) => b.id === 'hud-enemy-frame');
+    if (!text || !enemy) throw new Error('no size or no enemy');
+    expect(text.text).toBe('A'.repeat(10));
+    expect(lineArea(text).x1).toBeLessThan(enemy.x);
   });
 });
 

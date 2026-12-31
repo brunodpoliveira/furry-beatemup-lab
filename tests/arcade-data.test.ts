@@ -74,6 +74,17 @@ describe('content/arcade.json', () => {
     for (const word of ['', 'STRIKES', 'hits', 'A B', 'HIT/']) expect(problemsOf((d) => { d.words.playing.hits = word; }), word).toContain('words.playing.hits');
   });
 
+  it('has the words of the size, with 10 letters or fewer and a place for the step', () => {
+    expect(raw.words.playing).toMatchObject({ size: 'SIZE {step}', sizeUp: 'SIZE UP', sizeDown: 'SIZE DOWN' });
+    for (const key of ['size', 'sizeUp', 'sizeDown'] as const) {
+      const last = key === 'size' ? '{step}' : 'A';
+      const problems = (word: string): string => problemsOf((d) => { d.words.playing[key] = word; });
+      expect(problems(`${'A'.repeat(9)}${last}`), key).toBe('');
+      for (const bad of ['', `${'A'.repeat(10)}${last}`, `size ${last}`]) expect(problems(bad), `${key}: ${bad}`).toContain(`words.playing.${key}`);
+    }
+    expect(problemsOf((d) => { d.words.playing.size = 'SIZE'; })).toContain('the place {step}');
+  });
+
   it('has the cells of one page of the sound test, and no list of sounds', () => {
     expect(raw.soundTest).toEqual({ columns: 2, rows: 14 });
     expect(problemsOf((d) => { Object.assign(d, { sounds: ['coin'] }); })).toContain('sounds');
