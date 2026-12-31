@@ -68,3 +68,10 @@ The acceptance items, from the design text:
 - A new scenario makes verify longer. Keep one run of the scenario under 2 s of CPU time, and give the measured time in the report.
 
 ## Open questions
+
+## Runner report (2026-12-31T14:06:45.739Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-110415-verify-377740 (150.4 s, 386.3 CPU s))
+- Run folder: runs/task-0763-driver-forms/20261231-104702
+- Time: 19.7 min. Tokens: 5.68 M.
