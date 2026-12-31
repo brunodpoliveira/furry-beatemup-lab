@@ -261,6 +261,34 @@ describe('the slime model', () => {
     expect(misses).toEqual([]);
   });
 
+  it('fills the hit box of the roll on each active frame, and turns in it one time for each hit window', () => {
+    const model = create();
+    const rolls = ooze.filter((m) => m.mass?.minStep === 3);
+    expect(rolls).toHaveLength(3);
+    for (const m of rolls) {
+      for (const { fromFrame, toFrame, box } of m.hits) {
+        // The figure and the box have the same scale at each step, so the check at step 1 is good for step 3.
+        const want = [box.x, box.x + box.w, box.y, box.y + box.h].map((n) => n / 10000);
+        const ups: number[] = [];
+        for (let frame = fromFrame; frame <= toFrame; frame++) {
+          show(model, m, frame);
+          const { min, max } = bounds(model);
+          [min.x, max.x, min.y, max.y].forEach((n, i) => expect(Math.abs(n - (want[i] ?? 0)), `${m.id} frame ${frame} edge ${i}`).toBeLessThan(0.12));
+          const { points } = slimePoseOf(slime({
+            status: 'move', move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
+          }), ctx);
+          const [base, top] = [points[0], points.at(-1)];
+          if (!base || !top) throw new Error('no points');
+          ups.push((Math.atan2(top.x - base.x, top.y - base.y) * 180) / Math.PI);
+        }
+        // It rolls forward by the same part of a turn on each frame. Its first frame is not the stand.
+        expect(Math.abs(ups[0] ?? 0), m.id).toBeGreaterThan(30);
+        const turns = ups.map((up, i) => (((up - (ups.at(i - 1) ?? 0)) % 360) + 360) % 360);
+        for (const turn of turns) expect(Math.abs(turn - 360 / ups.length), m.id).toBeLessThan(12);
+      }
+    }
+  });
+
   it('never goes through the floor in a move, and stands on it when the pose has no lift', () => {
     const model = create();
     const wrong: string[] = [];

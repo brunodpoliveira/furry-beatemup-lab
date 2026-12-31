@@ -556,7 +556,7 @@ export function createView(canvas: HTMLCanvasElement, ctx: StepContext, options:
       view.holder?.scale.set(f.facing * scale, scale, scale);
       // The place above is of this tick. The pose can be of the tick before (the look rule L21).
       const posed = inFigure(options.poses?.shown(state, f.id) ?? state, f.id, scale * size, view.built.mass);
-      view.figure?.show(posed.fighters[f.id] ?? f, ctx, posed);
+      view.figure?.show(posed.fighters[f.id] ?? f, ctx, posed, scale * size);
       // A plain body on the floor shows as a low, long box: its long side lies, and its short side is lower.
       const bodyW = lying ? Math.max(w, h) : w;
       const bodyH = lying ? Math.min(w, h) * 0.6 : h;
