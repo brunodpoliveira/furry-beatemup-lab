@@ -2,7 +2,7 @@
 // All of it reads the content data with the box rules and the arc of the core. The key driver picks its place with it.
 
 import type { Box, Hit, Move } from '../content/schema.ts';
-import { motionOn, mulPermille } from '../core/index.ts';
+import { massScale, motionOn, mulPermille, type FighterState, type StepContext } from '../core/index.ts';
 
 /** A range of distances, from the position of the attacker to the position of the target. */
 export interface Span {
@@ -12,7 +12,10 @@ export interface Span {
 
 /** The attacker at the start of the move. */
 export interface ReachStart {
+  /** The scale of its hit boxes: `bodyScale` of the core. */
   readonly scalePermille: number;
+  /** The scale of its grab box: `massScale` of the core, because the body type does not scale a grab. Default: 1000. */
+  readonly grabScalePermille?: number;
   readonly gravity: number;
   /** The height and the y speed. 0 and 0: it stands. */
   readonly y: number;
@@ -59,16 +62,22 @@ function shotSpans(shot: NonNullable<Move['projectile']>, from: { x: number; y: 
   return out;
 }
 
+/** The range of the grab data of a move, at the mass step of this fighter. 0 for a move with no range. */
+export function grabRange(m: Move, f: FighterState, ctx: StepContext): number {
+  return mulPermille(m.grab?.rangeTmm ?? 0, massScale(f, ctx));
+}
+
 /**
  * The distances from which a grab takes its target: its own range on each active frame, and the way that it ran before that frame.
- * The push box of the target stops the run, so the near edge does not move.
+ * The push box of the target stops the run, so the near edge does not move. The run does not scale.
  */
-function grabSpans(m: Move): Span[] {
-  const { nearTmm = 0, rangeTmm = 0 } = m.grab ?? {};
+function grabSpans(m: Move, scalePermille: number): Span[] {
+  const near = mulPermille(m.grab?.nearTmm ?? 0, scalePermille);
+  const range = mulPermille(m.grab?.rangeTmm ?? 0, scalePermille);
   const spans: Span[] = [];
   let x = 0;
   for (let frame = 1; frame <= m.startup + m.active; frame++) {
-    if (frame > m.startup) spans.push({ near: nearTmm, far: rangeTmm + x });
+    if (frame > m.startup) spans.push({ near, far: range + x });
     // The speed of a frame moves the fighter on the next tick.
     x += motionOn(m, frame)?.vx ?? 0;
   }
@@ -77,7 +86,7 @@ function grabSpans(m: Move): Span[] {
 
 /** The distances at which the first hit of the move reaches a standing body. A grab gives its range with its run. Empty: no hit, or none that reaches. */
 export function hitSpans(m: Move, start: ReachStart, body: ReachBody): Span[] {
-  if (m.type === 'grab') return grabSpans(m);
+  if (m.type === 'grab') return grabSpans(m, start.grabScalePermille ?? 1000);
   const { scalePermille: scale, gravity } = start;
   const first: Hit | undefined = m.hits[0];
   const spans: (Span | null)[] = [];

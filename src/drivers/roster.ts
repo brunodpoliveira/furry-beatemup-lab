@@ -17,7 +17,7 @@ export interface FighterKinds {
 
 /**
  * The first fighter of each kind, in the order of the content. A player kind is the style, the body plan, the body type,
- * the boxes and the movement of a fighter. A dummy kind is the body plan, the body type and the boxes.
+ * the boxes, the movement and the mass data of a fighter. A dummy kind is the body plan, the body type, the boxes and the mass data.
  */
 export function kindsOf(fighters: readonly FighterDef[]): FighterKinds {
   const firsts = (kindOf: (f: FighterDef) => unknown): FighterDef[] => {
@@ -29,18 +29,28 @@ export function kindsOf(fighters: readonly FighterDef[]): FighterKinds {
     return [...kinds.values()];
   };
   return {
-    players: firsts(({ styleId, bodyPlan, bodyType, boxes, movement = {} }) => ({ styleId, bodyPlan, bodyType, boxes, movement })),
-    dummies: firsts(({ bodyPlan, bodyType, boxes }) => ({ bodyPlan, bodyType, boxes })),
+    players: firsts(({ styleId, bodyPlan, bodyType, boxes, movement = {}, mass = null }) => ({ styleId, bodyPlan, bodyType, boxes, movement, mass })),
+    dummies: firsts(({ bodyPlan, bodyType, boxes, mass = null }) => ({ bodyPlan, bodyType, boxes, mass })),
   };
 }
 
 /**
- * True: each hit box of a ground strike is over the standing body of the target, so the strike cannot touch it.
- * The body type of the attacker scales the low edge of the box, and `reachDown` too. The core uses the same rounding.
+ * The scale that `bodyScale` of the core gives to a fighter at its start points of mass. The check has only the data of a fighter.
+ * Each reset gives the start points, and the chain comes right after a reset.
  */
-export function goesOver(m: Move, attacker: FighterDef, target: FighterDef, { bodyScalePermille }: Rules): boolean {
-  const top = mulPermille(target.boxes.stand.h, bodyScalePermille[target.bodyType]);
-  return m.hits.every((h) => mulPermille(h.box.y - (h.reachDown ?? 0), bodyScalePermille[attacker.bodyType]) >= top);
+function startScale({ bodyType, mass }: FighterDef, { bodyScalePermille }: Rules): number {
+  const step = mass?.steps.findLast((s) => s.from <= mass.start);
+  return mulPermille(bodyScalePermille[bodyType], step?.scalePermille ?? 1000);
+}
+
+/**
+ * True: each hit box of a ground strike is over the standing body of the target, so the strike cannot touch it.
+ * The two fighters have their start points of mass. The scale of the attacker changes the low edge of the box, and `reachDown` too.
+ * The core uses the same rounding.
+ */
+export function goesOver(m: Move, attacker: FighterDef, target: FighterDef, rules: Rules): boolean {
+  const top = mulPermille(target.boxes.stand.h, startScale(target, rules));
+  return m.hits.every((h) => mulPermille(h.box.y - (h.reachDown ?? 0), startScale(attacker, rules)) >= top);
 }
 
 /** The normals of the ground, in the order of the chain series. */

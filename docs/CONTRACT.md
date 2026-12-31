@@ -82,7 +82,7 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `combo_ended` | target, hits, damage | core: hits |
 | `drained` | attacker, target, moveId, health (that the attacker got back), meter (points that the target lost). It comes only when one of the two is above 0. It follows the `hit` events of its tick. | core: meter |
 | `meter_changed` | fighter, from, to, cause (hit, guard, cost, refill, drain). `drain` comes after `drained`: one for the target that lost points, and one for the attacker that got points. An attacker with a full meter gets none, and the target still loses its points. | core: meter, moves, training |
-| `mass_changed` | fighter, from, to (points of mass), cause (`feed`, `cost`, `knockdown`, `command`), stepFrom, stepTo (steps count from 1), moveId (null for `knockdown` and `command`). A change of 0 points gives no event. A `training_reset` with the cause `command` gives the start points with no event. | core: training (`command`). Not yet: hits (`feed`, `knockdown`), moves (`cost`). See "The mass" below. |
+| `mass_changed` | fighter, from, to (points of mass), cause (`feed`, `cost`, `knockdown`, `command`), stepFrom, stepTo (steps count from 1), moveId (null for `knockdown` and `command`). A change of 0 points gives no event. A `training_reset` with the cause `command` gives the start points with no event. | core: training (`command`), hits (`feed`, `knockdown`), moves (`cost`). See "The mass" below. |
 | `projectile_spawned` | id, owner, moveId. A volley emits it for each object. | core: objects |
 | `projectile_ended` | id, reason (hit, guard, wall, floor, life). `floor` is only for a shot with a speed down. | core: objects |
 | `beam_started` | id, owner, moveId | core: objects |
@@ -346,7 +346,7 @@ Proposal, not confirmed by Bruno (task 1120). The code is in `src/core/training.
 
 ### The mass
 
-Proposal, not confirmed by Bruno (task 0740). `docs/GDD.md`, section 7, has the rule ("The mass"). This task adds the data, the state and the command. No rule of a fight reads the mass yet.
+Proposal, not confirmed by Bruno (tasks 0740 to 0744). `docs/GDD.md`, section 7, has the rule ("The mass"). The rules of a fight read the mass now, but no fighter of the content has mass data yet.
 
 - `FighterState.mass` is the points of mass, an integer from 0 to `mass.max` of the fighter. A fighter with no mass data has 0.
 - The state holds no step. The functions of `src/core/mass.ts` give the step, the scale and the speed part from the points and the data.
@@ -356,7 +356,16 @@ Proposal, not confirmed by Bruno (task 0740). `docs/GDD.md`, section 7, has the 
 - The reset of the dummy after a combo does not change the points.
 - The command `{ kind: 'set-mass', fighter, mass }` sets the points of the player or of the dummy.
 - For a place with no fighter, the core rejects the command with the reason `no_such_fighter`. For a fighter with no mass data, the reason is `no_mass_data`.
-- The schema has `feed` of a grab, `mass` of a move and `mass.loss` of a fighter. No rule of the core reads them yet.
+- `bodyScale` in `src/core/geometry.ts` multiplies the scale of the body type by the scale of the step. It sizes the body boxes, the push box, and the strike and beam boxes. It also moves the hold point of a grab.
+- A grab box (the range, the near edge and the height) has the scale of the step only: `massScale`. No scale changes a `reach` or a shot.
+- `buffedSpeed` in `src/core/buff.ts` multiplies the walk, the dash, the run and the back dash by the speed part of the step.
+- `hitsTick` gives the `feed` of a grab at the end of its hold (cause `feed`). A broken hold gives nothing.
+- Each knockdown takes `mass.loss.knockdown` (cause `knockdown`).
+- `mass.minStep` and `mass.cost` of a move count at its start. The start takes the cost and emits `mass_changed` with the cause `cost`. With too few points or a low step, the move does not start, and no `meter_short` comes.
+- A move that a second button replaces gives no points back.
+- A later part of a series has no mass data. The content check refuses it.
+- The two training drivers read the scale and the speed part of the step from the core. So their plans follow a body that grows.
+- The training key `-` (`Minus`) takes one point from the player, and the key `=` (`Equal`) adds one. For a fighter with no mass data, the core rejects the command.
 - The state version is 17 since this change.
 
 ## 4. Budgets
@@ -476,6 +485,8 @@ Proposal, not confirmed by Bruno.
 | `9` | The next view of the move list panel | nothing |
 | `[` | The next plane of the dummy, with the command `set-dummy-plane` | nothing |
 | `]` | The next height of the dummy, with the command `set-dummy-height` | nothing |
+| `-` | One point of mass less for the player, with the command `set-mass` | nothing |
+| `=` | One point of mass more for the player, with the command `set-mass` | nothing |
 
 - No layout can have a key of this table, because each one is in `RESERVED_KEYS` of `src/shell/input.ts`. A stored custom layout with a reserved key does not count. Then the page starts with the default layout.
 - The page saves no setting of the dummy. After a reload, the dummy stands on the middle plane.

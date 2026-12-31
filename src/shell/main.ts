@@ -198,6 +198,8 @@ function start(bundle: NonNullable<typeof loaded.bundle>, arcadeData: ArcadeData
     if (isInput) {
       keys.add(e.code);
       e.preventDefault();
+    } else if ((e.ctrlKey || e.metaKey) && (e.code === 'Minus' || e.code === 'Equal')) {
+      // The browser uses these keys for its zoom.
     } else if (trainingKey(e.code, e.shiftKey)) {
       e.preventDefault();
     }

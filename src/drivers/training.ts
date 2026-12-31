@@ -4,7 +4,7 @@
 
 import type { Button, Motion, Move } from '../content/schema.ts';
 import {
-  BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, nextInt, planeOf, PLAYER, pushBox,
+  bodyScale, BUTTON_ORDER, createRng, DUMMY, isFree, movementOf, mulPermille, nextInt, planeOf, PLAYER, pushBox,
   type Command, type FighterState, type GameEvent, type GameState, type RngState, type Sign, type StepContext,
 } from '../core/index.ts';
 import type { Driver } from './driver.ts';
@@ -13,6 +13,7 @@ import {
 } from './combos.ts';
 import { AIR_COMBO, checkCannotNames, GROUND_COMBO, hitOf, LONG_CHAIN, need, SHORT_HYPER, type CannotDo } from './holds.ts';
 import { STATUS_CAP } from './keys.ts';
+import { grabRange } from './reach.ts';
 import type { SimResult } from './sim.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
@@ -389,7 +390,9 @@ export class TrainingBot implements Driver {
     const { stand } = must(this.ctx.fighterById.get(this.dummy.fighterId), 'the data of the dummy').boxes;
     const near = contactOf(this.state, this.ctx).x + 300;
     const box = m.hits[0]?.box;
-    const reach = m.grab?.rangeTmm ? m.grab.rangeTmm : box ? box.x + box.w + (stand.w >> 1) : FAR_START + REACH_MARGIN;
+    const scaled = (width: number, f: FighterState): number => mulPermille(width, bodyScale(f, this.ctx));
+    const reach = m.grab?.rangeTmm ? grabRange(m, this.player, this.ctx)
+      : box ? scaled(box.x + box.w, this.player) + (scaled(stand.w, this.dummy) >> 1) : FAR_START + REACH_MARGIN;
     return this.int(near, Math.max(near, Math.min(reach - REACH_MARGIN, FAR_START)));
   }
 
