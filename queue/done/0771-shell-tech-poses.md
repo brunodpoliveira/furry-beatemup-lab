@@ -11,6 +11,7 @@ owns:
   - tests/shell-effects.test.ts
   - tests/*.test.ts
   - src/shell/look/beam.ts
+  - src/shell/look/hyper-back.ts
 depends: [0770-content-tech-moves]
 merge: authorized
 timeout_min: 120
@@ -28,11 +29,13 @@ Each new special has its own pose and its device. The drop has its own shot look
 
 Start:
 
-- Start from `main`. Apply no patch.
+- Start from `main`. A first run on 2026-12-31 wrote the change, but the PC had too little memory and stopped the run during its `pnpm verify`. The task itself did not fail.
+- Bring that work back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts d88e763`. It writes the files of that commit, and it names each file that has a newer change in `main`.
+- Read the whole change and compare it with the acceptance items. Nobody reviewed it. Repair what is missing, make the pictures again and look at them, run each proof command and commit.
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/styles2/beamtech-2.md`. Its part "Tasks" has this task as `2`, and the sections before it give each rule and each table.
 - The task `0770-content-tech-moves` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0770-content-tech-moves/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `src/shell/effects.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`, `tests/*.test.ts`, `src/shell/look/beam.ts`.
+The files of this task: `src/shell/anim/beamtech-moves.ts`, `src/shell/anim/shot-looks.ts`, `src/shell/effects.ts`, `tests/shell-anim-beamtech.test.ts`, `tests/shell-anim-shots.test.ts`, `src/shell/look/fx-shapes.ts`, `tests/shell-effects.test.ts`, `tests/*.test.ts`, `src/shell/look/beam.ts`, `src/shell/look/hyper-back.ts`.
 
 The acceptance items, from the design text:
 
@@ -41,6 +44,7 @@ The acceptance items, from the design text:
 - A test shows the ring of lamps in each ring frame of the crown, and no ring after the blast.
 - `pnpm fb shots` with `p1=protogen` and `boxes=1`: one shot of each new record on its first active frame.
 - The builder looks at each shot and says what it shows.
+- One small repair from the task `0767-shell-skin-hare`: `MAIN_HUES` in `src/shell/look/hyper-back.ts` has the hue 31 of the rabbit for `hare`, and an old comment above it. The hare has its own red fur now. Measure its hue with `src/shell/rig/palette.ts` (the mean fur color is #993f2f, a hue of about 9), write the new hue and remove the old comment. The flash test of its three hypers must still pass at 2.8 percent.
 
 ## Notes
 
@@ -68,3 +72,10 @@ The acceptance items, from the design text:
 - The task `0739-shell-hyper-flash` puts each hyper of the content in one flash test with the real camera (rule L17, limit 2.8 percent of the picture). Measure Dynamo crown and Volt drop with the same helper `tests/helpers/flash-limit.ts`, and write the numbers in the report.
 
 ## Open questions
+
+## Runner report (2026-12-31T17:59:32.016Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-145631-verify-487254 (180.0 s, 418.2 CPU s))
+- Run folder: runs/task-0771-shell-tech-poses/20261231-144319
+- Time: 16.2 min. Tokens: 3.71 M.
