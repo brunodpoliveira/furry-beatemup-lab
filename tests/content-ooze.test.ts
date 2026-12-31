@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Button, Hit, Motion, Move } from '../src/content/schema.ts';
 import { hasBody } from '../src/core/context.ts';
 import {
-  BUTTON_ORDER, createGame, DUMMY, PLAYER, pushBox, step,
+  BUTTON_ORDER, createGame, DUMMY, hurtBox, PLAYER, pushBox, step,
   type Command, type DummyMode, type Facing, type FighterState, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
 import { loadContext } from './helpers/context.ts';
@@ -220,6 +220,37 @@ describe('ooze: the devour', () => {
   });
 });
 
+// Proposal, not confirmed by Bruno: each number.
+describe('ooze: the mass data', () => {
+  const slimes = fighters.filter((f) => f.styleId === 'ooze');
+
+  it('each of the three slimes has the points, the three steps and the loss of the GDD, and no other fighter has mass data', () => {
+    expect(slimes.map((f) => f.id)).toEqual(['slime', 'slime-cat', 'slime-dragon']);
+    for (const f of slimes) {
+      expect(f.mass, f.id).toEqual({
+        start: 0,
+        max: 6,
+        steps: [
+          { from: 0, scalePermille: 1000, speedPermille: 1000 },
+          { from: 2, scalePermille: 1300, speedPermille: 850 },
+          { from: 4, scalePermille: 1600, speedPermille: 700 },
+        ],
+        loss: { knockdown: 1 },
+      });
+    }
+    expect(fighters.filter((f) => f.mass)).toEqual(slimes);
+  });
+
+  it('four records feed one point: the gulp lunges and the throw', () => {
+    const feeds = ctx.content.moves.filter((m) => m.grab?.feed !== undefined).map((m) => [m.id, m.grab!.feed]);
+    expect(feeds).toEqual(DEVOURS.map(([id]) => [id, 1]));
+  });
+
+  it('no move needs a step or costs points', () => {
+    expect(listed.filter((id) => move(id).mass)).toEqual([]);
+  });
+});
+
 describe('ooze: cancels (GDD, section 7)', () => {
   const both = ['hit', 'guard'];
 
@@ -344,9 +375,9 @@ class Sim {
   readonly events: GameEvent[] = [];
   private lock: readonly Button[] = [];
 
-  constructor(options: { dummy?: string; slack?: number; facing?: Facing; mode?: DummyMode } = {}) {
-    const { dummy = 'dummy', slack = 500, facing = 1, mode = 'stand' } = options;
-    this.state = createGame({ seed: 1, playerFighter: 'slime', dummyFighter: dummy }, ctx);
+  constructor(options: { player?: string; dummy?: string; slack?: number; facing?: Facing; mode?: DummyMode; dummyControl?: 'dummy' | 'player' } = {}) {
+    const { player = 'slime', dummy = 'dummy', slack = 500, facing = 1, mode = 'stand', dummyControl = 'dummy' } = options;
+    this.state = createGame({ seed: 1, playerFighter: player, dummyFighter: dummy, dummyControl }, ctx);
     const half = [this.f, this.dummy].map((f) => f.pos.x - pushBox(f, ctx).x0).reduce((a, b) => a + b, 0);
     this.f.pos.x = 60000;
     this.f.facing = facing;
@@ -454,6 +485,80 @@ describe.each([1, -1] as const)('ooze in play, facing %i', (facing) => {
       expect(sim.combos()).toEqual([1 + count]);
       expect((sim.dummy.pos.x - sim.f.pos.x) * facing).toBeGreaterThan(10000);
     }
+  });
+});
+
+// Proposal, not confirmed by Bruno: each number.
+describe('ooze in play: the mass', () => {
+  const sizeOf = (f: FighterState): number[] => {
+    const { x0, x1, y0, y1 } = hurtBox(f, ctx);
+    return [x1 - x0, y1 - y0];
+  };
+  const setMass = (sim: Sim, mass: number): void => sim.tick(1, [{ kind: 'set-mass', fighter: PLAYER, mass }]);
+
+  /** Walks to the dummy with the stick, until the space between the two push boxes is 0.05 m or less. Then the stick goes back. */
+  function walkToDummy(sim: Sim): void {
+    const space = (): number => {
+      const [me, other] = [pushBox(sim.f, ctx), pushBox(sim.dummy, ctx)];
+      return Math.max(other.x0 - me.x1, me.x0 - other.x1);
+    };
+    sim.hold(1, 0, []);
+    sim.until(() => space() <= 500, 'the dummy');
+    sim.hold(0, 0, [], 2);
+  }
+
+  /** The way of a walk of 60 ticks, away from the dummy. */
+  function walk(sim: Sim): number {
+    const from = sim.f.pos.x;
+    sim.hold(-1, 0, [], 60);
+    return Math.abs(sim.f.pos.x - from);
+  }
+
+  it.each(['slime', 'slime-cat', 'slime-dragon'])('%s eats four times and grows two steps, and then it walks more slowly', (player) => {
+    const sim = new Sim({ player });
+    expect(sizeOf(sim.f)).toEqual([8800, 7800]);
+    const sizes: number[][] = [];
+    for (let i = 0; i < 4; i++) {
+      walkToDummy(sim);
+      sim.input(move('gulp-lunge-l'));
+      sim.settle();
+      sizes.push(sizeOf(sim.f));
+    }
+    expect(sim.started()).toEqual(Array.from({ length: 4 }, () => 'gulp-lunge-l'));
+    expect(sim.all('grab_ended').map((e) => e.detail.end)).toEqual(['throw', 'throw', 'throw', 'throw']);
+    const fed = { fighter: PLAYER, cause: 'feed', moveId: 'gulp-lunge-l' };
+    expect(sim.all('mass_changed').map((e) => e.detail)).toEqual([
+      { ...fed, from: 0, to: 1, stepFrom: 1, stepTo: 1 }, { ...fed, from: 1, to: 2, stepFrom: 1, stepTo: 2 },
+      { ...fed, from: 2, to: 3, stepFrom: 2, stepTo: 2 }, { ...fed, from: 3, to: 4, stepFrom: 2, stepTo: 3 },
+    ]);
+    expect(sizes).toEqual([[8800, 7800], [11440, 10140], [11440, 10140], [14080, 12480]]);
+    expect([walk(sim), walk(new Sim({ player }))]).toEqual([10920, 15600]);
+  });
+
+  it.each(DEVOURS)('%s feeds one point', (id) => {
+    const sim = new Sim();
+    sim.input(move(id));
+    sim.settle();
+    expect(sim.all('mass_changed').map((e) => e.detail)).toMatchObject([{ from: 0, to: 1, cause: 'feed', moveId: id }]);
+  });
+
+  it('a knockdown at 4 points takes one point, and the body has the size of step 2 on that tick', () => {
+    const sim = new Sim({ dummyControl: 'player' });
+    setMass(sim, 4);
+    expect(sizeOf(sim.f)).toEqual([14080, 12480]);
+    // The fox kicks low: forward and HK, the tail sweep.
+    const foxInput = (x: Sign, buttons: readonly Button[]): void =>
+      sim.tick(1, [{ kind: 'input', fighter: DUMMY, x, z: 0, buttons: mask(buttons) }]);
+    foxInput(sim.dummy.facing, []);
+    foxInput(sim.dummy.facing, ['hk']);
+    foxInput(0, []);
+    sim.until(() => sim.all('knocked_down').length > 0, 'the knockdown');
+    expect(sizeOf(sim.f)).toEqual([11440, 10140]);
+    sim.settle();
+    const seen = sim.events.filter((e) => e.name === 'knocked_down' || (e.name === 'mass_changed' && e.detail.cause !== 'command'));
+    expect(seen.map((e) => [e.name, e.time])).toEqual([['knocked_down', seen[0]!.time], ['mass_changed', seen[0]!.time]]);
+    expect(seen[0]!.detail.target).toBe(PLAYER);
+    expect(seen[1]!.detail).toEqual({ fighter: PLAYER, from: 4, to: 3, cause: 'knockdown', stepFrom: 3, stepTo: 2, moveId: null });
   });
 });
 

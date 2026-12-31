@@ -744,7 +744,7 @@ A move can need one full turn of the stick before its button. Its motion is `ful
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0740). The idea is of Bruno: a slime eats to get mass. More mass gives a larger body and more moves, and it costs speed (section 14).
 
-**What works now:** each rule of this section. In the training room, the key `-` takes one point from the player, and the key `=` adds one. No fighter has mass data yet, so no fight shows the rules. A later task adds the data.
+**What works now:** each rule of this section. In the training room, the key `-` takes one point from the player, and the key `=` adds one. The three slimes have mass data (section 18), and no other fighter has it. No move of the content has a gate or a cost yet.
 
 A fighter can have mass data. The mass is a number of points from 0 to a maximum. The data sorts the points into steps.
 
@@ -925,7 +925,7 @@ The list is in `docs/PROJECT.md`, "Done for the first slice".
 - Styles: brawler, taekwondo, sword, shield, gunkata.
 - A protogen science hero with beam attacks and a beam hyper.
 - Body plans with their own movesets: slimes devour opponents, quadrupeds use a feral moveset, tentacle creatures grab opponents.
-- Slimes start at cub size. They eat to get mass. More mass gives a larger body and more moves, and it costs speed.
+- Slimes start at cub size. They eat to get mass. More mass gives a larger body and more moves, and it costs speed. The game has this idea now (task 0745): sections 7 and 18 have the rule and the data. PROPOSED: the start is the size of before, and not the cub size. The moves that a larger body gives come in a later task.
 - A manual mode and an easy mode for combos.
 - Game speeds: normal, turbo and turbo 2. The training room has them now (section 4). The cabinet does not have them yet.
 
@@ -1132,7 +1132,29 @@ A playtest must tune every number in this section.
 
 Style idea: a soft body with no bones. Dollop (`slime`) fights slow and heavy. It pushes out pseudopods that reach far, and it drops its whole weight on the target. The signature is the devour: the target goes inside the body, takes hits there, and flies out again.
 
-The style uses the rules of section 7. It needs no rule of its own. The slime mass rule (section 14) is not in this version.
+The style uses the rules of section 7. It needs no rule of its own. The growth of the slimes uses the rule "The mass" of section 7, with the data of "The growth" below.
+
+### The growth
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0745).
+
+Dollop, Gumdrop and Tarn have the same mass data. The mass goes from 0 to 6 points, and it starts at 0. Sizes are in metres. Speeds are in tenths of a millimetre for each tick.
+
+| Step | Mass | Scale | Speed part | Standing body (width x height) | Push box | Walk | Dash | Back dash |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0 to 1 | 1000 | 1000 | 0.88 x 0.78 | 0.80 | 260 | 650 | 560 |
+| 2 | 2 to 3 | 1300 | 850 | 1.14 x 1.01 | 1.04 | 221 | 552 | 476 |
+| 3 | 4 to 6 | 1600 | 700 | 1.41 x 1.25 | 1.28 | 182 | 455 | 392 |
+
+- **The gain:** each gulp lunge and each swallow whole gives 1 point, when the target flies out. A guarded lunge and a broken hold give nothing.
+- **The hyper:** Sinkhole feast gives no point.
+- **The loss:** each knockdown takes 1 point.
+- Four devours give the top size. The two points above 4 are a reserve: two knockdowns keep the top size.
+- Step 1 has each number of the slime of before. So the numbers of this section are the numbers of step 1.
+- A larger body has a longer reach. The tidal slump reaches 1.7 m at step 1, 2.21 m at step 2 and 2.72 m at step 3.
+- The damage, the frames, the jump and the self motion of a move do not change with the size.
+- No move needs a step yet, and no move costs points.
+- The picture is not ready: the boxes and the shadow grow, but the drawn slime keeps its size. A later task of the shell scales it.
 
 ### Strong points and weak points
 
