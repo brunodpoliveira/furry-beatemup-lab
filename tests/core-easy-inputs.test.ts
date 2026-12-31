@@ -143,7 +143,7 @@ class Sim {
 /** The normal or the command move that one button and the stick start for a free fighter on the ground. */
 function singleOf(style: Style, button: Button, forward = false): Move {
   const moves = ctx.movesByStyle.get(style.id) ?? [];
-  const found = moves.find((m) => (m.group === 'normal' || m.group === 'command') && m.stance === 'ground' && !m.onlyFrom
+  const found = moves.find((m) => (m.group === 'normal' || m.group === 'command') && m.stance === 'ground' && !m.onlyFrom && !m.form?.needs
     && m.input.buttons.length === 1 && m.input.buttons[0] === button && (m.input.motion === 'none' || (forward && m.input.motion === 'forward')));
   if (!found) throw new Error(`no move for ${button}`);
   return found;
@@ -471,9 +471,10 @@ const [MP, MK] = rules.easy.special2;
 const HP = rules.easy.special.find((b) => b !== MP)!;
 const HK = rules.easy.hyper.find((b) => b !== MK)!;
 
-describe.each(byStyle)('the third chord of %s, in a copy with the family of the slot `down` in `special2`', (_id, style) => {
+describe.each(byStyle)('the third chord of %s, in a copy with one more family of `special` in `special2`', (_id, style) => {
   const { special, hyper, auto } = easyOf(style).ground;
-  const { down: entry, ...others } = special;
+  // The family of the slot `down`. A style with two families has none there, so its family of `side` goes.
+  const { [special.down === undefined ? 'side' : 'down']: entry, ...others } = special;
   const context = withParts(style, { ground: { special: others, special2: { neutral: entry } } });
   const start = { fighter: PLAYER, moveId: entry, cancelOf: null, easy: 'special2' };
 

@@ -317,7 +317,7 @@ describe('the view', () => {
     const last = room(ids.at(-1) ?? '');
     expect(await loader.finishAll()).toBeLessThanOrEqual(4);
     draw(view, last);
-    expect(shows(view, PLAYER)).toBe('tentacle kraken');
+    expect(shows(view, PLAYER)).toBe('biped rabbit');
     expect(shows(view, DUMMY)).toBe('biped fox');
     expect(loader.started.length - loader.freed.length).toBeLessThanOrEqual(4);
     expect(errors).toEqual([]);
@@ -333,7 +333,7 @@ describe('the view', () => {
       expect(shows(view, PLAYER), id).not.toBe('plain');
       expect(loader.started.length - loader.freed.length).toBeLessThanOrEqual(4);
     }
-    expect(loader.freed).toHaveLength(12);
+    expect(loader.freed).toHaveLength(13);
     expect(loader.freed).not.toContain(rowOf('biped', 'fox'));
   });
 

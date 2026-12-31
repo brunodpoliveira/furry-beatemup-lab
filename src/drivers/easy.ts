@@ -1,16 +1,17 @@
 // The structural driver of the scenario `easy-keys` (design task T11) and its check.
 // The first fighter of each style with an easy table plays in the input mode `easy`. It presses each chord with each slot, one at a
 // time and with a full meter. It does not press a chord whose map has no entry. Then it presses `lp` again and again next to the
-// dummy, and the auto lists play.
+// dummy, and the auto lists play. A ground list with no follow jump ends on the ground, so the bot also starts the launcher and jumps
+// before it presses `lp` for the air list.
 // When the move of a chord needs mass, the bot first sets the least points for it, because each reset gives the start points.
 // The bot and the check read the tables from the content, so a new entry gets its turn with no change here.
 // Proposal, not confirmed by Bruno: the easy mode, and the 4 hits of the auto combo.
 
-import { AUTO_JUMP, EASY_SLOTS, type Button, type EasyPart, type EasySlot, type FighterDef, type Style } from '../content/schema.ts';
+import { AUTO_JUMP, EASY_SLOTS, type Button, type EasyPart, type EasySlot, type FighterDef, type Move, type Style } from '../content/schema.ts';
 import { BUTTON_ORDER, DUMMY, PLAYER, type GameEvent, type Sign } from '../core/index.ts';
 import type { Driver } from './driver.ts';
 import { checkStuck } from './keys.ts';
-import { pairPlays, type RosterContent } from './roster.ts';
+import { launcherOf, pairPlays, type RosterContent } from './roster.ts';
 import type { SimResult } from './sim.ts';
 import { bothFree, contactOf, TrainingBot, type Script } from './training.ts';
 
@@ -69,7 +70,7 @@ class EasyBot extends TrainingBot {
       const chords = STANCES.flatMap((stance) => CHORDS.flatMap((chord) => EASY_SLOTS
         .filter((slot) => entryOf(easy[stance], chord, slot) !== undefined)
         .flatMap((slot) => latesOf(stance, slot).map((late) => () => this.chordPart(easy[stance], stance, chord, slot, late ?? 0)))));
-      for (const part of this.shuffle([...chords, () => this.autoPart()])) {
+      for (const part of this.shuffle([...chords, () => this.autoPart(), ...(easy.ground.auto.includes(AUTO_JUMP) ? [] : [() => this.airAutoPart()])])) {
         yield* this.reset();
         yield* part();
         yield* this.settle();
@@ -109,6 +110,23 @@ class EasyBot extends TrainingBot {
   /** Presses one button until the combo ends. The rhythm comes from the seed. The bot does not look at the hits. */
   private *autoPart(): Script {
     yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
+    yield* this.mash();
+  }
+
+  /** The launcher, the jump that cancels it, then the repeated presses. */
+  private *airAutoPart(): Script {
+    const launcher = launcherOf(this.moves());
+    if (!launcher) return;
+    yield* this.walkTo(contactOf(this.state, this.ctx).x + this.int(200, 700));
+    yield* this.input(launcher);
+    yield* this.untilHit(launcher);
+    yield* this.untilCancel();
+    yield* this.press(['jump']);
+    yield* this.untilAir();
+    yield* this.mash();
+  }
+
+  private *mash(): Script {
     const end = this.state.tick + AUTO_CAP;
     let hits = 0;
     while (this.state.tick < end && this.dummy.combo.hits >= hits) {
@@ -131,7 +149,7 @@ export interface AutoPlay {
   readonly styleId: string;
   /** The entries of each list that started, in the order of the list. */
   readonly started: Readonly<Record<Stance, readonly string[]>>;
-  /** The hits of the longest combo that has only moves of the two lists. */
+  /** The hits of the longest combo that has only moves of the two lists, and follow moves with the same button. */
   readonly hits: number;
 }
 
@@ -149,6 +167,12 @@ function entryStarted(events: readonly GameEvent[], auto: readonly string[], i: 
   });
 }
 
+/** The moves that repeated presses can start: the two lists, and the follow moves of the forms that a list gives. */
+function autoMoves({ style, easy }: EasyStyle, moves: readonly Move[]): ReadonlySet<string> {
+  const follow = moves.filter((m) => m.form?.needs !== undefined && style.moves.includes(m.id) && m.input.buttons.join() === AUTO_BUTTON);
+  return new Set([...easy.ground.auto, ...easy.air.auto, ...follow.map((m) => m.id)]);
+}
+
 /** The longest combo on the dummy with only these moves. A reset by command drops the open combo with no event. */
 function longestCombo(events: readonly GameEvent[], ids: ReadonlySet<unknown>): number {
   let longest = 0;
@@ -164,7 +188,8 @@ function longestCombo(events: readonly GameEvent[], ids: ReadonlySet<unknown>): 
   return longest;
 }
 
-function autoPlay({ style, easy }: EasyStyle, events: readonly GameEvent[]): AutoPlay {
+function autoPlay(s: EasyStyle, events: readonly GameEvent[], moves: readonly Move[]): AutoPlay {
+  const { style, easy } = s;
   const started = (stance: Stance): string[] => {
     const { auto } = easy[stance];
     return auto.filter((_, i) => entryStarted(events, auto, i, stance));
@@ -172,7 +197,7 @@ function autoPlay({ style, easy }: EasyStyle, events: readonly GameEvent[]): Aut
   return {
     styleId: style.id,
     started: { ground: started('ground'), air: started('air') },
-    hits: longestCombo(events, new Set([...easy.ground.auto, ...easy.air.auto])),
+    hits: longestCombo(events, autoMoves(s, moves)),
   };
 }
 
@@ -182,7 +207,7 @@ function eventsOf(result: SimResult, fighter: FighterDef | undefined): GameEvent
 
 /** For each style with an easy table: the entries of its auto lists that started, and its longest auto combo. */
 export function autoPlays(result: SimResult, content: RosterContent): AutoPlay[] {
-  return easyStyles(content).map((s) => autoPlay(s, eventsOf(result, s.fighter)));
+  return easyStyles(content).map((s) => autoPlay(s, eventsOf(result, s.fighter), content.moves));
 }
 
 interface ChordPress {
@@ -234,7 +259,7 @@ export function checkEasy(result: SimResult, content: RosterContent): string[] {
       failures.push(`${s.style.id}: no fighter played it`);
       continue;
     }
-    const play = autoPlay(s, events);
+    const play = autoPlay(s, events, content.moves);
     for (const stance of STANCES) {
       const part = s.easy[stance];
       for (const chord of CHORDS) {

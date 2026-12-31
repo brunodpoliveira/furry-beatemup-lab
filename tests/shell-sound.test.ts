@@ -343,7 +343,7 @@ describe('the sounds of the hypers', () => {
 
   it('gives the larger sound to each freeze of 45 ticks, and the sound of before to each one of 30 ticks', () => {
     const heads = ctx.content.moves.filter((m) => m.freezeTicks > 0);
-    expect(heads).toHaveLength(27);
+    expect(heads).toHaveLength(30);
     for (const { id, freezeTicks } of heads) {
       expect(names(event('freeze_started', { fighter: PLAYER, moveId: id, ticks: freezeTicks })), id).toEqual([freezeTicks === 45 ? 'freeze-big' : 'freeze']);
     }
@@ -353,7 +353,7 @@ describe('the sounds of the hypers', () => {
   const HOLDS: readonly (readonly [string, SoundName])[] = [
     ['wildfire-chase', 'flurry'], ['bramble-frenzy', 'hit-heavy'], ['undergrowth-maul', 'flurry'], ['sinkhole-feast', 'drain'],
     ['mooring-knot', 'hit-heavy'], ['heartwood-crush', 'hit-heavy'], ['cordwood-stack', 'quake-hit'], ['longest-night', 'flurry'],
-    ['moonless-hour', 'flurry'], ['lean-season', 'drain'], ['midwinter-marrow', 'drain'],
+    ['moonless-hour', 'flurry'], ['lean-season', 'drain'], ['midwinter-marrow', 'drain'], ['brass-hail', 'hit-heavy'],
   ];
 
   it('knows each hyper with hits in a hold', () => {

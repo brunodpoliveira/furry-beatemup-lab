@@ -65,11 +65,15 @@ const rowsOf = (styleId: string, inputMode: InputMode, info = ARROWS, facing: 1 
   listRows({ styleId, inputMode, facing }, info, on);
 const asText = (rows: readonly ListRow[]): string[] => rows.map((r) => [r.name, r.input, r.bars, r.kind].join('|'));
 
-/** A copy of the content. In each style, the family of the slot `down` goes to `special2.neutral`, and the one of `side` goes to `special2.side`. */
+/**
+ * A copy of the content. In each style, the family of the slot `down` goes to `special2.neutral`, and the one of `side` goes to
+ * `special2.side`. A style with two families has none in `down`, so its family of `neutral` goes.
+ */
 const third: ArcadeContext = { ...ctx, core: makeContext({ ...core.content, styles: core.content.styles.map((style) => {
   if (!style.easy) return style;
-  const { down, side, ...special } = style.easy.ground.special;
-  return { ...style, easy: { ...style.easy, ground: { ...style.easy.ground, special, special2: { neutral: down, side } } } };
+  const { down, side, ...rest } = style.easy.ground.special;
+  const { neutral, ...special } = rest;
+  return { ...style, easy: { ...style.easy, ground: { ...style.easy.ground, special: down ? rest : special, special2: { neutral: down ?? neutral, side } } } };
 }) }) };
 
 const setup = play([START, START, START]);
@@ -106,6 +110,15 @@ describe('the rows', () => {
     for (const mode of INPUT_MODES) {
       expect(rowsOf('feral', mode).filter((r) => r.input.startsWith('RUN')).map((r) => `${r.name} ${r.input}`))
         .toEqual(['PASSING BITE RUN S', 'BELLY SLIDE RUN X', 'FULL-TILT POUNCE RUN C']);
+    }
+  });
+
+  it('have a follow move with the name of its form before its button, in the two modes', () => {
+    for (const mode of INPUT_MODES) {
+      expect(rowsOf('gunslinger', mode).filter((r) => /^(BOW|FOLD|SPAN) /.test(r.input)).map((r) => `${r.name} - ${r.input}`)).toEqual([
+        'SKIM SHOT - BOW A', 'UPBEAT - BOW Z', 'RAFTER SHOT - BOW D', 'UNFOLD - FOLD A', 'WIND-DOWN - FOLD Z', 'CLOSED HOLD - FOLD X',
+        'SWING DOORS - FOLD D', 'SIGHT LINE - SPAN A', 'SASHAY - SPAN Z', 'CLOSING TIME - SPAN D',
+      ]);
     }
   });
 
@@ -213,18 +226,18 @@ describe('the place of the texts', () => {
     }
   });
 
-  it('has a place for two more hypers: the longest list then has 14 rows', () => {
+  it('has a place for two more hypers: the longest list then has 14 rows, and 19 rows in a style with forms', () => {
     // A style that has its three hypers gets no more.
     const single = core.content.styles.map((s) => s.moves.filter((id) => core.moveById.get(id)?.group === 'hyper')).filter((ids) => ids.length === 1).flat();
     const more = core.content.moves.filter((m) => single.includes(m.id))
       .flatMap((m) => ['SECOND', 'THIRD'].map((name) => ({ ...m, id: `${m.id}-${name.toLowerCase()}`, name: `${name} LONG HYPER`.slice(0, 16) })));
     const styles = core.content.styles.map((s) => ({ ...s, moves: [...s.moves, ...more.filter((m) => s.moves.some((id) => m.id.startsWith(`${id}-`))).map((m) => m.id)] }));
     const on: ArcadeContext = { ...ctx, core: makeContext({ ...core.content, moves: [...core.content.moves, ...more], styles }) };
-    const lengths = rosterOf(on).map((fighterId) => {
+    const lengthsOf = (forms: boolean): number[] => rosterOf(on).filter((id) => (core.styleById.get(core.fighterById.get(id)?.styleId ?? '')?.forms !== undefined) === forms).map((fighterId) => {
       for (const state of [setup, inGame]) expect(problems(screenModel(shown(state, fighterId, 'manual'), on)), fighterId).toEqual([]);
       return rowsOf(core.fighterById.get(fighterId)?.styleId ?? '', 'manual', ARROWS, 1, on).length;
     });
-    expect(Math.max(...lengths)).toBe(14);
+    expect([Math.max(...lengthsOf(false)), Math.max(...lengthsOf(true))]).toEqual([14, 19]);
   });
 });
 

@@ -153,9 +153,9 @@ describe('the kinds of a content', () => {
   };
   const box = fox.boxes;
 
-  it('are nine players and five dummies in the roster, and the fox stands for the training dummy', () => {
+  it('are ten players and five dummies in the roster, and the fox stands for the training dummy', () => {
     const { players, dummies } = kindsOf(ctx.content.fighters);
-    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', FLYER, BORROWER, LARGE, AIR_DASHER, LARGE_GRAPPLER]);
+    expect(players.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', FLYER, BORROWER, LARGE, AIR_DASHER, LARGE_GRAPPLER, 'hare']);
     expect(dummies.map((f) => f.id)).toEqual(['fox', 'quad', 'slime', 'tentacle', LARGE]);
   });
 
@@ -192,7 +192,7 @@ describe('the keys 5 and 6', () => {
       seen.push(state.fighters[place]!.fighterId);
     } while (seen.at(-1) !== start && seen.length < 100);
     expect([...seen].sort()).toEqual(ctx.content.fighters.map((f) => f.id).sort());
-    expect(seen).toHaveLength(17);
+    expect(seen).toHaveLength(18);
   });
 });
 

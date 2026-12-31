@@ -339,5 +339,25 @@
       "air": { "w": 6000, "h": 10000 },
       "push": { "w": 5500 }
     }
+  },
+  {
+    "id": "hare",
+    "name": "Mesquite",
+    "species": "rabbit",
+    "bodyType": "normal",
+    "bodyPlan": "biped",
+    "styleId": "gunslinger",
+    "health": 950,
+    "boxes": {
+      "stand": { "w": 5000, "h": 17000 },
+      "crouch": { "w": 5000, "h": 10500 },
+      "air": { "w": 5000, "h": 12000 },
+      "push": { "w": 4500 }
+    },
+    "movement": {
+      "walkSpeedX": 420,
+      "dashSpeed": 950, "dashTicks": 16, "backdashSpeed": 850, "backdashTicks": 13,
+      "jumpSpeedX": 420
+    }
   }
 ]
