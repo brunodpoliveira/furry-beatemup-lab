@@ -195,6 +195,7 @@ A move is one record in `content/moves.json`. The core never has code for one na
 | startup, active, recovery | Frame data in ticks |
 | hit boxes | Boxes relative to the fighter, for each active window: x toward the facing, y up, and a half width in depth |
 | reach down (optional) | How far the hit also goes under its box, so a high move touches a low body (section 16) |
+| shot (optional) | PROPOSED: the hit window is a shot, and this is its direction (see "The shot with no object" below) |
 | damage, hit stun, block stun | Integers |
 | hit stop | Ticks that both fighters freeze on a hit |
 | push, launch, knockdown | What the hit does to the target |
@@ -354,6 +355,26 @@ A projectile can have `speedY`, a speed up or down for each tick.
 - A shot that goes up ends at a wall or at the end of its life. The room has no ceiling.
 - A hit, the guard, the armor and the freeze work as for each projectile.
 - A shot from the air starts at the height of its fighter.
+
+### The shot with no object
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each rule of this section (task 0760). The idea is from Bruno (2026-12-28): "the pistols don't use projectiles, but a large muzzle flash indicates the range instead".
+
+**What works now:** the rule, the event and the content check. No move of the content has a mark yet, and the page draws no flash yet.
+
+A hit window of a strike or a rush can have a shot mark. The mark is `shot`, and its value is the direction of the weapon: `forward`, `back`, `up` or `down`.
+
+- The weapon makes no object. The hit touches the whole box on the same tick, so the far end hits as early as the near end.
+- The mark changes no result. Damage, stun, guard, chip damage, armor and reach work as for each other strike.
+- The core emits `shot_fired` on the first frame of the window. It does this on a hit, on a guard and on a miss.
+- The event has the box in the room. The shell must draw the flash on that box, so the flash shows the true range.
+- The box of the event does not show the reach down of the hit.
+- A small body has a shorter box, and a large body has a longer one. So the flash changes with the body.
+- A move can have more than one shot. Two shots on the same frames can go to the front and to the back.
+- A hit that ends the move before a later window takes that shot away.
+- The damage does not fall with the range. One shot has one damage value.
+
+A target can guard the shot. It can also change its plane when the box has a `reach` of 0. It can jump over a low shot.
 
 ### The timed buff
 

@@ -66,6 +66,7 @@ The real-input driver (M4) plays through `input.ts`, as a player does. The drive
 | `air_dash_ended` | fighter, reason (`time`, `move`, `jump`, `hit`, `land`). `hit` is also for a grab. | core: movement, moves, hits |
 | `move_started` | fighter, moveId, cancelOf (a move id or null), easy (only for a start by an easy input: `special` or `hyper` for a chord, `auto` for a step of the auto list). A manual start has no key `easy`. An easy start emits no `motion_read`. `linkOf` (only for a part of a series): the id of the move that ended on this tick. Then `cancelOf` is null, and no `motion_read` and no `freeze_started` comes. | core: moves |
 | `move_active` | fighter, moveId, frame (the first active frame) | core: moves |
+| `shot_fired` | fighter, moveId, hit (the index of the hit window in `hits`), direction (`forward`, `back`, `up` or `down`), box (`x0`, `x1`, `y0`, `y1`, `z0`, `z1` in the room). It comes on the first frame of a hit window with a shot mark: on a hit, on a guard and on a miss. See "The shot with no object" below. | core: moves |
 | `move_recovery` | fighter, moveId, frame (the first recovery frame). A landing in the air recovery of a move starts the landing recovery. Then this event comes a second time for that move. | core: moves |
 | `move_ended` | fighter, moveId, frames (ticks that it played), reason (done, cancel, hit, land, replace, `link`: the move ended by itself, and `move_started` of the next part follows on the same tick) | core: moves |
 | `freeze_started` | fighter, moveId, ticks | core: moves |
@@ -367,6 +368,22 @@ Proposal, not confirmed by Bruno (tasks 0740 to 0744). `docs/GDD.md`, section 7,
 - The two training drivers read the scale and the speed part of the step from the core. So their plans follow a body that grows.
 - The training key `-` (`Minus`) takes one point from the player, and the key `=` (`Equal`) adds one. For a fighter with no mass data, the core rejects the command.
 - The state version is 17 since this change.
+
+### The shot with no object
+
+Proposal, not confirmed by Bruno (task 0760). `docs/GDD.md`, section 7, has the rule ("The shot with no object"). No rule adds state, so the state version stays 17.
+
+- `shot` of a hit window marks it as a shot. The value is the direction of the weapon: `forward`, `back`, `up` or `down`.
+- The mark changes no result. `hitsTick` handles a marked window as each other window, and `state.projectiles` stays empty.
+- `moveTick` emits `shot_fired` on `fromFrame` of the window. So the event comes before the `hit` or the `guarded` of that tick.
+- Each marked window gives one event. Two windows with the same first frame give two events, in the order of `hits`.
+- A hit stop and a freeze stop the frame, so they give no second event.
+- A window that the move does not reach gives no event. A landing that ends the active frames also ends its windows.
+- `box` is the result of `placeBox`: the box of the data after the facing and the scale of the body. It does not have `reachDown`.
+- `box` uses the place of the fighter in `moveTick`. The push of two bodies comes after it, so that push does not move the box.
+- The content check takes a mark for a strike or a rush only. The schema has no mark on the hit of a projectile or of a beam.
+- With `forward` and `back`, the box must be longer than high. A `forward` box has a near edge of 0 or more. A `back` box is fully behind the fighter.
+- With `up` and `down`, the box must be higher than long.
 
 ## 4. Budgets
 

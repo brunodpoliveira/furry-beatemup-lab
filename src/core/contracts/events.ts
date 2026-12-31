@@ -17,6 +17,7 @@ export const EVENT_NAMES = [
   // M2: moves
   'move_started',
   'move_active',
+  'shot_fired',
   'move_recovery',
   'move_ended',
   'freeze_started',

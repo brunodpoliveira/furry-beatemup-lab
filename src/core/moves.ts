@@ -8,6 +8,7 @@ import { ATTACK_BUTTONS, type FighterState, type GameState, type StepContext } f
 import { isRunning, movementOf } from './context.ts';
 import { autoStep, easyWays, waitingButtons, type InputWay } from './easy.ts';
 import { emit } from './emit.ts';
+import { bodyScale, placeBox } from './geometry.ts';
 import { freshPresses, motionDone, usePresses } from './input.ts';
 import { changeMass, massStep } from './mass.ts';
 import {
@@ -362,7 +363,7 @@ function endMove(state: GameState, f: FighterState, reason: 'done' | 'cancel' | 
 
 /**
  * Plays one frame of the move of a fighter: self motion, the warp, the events of the first active and the first recovery frame,
- * the objects, and the end of the move or its link. hits.ts reads the hit windows.
+ * the shots, the objects, and the end of the move or its link. hits.ts reads the hit windows.
  */
 export function moveTick(state: GameState, f: FighterState, ctx: StepContext, events: GameEvent[]): void {
   const m = currentMove(f, ctx);
@@ -380,6 +381,7 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
       emit(state, events, 'move_active', { fighter: f.id, moveId: m.id, frame });
       startBuff(state, f, m, 'active', null, ctx, events);
     }
+    tellShots(state, f, m, frame, ctx, events);
     if (firesOn(m, frame) && hasObjectLeft(state, f, m)) spawnObject(state, f, m, ctx, events);
   }
   const recovery = recoveryOf(f, m);
@@ -396,6 +398,18 @@ export function moveTick(state: GameState, f: FighterState, ctx: StepContext, ev
     // An air move ends with "done" only by its air recovery. A new air chain can start then.
     if (m.stance === 'air' && reason === 'done') f.chainUsed = [];
     setStatus(state, f, f.grounded ? 'neutral' : 'air', 0, events);
+  }
+}
+
+/**
+ * Emits `shot_fired` for each hit window with a shot mark that starts on this frame, with its box in the room. A frame plays one time,
+ * so a window gives one event. The event changes no state, and hits.ts finds the targets as for each other window.
+ */
+function tellShots(state: GameState, f: FighterState, m: Move, frame: number, ctx: StepContext, events: GameEvent[]): void {
+  for (const [index, { fromFrame, shot, box }] of m.hits.entries()) {
+    if (!shot || fromFrame !== frame) continue;
+    const placed = placeBox(box, f.pos, f.facing, bodyScale(f, ctx), ctx);
+    emit(state, events, 'shot_fired', { fighter: f.id, moveId: m.id, hit: index, direction: shot, box: placed });
   }
 }
 
