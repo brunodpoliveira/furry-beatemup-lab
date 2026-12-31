@@ -1,5 +1,5 @@
 // The drivers at a step of mass (GDD, section 7: "The mass"). Proposal, not confirmed by Bruno: each rule and each number.
-// The content has no fighter with mass data yet, so the tests give the data to a fighter of the content.
+// The tests give their own mass data to a fighter of the content, so a change of the content data does not change them.
 import { describe, expect, it } from 'vitest';
 import type { FighterDef, FighterMass, Move } from '../src/content/schema.ts';
 import { createGame, DUMMY, makeContext, PLAYER, step, type GameEvent, type StepContext } from '../src/core/index.ts';

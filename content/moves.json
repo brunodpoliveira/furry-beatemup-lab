@@ -1209,7 +1209,7 @@
       { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 12, "toFrame": 27 }
     ],
     "projectile": null, "beam": null,
-    "grab": { "damage": 0, "holdTicks": 32, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 3, "firstTick": 8, "gapTicks": 9, "damage": 20 }, "hide": true, "throw": { "vx": 450, "vy": 700 } }
+    "grab": { "damage": 0, "holdTicks": 32, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 3, "firstTick": 8, "gapTicks": 9, "damage": 20 }, "hide": true, "feed": 1, "throw": { "vx": 450, "vy": 700 } }
   },
   {
     "id": "gulp-lunge-m", "name": "Gulp lunge", "type": "rush", "group": "special", "strength": "special", "stance": "ground",
@@ -1226,7 +1226,7 @@
       { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 14, "toFrame": 31 }
     ],
     "projectile": null, "beam": null,
-    "grab": { "damage": 0, "holdTicks": 41, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 4, "firstTick": 8, "gapTicks": 9, "damage": 20 }, "hide": true, "throw": { "vx": 450, "vy": 700 } }
+    "grab": { "damage": 0, "holdTicks": 41, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 4, "firstTick": 8, "gapTicks": 9, "damage": 20 }, "hide": true, "feed": 1, "throw": { "vx": 450, "vy": 700 } }
   },
   {
     "id": "gulp-lunge-h", "name": "Gulp lunge", "type": "rush", "group": "special", "strength": "special", "stance": "ground",
@@ -1243,7 +1243,7 @@
       { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 16, "toFrame": 35 }
     ],
     "projectile": null, "beam": null,
-    "grab": { "damage": 0, "holdTicks": 50, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 5, "firstTick": 8, "gapTicks": 9, "damage": 20 }, "hide": true, "throw": { "vx": 450, "vy": 700 } }
+    "grab": { "damage": 0, "holdTicks": 50, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 5, "firstTick": 8, "gapTicks": 9, "damage": 20 }, "hide": true, "feed": 1, "throw": { "vx": 450, "vy": 700 } }
   },
   {
     "id": "slab-drop-l", "name": "Slab drop", "type": "rush", "group": "special", "strength": "special", "stance": "ground",
@@ -1389,7 +1389,7 @@
     "startup": 6, "active": 1, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
     "hits": [], "selfMotion": [], "safe": [], "cancels": [],
     "projectile": null, "beam": null,
-    "grab": { "rangeTmm": 10000, "damage": 40, "holdTicks": 34, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 3, "firstTick": 10, "gapTicks": 9, "damage": 20 }, "hide": true, "throw": { "vx": 667, "vy": 810 } }
+    "grab": { "rangeTmm": 10000, "damage": 40, "holdTicks": 34, "attackerWaits": true, "pull": { "ticks": 4, "x": 0, "y": 0 }, "holdHits": { "count": 3, "firstTick": 10, "gapTicks": 9, "damage": 20 }, "hide": true, "feed": 1, "throw": { "vx": 667, "vy": 810 } }
   },
   {
     "id": "high-tide", "name": "High tide", "type": "beam", "group": "hyper", "strength": "hyper", "stance": "ground",

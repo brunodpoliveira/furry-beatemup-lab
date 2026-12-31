@@ -99,12 +99,15 @@ describe('the roster', () => {
   });
 
   it.each(NEW_FIGHTERS)('has %s (%s, %s, %s, %s) with the style %s, and the body of %s', (id, name, species, bodyPlan, bodyType, styleId, base) => {
-    const { health, boxes, movement, ...own } = fighter(id);
+    const { health, boxes, movement, mass, ...own } = fighter(id);
     expect(own).toEqual({ id, name, species, bodyPlan, bodyType, styleId });
     // The base is the first fighter of the body plan.
     expect(content.fighters.find((f) => f.bodyPlan === bodyPlan)?.id).toBe(base);
     const first = fighter(base);
     expect(boxes).toEqual(first.boxes);
+    // The mass data belongs to the body too. Only the slimes have it.
+    expect(mass).toEqual(first.mass);
+    expect(mass !== undefined).toBe(bodyPlan === 'slime');
     // The others also have the health and the movement of the base.
     if (OWN_VALUES.has(id)) expect(styleId).not.toBe(first.styleId);
     else expect({ health, movement }).toEqual({ health: first.health, movement: first.movement });

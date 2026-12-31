@@ -68,6 +68,16 @@
       "walkSpeedX": 260,
       "dashSpeed": 650, "dashTicks": 20, "backdashSpeed": 560, "backdashTicks": 16,
       "jumpSpeedY": 1000, "jumpSpeedX": 280
+    },
+    "mass": {
+      "start": 0,
+      "max": 6,
+      "steps": [
+        { "from": 0, "scalePermille": 1000, "speedPermille": 1000 },
+        { "from": 2, "scalePermille": 1300, "speedPermille": 850 },
+        { "from": 4, "scalePermille": 1600, "speedPermille": 700 }
+      ],
+      "loss": { "knockdown": 1 }
     }
   },
   {
@@ -273,6 +283,16 @@
       "walkSpeedX": 260,
       "dashSpeed": 650, "dashTicks": 20, "backdashSpeed": 560, "backdashTicks": 16,
       "jumpSpeedY": 1000, "jumpSpeedX": 280
+    },
+    "mass": {
+      "start": 0,
+      "max": 6,
+      "steps": [
+        { "from": 0, "scalePermille": 1000, "speedPermille": 1000 },
+        { "from": 2, "scalePermille": 1300, "speedPermille": 850 },
+        { "from": 4, "scalePermille": 1600, "speedPermille": 700 }
+      ],
+      "loss": { "knockdown": 1 }
     }
   },
   {
@@ -293,6 +313,16 @@
       "walkSpeedX": 260,
       "dashSpeed": 650, "dashTicks": 20, "backdashSpeed": 560, "backdashTicks": 16,
       "jumpSpeedY": 1000, "jumpSpeedX": 280
+    },
+    "mass": {
+      "start": 0,
+      "max": 6,
+      "steps": [
+        { "from": 0, "scalePermille": 1000, "speedPermille": 1000 },
+        { "from": 2, "scalePermille": 1300, "speedPermille": 850 },
+        { "from": 4, "scalePermille": 1600, "speedPermille": 700 }
+      ],
+      "loss": { "knockdown": 1 }
     }
   },
   {
