@@ -374,17 +374,20 @@ const PUDDLE_RING: Clip = {
   ],
 };
 
-// Proposal, not confirmed by Bruno: the first poses of the two moves that need mass.
+// Proposal, not confirmed by Bruno: the poses of the two moves that need mass.
 
-/** The body draws its back in, and the front swells. Then a short spout throws the lump out, and the body jerks back. */
+/**
+ * The body draws its back in, and the front swells. Then a short spout throws the lump out, and the body jerks back.
+ * The figure grows with the mass, but the start of the shot does not. So the spout is low and short: its end is in the box of the shot at each step.
+ */
 const CURD_SPIT: Clip = {
   startup: [
     stance(0),
     { at: 0.4, root: R(-0.06), pose: S({ body: lean(-0.2, -0.5), grow: 1.12, base: 1.05 }) },
-    { at: 0.8, root: R(-0.1), pose: S({ body: lean(-0.15, -0.35), grow: 0.86, base: 1.1, pod: pod([0.05, 0.36, 0], [0.26, 0.42, 0], [0.24, 0.24, 0.26]) }) },
+    { at: 0.8, root: R(-0.1), pose: S({ body: lean(-0.15, -0.35), grow: 0.86, base: 1.1, pod: pod([0.05, 0.32, 0], [0.24, 0.34, 0], [0.24, 0.24, 0.26]) }) },
   ],
   active: [
-    { at: 0, e: 'out', root: R(0.05), pose: S({ body: hard(0.1, 0.3), grow: 1.06, base: 1.04, pod: pod([0.08, 0.36, 0], [0.56, 0.45, 0], [0.24, 0.15, 0.19]) }) },
+    { at: 0, e: 'out', root: R(0.05), pose: S({ body: hard(0.1, 0.3), grow: 1.06, base: 1.04, pod: pod([0.08, 0.32, 0], [0.46, 0.35, 0], [0.24, 0.15, 0.19]) }) },
   ],
   recovery: [
     { at: 0.25, root: R(-0.06), pose: S({ body: lean(-0.2, -0.45), grow: 0.84, base: 1.08, pod: pod([0.05, 0.34, 0], [0.32, 0.36, 0], [0.2, 0.16, 0.16]) }) },
@@ -395,9 +398,9 @@ const CURD_SPIT: Clip = {
 
 /** The whole body turns to the front about its middle, toward the way that it faces on the stage. */
 const roll = (degrees: number): Turns => [['y', 90 - SLIME_YAW], ['x', degrees], ['y', SLIME_YAW - 90]];
-/** The body as a ball. Its way from the base to the top turns with it. */
+/** The body as a round wheel that fills its hit box. Its way from the base to the top turns with it. */
 const ball = (degrees: number): FreeKey<SlimePose> => ({
-  e: 'lin', root: R(0.2), pose: S({ turn: roll(degrees), body: { ...SLIME_STANCE.body, lag: 0 }, grow: 1.02, fat: 1.06, base: 0.68, top: 1.1 }),
+  e: 'lin', root: R(0.27), pose: S({ turn: roll(degrees), body: { ...SLIME_STANCE.body, lag: 0 }, grow: 1.06, fat: 1.5, base: 0.42, top: 0.98 }),
 });
 /** The body falls together, and it rolls over the target as a ball: one turn for each hit window. */
 const ROLLING_BOIL: Clip = {
@@ -406,10 +409,10 @@ const ROLLING_BOIL: Clip = {
     { at: 0.45, root: R(-0.14), pose: S({ body: lean(-0.25, -0.5), grow: 0.66, base: 1.14 }) },
     { at: 0.8, root: R(0.02), pose: S({ body: lean(0.2, 0.5), grow: 1.1, base: 0.94 }) },
   ],
-  // The turn at the end is one tick before the full turn, so the next window goes on with no stop.
-  active: [{ at: 0, ...ball(0) }, { at: 0.5, ...ball(157.5) }, { at: 1, ...ball(315) }],
+  // The wheel is in its turn on the first tick. It is upright on the last tick of a window, and the next window goes on with no stop.
+  active: [{ at: 0, ...ball(45) }, { at: 0.5, ...ball(202.5) }, { at: 1, ...ball(360) }],
   recovery: [
-    { at: 0.3,e: 'out', root: R(0.06), pose: S({ body: lean(0.2, 0.6), grow: 0.62, fat: 1.2, base: 1.3 }) },
+    { at: 0.3, e: 'out', root: R(0.06), pose: S({ body: lean(0.2, 0.6), grow: 0.62, fat: 1.2, base: 1.3 }) },
     { at: 0.7, root: R(), pose: S({ body: lean(-0.05, -0.12), grow: 1.08 }) },
     stance(1),
   ],

@@ -14,7 +14,7 @@ import { loadFighterModel } from './model.ts';
 import { loadQuadModel } from './quad-model.ts';
 import type { Body } from './skeleton.ts';
 import type { Skin } from './skins.ts';
-import { loadSlimeModel } from './slime-model.ts';
+import { loadSlimeModel, type SlimeModel } from './slime-model.ts';
 import { loadTentacleModel } from './tentacle-model.ts';
 import type { ToonLook } from './toon.ts';
 
@@ -34,8 +34,11 @@ export interface FigureLook {
 export interface Figure {
   /** The feet of the standing pose are at the origin, and the model faces +x. */
   readonly object: THREE.Object3D;
-  /** Shows the pose of a core state. `state` has the other fighters, for a body that holds one of them. */
-  show(f: FighterState, ctx: StepContext, state: GameState): void;
+  /**
+   * Shows the pose of a core state. `state` has the other fighters, for a body that holds one of them. The places in it are in the space of
+   * the figure. The scene shows the figure `scale` times as large, so a size in metres of the room needs a division by it.
+   */
+  show(f: FighterState, ctx: StepContext, state: GameState, scale: number): void;
   /** True: the body itself is the beam of its moves, so the view draws no beam. */
   readonly drawsBeam?: boolean;
   /** One flat color over the body, or null for the normal look. */
@@ -63,6 +66,12 @@ export interface SkinRig {
   readonly name: string;
   load(): Promise<LoadedModel>;
 }
+
+/** The figure of a slime model. */
+export const slimeFigure = (model: SlimeModel): Figure => ({
+  object: model.object, setTint: model.setTint, drawsBeam: true,
+  show: (f, ctx, state, scale) => model.pose(slimePoseOf(f, ctx, hiddenTarget(f, state, ctx, scale)), f.grounded ? null : f.pos.y * M),
+});
 
 export const PLAN_RIGS: Readonly<Record<BodyPlan, PlanRig>> = {
   biped: {
@@ -98,11 +107,7 @@ export const PLAN_RIGS: Readonly<Record<BodyPlan, PlanRig>> = {
       return {
         dispose: source.dispose,
         make(look) {
-          const model = source.create(look);
-          return {
-            object: model.object, setTint: model.setTint, drawsBeam: true,
-            show: (f, ctx, state) => model.pose(slimePoseOf(f, ctx, hiddenTarget(f, state, ctx)), f.grounded ? null : f.pos.y * M),
-          };
+          return slimeFigure(source.create(look));
         },
       };
     },

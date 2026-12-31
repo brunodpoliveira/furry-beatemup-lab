@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, PLAYER, step, type FighterState, type GameState, type WorldBox } from '../src/core/index.ts';
 import { standBox } from '../src/shell/effects.ts';
 import { createFeel, GROWTH, type Feel } from '../src/shell/feel.ts';
-import type { LoadedModel } from '../src/shell/rig/registry.ts';
+import { hiddenTarget } from '../src/shell/anim/hidden-target.ts';
+import { slimeFigure, type LoadedModel } from '../src/shell/rig/registry.ts';
+import type { Skin } from '../src/shell/rig/skins.ts';
+import type { SlimeModel } from '../src/shell/rig/slime-model.ts';
+import type { SlimeSample } from '../src/shell/rig/slime-sampler.ts';
 import { createView, figureScale, type View } from '../src/shell/view.ts';
 import { loadContext } from './helpers/context.ts';
 
@@ -107,6 +111,58 @@ describe('a figure in the view', () => {
     expect(sizes[0]).toBeCloseTo(1, 3);
     expect(Math.max(...sizes)).toBeCloseTo(1.3 * 1.08, 3);
     expect(sizes.at(-1)).toBeCloseTo(1.3, 3);
+  });
+
+  it.each(['gulp-lunge-l', 'swallow-whole'])('shows a target that %s hides in its real size at each step, and the body stays round it', async (moveId) => {
+    const move = ctx.moveById.get(moveId);
+    if (!move) throw new Error('no move');
+    // The view makes the figure one time, at 0 points. The figure is the real one, and this model keeps the last pose.
+    let pose: SlimeSample | null = null;
+    const model: SlimeModel = { object: new THREE.Group(), pose: (s) => { pose = s; }, setTint: () => undefined };
+    const other = { object: new THREE.Group(), show: () => undefined, setTint: () => undefined };
+    const load = (skin: Skin): Promise<LoadedModel> =>
+      Promise.resolve({ make: () => (skin.bodyPlan === 'slime' ? slimeFigure(model) : { ...other }), dispose: () => undefined });
+    const view = createView({} as HTMLCanvasElement, ctx, { boxes: false, load, renderer: { render: () => undefined, setSize: () => undefined } });
+    const draw = (state: GameState): SlimeSample => {
+      view.draw(state, createFeel(ctx, state));
+      if (!pose) throw new Error('no pose');
+      return pose;
+    };
+    await vi.waitFor(() => draw(room(0)));
+    const scales: number[] = [];
+    for (const mass of [0, 2, 4]) {
+      let state = room(mass);
+      const [me, dummy] = state.fighters;
+      if (!me || !dummy) throw new Error('no fighters');
+      dummy.pos.x = me.pos.x + 9000;
+      Object.assign(me, {
+        status: 'move', move: { moveId, frame: move.startup, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
+      });
+      const box = standBox(dummy, ctx);
+      const radius = Math.cbrt((3 * (box.x1 - box.x0) * (box.y1 - box.y0) * (box.z1 - box.z0)) / (4 * Math.PI)) * M;
+      let pulls = 0;
+      let holds = 0;
+      for (let i = 0; i < 80; i++) {
+        state = step(state, [], ctx).state;
+        const inside = hiddenTarget(playerOf(state), state, ctx);
+        if (!inside) continue;
+        const shown = draw(state);
+        const scale = view.fighterGroup(PLAYER)?.children[0]?.scale.y ?? 0;
+        if (inside.pulled < 1) {
+          // The front of the body closes round the target: its round end has the radius of the target.
+          pulls += 1;
+          expect((shown.pod?.across.at(-1) ?? 0) * scale, `${mass} points, tick ${i}`).toBeCloseTo(radius, 6);
+        } else {
+          // The ball fits between the sides of the body at its widest place. 0.27 m is half of the width of the body over its base.
+          holds += 1;
+          expect(Math.max(...shown.wide.slice(1)) * 0.27 * scale, `${mass} points, tick ${i}`).toBeGreaterThan(0.8 * radius);
+        }
+        if (inside.pulled < 1) scales.push(scale);
+      }
+      expect(pulls).toBeGreaterThan(1);
+      expect(holds).toBeGreaterThan(10);
+    }
+    expect([...new Set(scales.map((s) => s.toFixed(2)))]).toEqual(['1.00', '1.30', '1.60']);
   });
 
   it('gives the pose the height over the floor in the size of the figure, and the body box of the build', async () => {

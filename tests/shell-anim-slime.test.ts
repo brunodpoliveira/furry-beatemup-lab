@@ -191,6 +191,52 @@ describe('the pose of the slime for a core state', () => {
   });
 });
 
+// Proposal, not confirmed by Bruno: the poses of the moves that need mass.
+describe('the moves of the slime', () => {
+  const ooze = (ctx.content.styles.find((s) => s.id === 'ooze')?.moves ?? []).map((id) => {
+    const move = ctx.moveById.get(id);
+    if (!move) throw new Error(`no move ${id}`);
+    return move;
+  });
+  const onFrame = (m: Move, frame: number): FighterState => slime({
+    status: 'move', statusTicks: frame, grounded: m.stance !== 'air', move: { moveId: m.id, frame, result: 'whiff', hitLog: [], landedAtFrame: 0, armorLeft: 0, buttons: [], openGroups: [] },
+  });
+
+  it('have a clip for each record, and none shows the plain pose of the status `move`', () => {
+    expect(ooze.filter((m) => m.mass)).toHaveLength(6);
+    const plain = SLIME_CLIPS.status.move.motion;
+    for (const m of ooze) {
+      expect(SLIME_MOVE_CLIPS[m.id], m.id).toBeDefined();
+      for (const frame of [1, m.startup + 1, m.startup + m.active + 1]) expect(slimeMotionFrame(onFrame(m, frame), ctx).motion, m.id).not.toBe(plain);
+      expect(slimePoseOf(onFrame(m, m.startup + 1), ctx), m.id).not.toEqual(slimePoseOf(slime({ status: 'move', statusTicks: m.startup + 1 }), ctx));
+    }
+  });
+
+  it('share a clip only between the light, the medium and the heavy form of one special', () => {
+    const users = new Map<unknown, Set<string>>();
+    for (const m of ooze) users.set(SLIME_MOVE_CLIPS[m.id], (users.get(SLIME_MOVE_CLIPS[m.id]) ?? new Set()).add(m.id.replace(/-[lmh]$/, '')));
+    for (const names of users.values()) expect([...names]).toHaveLength(1);
+  });
+
+  it('put the end of the spout in the box of the shot on the tick of the shot, at each step', () => {
+    const steps = ctx.fighterById.get('slime')?.mass?.steps ?? [];
+    expect(steps).toHaveLength(3);
+    const spits = ooze.filter((m) => m.projectile);
+    expect(spits).toHaveLength(3);
+    for (const m of spits) {
+      const end = slimePoseOf(onFrame(m, m.startup + 1), ctx).pod?.points.at(-1);
+      if (!m.projectile || !end) throw new Error(`no spout for ${m.id}`);
+      const { offset, hit: { box } } = m.projectile;
+      // The figure grows with the step. The core gives the shot the same start and the same size at each step.
+      for (const { scalePermille } of steps) {
+        const [x, y] = [end.x * scalePermille * 10, end.y * scalePermille * 10];
+        expect(Math.abs(x - (offset.x + box.x + box.w / 2)), `${m.id} at ${scalePermille}`).toBeLessThan(box.w / 2);
+        expect(Math.abs(y - (offset.y + box.y + box.h / 2)), `${m.id} at ${scalePermille}`).toBeLessThan(box.h / 2);
+      }
+    }
+  });
+});
+
 describe('the devour', () => {
   const devours = (ctx.content.styles.find((s) => s.id === 'ooze')?.moves ?? [])
     .map((id) => ctx.moveById.get(id)).filter((m) => m !== undefined).filter((m) => m.grab?.hide);

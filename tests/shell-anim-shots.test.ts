@@ -98,6 +98,20 @@ describe('the looks of the shots', () => {
     expect(fault.height).toBeLessThan(0.5);
   });
 
+  it('gives the lump of the slime a look of its own, about as large as its hit box', () => {
+    const ids = ['curd-spit-l', 'curd-spit-m', 'curd-spit-h'];
+    const lump = shotLook('curd-spit-l');
+    for (const id of ids) {
+      expect(shotLook(id)).toBe(lump);
+      const box = moveOf(id).projectile?.hit.box;
+      if (!box) throw new Error('no shot');
+      expect(Math.abs(lump.height - box.h * M), id).toBeLessThan(0.1);
+      expect(Math.abs(lump.length - box.w * M), id).toBeLessThan(0.15);
+    }
+    const others = [DEFAULT_SHOT, ...Object.keys(SHOT_LOOKS).filter((id) => !ids.includes(id)).map(shotLook)];
+    for (const { tones } of others) expect([tones.light, tones.strong]).not.toEqual([lump.tones.light, lump.tones.strong]);
+  });
+
   it('draws each shot in flat bands with the lightest tone at the core, and it changes on each second tick', () => {
     for (const id of ['fox-fire-l', ...Object.keys(SHOT_LOOKS)]) {
       const look = shotLook(id);
