@@ -12,12 +12,15 @@ const { content } = ctx;
 const scenario = findScenario('easy-keys');
 const first = seedOne('easy-keys', ctx).result;
 const STANCES = ['ground', 'air'] as const;
-const CHORDS = ['special', 'hyper'] as const;
+const CHORDS = ['special', 'hyper', 'special2'] as const;
 /** An id that no table has, so no event has it. */
 const OTHER = 'no-such-move';
 
 type Easy = NonNullable<Style['easy']>;
 const tables = content.styles.flatMap((s) => (s.easy ? [{ id: s.id, easy: s.easy }] : []));
+/** The chords that start a move with the slot `up` in this stance: its own entry, or the one of `neutral`. */
+const upChords = (easy: Easy, stance: (typeof STANCES)[number]): (typeof CHORDS)[number][] =>
+  CHORDS.filter((chord) => easy[stance][chord]?.up ?? easy[stance][chord]?.neutral);
 
 /** The content with a changed easy table of one style. */
 function withTable(styleId: string, change: (easy: Easy) => Easy | undefined): typeof content {
@@ -42,14 +45,13 @@ describe('the easy driver', () => {
     expect(first.inputs.at(-1)?.tick ?? 0).toBeLessThan(scenario.ticks - 300);
   });
 
-  it('presses only the two chords together, and only `lp` and the jump alone. With Up it presses a chord with and with no guard, and Up alone', () => {
+  it('presses only the three chords together, and only `lp` and the jump alone. With Up it presses a chord with and with no guard, and Up alone', () => {
     const bits = (buttons: readonly string[]): number => buttons.reduce((m, b) => m | (1 << BUTTON_ORDER.findIndex((o) => o === b)), 0);
-    const { special, hyper } = content.rules.easy;
+    const { special, hyper, special2 } = content.rules.easy;
     const held = (up: boolean): Set<number> => new Set(first.inputs.flatMap(({ command: c }) =>
       (c.kind === 'input' && c.fighter === PLAYER && (c.buttons !== 0 || up) && (c.z === -1) === up ? [c.buttons] : [])));
-    expect(held(false)).toEqual(new Set([bits(special), bits(hyper), bits(['lp']), bits(['jump'])]));
-    const withUp = (stance: (typeof STANCES)[number]): (typeof CHORDS)[number][] =>
-      tables.flatMap(({ easy }) => CHORDS.filter((chord) => easy[stance][chord].neutral ?? easy[stance][chord].up));
+    expect(held(false)).toEqual(new Set([bits(special), bits(hyper), bits(special2), bits(['lp']), bits(['jump'])]));
+    const withUp = (stance: (typeof STANCES)[number]): (typeof CHORDS)[number][] => tables.flatMap(({ easy }) => upChords(easy, stance));
     // On the ground, Up comes 3 ticks before the chord in one case. In the air, the guard stops the air jump.
     expect(held(true)).toEqual(new Set([
       0, ...withUp('ground').map((chord) => bits(content.rules.easy[chord])), ...withUp('air').map((chord) => bits([...content.rules.easy[chord], 'guard'])),
@@ -58,8 +60,11 @@ describe('the easy driver', () => {
 
   it('starts the slot `up` on the ground on the tick of the stick and 3 ticks after it, and no jump comes', () => {
     const ups = first.events.filter((e) => e.name === 'status_changed' && e.detail.fighter === PLAYER && e.detail.from === 'jumpstart');
-    // One late chord for each chord of each style. Each other startup is the jump before a part in the air.
-    expect(ups.filter((e) => e.detail.to === 'move')).toHaveLength(tables.length * CHORDS.length);
+    // One late chord for each chord of each style with an entry. Each other startup is the jump before a part in the air.
+    const late = tables.flatMap(({ easy }) => upChords(easy, 'ground')).length;
+    // Each style has the first two chords, and only the slime has the third one.
+    expect(late).toBe(tables.length * 2 + 1);
+    expect(ups.filter((e) => e.detail.to === 'move')).toHaveLength(late);
     expect(new Set(ups.map((e) => e.detail.to))).toEqual(new Set(['move', 'air']));
   });
 
@@ -118,8 +123,31 @@ describe('the third chord, in a copy with an easy table in one style only', () =
   });
 
   it('the bot does not press the chord for a style with no entry', () => {
-    expect(tables.filter((t) => t.easy.ground.special2 ?? t.easy.air.special2)).toEqual([]);
-    expect(first.inputs.some(({ command: c }) => c.kind === 'input' && (c.buttons & mask) === mask)).toBe(false);
+    const withEntry = tables.filter((t) => t.easy.ground.special2 ?? t.easy.air.special2).map((t) => t.id);
+    expect(withEntry).toEqual(['ooze']);
+    // The style that the player has at each press of the chord, in the run of the real content.
+    const styleAt = (tick: number): string | undefined => {
+      const select = first.inputs.findLast((i) => i.tick <= tick && i.command.kind === 'select-fighter' && i.command.fighter === PLAYER);
+      return select?.command.kind === 'select-fighter' ? ctx.fighterById.get(select.command.fighterId)?.styleId : undefined;
+    };
+    const presses = first.inputs.filter(({ command: c }) => c.kind === 'input' && c.fighter === PLAYER && (c.buttons & mask) === mask);
+    expect(new Set(presses.map((p) => styleAt(p.tick)))).toEqual(new Set(withEntry));
+  });
+});
+
+describe('the mass of a chord', () => {
+  it('the bot sets the least points that start the move, before each press of a chord that needs them, and at no other time', () => {
+    const slime = content.fighters.find((f) => f.styleId === 'ooze')!;
+    const sets = first.inputs.flatMap(({ tick, command: c }) => (c.kind === 'set-mass' ? [{ tick, mass: c.mass }] : []));
+    const starts = first.events.filter((e) => e.name === 'move_started' && e.detail.fighter === PLAYER && ctx.moveById.get(String(e.detail.moveId))?.mass);
+    // `neutral`, `down` and the two cases of `up` give the spit, and `side` gives the roll.
+    expect(starts).toHaveLength(5);
+    expect(sets).toHaveLength(starts.length);
+    starts.forEach((e, i) => {
+      const { minStep = 1, cost = 0 } = ctx.moveById.get(String(e.detail.moveId))!.mass!;
+      expect(sets[i]!.mass).toBe(Math.max(slime.mass!.steps[minStep - 1]!.from, cost));
+      expect(sets[i]!.tick).toBeLessThan(e.time);
+    });
   });
 });
 
@@ -128,7 +156,7 @@ describe('the check of the easy scenario', () => {
     for (const stance of STANCES) {
       const part = easy[stance];
       for (const chord of CHORDS) {
-        for (const slot of Object.keys(part[chord])) {
+        for (const slot of Object.keys(part[chord] ?? {})) {
           const changed = withPart(id, stance, (p) => ({ ...p, [chord]: { ...p[chord], [slot]: OTHER } }));
           const failures = checkEasy(first, changed);
           const cases = stance === 'ground' && slot === 'up' ? [', 0 ticks after Up', ', 3 ticks after Up'] : [''];
@@ -169,7 +197,10 @@ describe('the check of the easy scenario', () => {
 
   it.each([...CHORDS, 'auto'])('finds a start with no key `easy: %s`', (key) => {
     const failures = checkEasy(edited((e) => (e.detail.easy === key ? { ...e, detail: { ...e.detail, easy: undefined } } : e)), content);
-    for (const { id } of tables) expect(failures.some((f) => f.startsWith(`${id}: ground.${key}`)), id).toBe(true);
+    // Each style has the first two chords and the auto lists. Only some styles have an entry for the third chord.
+    const owners = tables.filter(({ easy }) => key !== 'special2' || easy.ground.special2);
+    expect(owners.length).toBeGreaterThan(0);
+    for (const { id } of owners) expect(failures.some((f) => f.startsWith(`${id}: ground.${key}`)), id).toBe(true);
   });
 
   it('finds a follow jump that did not come', () => {

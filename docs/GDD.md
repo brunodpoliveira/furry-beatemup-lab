@@ -744,7 +744,7 @@ A move can need one full turn of the stick before its button. Its motion is `ful
 
 **Proposal, not confirmed by Bruno.** PROPOSED: each rule and each value of this section (task 0740). The idea is of Bruno: a slime eats to get mass. More mass gives a larger body and more moves, and it costs speed (section 14).
 
-**What works now:** each rule of this section. In the training room, the key `-` takes one point from the player, and the key `=` adds one. The three slimes have mass data (section 18), and no other fighter has it. No move of the content has a gate or a cost yet.
+**What works now:** each rule of this section. In the training room, the key `-` takes one point from the player, and the key `=` adds one. The three slimes have mass data (section 18), and no other fighter has it. Two specials of the ooze style need a step, and one of them costs a point (section 18, "The specials that need mass").
 
 A fighter can have mass data. The mass is a number of points from 0 to a maximum. The data sorts the points into steps.
 
@@ -995,7 +995,9 @@ A bot plays each new fighter with real keys and human limits. It holds each key 
 - The scenarios are `training-keys-quad`, `training-keys-slime` and `training-keys-tentacle`. In the page, `bot=1` plays the script of the fighter of `p1`.
 - The bot reads the style data. It does each move, a ground chain into a special into the hyper, and the air combo of section 7 with the spike and the bounce.
 - It also does each hold: the pin with its bites, the devour with the spit, and the three ends of the undertow line from far away.
-- The style data permits all of this on 20 seeds. A scenario can list a thing that its style cannot do, with the cause. All three lists are empty.
+- The style data permits all of this on 20 seeds. A scenario can list a thing that its style cannot do, with the cause. The lists of the quadruped and of the tentacle fighter are empty.
+- The list of the slime has the six records that need mass. Each reset gives 0 points, and the bot does not eat before a part. So the bot leaves them out, and the check fails when one of them starts.
+- A bot picks a move only when its fighter has the step and the points for the move at that moment. This is also true in the page with `bot=1` and in the cabinet.
 - After a spike, the bot uses a light or a medium ground normal with a box top of 0.6 m or more. The body passes a lower box in less than 4 ticks, so a late press misses it. The lower ones are the paw swat (0.45 m), the toe lash (0.35 m) and the keel prod (0.5 m).
 - It proves the three hypers of each fighter with the list of "The proof of the hypers" below. Bramble frenzy shows the stop at a guard and the miss. Undergrowth maul and Sinkhole feast show the run and the miss. Mooring knot has no run, so it takes the guarding dummy only from its reach.
 
@@ -1153,7 +1155,7 @@ Dollop, Gumdrop and Tarn have the same mass data. The mass goes from 0 to 6 poin
 - Step 1 has each number of the slime of before. So the numbers of this section are the numbers of step 1.
 - A larger body has a longer reach. The tidal slump reaches 1.7 m at step 1, 2.21 m at step 2 and 2.72 m at step 3.
 - The damage, the frames, the jump and the self motion of a move do not change with the size.
-- No move needs a step yet, and no move costs points.
+- Step 2 opens Curd spit, which costs 1 point. Step 3 opens Rolling boil, which costs nothing (see "The specials that need mass" below).
 - The picture is not ready: the boxes and the shadow grow, but the drawn slime keeps its size. A later task of the shell scales it.
 
 ### Strong points and weak points
@@ -1164,7 +1166,7 @@ Dollop, Gumdrop and Tarn have the same mass data. The mass goes from 0 to 6 poin
 | The heaviest chain: 400 damage, and the brawler does 360. | The slowest fighter: the walk, the dash and the jump are all short. A target can walk away from it. |
 | The devour hides the target, so nothing else can hit it. After a gulp lunge, the hyper continues the combo. | The guard stops the gulp lunge, and Dollop is then late by 8 to 23 ticks. |
 | The lowest body. Some attacks from the air miss it. The heavy puddle ring also goes under strikes for 8 ticks. | The body is wide and deep, so an attack from the side of the belt finds it easily. |
-| The wide depth bands of the slick spill, the puddle ring and the high tide. | It has no projectile. The normals stay under its own height, and only the launcher and the cellar spout hit high. |
+| The wide depth bands of the slick spill, the puddle ring and the high tide. | It has no projectile at step 1, and each Curd spit costs a point of mass. The normals stay under its own height, and only the launcher and the cellar spout hit high. |
 
 ### Normals
 
@@ -1212,6 +1214,33 @@ The rules of the devour:
 - The hits in the hold come every 9 ticks. Then the target flies out in front, and it lies when it lands.
 - A target in the air takes only the strike of the gulp lunge. There is no hold.
 - The hyper can cancel a gulp lunge when the target flies out, and it hits the target.
+
+### The specials that need mass
+
+**Proposal, not confirmed by Bruno.** PROPOSED: each value of this section (task 0746).
+
+| Move | Input | Needs | Costs | Type | Startup (L / M / H) | Active | Recovery | Damage | What the body does |
+|---|---|---|---|---|---|---|---|---|---|
+| Curd spit | QCB + punch (hold GRD) | step 2 | 1 point | projectile | 14 / 16 / 18 | 1 | 26 / 28 / 30 | 80 | The front swells and throws a thick lump of slime. One lump at a time. |
+| Rolling boil | forward, down, down-forward + kick | step 3 | nothing | rush | 14 / 16 / 18 | 16 / 24 / 32 | 26 / 28 / 30 | 2 hits of 45 / 3 of 42 / 4 of 40 | The body closes to a ball and rolls over the target. The last hit launches and knocks down. |
+
+- The lump flies 2.7 / 3.6 / 4.5 m in one second, for 80 ticks at most. It starts 0.5 m in front of the slime, at a height of 0.45 m.
+- The roll goes 0.67 / 1.15 / 1.73 m. It has one hit window each 8 ticks.
+- The roll has armor from frame 10 to its last active frame. The armor takes one light or medium hit.
+- The hyper can cancel the spit on a hit or a guard. It can cancel the roll from its last hit window, and only on a hit.
+- The size of the body does not change the lump or the way of the roll. It scales the hit box of the roll.
+
+The tests with real inputs gave these numbers (`tests/content-ooze.test.ts`):
+
+| Test | Result |
+|---|---|
+| Light spit from 3 m with 2 points | The mass goes from 2 to 1, so the slime falls to step 1. One lump, and one hit of 80. |
+| The same input again with 1 point | No spit starts, and the mass stays at 1. |
+| Light roll from 1.5 m with 4 points | 2 hits: 45 and 45. |
+| Medium roll from 1.5 m with 4 points | 3 hits: 42, 42 and 37. |
+| Heavy roll from 1.5 m with 4 points | 4 hits: 40, 40, 36 and 32. The sum is 148, and it is 160 before the damage scale. |
+| A light normal of the fox in the armor frames of the heavy roll | The slime takes one hit, and the roll goes on to its end. |
+| Spit with 0 or 1 point, and roll with 0 or 3 points | The move does not start, and the mass does not change. |
 
 ### Throw
 

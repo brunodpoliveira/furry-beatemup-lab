@@ -125,8 +125,10 @@ export function besidePage(config: Parameters<typeof createGame>[0], ctx: StepCo
 const plannedUps = (name: string, ctx: StepContext): number => {
   // The full turn with no guard button.
   if (name === 'training-keys-bear') return 1;
-  // The slot `up` of the two chords of each style, on the tick of the stick and 3 ticks after it.
-  return name === 'easy-keys' ? ctx.content.styles.length * 2 * 2 : 0;
+  if (name !== 'easy-keys') return 0;
+  // The slot `up` of each ground chord, on the tick of the stick and 3 ticks after it. An empty slot gives the move of `neutral`.
+  const chords = ctx.content.styles.flatMap(({ easy }) => (easy ? [easy.ground.special, easy.ground.hyper, easy.ground.special2] : []));
+  return chords.filter((slots) => slots?.up ?? slots?.neutral).length * 2;
 };
 
 /** The plane changes of the player in the part of the script that has this tick: from the reset before it to the reset after it. */

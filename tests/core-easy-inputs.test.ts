@@ -39,7 +39,7 @@ function easyOf(style: Style): NonNullable<Style['easy']> {
 
 type Slots = EasyPart['special'];
 
-/** A copy of the content in which the easy table of one style has other maps. No style of the content has an entry in `special2` yet. */
+/** A copy of the content in which the easy table of one style has other maps. So the tests of `special2` do not depend on the content. */
 function withParts(style: Style, { ground, air }: { ground?: Partial<EasyPart>; air?: Partial<EasyPart> }): StepContext {
   const old = easyOf(style);
   const easy = { ground: { ...old.ground, ...ground }, air: { ...old.air, ...air } };
@@ -262,6 +262,8 @@ describe.each(byStyle)('the easy inputs of %s', (_id, style) => {
     for (const m of (ctx.movesByStyle.get(style.id) ?? []).filter((x) => (x.group === 'special' || x.group === 'hyper') && x.onlyFrom !== 'link')) {
       const [easy, manual] = (['easy', 'manual'] as const).map((mode) => {
         const sim = new Sim(style, { mode });
+        // A move that needs mass gets the most points of its fighter.
+        if (m.mass) sim.f.mass = ctx.fighterById.get(sim.f.fighterId)!.mass!.max;
         if (m.stance === 'air') sim.jump();
         playManual(sim, m);
         return sim;

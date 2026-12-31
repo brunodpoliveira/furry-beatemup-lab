@@ -132,7 +132,9 @@ describe('the opponent of the key driver', () => {
     createGame(withOpponent({ seed: 1, playerFighter: fighter }, ctx), ctx).fighters[DUMMY]!.control;
 
   it('is there only for a style that needs one', () => {
-    expect(['fox', 'quad', 'slime', 'tentacle', 'protogen'].map(dummyControl)).toEqual(Array(5).fill('dummy'));
+    expect(['fox', 'quad', 'tentacle', 'protogen'].map(dummyControl)).toEqual(Array(4).fill('dummy'));
+    // The rolling boil has armor.
+    expect(dummyControl('slime')).toBe('player');
     expect(['dragon', 'bear', 'sergal', 'wolf'].map(dummyControl)).toContain('player');
     expect(['dragon', 'sergal', 'wolf'].map(dummyControl)).toEqual(['player', 'player', 'player']);
   });

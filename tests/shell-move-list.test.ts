@@ -221,6 +221,7 @@ describe('the panel', () => {
       'HYPER', 'HIGH TIDE | ↓↘→ A+S | 1 | BEAM', 'FIVE WELLS | ↓↘→ Z+X | 1 | MARTIAL', 'SINKHOLE FEAST | ↓↘→ D+C | 2 | GRAB, DEVOUR',
       'SPECIAL', 'GULP LUNGE | ↓↘→ A/S/D |  | DEVOUR, GRAB', 'SLAB DROP | ↓↘→ Z/X/C |  | RUSH',
       'CELLAR SPOUT | →↓↘ A/S/D |  | STRIKE', 'PUDDLE RING | ↓↙← Z/X/C |  | STRIKE',
+      'CURD SPIT | ↓↙← A/S/D |  | SHOT', 'ROLLING BOIL | →↓↘ Z/X/C |  | ARMOR, RUSH',
       'THROW', 'SWALLOW WHOLE | A+Z |  | DEVOUR, THROW',
       'COMMAND', 'GEYSER HOIST | → D |  | LAUNCHER', 'SLICK SPILL | → C |  | STRIKE',
     ]);

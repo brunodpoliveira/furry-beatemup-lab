@@ -26,7 +26,7 @@ import {
   warpsThrough,
 } from './signature.ts';
 import type { SimResult } from './sim.ts';
-import { bothFree, checkTraining, contactOf, partsFor, planesBeside } from './training.ts';
+import { bothFree, checkTraining, contactOf, hasMassFor, partsFor, planesBeside } from './training.ts';
 
 /** Keeps the numbers of the driver apart from the numbers of the core, which starts from the same seed. */
 const SEED_SALT = 0x4b45_0205;
@@ -249,20 +249,20 @@ class TrainingFingers implements KeyPlayer {
   }
 
   private *run(): Script {
-    const can = partsFor(this.moves());
+    const each = withoutParts(this.styleMoves(this.player));
     const combos: (() => Script)[] = [
-      ...this.groundComboParts(can.groundCombo),
-      ...(can.airCombo && this.normals('air').some(hasSpike) ? [() => this.airComboPart()] : []),
+      ...this.groundComboParts(),
+      ...this.when(() => partsFor(this.moves()).airCombo && this.normals('air').some(hasSpike), () => this.airComboPart()),
     ];
     const parts: (() => Script)[] = [
-      ...this.moves().map((m) => () => this.soloPart(m)),
-      ...this.leftMoves().map((m) => () => this.leftPart(m)),
-      ...(can.throw ? [() => this.guardThrowPart()] : []),
+      ...each.map((m) => this.ifStarts(m, () => this.soloPart(m))),
+      ...this.leftMoves().map((m) => this.ifStarts(m, () => this.leftPart(m))),
+      ...this.when(() => partsFor(this.moves()).throw, () => this.guardThrowPart()),
       ...this.turnParts(),
       ...(this.combosFirst ? [] : combos),
-      ...this.moves().filter((m) => seriesOf(m, this.allMoves()).some(needsGuard)).map((m) => () => this.guardedPart(m)),
-      ...this.moves().filter(needsMiss).map((m) => () => this.missPart(m)),
-      ...hyperHeads(this.moves()).slice(0, 1).map((m) => () => this.meterShortPart(m)),
+      ...each.filter((m) => seriesOf(m, this.styleMoves(this.player)).some(needsGuard)).map((m) => this.ifStarts(m, () => this.guardedPart(m))),
+      ...each.filter(needsMiss).map((m) => this.ifStarts(m, () => this.missPart(m))),
+      ...hyperHeads(this.moves()).slice(0, 1).map((m) => this.ifStarts(m, () => this.meterShortPart(m))),
       ...this.signatureParts(),
     ];
     for (const part of [...(this.combosFirst ? this.shuffle(combos) : []), ...this.shuffle(parts)]) {
@@ -274,6 +274,38 @@ class TrainingFingers implements KeyPlayer {
     }
   }
 
+  // The mass can change after the start of the script. So each part looks at the mass again when its turn comes. With too little mass
+  // for the part, nothing happens in it.
+
+  /** A part that needs something of the moves: it is in the script when the test passes now, and it plays when the test passes then too. */
+  private when(test: () => boolean, part: () => Script): (() => Script)[] {
+    return test() ? [() => (test() ? part() : this.rest(0))] : [];
+  }
+
+  /** The part of one move, for the time when the player has the mass for it. */
+  private ifStarts(m: Move, part: () => Script): () => Script {
+    return () => (this.canStart(this.player, m) ? part() : this.rest(0));
+  }
+
+  /** A part with one of these moves. The player picks it when the turn of the part comes, from the moves that it has the mass for. */
+  private withOne(list: readonly Move[], part: (m: Move) => Script): (() => Script)[] {
+    return this.when(() => this.starting(list).length > 0, () => part(this.pick(this.starting(list))));
+  }
+
+  /** The moves of this list that the player has the mass for now. */
+  private starting(list: readonly Move[]): Move[] {
+    return list.filter((m) => this.canStart(this.player, m));
+  }
+
+  /** A part with a form of the combo. The player finds the form when the turn of the part comes. */
+  private withForm<T>(find: () => T | null, part: (form: T) => Script): (() => Script)[] {
+    const play = (): Script => {
+      const form = find();
+      return form ? part(form) : this.rest(0);
+    };
+    return find() ? [play] : [];
+  }
+
   /** The parts for the things that make a style special (`signature.ts`). Each one is there when the data permits it. */
   private signatureParts(): (() => Script)[] {
     const moves = this.moves();
@@ -281,11 +313,12 @@ class TrainingFingers implements KeyPlayer {
     const [flights, shots] = [flightMoves(moves), airShots(moves)];
     const borrows = borrowMoves(moves).filter((m) => lentMove(m, this.dummy.styleId, this.ctx));
     return [
-      ...(this.hasOpponent && armored.length > 0 ? [() => this.armorPart(this.pick(armored))] : []),
-      ...(this.hasOpponent && warps.length > 0 ? [() => this.warpPart(this.pick(warps))] : []),
-      ...(this.hasOpponent && heals.length > 0 ? [() => this.healPart(this.pick(heals))] : []),
-      ...(borrows.length > 0 ? [() => this.borrowPart(this.pick(borrows))] : []),
-      ...(flights.length > 0 && shots.length > 0 ? [() => this.flightPart(this.pick(flights), this.pick(shots))] : []),
+      ...(this.hasOpponent ? this.withOne(armored, (m) => this.armorPart(m)) : []),
+      ...(this.hasOpponent ? this.withOne(warps, (m) => this.warpPart(m)) : []),
+      ...(this.hasOpponent ? this.withOne(heals, (m) => this.healPart(m)) : []),
+      ...this.withOne(borrows, (m) => this.borrowPart(m)),
+      ...this.when(() => [flights, shots].every((list) => this.starting(list).length > 0),
+        () => this.flightPart(this.pick(this.starting(flights)), this.pick(this.starting(shots)))),
       ...(movementOf(this.player, this.ctx).airDash ? [() => this.airDashPart()] : []),
     ];
   }
@@ -349,6 +382,8 @@ class TrainingFingers implements KeyPlayer {
     const ready = heads.filter((m) => this.canPay(m));
     if (this.state.training.meterMode !== 'normal' || ready.length === 0) return;
     const grabs = ready.filter((m) => m.type === 'grab');
+    // The mass of now can be too small for the hyper that the player wanted.
+    if (this.wanted && !heads.includes(this.wanted)) this.wanted = null;
     this.wanted ??= this.pick(heads);
     const m = this.guards >= GUARDS_FOR_GRAB && grabs.length > 0 ? this.pick(grabs) : this.wanted;
     if (!this.canPay(m)) return;
@@ -455,8 +490,7 @@ class TrainingFingers implements KeyPlayer {
 
   /** One of the grabs with a full turn, with no guard button. A style with no such grab has no part. */
   private turnParts(): (() => Script)[] {
-    const turns = this.moves().filter(isTurnGrab);
-    return turns.length > 0 ? [() => this.freeTurnPart(this.pick(turns))] : [];
+    return this.withOne(this.moves().filter(isTurnGrab), (m) => this.freeTurnPart(m));
   }
 
   /** The turn ends at Up, so the startup of a jump starts. The button comes in it, and the grab takes the place of the jump. */
@@ -484,14 +518,14 @@ class TrainingFingers implements KeyPlayer {
   }
 
   /** The full ground combo when it fits under the cap of a status. If not, its two parts (`combos.ts`). */
-  private groundComboParts(can: boolean): (() => Script)[] {
+  private groundComboParts(): (() => Script)[] {
     const { rules } = this.ctx.content;
-    const full = can ? fullForm(this.allMoves(), rules, STATUS_CAP) : null;
-    if (full) return [() => this.groundComboPart(full)];
-    const short = shortForm(this.allMoves(), rules, STATUS_CAP);
+    const full = (): FullForm | null => (partsFor(this.moves()).groundCombo ? fullForm(this.allMoves(), rules, STATUS_CAP) : null);
+    const whole = this.withForm(full, (form) => this.groundComboPart(form));
+    if (whole.length > 0) return whole;
     return [
-      ...(chainEnds(this.moves()).length > 0 ? [() => this.longChainPart()] : []),
-      ...(short ? [() => this.shortHyperPart(short)] : []),
+      ...this.when(() => chainEnds(this.moves()).length > 0, () => this.longChainPart()),
+      ...this.withForm(() => shortForm(this.allMoves(), rules, STATUS_CAP), (form) => this.shortHyperPart(form)),
     ];
   }
 
@@ -973,18 +1007,33 @@ class TrainingFingers implements KeyPlayer {
     return mulPermille(speed, massSpeed(f, this.ctx));
   }
 
-  /** The moves that the inputs of the player can start. */
+  /** The moves that the inputs of the player can start with its mass of now. */
   private moves(): readonly Move[] {
     return this.stylesMoves(this.player);
   }
 
-  /** The moves of the player with the parts of each series. */
+  /** The moves that the player can start with its mass of now, with the parts of each series. */
   private allMoves(): readonly Move[] {
-    return must(this.ctx.movesByStyle.get(this.player.styleId), 'a style');
+    return this.startsOf(this.player);
   }
 
+  /** The moves that the inputs of a fighter can start with its mass of now. */
   private stylesMoves(f: FighterState): readonly Move[] {
-    return withoutParts(must(this.ctx.movesByStyle.get(f.styleId), 'a style'));
+    return withoutParts(this.startsOf(f));
+  }
+
+  private startsOf(f: FighterState): readonly Move[] {
+    return this.styleMoves(f).filter((m) => this.canStart(f, m));
+  }
+
+  /** Each move of the style of a fighter, also the moves that need more mass. */
+  private styleMoves(f: FighterState): readonly Move[] {
+    return must(this.ctx.movesByStyle.get(f.styleId), 'a style');
+  }
+
+  /** True: the fighter has the mass for this move now. */
+  private canStart(f: FighterState, m: Move): boolean {
+    return hasMassFor(m, this.ctx.fighterById.get(f.fighterId)?.mass, f.mass);
   }
 
   /** The distances at which the first hit of a move reaches the standing dummy. An air move starts in the middle of its time to press. */

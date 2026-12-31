@@ -56,7 +56,7 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 
 - The chord `special2` reads the map `special2`. This map is for the special families that have no slot in `special`.
 - The two maps have four slots each. So a style has eight ground special families at most.
-- No style has an entry in `special2` now.
+- Only the ooze has entries in `special2` now (section 4).
 
 ## 3. The rules of the content check
 
@@ -118,6 +118,18 @@ The tests are in `tests/content-easy.test.ts`.
 | leech | `hunger-lunge-m` | `sheepskin-m` | `whetted-fang-m` | `bone-picker-m` | |
 
 - `neutral` is the main move, `side` goes forward and `up` goes up.
+
+### The specials of the third chord
+
+**Proposal, not confirmed by Bruno.** Task 0746 added the entries of the ooze.
+
+| Style | `neutral` | `side` | `up` | `down` | air `neutral` |
+|---|---|---|---|---|---|
+| ooze | `curd-spit-m` | `rolling-boil-m` | | | |
+
+- The empty slots `up` and `down` give the move of `neutral`.
+- The two moves need mass (`docs/GDD.md`, section 18). With too little mass, the chord gives a normal, as a chord with no entry does.
+- The bot of `easy-keys` sets the mass that the move needs before it presses the chord. It reads the step and the cost from the data.
 
 ### The hypers and the auto lists
 
@@ -232,7 +244,7 @@ These rules apply only to a fighter with the input mode `easy` and a style with 
 - The age counts each tick, also the ticks of a hit stop. So an early press in a hit stop does not wait after it.
 - A free fighter does not wait. `lp` and `lk` are in no chord, so they never wait.
 - A chord button waits only when its chord can start a move in the stance of now. The core reads the table for this: the map of the chord in that stance has an entry.
-- So `mp` and `hp` wait in the air only for a style with an air special. No style has an air hyper or an entry in `special2` now, so `mk` and `hk` never wait in the air.
+- So `mp` and `hp` wait in the air only for a style with an air special. No style has an air hyper or an air entry in `special2` now, so `mk` and `hk` never wait in the air.
 - A part with no entry in `special2` makes no button wait for that chord.
 - The wait does not read the meter, the slot or the cancel rules. With an empty meter, `mk` and `hk` still wait on the ground.
 
@@ -241,7 +253,7 @@ These rules apply only to a fighter with the input mode `easy` and a style with 
 - `move_started` has the key `easy` with the name of the chord: `special`, `special2` or `hyper`. An auto step has the value `auto` (section 6). A manual start has no such key.
 - An easy start emits no `motion_read`.
 
-The tests are in `tests/core-easy-inputs.test.ts`. The tests of `special2` use a copy of the content, because no style has an entry in it now.
+The tests are in `tests/core-easy-inputs.test.ts`. The tests of `special2` use a copy of the content, so they do not depend on the entries of a style. The scenario `easy-keys` plays the entries of the ooze.
 
 ## 6. The auto step in the core
 

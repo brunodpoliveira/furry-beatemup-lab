@@ -1384,6 +1384,105 @@
     "projectile": null, "beam": null, "grab": null
   },
   {
+    "id": "curd-spit-l", "name": "Curd spit", "type": "projectile", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcb", "buttons": ["lp"] }, "chainStep": null, "mass": { "minStep": 2, "cost": 1 },
+    "startup": 14, "active": 1, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 15, "toFrame": 23 }
+    ],
+    "projectile": {
+      "offset": { "x": 5000, "y": 4500 }, "speed": 450, "lifeTicks": 80, "max": 1,
+      "hit": { "box": { "x": -2500, "y": -2500, "w": 5000, "h": 5000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 24, "blockStun": 16, "push": 400, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "curd-spit-m", "name": "Curd spit", "type": "projectile", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcb", "buttons": ["mp"] }, "chainStep": null, "mass": { "minStep": 2, "cost": 1 },
+    "startup": 16, "active": 1, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 17, "toFrame": 25 }
+    ],
+    "projectile": {
+      "offset": { "x": 5000, "y": 4500 }, "speed": 600, "lifeTicks": 80, "max": 1,
+      "hit": { "box": { "x": -2500, "y": -2500, "w": 5000, "h": 5000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 24, "blockStun": 16, "push": 400, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "curd-spit-h", "name": "Curd spit", "type": "projectile", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "qcb", "buttons": ["hp"] }, "chainStep": null, "mass": { "minStep": 2, "cost": 1 },
+    "startup": 18, "active": 1, "recovery": 30, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [], "selfMotion": [], "safe": [],
+    "cancels": [
+      { "into": "hyper", "on": ["hit", "guard"], "fromFrame": 19, "toFrame": 27 }
+    ],
+    "projectile": {
+      "offset": { "x": 5000, "y": 4500 }, "speed": 750, "lifeTicks": 80, "max": 1,
+      "hit": { "box": { "x": -2500, "y": -2500, "w": 5000, "h": 5000, "reach": 0 }, "level": "mid", "damage": 80, "hitStun": 24, "blockStun": 16, "push": 400, "launch": null, "knockdown": false }
+    },
+    "beam": null, "grab": null
+  },
+  {
+    "id": "rolling-boil-l", "name": "Rolling boil", "type": "rush", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["lk"] }, "chainStep": null, "mass": { "minStep": 3 },
+    "startup": 14, "active": 16, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 15, "toFrame": 22, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 23, "toFrame": 30, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 45, "hitStun": 0, "blockStun": 18, "push": 400, "launch": { "vx": 300, "vy": 1000 }, "knockdown": true }
+    ],
+    "selfMotion": [
+      { "fromFrame": 15, "toFrame": 30, "vx": 420, "vy": 0 }
+    ],
+    "safe": [],
+    "armor": { "fromFrame": 10, "toFrame": 30, "hits": 1, "strengths": ["light", "medium"] },
+    "cancels": [
+      { "into": "hyper", "on": ["hit"], "fromFrame": 23, "toFrame": 38 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "rolling-boil-m", "name": "Rolling boil", "type": "rush", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["mk"] }, "chainStep": null, "mass": { "minStep": 3 },
+    "startup": 16, "active": 24, "recovery": 28, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 17, "toFrame": 24, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 42, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 25, "toFrame": 32, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 42, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 33, "toFrame": 40, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 42, "hitStun": 0, "blockStun": 18, "push": 400, "launch": { "vx": 300, "vy": 1000 }, "knockdown": true }
+    ],
+    "selfMotion": [
+      { "fromFrame": 17, "toFrame": 40, "vx": 480, "vy": 0 }
+    ],
+    "safe": [],
+    "armor": { "fromFrame": 10, "toFrame": 40, "hits": 1, "strengths": ["light", "medium"] },
+    "cancels": [
+      { "into": "hyper", "on": ["hit"], "fromFrame": 33, "toFrame": 48 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
+    "id": "rolling-boil-h", "name": "Rolling boil", "type": "rush", "group": "special", "strength": "special", "stance": "ground",
+    "input": { "motion": "rise", "buttons": ["hk"] }, "chainStep": null, "mass": { "minStep": 3 },
+    "startup": 18, "active": 32, "recovery": 30, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
+    "hits": [
+      { "fromFrame": 19, "toFrame": 26, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 27, "toFrame": 34, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 35, "toFrame": 42, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 18, "blockStun": 14, "push": 60, "launch": null, "knockdown": false },
+      { "fromFrame": 43, "toFrame": 50, "box": { "x": -2000, "y": 0, "w": 9500, "h": 8500, "reach": 0 }, "level": "mid", "damage": 40, "hitStun": 0, "blockStun": 18, "push": 400, "launch": { "vx": 300, "vy": 1000 }, "knockdown": true }
+    ],
+    "selfMotion": [
+      { "fromFrame": 19, "toFrame": 50, "vx": 540, "vy": 0 }
+    ],
+    "safe": [],
+    "armor": { "fromFrame": 10, "toFrame": 50, "hits": 1, "strengths": ["light", "medium"] },
+    "cancels": [
+      { "into": "hyper", "on": ["hit"], "fromFrame": 43, "toFrame": 58 }
+    ],
+    "projectile": null, "beam": null, "grab": null
+  },
+  {
     "id": "swallow-whole", "name": "Swallow whole", "type": "grab", "group": "throw", "strength": "medium", "stance": "ground",
     "input": { "motion": "none", "buttons": ["lp", "lk"] }, "chainStep": null,
     "startup": 6, "active": 1, "recovery": 26, "endsOnLanding": false, "freezeTicks": 0, "meterCost": 0,
