@@ -4,6 +4,10 @@ title: Gunslinger - the two pistols and the form display
 owns:
   - src/shell/view.ts
   - src/shell/hud.ts
+  - src/shell/move-panel.ts
+  - src/shell/effects.ts
+  - src/shell/look/fx-shapes.ts
+  - src/shell/anim/shot-looks.ts
   - tests/shell-hud.test.ts
   - tests/shell-props.test.ts
   - tests/*.test.ts
@@ -29,7 +33,7 @@ Start:
 - Read the design text first: `/home/pc/MEGA/code/furry-beatemup-lab/runs/design/gunslinger/gunslinger.md`. Its part "Tasks" has this task as `7`, and the sections before it give each rule and each table.
 - The task `0762-content-gunslinger` is in `main`. Read its newest report: `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-0762-content-gunslinger/` (the newest folder, `builder-report.md`).
 
-The files of this task: `src/shell/view.ts`, `src/shell/hud.ts`, `tests/shell-hud.test.ts`, `tests/shell-props.test.ts` (new), `tests/*.test.ts`.
+The files of this task: `src/shell/view.ts`, `src/shell/hud.ts`, `src/shell/move-panel.ts`, `src/shell/effects.ts`, `src/shell/look/fx-shapes.ts`, `src/shell/anim/shot-looks.ts`, `tests/shell-hud.test.ts`, `tests/shell-props.test.ts` (new), `tests/*.test.ts`.
 
 The acceptance items, from the design text:
 
@@ -40,6 +44,8 @@ The acceptance items, from the design text:
 5. A fighter of a style with no forms gets no mark.
 6. `pnpm fb perf --seconds 10` with two fighters of the style stays inside the frame budget.
 7. `pnpm fb shots` gives one picture with the pistols. The builder looks at it, and the report says what it shows.
+8. The move list of the training page (`src/shell/move-panel.ts`) has 18 moves for the hare, and it covers the right part of the frame bar panel. Make room, so that the list of the hare and the frame bar do not overlap in a frame of 1280 x 720. The list stays readable, and no row goes away. A test compares the two places, or a picture proves it when the page has no model of the places. The old styles keep their list.
+9. The setting for large flashes (`flashes=0` on the page, LARGE FLASHES off in the cabinet) does not reach the flash of a shot after `0764-shell-flash`. With the setting off, the flash of a shot is small and calm, but its tip still shows the end of the box. A test compares the two settings. If the change needs a file that is not in `owns`, write it under LEAD-REQUESTS.
 
 ## Notes
 
@@ -65,3 +71,10 @@ The acceptance items, from the design text:
 - **The three planes come before this task** (Bruno, 2026-12-29). The design text of this task is older, so use the rules of your `main`: `docs/GDD.md`, `docs/CONTRACT.md` and `src/core/planes.ts`. Up on the stick is the jump, and Down is the crouch. `KeyQ` and `KeyE` change the plane, and no fighter walks in depth. The data has no `depth`, no `depthTmm` and no `walkSpeedZ`. Each box has `reach`: 2 in a hyper, 1 where the design text gives a depth of 0.50 m or more, and 0 for each other box. The grab of a hyper has `reach` 2. Each hit has a `level` by the rule of `tools/planes-data.ts`. In a test, put two fighters on the same plane when the plane is not its subject.
 
 ## Open questions
+
+## Runner report (2026-12-31T15:20:07.432Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-121733-verify-399623 (153.6 s, 392.9 CPU s))
+- Run folder: runs/task-0766-shell-props-hud/20261231-120111
+- Time: 18.9 min. Tokens: 7.39 M.
