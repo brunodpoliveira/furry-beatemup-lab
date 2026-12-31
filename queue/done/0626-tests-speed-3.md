@@ -19,7 +19,10 @@ proof:
 
 Start:
 
-- Start from `main`. Apply no patch.
+- This is the second run of the task. The first run stopped after 19 minutes, because the login of the builder expired. Its code had no fault that we know of, but no verify ran on it.
+- Start from `main`. Bring the work of the first run back with one command: `pnpm exec tsx /home/pc/MEGA/code/furry-beatemup-lab/runs/design/lead/bring_back.ts b6f6d038377d06e61be4dd21eaad3b0a1f1b9dbd`. It writes three files: `tests/helpers/copy-check.ts`, `tests/helpers/flash-limit.ts` and `tests/shell-hyper-looks.test.ts`. Do not design that work again. Read `git show b6f6d038377d06e61be4dd21eaad3b0a1f1b9dbd` and check it as if another person wrote it.
+- The new flash measure must give the same numbers as the old one. Before you bring the work back, write the percent of each of the 27 hypers with the old code, for the dark room and for the pale stage. Write them again with the new code. Put both in the report. If a number is different, find the cause and correct the new code. Do not accept a lower number.
+- Then do the other slow files of the table below, until item 1 is true.
 - The task `1160-tests-speed-2` did this one time before. Read its newest report first: the newest folder in `/home/pc/MEGA/code/furry-beatemup-lab/runs/task-1160-tests-speed-2/`.
 - The lead measured each test file in `main` on 2026-12-30 after the task 0741: 129 files, 7,362 tests, 208 s in total. Two more slime tasks came after it, so measure again. The slowest files, in seconds:
 
@@ -61,10 +64,9 @@ The acceptance items:
 
 ## Open questions
 
-## Runner report (2026-12-30T23:09:21.217Z)
+## Runner report (2026-12-31T00:37:16.733Z)
 
-- Result: FAILED
-- Reason: builder ended with an error: Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jobs
-- Run folder: runs/task-0626-tests-speed-3/20261230-195017
-- Time: 19.1 min. Tokens: 8.67 M.
-- The branch task/0626-tests-speed-3 stays for review.
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-213451-verify-111684 (144.5 s, 358.4 CPU s))
+- Run folder: runs/task-0626-tests-speed-3/20261230-201123
+- Time: 85.9 min. Tokens: 16.48 M.
