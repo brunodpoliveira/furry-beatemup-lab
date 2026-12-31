@@ -56,7 +56,7 @@ The block `easy` of a style in `content/styles.json` holds the table of that sty
 
 - The chord `special2` reads the map `special2`. This map is for the special families that have no slot in `special`.
 - The two maps have four slots each. So a style has eight ground special families at most.
-- Only the ooze has entries in `special2` now (section 4).
+- Only the ooze and the beamtech have entries in `special2` now (section 4).
 
 ## 3. The rules of the content check
 
@@ -120,17 +120,19 @@ The tests are in `tests/content-easy.test.ts`.
 
 - `neutral` is the main move, `side` goes forward and `up` goes up.
 - The gunslinger has two special families. So its slots `up` and `down` give the move of `neutral`.
+- The beamtech also has the slot `down` in the air: `volt-drop-m` (task 0770). No other style has a second air special.
 
 ### The specials of the third chord
 
-**Proposal, not confirmed by Bruno.** Task 0746 added the entries of the ooze.
+**Proposal, not confirmed by Bruno.** Task 0746 added the entries of the ooze. Task 0770 added the entry of the beamtech.
 
 | Style | `neutral` | `side` | `up` | `down` | air `neutral` |
 |---|---|---|---|---|---|
 | ooze | `curd-spit-m` | `rolling-boil-m` | | | |
+| beamtech | `dynamo-crown-m` | | | | |
 
-- The empty slots `up` and `down` give the move of `neutral`.
-- The two moves need mass (`docs/GDD.md`, section 18). With too little mass, the chord gives a normal, as a chord with no entry does.
+- The empty slots give the move of `neutral`.
+- The two moves of the ooze need mass (`docs/GDD.md`, section 18). With too little mass, the chord gives a normal, as a chord with no entry does.
 - The bot of `easy-keys` sets the mass that the move needs before it presses the chord. It reads the step and the cost from the data.
 
 ### The hypers and the auto lists
@@ -267,7 +269,7 @@ These rules apply only to a fighter with the input mode `easy` and a style with 
 - `move_started` has the key `easy` with the name of the chord: `special`, `special2` or `hyper`. An auto step has the value `auto` (section 6). A manual start has no such key.
 - An easy start emits no `motion_read`.
 
-The tests are in `tests/core-easy-inputs.test.ts`. The tests of `special2` use a copy of the content, so they do not depend on the entries of a style. The scenario `easy-keys` plays the entries of the ooze.
+The tests are in `tests/core-easy-inputs.test.ts`. The tests of `special2` use a copy of the content, so they do not depend on the entries of a style. The scenario `easy-keys` plays the entries of the ooze and of the beamtech.
 
 ## 6. The auto step in the core
 

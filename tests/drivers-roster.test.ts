@@ -255,7 +255,8 @@ describe('a run with other fighters', () => {
 
   it.each([1, 2, 3])('the key driver plays the whole script of the fighter with the flight, with no stuck state, seed %i', (seed) => {
     const moves = ctx.movesByStyle.get(ctx.fighterById.get(FLYER)!.styleId)!;
-    const result = runScenario({ ...findScenario('training-keys'), ticks: 7500 }, seed, { ctx, playerFighter: FLYER });
+    // The script of this fighter takes about 8300 ticks, and a run needs 300 quiet ticks after it.
+    const result = runScenario({ ...findScenario('training-keys'), ticks: 9000 }, seed, { ctx, playerFighter: FLYER });
     expect(checkStuck(result)).toEqual([]);
     expect(result.finalState.fighters.map((f) => f.status)).toEqual(['neutral', 'neutral']);
     expect(result.events.filter((e) => e.name === 'command_rejected')).toEqual([]);

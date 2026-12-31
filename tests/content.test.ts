@@ -126,7 +126,7 @@ describe('content check', () => {
       'tail-sweep', 'crescent-tail-l', 'crescent-tail-m', 'crescent-tail-h', 'brush-whirl-l', 'brush-whirl-m', 'brush-whirl-h',
       'skirt-flare', 'slick-spill', 'puddle-ring-l', 'puddle-ring-m', 'puddle-ring-h', 'seabed-scythe', 'eddy-wheel-l', 'eddy-wheel-m', 'eddy-wheel-h',
       'tremor-stomp', 'creeping-fault-l', 'creeping-fault-m', 'creeping-fault-h', 'rolling-log', 'ground-loop', 'hock-cut',
-      'sawdust-sweep',
+      'sawdust-sweep', 'dynamo-crown-l', 'dynamo-crown-m', 'dynamo-crown-h',
     ];
 
     it.each<[string, readonly string[], () => Move[]]>([

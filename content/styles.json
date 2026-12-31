@@ -272,7 +272,7 @@
   },
   {
     "id": "beamtech",
-    "name": "Beamtech",
+    "name": "Tech",
     "moves": [
       "spark-jab", "heel-tap", "arc-palm", "coil-kick", "halo-swing", "comet-heel",
       "air-spark", "glide-knee", "air-arc", "glide-kick", "zenith-smash", "nadir-kick",
@@ -281,7 +281,9 @@
       "lumen-lance-l", "lumen-lance-m", "lumen-lance-h",
       "beacon-pillar-l", "beacon-pillar-m", "beacon-pillar-h",
       "burner-lift-l", "burner-lift-m", "burner-lift-h",
+      "dynamo-crown-l", "dynamo-crown-m", "dynamo-crown-h",
       "slant-bolt-l", "slant-bolt-m", "slant-bolt-h",
+      "volt-drop-l", "volt-drop-m", "volt-drop-h",
       "static-hurl",
       "prism-flood", "raster-sweep", "raster-sweep-2", "raster-sweep-3", "flashover-ring"
     ],
@@ -294,6 +296,9 @@
           "up": "burner-lift-m",
           "down": "beacon-pillar-m"
         },
+        "special2": {
+          "neutral": "dynamo-crown-m"
+        },
         "hyper": {
           "neutral": "prism-flood",
           "side": "raster-sweep",
@@ -303,7 +308,8 @@
       },
       "air": {
         "special": {
-          "neutral": "slant-bolt-m"
+          "neutral": "slant-bolt-m",
+          "down": "volt-drop-m"
         },
         "hyper": {},
         "auto": ["air-spark", "glide-knee", "air-arc", "glide-kick", "zenith-smash", "nadir-kick"]

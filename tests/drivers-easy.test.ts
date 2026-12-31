@@ -68,8 +68,8 @@ describe('the easy driver', () => {
     const ups = first.events.filter((e) => e.name === 'status_changed' && e.detail.fighter === PLAYER && e.detail.from === 'jumpstart');
     // One late chord for each chord of each style with an entry. Each other startup is the jump before a part in the air.
     const late = tables.flatMap(({ easy }) => upChords(easy, 'ground')).length;
-    // Each style has the first two chords, and only the slime has the third one.
-    expect(late).toBe(tables.length * 2 + 1);
+    // Each style has the first two chords, and only the ooze and the beamtech have the third one.
+    expect(late).toBe(tables.length * 2 + 2);
     expect(ups.filter((e) => e.detail.to === 'move')).toHaveLength(late);
     expect(new Set(ups.map((e) => e.detail.to))).toEqual(new Set(['move', 'air']));
   });
@@ -130,7 +130,7 @@ describe('the third chord, in a copy with an easy table in one style only', () =
 
   it('the bot does not press the chord for a style with no entry', () => {
     const withEntry = tables.filter((t) => t.easy.ground.special2 ?? t.easy.air.special2).map((t) => t.id);
-    expect(withEntry).toEqual(['ooze']);
+    expect(withEntry).toEqual(['ooze', 'beamtech']);
     // The style that the player has at each press of the chord, in the run of the real content.
     const styleAt = (tick: number): string | undefined => {
       const select = first.inputs.findLast((i) => i.tick <= tick && i.command.kind === 'select-fighter' && i.command.fighter === PLAYER);

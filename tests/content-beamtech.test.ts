@@ -88,10 +88,25 @@ const SPECIALS: readonly SpecialRow[] = [
     frames: [[8, 1, 6], [10, 1, 8], [12, 1, 10]], damage: [null, null, null],
   },
   {
+    // The damage is one hit of the ring. `CROWN_HITS` has the other hits.
+    id: 'dynamo-crown', name: 'Dynamo crown', type: 'strike', stance: 'ground', motion: 'qcb', buttons: KICKS,
+    frames: [[9, 8, 24], [11, 13, 26], [13, 18, 28]], damage: [24, 24, 24],
+  },
+  {
     id: 'slant-bolt', name: 'Slant bolt', type: 'projectile', stance: 'air', motion: 'qcf', buttons: PUNCHES,
     frames: [[10, 1, 8], [11, 1, 8], [12, 1, 8]], damage: [45, 45, 45],
   },
+  {
+    id: 'volt-drop', name: 'Volt drop', type: 'projectile', stance: 'air', motion: 'qcf', buttons: KICKS,
+    frames: [[9, 1, 8], [10, 1, 8], [11, 1, 8]], damage: [55, 55, 55],
+  },
 ];
+/** Dynamo crown, for L, M and H: the first and the last frame of each hit of the ring and then of the blast, the damage of the blast, and the sum with no scale. */
+const CROWN_HITS = [
+  ['l', [[10, 12], [15, 17]], 50, 74],
+  ['m', [[12, 14], [17, 19], [22, 24]], 55, 103],
+  ['h', [[14, 16], [19, 21], [24, 26], [29, 31]], 60, 132],
+] as const;
 const SUFFIXES = ['l', 'm', 'h'];
 
 const strengthOf = (b: Button): string => (b.startsWith('l') ? 'light' : b.startsWith('m') ? 'medium' : 'heavy');
@@ -101,9 +116,13 @@ const hyperIds = ['prism-flood', 'raster-sweep', 'raster-sweep-2', 'raster-sweep
 const chainIds = GROUND.map((r) => r[0]);
 
 describe('beamtech: the tables of the design', () => {
-  it('has 35 records in the order of the design, with ids and names of its own', () => {
+  it('has the name Tech, and the id stays beamtech', () => {
+    expect(styles.filter((s) => s.id === 'beamtech' || s.name === 'Tech').map((s) => [s.id, s.name])).toEqual([['beamtech', 'Tech']]);
+  });
+
+  it('has 41 records in the order of the design, with ids and names of its own', () => {
     const ids = [...GROUND, ...AIR, ...COMMAND].map((r) => r[0]).concat(specialIds, 'static-hurl', hyperIds);
-    expect(ids).toHaveLength(35);
+    expect(ids).toHaveLength(41);
     expect(listed).toEqual(ids);
     const others = styles.filter((s) => s.id !== 'beamtech').flatMap((s) => s.moves).map(move);
     const names = new Set(others.map((m) => m.name));
@@ -175,6 +194,30 @@ describe('beamtech: the tables of the design', () => {
     });
   }
 
+  it.each(CROWN_HITS)('dynamo crown %s: the ring pulls and the blast sends away, over both sides of Diode', (x, frames, blastDamage, sum) => {
+    const { hits } = move(`dynamo-crown-${x}`);
+    expect(hits.map((h) => [h.fromFrame, h.toFrame])).toEqual(frames);
+    for (const h of hits.slice(0, -1)) {
+      expect(h).toMatchObject({
+        box: { x: -9000, y: 2000, w: 18000, h: 21000, reach: 1 }, level: 'mid', damage: 24, blockStun: 12, push: 0, launch: { vx: -150, vy: 420 }, knockdown: false,
+      });
+    }
+    expect(hits.at(-1)).toMatchObject({
+      box: { x: -11000, y: 1000, w: 22000, h: 24000, reach: 1 }, level: 'mid', damage: blastDamage, blockStun: 16, push: 500, launch: { vx: 500, vy: 900 }, knockdown: true,
+    });
+    expect(hits.reduce((n, h) => n + h.damage, 0)).toBe(sum);
+  });
+
+  it.each([['l', 120], ['m', 320], ['h', 520]] as const)('volt drop %s sinks at 330 and goes forward at %i', (x, speed) => {
+    expect(move(`volt-drop-${x}`)).toMatchObject({
+      airRecovery: 16, endsOnLanding: true,
+      projectile: {
+        offset: { x: 3000, y: 3500 }, speed, speedY: -330, lifeTicks: 90, max: 2,
+        hit: { box: { x: -1800, y: -1800, w: 3600, h: 3600, reach: 0 }, level: 'mid', blockStun: 14, launch: { vx: 100, vy: 650 }, knockdown: true },
+      },
+    });
+  });
+
   it('static hurl', () => {
     expect(move('static-hurl')).toMatchObject({
       name: 'Static hurl', type: 'grab', group: 'throw', strength: 'medium', stance: 'ground', startup: 6, active: 1, recovery: 26,
@@ -215,13 +258,13 @@ describe('beamtech: cancels', () => {
     expect(move('uplink-palm').cancels).toEqual([{ into: 'jump', on: ['hit'], fromFrame: 15, toFrame: 37 }]);
   });
 
-  it.each(['glint-bolt', 'lumen-lance', 'beacon-pillar'].flatMap(idsOf))('%s cancels into the hyper until recovery frame 8', (id) => {
+  it.each(['glint-bolt', 'lumen-lance', 'beacon-pillar', 'dynamo-crown'].flatMap(idsOf))('%s cancels into the hyper until recovery frame 8', (id) => {
     const m = move(id);
     expect(m.cancels).toEqual([{ into: 'hyper', on: both, fromFrame: m.startup + 1, toFrame: m.startup + m.active + 8 }]);
   });
 
   it('the other moves have no cancel', () => {
-    for (const id of ['ground-loop', ...idsOf('burner-lift'), ...idsOf('slant-bolt'), 'static-hurl', ...hyperIds]) expect(move(id).cancels, id).toEqual([]);
+    for (const id of ['ground-loop', ...idsOf('burner-lift'), ...idsOf('slant-bolt'), ...idsOf('volt-drop'), 'static-hurl', ...hyperIds]) expect(move(id).cancels, id).toEqual([]);
   });
 });
 
@@ -269,6 +312,13 @@ describe('beamtech: balance against the brawler', () => {
     }
   });
 
+  it('the crown starts as fast as the brawler special with the same input', () => {
+    for (const x of SUFFIXES) {
+      expect(move(`crescent-tail-${x}`).input).toEqual(move(`dynamo-crown-${x}`).input);
+      expect(move(`dynamo-crown-${x}`).startup).toBe(move(`crescent-tail-${x}`).startup);
+    }
+  });
+
   it('the hyper does 300 damage before the scale, and the one of the brawler does 289', () => {
     // A beam hits on its first active tick, then one time every `hitEveryTicks`.
     const sum = (id: string): number => {
@@ -305,6 +355,7 @@ const mask = (buttons: readonly Button[]): number => buttons.reduce((m, b) => m 
 const STEPS: Readonly<Partial<Record<Motion, readonly (readonly [Sign, Sign])[]>>> = {
   forward: [[1, 0]],
   qcf: [[0, 1], [1, 1], [1, 0]],
+  qcb: [[0, 1], [-1, 1], [-1, 0]],
   rise: [[1, 0], [0, 1], [1, 1]],
 };
 
@@ -367,13 +418,18 @@ class Sim {
 
   /** The stick steps of a move, with no button. */
   motion(m: Move): void {
-    for (const [x, z] of STEPS[m.input.motion] ?? []) this.hold(x, z, [], 2);
+    for (const [x, z] of STEPS[m.input.motion] ?? []) this.hold(x, z, this.lock(m), 2);
+  }
+
+  /** A free player holds GRD for a motion back, so the facing stays. In a cancel, the move before it holds the facing. */
+  private lock(m: Move): readonly Button[] {
+    return m.input.motion === 'qcb' && this.f.status !== 'move' ? ['guard'] : [];
   }
 
   /** The buttons of a move, with the stick on the last step of its motion. */
   finish(m: Move): void {
     const [x, z] = STEPS[m.input.motion]?.at(-1) ?? [0, 0];
-    this.hold(x, z, m.input.buttons);
+    this.hold(x, z, [...m.input.buttons, ...this.lock(m)]);
     this.hold(0, 0, []);
   }
 
@@ -498,6 +554,7 @@ const soft = fighters.filter((f) => rules.hit.armor[f.bodyType].length === 0).ma
 /** The distance to the target where a move does its work, when it is not near. */
 const PLACES: Readonly<Record<string, number>> = {
   'beacon-pillar-m': 21000, 'beacon-pillar-h': 33000, 'slant-bolt-l': 12000, 'slant-bolt-m': 15000, 'slant-bolt-h': 27000,
+  'volt-drop-l': 8000, 'volt-drop-m': 12000, 'volt-drop-h': 16000,
 };
 const { airDash } = diode.movement!;
 const FLIGHT = { speedX: 420, speedY: 320, maxYTmm: 22000 };
@@ -513,14 +570,14 @@ describe.each([1, -1] as const)('beamtech in play, facing %i', (facing) => {
     }
   });
 
-  it.each(idsOf('slant-bolt'))('%s starts in the air and touches each body of the roster', (id) => {
+  it.each([...idsOf('slant-bolt').map((id) => [id, 45] as const), ...idsOf('volt-drop').map((id) => [id, 55] as const)])('%s starts in the air and touches each body of the roster', (id, damage) => {
     for (const dummy of dummies) {
       const sim = new Sim({ dummy, facing, distance: PLACES[id]! });
       sim.jump(20);
       sim.input(move(id));
       sim.settle();
       expect(sim.started(), dummy).toEqual([id]);
-      expect(sim.hits(), `${id} on ${dummy}`).toEqual([[id, 45]]);
+      expect(sim.hits(), `${id} on ${dummy}`).toEqual([[id, damage]]);
     }
   });
 
@@ -659,7 +716,7 @@ describe('beamtech in play: a strike at a distance (section 5.2 of the design)',
 
 describe('beamtech in play: the shots (section 5.3 of the design)', () => {
   /** The path of the one shot in the room: its steps, and the reason of its end. */
-  function flight(sim: Sim): { steps: (readonly [number, number])[]; reason: unknown } {
+  function flight(sim: Sim, seen: (x: number) => void = () => {}): { steps: (readonly [number, number])[]; reason: unknown } {
     sim.until(() => sim.state.projectiles.length === 1, 'the shot');
     const steps: (readonly [number, number])[] = [];
     let last = { ...sim.state.projectiles[0]!.pos };
@@ -669,6 +726,7 @@ describe('beamtech in play: the shots (section 5.3 of the design)', () => {
       if (!shot) break;
       steps.push([shot.pos.x - last.x, shot.pos.y - last.y]);
       last = { ...shot.pos };
+      seen(last.x);
     }
     return { steps, reason: sim.all('projectile_ended')[0]!.detail.reason };
   }
@@ -687,6 +745,24 @@ describe('beamtech in play: the shots (section 5.3 of the design)', () => {
     low.jump(20);
     low.input(move(`slant-bolt-${x}`));
     expect(flight(low).reason).toBe('floor');
+  });
+
+  it.each([['l', 120, 11600], ['m', 320, 26000], ['h', 520, 40400]] as const)('volt drop %s goes %i forward and 330 down for each tick, and from the ceiling the floor ends it about %i ahead', (x, vx, ahead) => {
+    const sim = new Sim();
+    sim.f.pos.x = 5000;
+    sim.fly('h', 110000);
+    sim.hold(0, -1, [], 65);
+    expect(sim.f.pos.y).toBe(FLIGHT.maxYTmm);
+    sim.input(move(`volt-drop-${x}`));
+    sim.until(() => sim.state.projectiles.length === 1, 'the drop');
+    const from = sim.f.pos.x;
+    let last = sim.state.projectiles[0]!.pos.x;
+    const steps = flight(sim, (shotX) => { last = shotX; });
+    expect(steps.steps.every(([dx, dy]) => dx === vx && dy === -330)).toBe(true);
+    expect(steps.reason).toBe('floor');
+    // The design counts from the ceiling. The motion takes Diode a little down first, so the drop lands up to 0.3 m nearer.
+    expect(ahead - (last - from)).toBeGreaterThanOrEqual(0);
+    expect(ahead - (last - from)).toBeLessThan(3000);
   });
 
   it.each([['l', 63000], ['m', 85500], ['h', 108000]] as const)('glint bolt %s flies %i along the stage at one height', (x, distance) => {
@@ -839,11 +915,13 @@ describe('beamtech in play: a move that ends in the air (section 5.7 of the desi
     }
   });
 
-  it.each([['l', 25], ['m', 26], ['h', 27]] as const)('slant bolt %s ends after %i frames, and the flight goes on', (x, frames) => {
+  it.each([
+    ['slant-bolt-l', 25], ['slant-bolt-m', 26], ['slant-bolt-h', 27], ['volt-drop-l', 26], ['volt-drop-m', 27], ['volt-drop-h', 28],
+  ] as const)('%s ends after %i frames, and the flight goes on', (id, frames) => {
     const sim = new Sim();
     sim.fly('h', 50000);
     sim.hold(0, -1, [], 30);
-    sim.input(move(`slant-bolt-${x}`));
+    sim.input(move(id));
     sim.until(() => sim.f.status === 'air', 'the end of the shot');
     expect(sim.ended().at(-1)).toEqual([frames, 'done']);
     expect(sim.f.buff).not.toBeNull();
@@ -890,7 +968,7 @@ describe('beamtech in play: the throw, the guard and the meter', () => {
     expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual(Array.from({ length: hits }, () => chip));
   });
 
-  it.each([['glint-bolt-l', 80], ['lumen-lance-h', 400], ['beacon-pillar-l', 80]] as const)('%s gives %i meter', (id, points) => {
+  it.each([['glint-bolt-l', 80], ['lumen-lance-h', 400], ['beacon-pillar-l', 80], ['dynamo-crown-l', 160], ['dynamo-crown-h', 320]] as const)('%s gives %i meter', (id, points) => {
     const sim = new Sim();
     sim.input(move(id));
     sim.settle();
@@ -907,6 +985,99 @@ describe('beamtech in play: the throw, the guard and the meter', () => {
     });
     const slowest = [...lengths].sort((a, b) => b[1] - a[1]).slice(0, 3);
     expect(slowest).toEqual([['flashover-ring', 137], ['prism-flood', 136], ['raster-sweep', 121]]);
+  });
+});
+
+// Proposal, not confirmed by Bruno: the two specials of the second design of the style.
+describe('beamtech in play: dynamo crown and volt drop', () => {
+  it.each(CROWN_HITS.flatMap(([x, frames, , sum]) => [1, -1].map((side) => [x, side, frames.length, sum] as const)))(
+    'dynamo crown %s, with the dummy on the side %i: the ring pulls it in, and the blast sends it away', (x, side, hits, sum) => {
+      const sim = new Sim();
+      sim.inputAt(move(`dynamo-crown-${x}`), side * 8000);
+      const start = sim.gap;
+      expect(start * side).toBe(8000);
+      sim.until(() => sim.hits().length === hits - 1 && sim.f.hitStop === 0, 'the last hit of the ring');
+      // The hit of the blast comes one or more ticks after the pull.
+      sim.until(() => sim.f.move!.frame === move(`dynamo-crown-${x}`).hits.at(-1)!.fromFrame - 1, 'the frame before the blast');
+      expect(sim.gap * side).toBeLessThan(8000);
+      expect(sim.gap * side).toBeGreaterThan(0);
+      expect(sim.all('landed').filter((e) => e.detail.fighter === DUMMY)).toEqual([]);
+      sim.settle();
+      expect(sim.hits()).toHaveLength(hits);
+      expect(sim.hits().reduce((n, h) => n + Number(h[1]), 0)).toBeLessThanOrEqual(sum);
+      expect(sim.all('knocked_down').map((e) => e.detail.target)).toEqual([DUMMY]);
+      expect(sim.gap * side).toBeGreaterThan(15000);
+    });
+
+  it.each([1, -1])('dynamo crown l on guard, with the dummy on the side %i: two guarded hits, 7 chip damage, and a frame advantage of -10', (side) => {
+    const sim = new Sim({ mode: 'guard-all' });
+    sim.inputAt(move('dynamo-crown-l'), side * 8000);
+    sim.settle();
+    expect(sim.hits()).toEqual([]);
+    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([2, 5]);
+    // The frame advantage of docs/CONTRACT.md, section 3.
+    expect(sim.all('guarded').at(-1)!.detail.advantage).toBe(-10);
+  });
+
+  it('the light crown takes a target over the head of Diode: it stops a jump at Diode', () => {
+    const sim = new Sim();
+    sim.inputAt(move('dynamo-crown-l'), 5000);
+    sim.untilFrame(9);
+    Object.assign(sim.dummy, { status: 'air', grounded: false, vel: { x: 0, y: 0, z: 0 } });
+    sim.dummy.pos.y = 20000;
+    sim.settle();
+    expect(sim.hits().map((h) => h[0])).toEqual(['dynamo-crown-l', 'dynamo-crown-l']);
+  });
+
+  it('volt drop: three drops in one flight, and one of the two far ones hits the dummy, which lies', () => {
+    const sim = new Sim();
+    sim.fly('h', 20000);
+    sim.hold(0, -1, [], 65);
+    expect(sim.f.pos.y).toBe(FLIGHT.maxYTmm);
+    for (const x of SUFFIXES) {
+      sim.input(move(`volt-drop-${x}`));
+      sim.until(() => sim.f.status === 'air', 'the end of the drop');
+    }
+    expect(sim.flightEnds()).toEqual([]);
+    expect(sim.all('projectile_spawned').map((e) => e.detail.moveId)).toEqual(idsOf('volt-drop'));
+    sim.settle();
+    const reasonOf = (id: string): unknown => {
+      const shot = sim.all('projectile_spawned').find((e) => e.detail.moveId === id)!.detail.id;
+      return sim.all('projectile_ended').find((e) => e.detail.id === shot)!.detail.reason;
+    };
+    expect(reasonOf('volt-drop-l')).toBe('floor');
+    const far = [reasonOf('volt-drop-m'), reasonOf('volt-drop-h')];
+    expect(far).toContain('hit');
+    expect(far.every((r) => r === 'hit' || r === 'floor')).toBe(true);
+    expect(sim.all('knocked_down').map((e) => e.detail.target)).toContain(DUMMY);
+  });
+
+  it('volt drop: two drops of one record are in the room at one time, and a third press starts no drop', () => {
+    const sim = new Sim();
+    sim.fly('h', 50000);
+    sim.hold(0, -1, [], 65);
+    const m = move('volt-drop-m');
+    for (let i = 0; i < 2; i++) {
+      sim.input(m);
+      sim.until(() => sim.f.status === 'air', 'the end of the drop');
+    }
+    expect(sim.state.projectiles.map((p) => p.moveId)).toEqual(['volt-drop-m', 'volt-drop-m']);
+    sim.input(m);
+    expect(sim.state.projectiles).toHaveLength(2);
+    // The button gives the normal.
+    expect(sim.started()).toEqual(['burner-lift-h', 'volt-drop-m', 'volt-drop-m', 'glide-kick']);
+    sim.settle();
+    expect(sim.all('projectile_spawned')).toHaveLength(2);
+    expect(sim.all('projectile_ended').map((e) => e.detail.reason)).toEqual(['floor', 'floor']);
+  });
+
+  it('the guard stops a drop, with a chip of 5', () => {
+    const sim = new Sim({ mode: 'guard-all', distance: PLACES['volt-drop-m']! });
+    sim.jump(20);
+    sim.input(move('volt-drop-m'));
+    sim.settle();
+    expect(sim.hits()).toEqual([]);
+    expect(sim.all('guarded').map((e) => e.detail.chip)).toEqual([5]);
   });
 });
 
@@ -1068,6 +1239,22 @@ describe('beamtech in play: the combos (section 6 of the design)', () => {
     sim.tick(late);
     sim.finish(move('prism-flood'));
     expectCombo(sim, ['beacon-pillar-m', ...times(20, 'prism-flood')], [85, ...Array.from({ length: 20 }, () => 15)], 385);
+  });
+
+  it.each(LATE)('combo A, two normals into the crown: 6 hits and 192 damage, each press %i ticks late', (late) => {
+    const sim = new Sim({ distance: START });
+    const chain = ['arc-palm', 'coil-kick'];
+    sim.chain(chain, late);
+    cancelInto(sim, move('dynamo-crown-h'), late);
+    expectCombo(sim, [...chain, ...times(4, 'dynamo-crown-h')], [45, 55, 21, 19, 16, 36], 192);
+  });
+
+  it.each(LATE)('combo B, the crown into the hyper: 22 hits and 334 damage, each press %i ticks late', (late) => {
+    const sim = new Sim().fill();
+    sim.inputAt(move('dynamo-crown-l'), START);
+    sim.until(() => sim.hits().length === 2, 'the blast');
+    cancelInto(sim, move('prism-flood'), late);
+    expectCombo(sim, [...times(2, 'dynamo-crown-l'), ...times(20, 'prism-flood')], [24, 50, ...Array.from({ length: 20 }, () => 13)], 334);
   });
 
   it.each(LATE)('the air route: 9 hits and 271 damage, with the spike and the bounce, each press %i ticks late', (late) => {
