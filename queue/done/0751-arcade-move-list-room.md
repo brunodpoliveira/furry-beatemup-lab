@@ -79,5 +79,13 @@ The acceptance items, from the design text:
 - The lead moved this task before the theme tasks on 2026-12-29 (its old id was `0909`). The reason: with its three hypers, `feral` has 14 rows, and the gunslinger of the task `0762` has more. The list of now holds 14 rows. The theme switch is not in your `main` yet, so skip item 4. The task `0905-shell-theme-switch` proves it.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 - One more item for the cabinet: the player must see why a hyper does not start. The training page has it since the task `0733-shell-hyper-cues`: on the event `meter_short`, its meter bar flashes for 20 ticks and a text says how many bars the hyper needs. Give the cabinet the same cue near its meter, with the words in `content/arcade.json`. Add a test and one picture, and look at it.
+- `docs/ARCADE.md`, "The bars of a fight", has no text about the mass yet. Add the boxes of the mass, the three size words and the lower place of the score for a slime. Read the report of `0748-shell-mass-hud`.
 
 ## Open questions
+
+## Runner report (2026-12-31T12:38:50.850Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261231-093625-verify-356151 (145.2 s, 372.3 CPU s))
+- Run folder: runs/task-0751-arcade-move-list-room/20261231-092359
+- Time: 14.9 min. Tokens: 4.83 M.
