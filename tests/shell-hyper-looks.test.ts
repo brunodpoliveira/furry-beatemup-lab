@@ -7,7 +7,7 @@ import type { Move } from '../src/content/schema.ts';
 import {
   bodyScale, BUTTON_ORDER, createGame, DUMMY, hurtBox, placeBox, PLAYER, step, type GameEvent, type GameState, type Sign,
 } from '../src/core/index.ts';
-import { BEAM_LOOKS, beamLook, CRASH_LOOKS, HOLD_LOOKS, SHOT_LOOKS, STRIKE_LOOKS } from '../src/shell/anim/shot-looks.ts';
+import { BEAM_LOOKS, beamLook, CRASH_LOOKS, DEVICE_LOOKS, HOLD_LOOKS, SHOT_LOOKS, STRIKE_LOOKS, type DeviceLook } from '../src/shell/anim/shot-looks.ts';
 import {
   beamBurstName, createEffects, effectAge, effectParts, effectsOf, followHold, framesOf, laterWindows, type Effect, type Frames,
 } from '../src/shell/effects.ts';
@@ -461,9 +461,9 @@ describe('the whole picture of a hyper (rule L17)', () => {
   /**
    * One picture for each tick, on the grid from the middle of the picture: the pattern or the stage, the beams, the shots and the
    * effects. The camera is the real one of `feel.ts`, with its follow, its move toward the fighters and its shakes. The bodies are not in it.
-   * `part` keeps only the effects of the shots and of the forms, or only the other effects.
+   * `part` keeps only the effects of the events of `isOwn`, or only the other effects. These are the shots and the forms by default.
    */
-  function pictures({ first, ticks }: { readonly first: GameState; readonly ticks: readonly Tick[] }, part: 'all' | 'shots' | 'others' = 'all'): OnStage[] {
+  function pictures({ first, ticks }: { readonly first: GameState; readonly ticks: readonly Tick[] }, part: 'all' | 'shots' | 'others' = 'all', isOwn = isShot): OnStage[] {
     let parts: FxPart[] = [];
     let pattern: Picture | null = null;
     const corner = new THREE.Vector3();
@@ -504,7 +504,7 @@ describe('the whole picture of a hyper (rule L17)', () => {
     return ticks.map(({ state, events }) => {
       const cues = feel.note(events, state);
       if (part === 'all') effects.note(events, state, cues);
-      else effects.note(events.filter((e) => isShot(e) === (part === 'shots')), state, part === 'shots' ? [] : cues);
+      else effects.note(events.filter((e) => isOwn(e) === (part === 'shots')), state, part === 'shots' ? [] : cues);
       effects.draw(state.tick);
       view.draw(state, feel);
       const [now, shown] = [parts, pattern];
@@ -547,6 +547,54 @@ describe('the whole picture of a hyper (rule L17)', () => {
     const [alone, all, old] = (['shots', 'all', 'others'] as const).map((part) => flickersOf(pictures(combo, part))) as [number[], number[], number[]];
     expect(Math.max(...alone), `${alone.join(' ')} percent`).toBeLessThan(100 * SMALL_PART);
     all.forEach((percent, i) => expect(percent - (old[i] ?? 0), `${all.join(' ')} percent, and ${old.join(' ')} with no shot`).toBeLessThan(1));
+  });
+
+  /** Plays a special of the tech style from its real input. For a move in the air, the fighter starts in the air. */
+  function playSpecial(id: string, metres: number): { first: GameState; ticks: Tick[]; hits: number } {
+    const { input, stance } = moveOf(id);
+    const first = createGame({ seed: 1, playerFighter: 'protogen' }, ctx);
+    const [player, dummy] = first.fighters;
+    if (!player || !dummy) throw new Error('no fighters');
+    dummy.pos = { ...player.pos, x: player.pos.x + player.facing * Math.round(metres * 10000) };
+    if (stance === 'air') Object.assign(player, { status: 'air', grounded: false, pos: { ...player.pos, y: 14000 }, vel: { x: 0, y: 500, z: 0 } });
+    const x = input.motion === 'qcb' ? -1 : 1;
+    const bits = input.buttons.reduce((mask, b) => mask | (1 << BUTTON_ORDER.indexOf(b)), 0);
+    // The guard button keeps the facing in a motion back.
+    const lock = x === -1 ? 1 << BUTTON_ORDER.indexOf('guard') : 0;
+    const inputs: readonly (readonly [Sign, Sign, number])[] = [[0, 1, lock], [x, 1, lock], [x, 0, lock], [x, 0, bits | lock], [0, 0, 0]];
+    let state = first;
+    const ticks = Array.from({ length: 130 }, (_, i) => {
+      const now = inputs[i];
+      const result = step(state, now ? [{ kind: 'input', fighter: PLAYER, x: now[0], z: now[1], buttons: now[2] }] : [], ctx);
+      state = result.state;
+      return { state, events: result.events };
+    });
+    return { first, ticks, hits: ticks.flatMap((t) => t.events).filter((e) => e.name === 'hit' && e.detail.moveId === id).length };
+  }
+
+  // The old marks of a blow that launches, and the shake of the camera, are above the limit with no device too. So this test measures the
+  // device with its shot: with no other effect, and what they add.
+  it.each([
+    ['dynamo-crown-l', 0.8, 2], ['dynamo-crown-m', 0.8, 3], ['dynamo-crown-h', 0.8, 4],
+    ['volt-drop-l', 0.6, 1], ['volt-drop-m', 1, 1], ['volt-drop-h', 1.4, 1],
+  ] as const)('keeps a device and its shot below 2.8 percent of the picture, and they add less than that: %s', (id, metres, hits) => {
+    const played = playSpecial(id, metres);
+    expect(played.hits).toBe(hits);
+    const isDevice = (e: GameEvent): boolean => e.name === 'projectile_spawned' || e.name === 'projectile_ended';
+    const alone = flickersOf(pictures(played, 'shots', isDevice));
+    const all = flickersOf(pictures(played));
+    const looks = DEVICE_LOOKS as Partial<Record<string, DeviceLook>>;
+    const look = looks[id];
+    let old: number[] = [];
+    try {
+      delete looks[id];
+      const ticks = played.ticks.map((t) => ({ ...t, state: { ...t.state, projectiles: [] } }));
+      old = flickersOf(pictures({ first: played.first, ticks }, 'others', isDevice));
+    } finally {
+      if (look) looks[id] = look;
+    }
+    expect(Math.max(...alone), `${alone.join(' ')} percent`).toBeLessThan(100 * SMALL_PART);
+    all.forEach((percent, i) => expect(percent - (old[i] ?? 0), `${all.join(' ')} percent, and ${old.join(' ')} with no device`).toBeLessThan(100 * SMALL_PART));
   });
 
   it.each(IDS)('changes less than 2.8 percent of the picture between light and dark more than 3 times in one second: %s', (id) => {
