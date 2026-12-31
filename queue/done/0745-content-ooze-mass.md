@@ -9,6 +9,7 @@ owns:
   - docs/GDD.md
   - tests/*.test.ts
   - src/drivers/scenarios.ts
+  - src/drivers/signature.ts
   - src/shell/anim/shot-looks.ts
   - content/arcade.json
   - tools/planes-data.ts
@@ -77,5 +78,13 @@ The acceptance items, from the design text:
 - Other tasks change `tests/golden/hashes.json` too. Write only the hashes of the runs that your change alters, and name each one in the commit message.
 - An old test can break because of a count, a seed or the state version: `owns` has `tests/*.test.ts` for that. Repair such a test so that it still tests its rule, and name it in the report.
 - Each hit in the content has `reach` and `level`. A new strike or projectile needs both: read the rules in `tools/planes-data.ts` and in `src/content/check.ts` of your `main`. A scaled box does not change its level.
+- From the report of `0744-driver-mass-reach`: `startData` in `src/drivers/scenarios.ts` does not give `grabScalePermille` and `walkSpeedX` at the start points of the mass, and `dummyWalkX` in `signatureData` of `src/drivers/signature.ts` ignores the speed part of the step. Your task adds the first real mass data. When a run of yours needs one of the two, repair it. When no run needs them, change nothing and say so in the report.
 
 ## Open questions
+
+## Runner report (2026-12-31T01:26:05.826Z)
+
+- Result: DONE
+- Reason: merged, verify of the merge CLEAN (CLEAN runs/20261230-221721-verify-126663 (523.7 s, 463.6 CPU s))
+- Run folder: runs/task-0745-content-ooze-mass/20261230-220030
+- Time: 25.6 min. Tokens: 3.05 M.
