@@ -11,7 +11,7 @@ import { clamp, massStep, PLAYER, TICK_HZ, type FighterState, type GameEvent, ty
 import { LOUD_COUNTS, LOUD_SECONDS } from './cabinet-sounds.ts';
 import { controlsPage } from './controls-model.ts';
 import { listLines, listRows } from './moves-model.ts';
-import { boldTextWidth, textWidth } from './pixel-font.ts';
+import { boldTextWidth, GLYPH_HEIGHT, textWidth } from './pixel-font.ts';
 import {
   BAR_FRAME, belowOf, bigBlock, block, boldBlock, box, cutBoldText, cutText, endBackdrop, FRAME_HEIGHT, FRAME_WIDTH, LAST_LINE_Y, LIFE_BAR,
   lifeBar, line, lineArea, MARGIN, METER_BAR, meterBar, MIDDLE, selectBackdrop, TEXT_WIDTH, titleBackdrop,
@@ -226,26 +226,31 @@ function fighterHead(words: HeadWords, count: number, fighterId: string, ctx: Ar
 }
 
 /** The places in the low head: the name, and the style between the name and the count. */
-const LOW_HEAD = { nameWidth: 176, styleX: 192, styleWidth: 76 } as const;
+const LOW_HEAD = { nameY: 26, nameWidth: 176, styleX: 192, styleWidth: 76 } as const;
 
-/** The top of a screen with a move list. It is low, because a long list needs the rest of the picture. */
-function listHead(words: HeadWords, count: number, fighterId: string, ctx: ArcadeContext): Line[] {
+/** The top of a screen with a move list. It is low, because a long list needs the rest of the picture. `size` is the size of the name. */
+function listHead(words: HeadWords, count: number, fighterId: string, size: 1 | 2, ctx: ArcadeContext): Line[] {
   const color: Color = count <= LOUD_COUNTS ? 'red' : 'white';
   const left: Look = { x: MARGIN, align: 'left' };
   return [
     line('title', words.title, 8, { size: 2, color: 'gold' }),
     line('count-label', words.count, 8, { x: RIGHT, align: 'right', color }),
     line('count', String(count), 18, { x: RIGHT, align: 'right', size: 3, color }),
-    line('name', cutText(fighterName(fighterId, ctx), LOW_HEAD.nameWidth, 2), 26, { ...left, size: 2 }),
-    line('style', cutText(styleName(fighterId, ctx), LOW_HEAD.styleWidth), 30, { ...left, x: LOW_HEAD.styleX, color: 'orange' }),
+    line('name', cutText(fighterName(fighterId, ctx), LOW_HEAD.nameWidth, size), LOW_HEAD.nameY, { ...left, size }),
+    // In the middle of the height of the name.
+    line('style', cutText(styleName(fighterId, ctx), LOW_HEAD.styleWidth), LOW_HEAD.nameY + (size - 1) * 4, { ...left, x: LOW_HEAD.styleX, color: 'orange' }),
   ];
 }
 
+/** The last line of a screen with a move list. The list ends one dot or more above it. */
+const HELP_Y = 225;
+const LIST_BOTTOM = HELP_Y - 1;
+
 /** The move list of the fighter of a fight, with the inputs of the mode of this screen. */
-function fighterMoves(screen: ScreenOf<'setup' | 'playing'>, y: number, ctx: ArcadeContext, info: PageInfo): Line[] {
+function fighterMoves(screen: ScreenOf<'setup' | 'playing'>, top: number, ctx: ArcadeContext, info: PageInfo): Line[] {
   const { fighterId, inputMode, fight } = screen;
   const facing = fight.fighters[PLAYER]?.facing ?? 1;
-  return listLines(listRows({ styleId: styleIdOf(fighterId, ctx), inputMode, facing }, info, ctx), y);
+  return listLines(listRows({ styleId: styleIdOf(fighterId, ctx), inputMode, facing }, info, ctx), top, LIST_BOTTOM);
 }
 
 function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeContext): Parts {
@@ -290,10 +295,10 @@ function select(state: CabinetState, screen: ScreenOf<'select'>, ctx: ArcadeCont
   return { view: 'fighter', lines, boxes, cursor: screen.cursor, count, backdrop, motion: { scroll: screen.ticks } };
 }
 
-/** The place of the rows of the setup step and of the move list under them. Each choice has the same width. A list of 14 rows fits. */
-const SETUP = { top: 50, step: 19, choiceX: 84, choiceStep: 76, listTop: 92 } as const;
-/** The last line of a screen with a move list. */
-const HELP_Y = 225;
+/** The place of the rows of the setup step and of the move list under them. Each choice has the same width. `LIST_MOST_ROWS` rows fit. */
+const SETUP = { top: 38, step: 14, choiceX: 84, choiceStep: 76, frame: 3, listTop: 65 } as const;
+/** The place of the mode and of the list on the page MOVE LIST. */
+const MOVES_PAGE = { modeY: 48, listTop: 60 } as const;
 
 /** Each row shows all its choices, with a frame on the one of now. The move list has the inputs of the mode of now. It leaves no place for the fighter. */
 function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext, info: PageInfo): Parts {
@@ -304,7 +309,7 @@ function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext, info: PageInfo): P
     mode: INPUT_MODES.map((id) => ({ text: settings.inputMode[id], now: id === screen.inputMode })),
     speed: SPEEDS.map((id) => ({ text: settings.speed[id], now: id === screen.speed })),
   };
-  const lines = listHead(words, count, screen.fighterId, ctx);
+  const lines = listHead(words, count, screen.fighterId, 1, ctx);
   const boxes: Box[] = [];
   words.rows.forEach(({ id, label }, i) => {
     const y = SETUP.top + i * SETUP.step;
@@ -315,7 +320,7 @@ function setup(screen: ScreenOf<'setup'>, ctx: ArcadeContext, info: PageInfo): P
     choices[id].forEach(({ text, now }, n) => {
       const x = SETUP.choiceX + n * SETUP.choiceStep;
       lines.push(line(`choice-${id}-${n}`, text, y, { x: x + SETUP.choiceStep / 2, color: now ? color : 'dim' }));
-      if (now) boxes.push(box(`choice-${id}`, x + 6, y - 5, SETUP.choiceStep - 12, 17, { color, full: false }));
+      if (now) boxes.push(box(`choice-${id}`, x + 6, y - SETUP.frame, SETUP.choiceStep - 12, GLYPH_HEIGHT + 2 * SETUP.frame, { color, full: false }));
     });
   });
   lines.push(...fighterMoves(screen, SETUP.listTop, ctx, info), line('help', words.help, HELP_Y, { color: 'dim' }));
@@ -329,9 +334,9 @@ function movesPage(screen: ScreenOf<'playing'>, ctx: ArcadeContext, info: PageIn
   return {
     count,
     lines: [
-      ...listHead(words, count, screen.fighterId, ctx),
-      line('mode', settings.inputMode[screen.inputMode], 48, { x: MARGIN, align: 'left', color: 'dim' }),
-      ...fighterMoves(screen, 70, ctx, info),
+      ...listHead(words, count, screen.fighterId, 2, ctx),
+      line('mode', settings.inputMode[screen.inputMode], MOVES_PAGE.modeY, { x: MARGIN, align: 'left', color: 'dim' }),
+      ...fighterMoves(screen, MOVES_PAGE.listTop, ctx, info),
       line('help', words.help, HELP_Y, { color: 'dim' }),
     ],
   };
@@ -347,20 +352,27 @@ export interface HitMemory {
   readonly ended: { readonly hits: number; readonly tick: number } | null;
   /** The last change of the step of the mass of the player, and its tick. */
   readonly size: { readonly up: boolean; readonly tick: number } | null;
+  /** The last hyper of the player that did not start, because the meter was too low: its cost in points, and the first tick that shows it. */
+  readonly short: { readonly cost: number; readonly tick: number } | null;
 }
-export const NO_HITS: HitMemory = { enemy: null, ended: null, size: null };
+export const NO_HITS: HitMemory = { enemy: null, ended: null, size: null, short: null };
 
 /** The memory after the core events of one tick. A hit on a guard counts too, because it can also take health. */
 export function noteHits(memory: HitMemory, events: readonly GameEvent[]): HitMemory {
-  let { enemy, ended, size } = memory;
+  let { enemy, ended, size, short } = memory;
   for (const { name, time, detail } of events) {
     if (name === 'hit' || name === 'guarded') enemy = Number(detail.attacker === PLAYER ? detail.target : detail.attacker);
     if (name === 'combo_ended' && detail.target !== PLAYER) ended = { hits: Number(detail.hits), tick: time };
     if (name === 'mass_changed' && detail.fighter === PLAYER && detail.stepFrom !== detail.stepTo) {
       size = { up: Number(detail.stepTo) > Number(detail.stepFrom), tick: time };
     }
+    // The state after the events of the tick n has the tick n + 1.
+    if (name === 'meter_short' && detail.fighter === PLAYER) short = { cost: Number(detail.cost), tick: time + 1 };
+    // Only a hyper has a freeze. This one starts, so the text about the last one is old.
+    if (name === 'freeze_started' && detail.fighter === PLAYER) short = null;
   }
-  return enemy === memory.enemy && ended === memory.ended && size === memory.size ? memory : { enemy, ended, size };
+  const same = enemy === memory.enemy && ended === memory.ended && size === memory.size && short === memory.short;
+  return same ? memory : { enemy, ended, size, short };
 }
 
 /** The counter stays for these ticks after the end of a combo, so the player reads the last number. */
@@ -389,6 +401,8 @@ const HUD = {
   /** The boxes of the mass are under the name. For a fighter with mass data, the score and the counter are lower by `drop`. */
   mass: { y: 37, height: 8, drop: 9, boxesWidth: 61, boxWidth: 6, textGap: 4 },
   levelY: 202,
+  /** The line over the meter: how to open the move list, or what a hyper needs. */
+  noteY: 207,
   meter: { x: 41, y: FRAME_HEIGHT - MARGIN - BAR_FRAME - METER_BAR.height },
 } as const;
 /** In the demo, the meter is higher by this much, because the coin line is under it. */
@@ -396,6 +410,21 @@ const DEMO_LIFT = 16;
 
 /** The words SIZE UP and SIZE DOWN show for these ticks. */
 export const SIZE_WORD_TICKS = 60;
+
+/** The empty part of the meter is red for these ticks, when the meter is too low for a hyper. The same time as in the training room. */
+export const METER_FLASH_TICKS = 20;
+/** The text over the meter says for these ticks what the hyper needs. */
+export const METER_TEXT_TICKS = 90;
+
+/** The two signs that the meter was too low for a hyper. Proposal, not confirmed by Bruno. */
+function meterShort({ short }: HitMemory, tick: number, y: number, ctx: ArcadeContext): { flash: boolean; lines: Line[] } {
+  const age = short ? tick - short.tick : METER_TEXT_TICKS;
+  if (!short || age >= METER_TEXT_TICKS) return { flash: false, lines: [] };
+  const { needsBar, needsBars } = ctx.data.words.playing;
+  const bars = short.cost / ctx.core.content.rules.meter.barPoints;
+  const text = bars === 1 ? needsBar : needsBars.replace('{bars}', String(bars));
+  return { flash: age < METER_FLASH_TICKS, lines: [line('meter-needs', text, y, { x: HUD.meter.x - BAR_FRAME, align: 'left', color: 'red' })] };
+}
 
 /** How much lower the score and the counter are, because the boxes of the mass are over them. */
 function massDrop({ fighters }: GameState, { core }: ArcadeContext): number {
@@ -431,7 +460,7 @@ function massRow(player: FighterState, tick: number, { size }: HitMemory, ctx: A
   };
 }
 
-/** The bars, the names, the mass, the level and the hit counter. `lift` moves the meter up. */
+/** The bars, the names, the mass, the level, the text about a short meter and the hit counter. `lift` moves the meter up. */
 function fightHud(fight: GameState, memory: HitMemory, lift: number, ctx: ArcadeContext): { lines: Line[]; boxes: Box[] } {
   const { fighterById, content: { rules: { meter } } } = ctx.core;
   const left: Look = { x: MARGIN, align: 'left' };
@@ -441,15 +470,17 @@ function fightHud(fight: GameState, memory: HitMemory, lift: number, ctx: Arcade
   if (player) {
     const level = Math.floor(player.meter / meter.barPoints);
     const mass = massRow(player, fight.tick, memory, ctx);
+    const short = meterShort(memory, fight.tick, HUD.noteY - lift, ctx);
     boxes.push(
       ...lifeBar('hud-player', HUD.player.x, HUD.player.y, player.health, fighterById.get(player.fighterId)?.health ?? 0),
-      ...meterBar('hud-meter', HUD.meter.x, HUD.meter.y - lift, player.meter, meter),
+      ...meterBar('hud-meter', HUD.meter.x, HUD.meter.y - lift, player.meter, meter, short.flash ? 'red' : undefined),
       ...mass.boxes,
     );
     lines.push(
       line('fighter', cutText(fighterName(player.fighterId, ctx), HUD.leftWidth), HUD.player.nameY, { ...left, color: 'gold' }),
       line('level', String(level), HUD.levelY - lift, { ...left, size: 2, bold: true, color: level > 0 ? 'gold' : 'white' }),
       ...mass.lines,
+      ...short.lines,
     );
   }
   const enemy = memory.enemy === null ? undefined : fight.fighters[memory.enemy];
@@ -477,7 +508,8 @@ function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeCo
   // The best score and the clock stand to the right of the bar of the player. The score is under the name.
   // The labels are gold: orange is weak over the orange sky of the city.
   const best: Look = { x: 187, align: 'left' };
-  const hud = fightHud(screen.fight, hits, 0, ctx);
+  // At TIME UP the fight stands, so a flash would stay for the whole time.
+  const hud = fightHud(screen.fight, screen.timeUp ? { ...hits, short: null } : hits, 0, ctx);
   const drop = massDrop(screen.fight, ctx);
   const lines = [
     line('best-label', words.best, 8, { ...best, color: 'gold' }),
@@ -493,7 +525,10 @@ function playing(state: CabinetState, screen: ScreenOf<'playing'>, ctx: ArcadeCo
   // Under the feet of two fighters on the floor, so it covers no head and no bar.
   if (screen.timeUp) lines.push(...bigBlock('time-up', words.timeUp, 174, { color: 'red' }));
   // START opens the move list only while the list has time left. A request of the lead, not confirmed by Bruno.
-  else if (screen.listLeft > 0) lines.push(line('list-help', `${controls.start} - ${moves.title}`, 207, { ...left, x: HUD.meter.x - BAR_FRAME }));
+  // The text about a short meter takes the place of this line for its time.
+  else if (screen.listLeft > 0 && !hud.lines.some(({ id }) => id === 'meter-needs')) {
+    lines.push(line('list-help', `${controls.start} - ${moves.title}`, HUD.noteY, { ...left, x: HUD.meter.x - BAR_FRAME }));
+  }
   return { view: 'fight', lines, boxes: hud.boxes, count };
 }
 

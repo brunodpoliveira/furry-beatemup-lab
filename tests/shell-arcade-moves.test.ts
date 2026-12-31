@@ -5,11 +5,13 @@ import {
   type ArcadeContext, type CabinetInput, type CabinetState, type InputMode,
 } from '../src/arcade/index.ts';
 import { makeContext, PLAYER } from '../src/core/index.ts';
-import { listRows, type ListRow } from '../src/shell/arcade/moves-model.ts';
+import type { Move } from '../src/content/schema.ts';
+import { LIST_MOST_ROWS, listRows, type ListRow } from '../src/shell/arcade/moves-model.ts';
 import { hasGlyph } from '../src/shell/arcade/pixel-font.ts';
 import { screenModel, type ScreenModel } from '../src/shell/arcade/screen-model.ts';
-import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
+import { FRAME_HEIGHT, FRAME_WIDTH, lineArea, MARGIN, type Line, type PageInfo } from '../src/shell/arcade/screen-parts.ts';
 import { LAYOUTS, type KeyLayout } from '../src/shell/input.ts';
+import { moveList } from '../src/shell/move-list.ts';
 import { loadArcadeContext } from './helpers/arcade-context.ts';
 
 const ctx = loadArcadeContext();
@@ -223,5 +225,67 @@ describe('the place of the texts', () => {
       return rowsOf(core.fighterById.get(fighterId)?.styleId ?? '', 'manual', ARROWS, 1, on).length;
     });
     expect(Math.max(...lengths)).toBe(14);
+  });
+});
+
+describe('a list with the most rows', () => {
+  /** Each style with this many rows: copies of its first special family with long names. Two families have the third chord. */
+  function withRows(count: number): ArcadeContext {
+    const { content } = third.core;
+    const more: Move[] = [];
+    const styles = content.styles.map((style) => {
+      const special = moveList(style.id, third.core).find((r) => r.group === 'special');
+      const family = (third.core.movesByStyle.get(style.id) ?? []).filter((m) => m.name === special?.name && m.onlyFrom === undefined);
+      if (family.length === 0) return style;
+      const missing = count - rowsOf(style.id, 'easy', ARROWS, 1, third).length;
+      const copies = Array.from({ length: missing }, (_, i) => family.map((m) => ({ ...m, id: `${m.id}-copy-${i}`, name: `Long special ${100 + i}` }))).flat();
+      more.push(...copies);
+      return { ...style, moves: [...style.moves, ...copies.map((m) => m.id)] };
+    });
+    return { ...third, core: makeContext({ ...content, moves: [...content.moves, ...more], styles }) };
+  }
+  const full = withRows(LIST_MOST_ROWS);
+  const rowLines = (model: ScreenModel): Line[] => model.lines.filter((l) => /^move-\d+$/.test(l.id));
+
+  it('has 20 rows', () => {
+    expect(LIST_MOST_ROWS).toBe(20);
+  });
+
+  it.each(DEVICES)('has each row inside the frame, on one page, with %s', (_, info) => {
+    for (const fighterId of rosterOf(full)) {
+      const styleId = core.fighterById.get(fighterId)?.styleId ?? '';
+      for (const mode of INPUT_MODES) {
+        const rows = rowsOf(styleId, mode, info, 1, full);
+        expect(rows, `${fighterId} ${mode}`).toHaveLength(20);
+        for (const state of [setup, inGame]) {
+          const model = screenModel(shown(state, fighterId, mode), full, info);
+          expect(problems(model), `${model.name} ${fighterId} ${mode}`).toEqual([]);
+          expect(rowLines(model).map((l) => l.text)).toEqual(rows.map((r) => r.name));
+          const listTop = Math.min(...rowLines(model).map((l) => l.y));
+          for (const b of model.boxes) expect(b.y + b.height, `${b.id} over the list`).toBeLessThan(listTop);
+        }
+      }
+    }
+  });
+
+  it('has rows of the third chord with their direction in easy mode', () => {
+    for (const state of [setup, inGame]) {
+      const model = screenModel(shown(state, 'fox', 'easy'), full);
+      expect(rowLines(model)).toHaveLength(20);
+      expect(['CRESCENT TAIL', 'DASH KICKS'].map((name) => inputOn(model, name)), model.name).toEqual(['S+X', '→ S+X']);
+    }
+  });
+
+  it('keeps the wide step of 9 dots for a list that has the room, and uses 8 dots for a longer one', () => {
+    const stepsOf = (count: number, state: CabinetState): number[] => {
+      const ys = rowLines(screenModel(shown(state, 'fox', 'easy'), withRows(count))).map((l) => l.y);
+      return [...new Set(ys.slice(1).map((y, i) => y - (ys[i] ?? 0)))];
+    };
+    expect([14, 17, 20].map((count) => [stepsOf(count, setup), stepsOf(count, inGame)])).toEqual([[[9], [9]], [[9], [9]], [[8], [8]]]);
+  });
+
+  it('is the limit: the content of now has no longer list, and a list of 21 rows does not fit', () => {
+    for (const { id } of core.content.styles) for (const mode of INPUT_MODES) expect(rowsOf(id, mode).length, id).toBeLessThanOrEqual(LIST_MOST_ROWS);
+    expect(problems(screenModel(shown(setup, 'fox', 'easy'), withRows(21)))).not.toEqual([]);
   });
 });

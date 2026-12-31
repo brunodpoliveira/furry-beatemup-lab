@@ -377,6 +377,30 @@ The texts of a game:
 
 The demo shows the bars, the names, the meter and the hit counter too. Its meter is 16 dots higher, because the coin line is under it. It has no score, no clock and no line of the move list.
 
+#### The mass of the player
+
+**Proposal, not confirmed by Bruno.** Task 0748 built it, 2026-12-31. It shows only for a fighter with mass data, and now these are the three slimes.
+
+- A row of boxes stands under the name of the fighter. It has a dark place for each point of the maximum, and a green box for each point that the fighter has.
+- A light line stands before the first box of each step above the first one.
+- The word beside the boxes names the step: `SIZE 1`, `SIZE 2` or `SIZE 3`.
+- For 60 ticks after a new step, the word is `SIZE UP` or `SIZE DOWN`, and it is gold.
+- The three words are `size`, `sizeUp` and `sizeDown` in `words.playing` of `content/arcade.json`. Each one has 10 letters or fewer.
+- For a fighter with mass data, the score and the hit counter are 9 dots lower, because the boxes need the space.
+- The mass of the enemy does not show.
+
+#### A meter that is too low for a hyper
+
+**Proposal, not confirmed by Bruno.** Task 0751 built it, 2026-12-31. It is the cue of the training room.
+
+- The core event `meter_short` of the player starts the cue. The input of the hyper was right, and only the meter was too low.
+- The empty part of the meter is red for 20 ticks.
+- For 90 ticks, a red text over the meter says what the hyper needs: `HYPER NEEDS 1 BAR` or `HYPER NEEDS 2 BARS`.
+- The text takes the place of the line `START - MOVE LIST` for that time.
+- The start of a hyper ends the cue. The cue does not show at TIME UP, because the fight stands there.
+- The demo shows the cue too.
+- The words are `needsBar` and `needsBars` in `words.playing` of `content/arcade.json`. Each one has 24 letters or fewer.
+
 ### The backdrops
 
 **Proposal, not confirmed by Bruno.** Task 0822 built them, 2026-12-29. The title, the select screen and the end screen each have a backdrop. Section 10 has their bold texts.
@@ -856,7 +880,15 @@ The rows:
 - When the fighter looks to the left, each arrow is its mirror.
 - The names are those of the layout of now. While a controller plays, they are the names of its buttons.
 - A layout of the player can have key names that are too long for a row. Then that row has PUNCH, KICK, or the names of the buttons, such as LP.
-- The words are data, in `words.moves` of `content/arcade.json`. A list of 14 rows has a place on the two screens.
+- The words are data, in `words.moves` of `content/arcade.json`.
+
+The room for the rows (proposal, not confirmed by Bruno. Task 0751 built it, 2026-12-31):
+
+- A list of 20 rows fits on one page of the two screens. So the list has no second page. The limit is `LIST_MOST_ROWS` in `moves-model.ts`.
+- Two rows are 9 dots apart. When the list is too long for this step, they are 8 dots apart. Then one dot divides the letters of two rows.
+- The step of 9 dots has room for 17 rows on the setup step, and for 18 rows on the page MOVE LIST.
+- On the setup step, the rows MODE and SPEED are 14 dots apart, and the name of the fighter has the small letters. The list needs that space.
+- A test gives each style 20 rows, and it checks each row on the two screens.
 
 The page MOVE LIST:
 

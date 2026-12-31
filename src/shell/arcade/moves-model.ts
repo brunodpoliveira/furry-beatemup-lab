@@ -5,10 +5,13 @@ import type { ArcadeContext, ArcadeData, InputMode } from '../../arcade/index.ts
 import type { Button } from '../../content/schema.ts';
 import type { StepContext } from '../../core/index.ts';
 import { inputText, layoutNames, moveList, PAD_NAMES, type ButtonNames, type MoveKind, type MoveRow } from '../move-list.ts';
+import { GLYPH_HEIGHT } from './pixel-font.ts';
 import { cutText, line, type Line, type PageInfo } from './screen-parts.ts';
 
-/** From one row to the next one, in dots. */
-export const LIST_STEP = 9;
+/** From one row to the next one, in dots. A list that is too long for the first step gets the second one: one dot between two letters. */
+const LIST_STEPS = [9, 8] as const;
+/** The most rows that a screen has room for. Proposal, not confirmed by Bruno. */
+export const LIST_MOST_ROWS = 20;
 /** The place of each column. The bars have one digit. The chain has no bars and no kind, so its text can use their place too. */
 const COLUMNS = {
   name: { x: 8, width: 96 }, input: { x: 110, width: 78 }, bars: { x: 194 }, kind: { x: 206, width: 102 }, chain: { x: 110, width: 198 },
@@ -93,10 +96,11 @@ export function listRows(who: ListFor, info: Pick<PageInfo, 'pad' | 'layout'>, {
   return [...rows, chainRow(who, names, core, words)];
 }
 
-/** The lines of the list from `y` down. A row takes `LIST_STEP` dots. */
-export function listLines(rows: readonly ListRow[], y: number): Line[] {
+/** The lines of the list between `top` and `bottom`, with the largest step that fits. */
+export function listLines(rows: readonly ListRow[], top: number, bottom: number): Line[] {
+  const step = LIST_STEPS.find((dots) => top + (rows.length - 1) * dots + GLYPH_HEIGHT <= bottom) ?? LIST_STEPS[1];
   return rows.flatMap((row, i) => {
-    const at = y + i * LIST_STEP;
+    const at = top + i * step;
     const all = [
       line(`move-${i}`, row.name, at, { x: COLUMNS.name.x, align: 'left' }),
       line(`move-input-${i}`, row.input, at, { x: COLUMNS.input.x, align: 'left', color: 'gold' }),
